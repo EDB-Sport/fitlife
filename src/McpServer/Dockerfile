@@ -15,7 +15,9 @@ COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlatio
 COPY src/McpServer/McpServer.csproj src/McpServer/packages.lock.json src/McpServer/
 # The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file
 # doesn't download them again. The publish below mounts the same cache: a mount is only visible in the RUN that declares it.
-RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore src/McpServer/McpServer.csproj --locked-mode
+# The id is this service's own and the mount is locked: compose builds the images side by side, and restores that write
+# into one shared mount tread on each other's temp files and fail (#673).
+RUN --mount=type=cache,id=nuget-McpServer,target=/root/.nuget/packages,sharing=locked dotnet restore src/McpServer/McpServer.csproj --locked-mode
 
 # The reviewed rule files, so the image is built with the same rules, package versions and analyzers as CI,
 # then the shared code (token reader, correlation ID, nlog.config) and the service
@@ -25,7 +27,7 @@ COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/
 COPY libs/ libs/
 COPY src/McpServer/ src/McpServer/
 
-RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/McpServer/McpServer.csproj -c Release -o /app/publish --no-restore
+RUN --mount=type=cache,id=nuget-McpServer,target=/root/.nuget/packages,sharing=locked dotnet publish src/McpServer/McpServer.csproj -c Release -o /app/publish --no-restore
 
 # The newest 10.0 runtime patch, not the pinned SDK's 10.0.7: Trivy fails the release on 10.0.7's CVEs (#25)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime

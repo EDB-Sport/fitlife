@@ -6,4 +6,6 @@ namespace MemberPortal.Web.Clients;
 /// <param name="MembershipStatus">Medlemskabets tilstand, by name, e.g. <c>Active</c>.</param>
 /// <param name="IsActive">Whether the member may book and enter.</param>
 /// <param name="StartDate">The day the membership started.</param>
-public sealed record MyMembershipResponse(Guid MemberId, string MembershipType, string MembershipStatus, bool IsActive, DateOnly StartDate);
+/// <param name="PausedFrom">The first day of the pause period, or null (#637).</param>
+/// <param name="PausedTo">The last day of the pause period, or null.</param>
+public sealed record MyMembershipResponse(Guid MemberId, string MembershipType, string MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom = null, DateOnly? PausedTo = null);

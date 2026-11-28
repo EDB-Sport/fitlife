@@ -42,4 +42,16 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
 
         return sessions;
     }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("#207: not built yet.");
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("#207: not built yet.");
+    }
 }

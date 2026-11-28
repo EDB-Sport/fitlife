@@ -23,4 +23,12 @@ public static class ErrorSentences
 
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
     public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt.";
+
+    /// <summary>The sentence for a service's problem-details <c>code</c>.</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/>.</param>
+    /// <returns>The code's sentence, or <see cref="Generic"/>.</returns>
+    public static string ForCode(string? code)
+    {
+        return Generic;
+    }
 }

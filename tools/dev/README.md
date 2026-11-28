@@ -1,0 +1,38 @@
+# tools/dev
+
+The helper scripts for a working day on FitLife. Each one is a `*.sh` file in this folder, and each
+`*.test.sh` is its own test (no network, exit 0 when it passes). The `ci-scripts` job runs every
+`*.test.sh`, and `tools/dev/readme.test.sh` fails when a script here has no line in this README, so a
+new script adds its line in the same PR.
+
+Run the commands from anywhere in the repo: they do not depend on the current folder.
+
+## Scripts
+
+| Script | What it does | The command |
+|---|---|---|
+| `tools/dev/check.sh` | Runs locally what CI's required .NET jobs say: restore, build, format, contracts and test in Release, plus the `*.test.sh` files when the change touches `tools/` or `.github/`. Prints `all checks green` or one FAIL block per failed check. | `tools/dev/check.sh` |
+| `tools/dev/check.test.sh` | The tests for `check.sh`, with a stub `dotnet` and fixture files. | `tools/dev/check.test.sh` |
+| `tools/dev/pr-body.sh` | Prints a prefilled PR body for an issue, from `.github/pull_request_template.md`, that passes the `pr-description` check. | `tools/dev/pr-body.sh <issue> > body.md` |
+| `tools/dev/pr-body.test.sh` | The tests for `pr-body.sh`. | `tools/dev/pr-body.test.sh` |
+| `tools/dev/preview.sh` | Runs a PR's head in its own git worktree and compose stack, under its own compose project name, and prints the demo log-ins. | `tools/dev/preview.sh <pr>` |
+| `tools/dev/preview.test.sh` | The tests for `preview.sh`, with stub `gh`, `git` and `docker`. | `tools/dev/preview.test.sh` |
+| `tools/dev/review-ready.sh` | Says whether a PR is ready for review: every required check green, no conflict, no broken stack, no stale CI. Not ready means no review. | `tools/dev/review-ready.sh <pr>` |
+| `tools/dev/review-ready.test.sh` | The tests for `review-ready.sh`. | `tools/dev/review-ready.test.sh` |
+| `tools/dev/wait-ci.sh` | Waits for a PR's checks and prints `all checks green`, or only the checks that are not green. | `tools/dev/wait-ci.sh <pr>` |
+| `tools/dev/wait-ci.test.sh` | The tests for `wait-ci.sh`. | `tools/dev/wait-ci.test.sh` |
+| `tools/dev/readme.test.sh` | Fails when a `tools/dev/*.sh` has no line in this README. | `tools/dev/readme.test.sh` |
+
+## Prerequisites
+
+- **`gh`**, the GitHub CLI, signed in. On WSL there is no Linux `gh`: set `GH=gh.exe`, e.g.
+  `GH=gh.exe tools/dev/review-ready.sh <pr>`.
+- **`jq`**, for `review-ready.sh` and `wait-ci.sh`. On macOS: `brew install jq`.
+- **Docker Desktop**, for `preview.sh` (its compose stack) and for `check.sh` (the test step runs the
+  Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it isn't, name the Windows CLI:
+  `DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe"`, e.g.
+  `GH=gh.exe DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe" tools/dev/preview.sh <pr>`.
+- **The .NET SDK named by `global.json`**, for `check.sh` (it finds `dotnet` or `dotnet.exe` itself),
+  and **git**, which `check.sh`, `pr-body.sh` and `preview.sh` use.
+- **A GitHub token with the `project` scope**, for `board.sh` once it lands; the FitLife board is a
+  GitHub Project.

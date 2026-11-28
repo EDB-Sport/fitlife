@@ -8,5 +8,7 @@ namespace MembershipService.Api;
 /// <param name="MembershipStatus">Where the membership is in its life.</param>
 /// <param name="IsActive">Whether the member may book and enter.</param>
 /// <param name="StartDate">The day the membership started.</param>
+/// <param name="PausedFrom">The first day of the pause period, or null.</param>
+/// <param name="PausedTo">The last day of the pause period, or null.</param>
 public sealed record MyMembershipResponse(
-    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate);
+    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo);

@@ -9,6 +9,8 @@
 #   - a breaking API change  -> the MAJOR is raised (tools/ci/oasdiff-breaking.sh)
 #   - a hotfix branch        -> only one service changed, and only its PATCH is raised
 #   - no tag yet             -> passes: that's the service's first release
+# And once for the event schemas, which belong to no one service: none breaks its contract at the newest vX.Y.Z tag
+# (tools/ci/events-breaking.sh, issue #702)
 # Usage: HEAD_REF=<PR branch> tools/ci/release-gate.sh   (from the repo root, with the tags fetched)
 set -uo pipefail
 
@@ -104,6 +106,11 @@ while read -r name service version; do
   fi
   echo "$name: $released -> $version"
 done < <(services)
+
+# Its output stays: it names each schema and what broke (issue #702)
+if ! tools/ci/events-breaking.sh; then
+  failures=$((failures + 1))
+fi
 
 if [[ $head_ref == hotfix/* ]] && [ "${#changed[@]}" -gt 1 ]; then
   fail "A hotfix changes only one service, but this one changes ${changed[*]}."

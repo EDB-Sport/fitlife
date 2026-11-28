@@ -15,16 +15,19 @@ COPY libs/FitLife.Configuration/FitLife.Configuration.csproj libs/FitLife.Config
 COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlation/packages.lock.json libs/FitLife.Correlation/
 COPY libs/FitLife.Messaging/FitLife.Messaging.csproj libs/FitLife.Messaging/packages.lock.json libs/FitLife.Messaging/
 COPY src/BookingService/BookingService.csproj src/BookingService/packages.lock.json src/BookingService/
-RUN dotnet restore src/BookingService/BookingService.csproj --locked-mode
+# The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file
+# doesn't download them again. The publish below mounts the same cache: a mount is only visible in the RUN that declares it.
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore src/BookingService/BookingService.csproj --locked-mode
 
 # The reviewed rule files, so the image is built with the same rules, package versions and analyzers as CI,
 # then the shared code (correlation ID, nlog.config) and the service
+# Only the analyzer project is copied, not its tests: a change to a test keeps this layer and the build after it cached (#673).
 COPY .editorconfig .globalconfig BannedSymbols.txt SonarLint.xml GLOSSARY.md ./
-COPY tools/Analyzers/ tools/Analyzers/
+COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/
 COPY libs/ libs/
 COPY src/BookingService/ src/BookingService/
 
-RUN dotnet publish src/BookingService/BookingService.csproj -c Release -o /app/publish --no-restore
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/BookingService/BookingService.csproj -c Release -o /app/publish --no-restore
 
 # The newest 10.0 runtime patch, not the pinned SDK's 10.0.7: Trivy fails the release on 10.0.7's CVEs (#25)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime

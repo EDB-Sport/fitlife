@@ -21,6 +21,8 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 | `tools/dev/review-ready.test.sh` | The tests for `review-ready.sh`. | `tools/dev/review-ready.test.sh` |
 | `tools/dev/wait-ci.sh` | Waits for a PR's checks and prints `all checks green`, or only the checks that are not green. | `tools/dev/wait-ci.sh <pr>` |
 | `tools/dev/wait-ci.test.sh` | The tests for `wait-ci.sh`. | `tools/dev/wait-ci.test.sh` |
+| `tools/dev/board.sh` | Moves an issue's card on the FitLife board (project 7) to `To Do`, `In Progress` or `Review`, adding the issue to the board first if it isn't there. `Done` is left to the board's automation. | `tools/dev/board.sh <issue> "In Progress"` |
+| `tools/dev/board.test.sh` | The tests for `board.sh`, with a stub `gh`. | `tools/dev/board.test.sh` |
 | `tools/dev/readme.test.sh` | Fails when a `tools/dev/*.sh` has no line in this README. | `tools/dev/readme.test.sh` |
 
 ## Prerequisites
@@ -34,5 +36,5 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
   `GH=gh.exe DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe" tools/dev/preview.sh <pr>`.
 - **The .NET SDK named by `global.json`**, for `check.sh` (it finds `dotnet` or `dotnet.exe` itself),
   and **git**, which `check.sh`, `pr-body.sh` and `preview.sh` use.
-- **A GitHub token with the `project` scope**, for `board.sh` once it lands; the FitLife board is a
-  GitHub Project.
+- **A GitHub token with the `project` scope**, for `board.sh`: `gh auth refresh -s project`. The FitLife
+  board is a GitHub Project.

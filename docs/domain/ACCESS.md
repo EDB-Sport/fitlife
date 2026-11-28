@@ -10,6 +10,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 - A row marked **(planned)** is not on `develop` yet. Its cells are what its issue says.
 - A row without "(planned)" shows the code on `develop`. Where the Issue column also names an open issue that changes it, the cells show the code today and the issue says what changes.
 - Paths are the service's own. The gateway adds `/api/<service>/` in front (for example `/api/booking/class-sessions`). Roles are the glossary's values: Medlem, Træner, Admin (`FitLifeRoles`).
+- Staff is Træner or Admin: Admin may do everything Træner may, so a staff action has `yes` for both, and a new one uses `TraenerOrAdmin`, never Træner alone ([ADR 009](../adr/009-log-in-and-roles.md)).
 
 | Endpoint or page | Service | Open | Medlem | Træner | Admin | Issue |
 |---|---|---|---|---|---|---|

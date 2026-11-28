@@ -8,6 +8,8 @@ Checked by CI (`PR description`, `tools/ci/check-pr-body.sh`):
 
 The template's **What to verify and how** section is optional, for feature PRs only; CI doesn't require it.
 
+The PR title's prefix sets its category label (`PR labeler`, `.github/workflows/pr-labeler.yml`; the table is `tools/ci/pr-label.sh`). The prefix is the text before the first `:` and is matched case-insensitively: `Docs:` sets `documentation`, `CI:` sets `github_actions`, the service names (`Booking:`, `Membership:`, `Member portal:`, `Messaging:`, `Identity:`, `Notification:`, `MCP server:`, `Authentication:`, `Gateway:`) set `feature`, `Contracts:` and `Postman:` set `contract-change`, `Tests:` sets `tests-modified`, and `build(deps):` sets `dependencies`. An unknown prefix adds no label and is not an error; a title edit replaces the old category label. The workflow never creates labels: a category whose label does not exist yet is a proposal to the owner (#652).
+
 Not checked by CI: assign yourself to the issue when you start, before you open the PR, so nobody else starts the same work.
 
 Not checked by CI: a PR that adds or changes an endpoint or a page updates its row in `docs/domain/ACCESS.md`.

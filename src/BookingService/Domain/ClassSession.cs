@@ -154,7 +154,8 @@ public sealed class ClassSession
 
     /// <summary>
     /// Cancels the member's reservation. Less than 2 hours before start it is a late cancellation, unless the seat came from the
-    /// waitlist. When someone is on the waitlist, the first waitlist entry gets the seat.
+    /// waitlist. When someone is on the waitlist and it is still open, the first waitlist entry gets the seat; from 2 hours before
+    /// start the seat stays free and the waitlist expires (#610).
     /// </summary>
     /// <param name="memberId">The member who gives up the seat.</param>
     /// <param name="clock">Tells the time now.</param>
@@ -176,7 +177,13 @@ public sealed class ClassSession
         _reservations.RemoveAt(index);
         _domainEvents.Add(new ReservationCancelled(Id, memberId, isLateCancellation));
 
-        if (_waitlist.Count > 0)
+        // From 2 hours before start the waitlist is closed (invariant 6), also when the closing job hasn't run: the seat stays
+        // free for anyone to reserve, and what is left of the waitlist expires as CloseWaitlist would expire it (#610)
+        if (StartTime - clock.GetUtcNow() <= WhenTheWaitlistClosesBeforeStart)
+        {
+            CloseWaitlist(clock);
+        }
+        else if (_waitlist.Count > 0)
         {
             WaitlistEntry firstWaitlistEntry = _waitlist[0];
             _waitlist.RemoveAt(0);
@@ -218,8 +225,8 @@ public sealed class ClassSession
     /// <param name="newStart">When the class session starts from now on.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
-    /// <see cref="ChangeStartResult.ClassSessionCancelled"/> or <see cref="ChangeStartResult.StartNotInTheFuture"/> when the start
-    /// doesn't change; then nothing changes and nothing is raised.
+    /// <see cref="ChangeStartResult.ClassSessionCancelled"/>, <see cref="ChangeStartResult.ClassSessionStarted"/> or
+    /// <see cref="ChangeStartResult.StartNotInTheFuture"/> when the start doesn't change; then nothing changes and nothing is raised.
     /// </returns>
     public ChangeStartResult ChangeStart(DateTimeOffset newStart, TimeProvider clock)
     {
@@ -228,6 +235,11 @@ public sealed class ClassSession
         if (IsCancelled)
         {
             return ChangeStartResult.ClassSessionCancelled;
+        }
+
+        if (HasStarted(clock))
+        {
+            return ChangeStartResult.ClassSessionStarted;
         }
 
         if (newStart <= clock.GetUtcNow())
@@ -249,13 +261,23 @@ public sealed class ClassSession
 
     /// <summary>
     /// Cancels the class session: every reservation and waitlist entry is removed, and <see cref="ClassSessionCancelled"/> names
-    /// their members. A cancelled class session can't be reserved. Cancelling it again changes nothing and raises no second event.
+    /// their members. A cancelled class session can't be reserved. Cancelling it again, or once it has started (from the start
+    /// on, #538), changes nothing and raises no event.
     /// </summary>
-    public void Cancel()
+    /// <param name="clock">Tells the time now.</param>
+    /// <returns><see cref="CancelResult.Cancelled"/>, or why nothing changed.</returns>
+    public CancelResult Cancel(TimeProvider clock)
     {
+        ArgumentNullException.ThrowIfNull(clock);
+
         if (IsCancelled)
         {
-            return;
+            return CancelResult.AlreadyCancelled;
+        }
+
+        if (HasStarted(clock))
+        {
+            return CancelResult.ClassSessionStarted;
         }
 
         var memberIds = _reservations.Select(reservation => reservation.MemberId)
@@ -265,6 +287,13 @@ public sealed class ClassSession
         _waitlist.Clear();
         IsCancelled = true;
         _domainEvents.Add(new ClassSessionCancelled(Id, memberIds.AsReadOnly()));
+        return CancelResult.Cancelled;
+    }
+
+    // The start is the cut-off (#312): from that moment on the class session has started
+    private bool HasStarted(TimeProvider clock)
+    {
+        return clock.GetUtcNow() >= StartTime;
     }
 
     /// <summary>

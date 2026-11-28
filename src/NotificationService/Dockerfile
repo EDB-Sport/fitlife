@@ -29,7 +29,12 @@ COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/
 COPY libs/ libs/
 COPY src/NotificationService/ src/NotificationService/
 
-RUN --mount=type=cache,id=nuget-NotificationService,target=/root/.nuget/packages,sharing=locked dotnet publish src/NotificationService/NotificationService.csproj -c Release -o /app/publish --no-restore
+# The packages are only in the cache mount, not in a layer, and BuildKit drops a mount nobody used for 48 hours (its default garbage
+# collection) long before the cached restore layer above. publish --no-restore would then fail with NETSDK1064, so the restore
+# runs again here: with the packages in the mount it does nothing, without them it downloads them (#673).
+RUN --mount=type=cache,id=nuget-NotificationService,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/NotificationService/NotificationService.csproj --locked-mode && \
+    dotnet publish src/NotificationService/NotificationService.csproj -c Release -o /app/publish --no-restore
 
 # The newest 10.0 runtime patch, not the pinned SDK's 10.0.7: Trivy fails the release on 10.0.7's CVEs (#25)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime

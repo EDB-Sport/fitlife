@@ -123,7 +123,7 @@ missing_lib="$work/missing-lib.Dockerfile"
 restore_layer A > "$missing_lib"
 
 # The same two restore layers with the BuildKit cache mount on the restore (the five service Dockerfiles, #673). The mount
-# excuses a restore that comes after the source (#374). These restores come first, so what they need is still checked.
+# excuses a restore that comes after the project's whole folder (#374). These restores come first, so what they need is still checked.
 with_mount() { sed 's|^RUN dotnet restore|RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore|' "$1"; }
 mounted_all_libs="$work/mounted-all-libs.Dockerfile"
 with_mount "$all_libs" > "$mounted_all_libs"

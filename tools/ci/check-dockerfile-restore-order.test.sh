@@ -130,6 +130,18 @@ with_mount "$all_libs" > "$mounted_all_libs"
 mounted_missing_lib="$work/mounted-missing-lib.Dockerfile"
 with_mount "$missing_lib" > "$mounted_missing_lib"
 
+# The portal's shape (#374): whole folders are copied before the restore, with a cache mount, so none of the project files
+# the restore needs is copied on its own. The mount excuses it, and there is nothing to check the references against.
+late_mount="$work/late-mount.Dockerfile"
+cat > "$late_mount" <<'EOF'
+FROM sdk AS build
+WORKDIR /app
+COPY global.json Directory.Build.props ./
+COPY libs/ libs/
+COPY src/Svc/ src/Svc/
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore src/Svc/Svc.csproj --locked-mode
+EOF
+
 # expect_message <case name> <pattern> <Dockerfile>: fails, and the output matches the pattern
 expect_message() {
   local out
@@ -155,6 +167,7 @@ expect_message "a lib referenced through another lib, not copied before the rest
 REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes first, every referenced project's csproj and lock file before it: passes (#673)" "$mounted_all_libs"
 expect_message "a restore with a cache mount that comes first, a lib not copied before it: fails, naming it and the fix (#673)" \
   'mounted-missing-lib\.Dockerfile.*libs/B/B\.csproj.*COPY libs/B/B\.csproj libs/B/packages\.lock\.json libs/B/' "$mounted_missing_lib"
+REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes after the source: excused, its references aren't checked (#374)" "$late_mount"
 
 expect 0 "restore inputs first, then source: passes" "$good"
 expect 1 "source directory copied before the restore: fails" "$source_first"

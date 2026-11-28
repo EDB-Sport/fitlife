@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Executable acceptance check for a service's Dockerfile (issue #93, docs/TECHNICAL_REFERENCE.md section 8):
-# the image builds with the repo root as context, and the container answers /health with 200.
+# the image builds with the repo root as context, runs as a non-root user (#666), and the container answers
+# /health with 200. A root image fails (#666), also under --build-only, so the PR image scan fails it.
 # Usage: tools/ci/check-service-image.sh [--build-only] <Service> [KEY=VALUE ...]
 #   e.g. tools/ci/check-service-image.sh BookingService
 #        tools/ci/check-service-image.sh MembershipService Jwt__SigningKey=image-check-key-at-least-32-bytes-long
 # Each KEY=VALUE is passed to the container with -e, for a service that needs a setting to start (#223).
 # Use made-up test values only: in compose and Azure the real ones come from Vault.
-# --build-only stops after the build and prints the tag as image=<tag>: the one build the PR image scan
-# scans (#280, .github/workflows/image-scan.yml). It starts no container, so settings aren't needed.
+# --build-only stops after the build and the user check and prints the tag as image=<tag>: the one build the PR
+# image scan scans (#280, .github/workflows/image-scan.yml). It starts no service container, so settings aren't needed.
 set -uo pipefail
 
 usage="Usage: $0 [--build-only] <Service> [KEY=VALUE ...]"
@@ -40,6 +41,20 @@ if ! docker build --progress=plain -f "$root/src/$service/Dockerfile" -t "$image
   exit 1
 fi
 echo "PASS  the image builds with the repo root as context"
+
+# A root image is more than the service needs (#666). The one-shot id -u starts no service, so --build-only
+# keeps its settings rule and the PR image scan fails a root image.
+uid=$(docker run --rm --entrypoint id "$image" -u)
+if [ "$uid" = 0 ]; then
+  echo "FAIL  the image runs as root"
+  exit 1
+fi
+if [[ ! "$uid" =~ ^[0-9]+$ ]]; then
+  echo "FAIL  could not read the image's user: id -u printed '$uid'"
+  exit 1
+fi
+echo "PASS  the image runs as a non-root user (uid $uid)"
+
 if $build_only; then
   echo "image=$image"
   exit 0

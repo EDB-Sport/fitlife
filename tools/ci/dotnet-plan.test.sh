@@ -83,8 +83,9 @@ plan_job=$(job_block plan)
 expect "ci.yml has a plan job" test -n "$plan_job"
 expect "plan runs on pull requests only, so push runs on develop and main run every job" \
   grep -qF "if: github.event_name == 'pull_request'" <<<"$plan_job"
-expect "plan runs tools/ci/dotnet-plan.sh on the PR's diff" \
-  grep -qE 'git diff --name-only "\$BASE_SHA\.\.\.\$HEAD_SHA" \| tools/ci/dotnet-plan\.sh' <<<"$plan_job"
+# --no-renames: a renamed GLOSSARY.md or ACCESS.md must list its old path too, or the plan sees only the new path and skips (#568 review)
+expect "plan runs tools/ci/dotnet-plan.sh on the PR's diff, with renames listed as both paths" \
+  grep -qE 'git diff --no-renames --name-only "\$BASE_SHA\.\.\.\$HEAD_SHA" \| tools/ci/dotnet-plan\.sh' <<<"$plan_job"
 expect "plan pipes with pipefail and prints run when the pipe fails (fail open)" \
   bash -c 'grep -qF "set -o pipefail" <<<"$1" && grep -qF "|| dotnet=run" <<<"$1"' _ "$plan_job"
 expect "plan has no continue-on-error" bash -c '! grep -q "continue-on-error" <<<"$1"' _ "$plan_job"

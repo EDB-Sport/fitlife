@@ -4,8 +4,8 @@
 # that exists in the repo today. An unknown prefix adds no label and is not an error. On a title edit, OLD_TITLE
 # brings the previous title, and the label of its prefix is removed when the prefix changed, so the old category
 # label is replaced and a label that only the title set is not left behind.
-# Labels that don't exist yet are a proposal to the owner, never created here: "Release"/"Hotfix" work has no
-# existing label, so those titles get none until the owner creates one and it is added to the table.
+# Only labels that exist in the repo are in the table; a category whose label does not exist is a proposal to the
+# owner, never created here ("release" exists because the owner created it, #652).
 # Usage: tools/ci/pr-label.sh [--dry-run]
 #   PR_TITLE     the pull request title (required)
 #   OLD_TITLE    the previous title when the edit changed it (optional)
@@ -63,6 +63,8 @@ Docker|docker
 Dockerfiles|docker
 Bug|bug
 Fix|bug
+Release|release
+Hotfix|release
 '
 # The prefixes and labels are matched in lowercase; the table above stays readable.
 lower_table=$(printf '%s\n' "$table" | tr '[:upper:]' '[:lower:]')

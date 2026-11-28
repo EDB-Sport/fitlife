@@ -67,6 +67,8 @@ Docker|docker
 Dockerfiles|docker
 Bug|bug
 Fix|bug
+Release|release
+Hotfix|release
 CASES
 
 expect "a lowercase prefix maps too" "add documentation" "docs: a title"

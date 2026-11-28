@@ -136,6 +136,37 @@ public sealed class AccountRolesApiTests
         Assert.That((response.StatusCode, RolesOf(factory, account.Id)), Is.EqualTo((HttpStatusCode.Unauthorized, new[] { Role.Medlem })));
     }
 
+    [Test]
+    public async Task DeleteTraener_WithoutAToken_Returns401()
+    {
+        // Arrange
+        using var factory = new IdentityApiFactory();
+        var account = Account.Create(Email, Hash);
+        account.GiveRole(Role.Traener);
+        await StoredAsync(factory, account).ConfigureAwait(false);
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.DeleteAsync(TraenerOf(account.Id)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((response.StatusCode, RolesOf(factory, account.Id)), Is.EqualTo((HttpStatusCode.Unauthorized, new[] { Role.Medlem, Role.Traener })));
+    }
+
+    [Test]
+    public async Task PutTraener_WithAnIdThatIsNotAGuid_Returns404()
+    {
+        // Arrange
+        using var factory = new IdentityApiFactory();
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Admin);
+
+        // Act
+        using HttpResponseMessage response = await client.PutAsync(new Uri("/accounts/anna/roles/traener", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
     [TestCase(FitLifeRoles.Medlem)]
     [TestCase(FitLifeRoles.Traener)]
     public async Task PutTraener_WithoutAdmin_Returns403(string role)

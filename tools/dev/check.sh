@@ -74,15 +74,19 @@ now() {
 }
 started=$(now)
 
-# The changed files, one path per line.
-if [ -n "${CHECK_CHANGED_FILES-}" ]; then
-  changed=$(cat "$CHECK_CHANGED_FILES")
-else
-  changed=$({
-    git diff --name-only origin/develop...HEAD 2>/dev/null || true
-    git diff --name-only HEAD 2>/dev/null || true
-    git ls-files --others --exclude-standard 2>/dev/null || true
-  })
+# The changed files, one path per line. --tests-for-changes and the scripts trigger need them; --all alone does not, and the
+# git diff behind them takes seconds on a /mnt/c clone.
+changed=
+if [ "$tests_for_changes" -eq 1 ] || [ "$run_all" -eq 0 ]; then
+  if [ -n "${CHECK_CHANGED_FILES-}" ]; then
+    changed=$(cat "$CHECK_CHANGED_FILES")
+  else
+    changed=$({
+      git diff --name-only origin/develop...HEAD 2>/dev/null || true
+      git diff --name-only HEAD 2>/dev/null || true
+      git ls-files --others --exclude-standard 2>/dev/null || true
+    })
+  fi
 fi
 
 # The test scripts run when the change touches tools/ or .github/.

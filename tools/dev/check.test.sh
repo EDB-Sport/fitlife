@@ -153,7 +153,10 @@ run src/Booking/Foo.cs -- --skip scripts --all
 run src/Booking/Foo.cs -- --skip nonsense
 [ "$code" -eq 2 ] && [ -s "$tmp/err" ] && [ -z "$out" ]; expect "an unknown --skip name: usage error on stderr, exit 2, nothing run" $?
 
-# Seconds per step (#672): each step prints its seconds on its line and the run ends with the total. The fake clock gives the numbers.
+# The cases from here on are for #672. The case above that makes a script test fail leaves its marker, so clear it.
+rm -f "$tmp/d/scripts.test.sh.fail"
+
+# Seconds per step: each step prints its seconds on its line and the run ends with the total. The fake clock gives the numbers.
 echo 3 >"$tmp/d/restore.secs"
 echo 45 >"$tmp/d/build.secs"
 echo 17 >"$tmp/d/format.secs"

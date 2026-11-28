@@ -1,10 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using MemberPortal.Web.Authentication;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 
-namespace MemberPortal.Web.Components.Pages;
+namespace MemberPortal.Web.Components.Pages.Account;
 
 /// <summary>
 /// The page <c>/bliv-medlem</c> (#209): a person becomes a member with one form. Behind it are the two steps of the

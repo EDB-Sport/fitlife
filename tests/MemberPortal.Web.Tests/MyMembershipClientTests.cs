@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

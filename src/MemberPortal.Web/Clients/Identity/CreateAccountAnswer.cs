@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>What Identity answers when the portal asks for an account.</summary>
 public enum CreateAccountAnswer

@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>Membership's answer to joining: its <c>MemberResponse</c> (contracts/openapi/membershipservice.json).</summary>
 /// <param name="MemberId">The member id other contexts store.</param>

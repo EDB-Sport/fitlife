@@ -1,5 +1,6 @@
 using System.Net;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;

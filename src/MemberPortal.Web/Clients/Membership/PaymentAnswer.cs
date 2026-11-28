@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>Membership's answer to paying the missing fee (#535).</summary>
 /// <param name="Membership">The membership after a 200, or <see langword="null"/> when Membership said no.</param>

@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>A person asks for an account: Identity's <c>CreateAccountRequest</c> (contracts/openapi/identityservice.json).</summary>
 /// <param name="Email">The e-mail address to log in with.</param>

@@ -48,8 +48,9 @@ chmod +x "$tmp/dotnet" "$tmp/stub" "$tmp/contracts" "$tmp/scripts.test.sh" "$tmp
 
 # run [changed file...] -- [check.sh args...]: runs the script against the stubs, sets $out, $err and $code.
 # The changed files stand in for the git diff against origin/develop. $script_tests is the CHECK_SCRIPT_TESTS list (empty: unset,
-# so check.sh finds the script tests of the repo it runs in).
+# so check.sh finds the script tests of the repo it runs in). $changed_list is the CHECK_CHANGED_FILES file (default: the one run writes).
 script_tests=$tmp/scripts.test.sh
+changed_list=
 run() {
   : >"$tmp/log"
   : >"$tmp/changed"
@@ -61,7 +62,7 @@ run() {
   shift
   out=$(
     if [ -n "$script_tests" ]; then export CHECK_SCRIPT_TESTS=$script_tests; fi
-    DOTNET="$tmp/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="$tmp/changed" CHECK_CLOCK="$tmp/clock" \
+    DOTNET="$tmp/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="${changed_list:-$tmp/changed}" CHECK_CLOCK="$tmp/clock" \
       STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" "$script" "$@" 2>"$tmp/err"
   )
   code=$?
@@ -188,6 +189,13 @@ run src/BookingService/Foo.cs --
 [ "$(grep -c '^dotnet test ' "$tmp/log")" -eq 1 ] &&
   ran '^dotnet test -c Release --no-build -v q -tl:off --blame-hang-timeout 5m --blame-hang-dump-type none --logger console;verbosity=minimal$'
 expect "without --tests-for-changes the test step runs the unchanged command, once, whatever changed" $?
+
+# --all needs no list of changed files, so check.sh doesn't read it (the git diff behind it takes seconds on a /mnt/c clone).
+changed_list=$tmp/no-such-file
+run src/Booking/Foo.cs -- --all
+changed_list=
+[ "$code" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "all checks green" ]
+expect "--all does not read the changed files" $?
 
 # The cases below run in a scratch repo, so the mappings are tested against folders of their own: a copy of check.sh, three stub script
 # tests and empty test project folders. Booking.Tests and BookingServiceX.Tests start like BookingService but are not tests/BookingService.*;

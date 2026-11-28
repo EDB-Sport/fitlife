@@ -2,7 +2,7 @@
 # devtools-guard.sh: DevTools:Enabled stays local (#713). The portal image carries the status page, so this
 # guard fails when a file under deploy/azure/ mentions DevTools (either spelling, any case, comments included),
 # or when deploy/compose/services.yml sets DevTools__Enabled (or DevTools:Enabled) anywhere but member-portal,
-# or when member-portal does not set it to "true".
+# in either compose syntax (mapping or list), or when member-portal does not set it to "true".
 # Usage: tools/ci/devtools-guard.sh [repo root]   (default: this repo; exit 0 = clean, 1 = findings, "path:line: reason" each)
 # DEPLOY_AZURE_DIR and SERVICES_YML replace the two inputs (the test's fixtures).
 set -uo pipefail
@@ -46,7 +46,7 @@ while IFS= read -r line; do
     continue
   fi
   [[ $line =~ ^[[:space:]]*# ]] && continue
-  if [ "$in_services" -eq 1 ] && [[ $line =~ devtools(__|:)enabled[[:space:]]*:[[:space:]]*(.*)$ ]]; then
+  if [ "$in_services" -eq 1 ] && [[ $line =~ devtools(__|:)enabled[[:space:]]*[:=][[:space:]]*(.*)$ ]]; then
     value=${BASH_REMATCH[2]}
     value=${value%%#*}                          # an inline comment is not part of the value
     value=${value%"${value##*[![:space:]]}"}    # trim the space before it

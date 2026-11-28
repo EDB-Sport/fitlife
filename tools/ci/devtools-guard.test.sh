@@ -48,6 +48,11 @@ printf 'services:\n  booking-svc:\n    environment:\n      DevTools__Enabled: "t
   >"$work/other-service/deploy/compose/services.yml"
 expect "the setting on another service fails" 1 "booking-svc" other-service
 
+fixture list-form
+printf 'services:\n  booking-svc:\n    environment:\n      - DevTools__Enabled=true\n  member-portal:\n    environment:\n      DevTools__Enabled: "true"\n' \
+  >"$work/list-form/deploy/compose/services.yml"
+expect "the list-form setting on another service fails too" 1 "booking-svc" list-form
+
 fixture missing
 printf 'services:\n  member-portal:\n    environment:\n      Gateway__BaseUrl: http://gateway:80\n' \
   >"$work/missing/deploy/compose/services.yml"

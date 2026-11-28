@@ -111,7 +111,7 @@ public static class MemberEndpoints
         return TypedResults.Ok(mine);
     }
 
-    private static async Task<Results<Ok<MembershipPauseResponse>, NotFound, ProblemHttpResult, ValidationProblem>> Pause(
+    private static async Task<Results<Ok<MyMembershipResponse>, NotFound, ProblemHttpResult, ValidationProblem>> Pause(
         PauseRequest request, ClaimsPrincipal user, PauseMembershipHandler handler, TimeProvider clock, CancellationToken cancellationToken)
     {
         // A malformed date never reaches here: the body doesn't bind, which is a 400. A missing one is a 400 too
@@ -136,10 +136,10 @@ public static class MemberEndpoints
             return Conflict("The membership can't be paused for that period", result.Result.ToString());
         }
 
-        return TypedResults.Ok(PauseResponse(result.Membership, MembershipLookup.Today(clock)));
+        return TypedResults.Ok(Mine(result.Membership, MembershipLookup.Today(clock)));
     }
 
-    private static async Task<Results<Ok<MembershipPauseResponse>, NotFound, ProblemHttpResult>> EndPause(
+    private static async Task<Results<Ok<MyMembershipResponse>, NotFound, ProblemHttpResult>> EndPause(
         ClaimsPrincipal user, EndPauseHandler handler, TimeProvider clock, CancellationToken cancellationToken)
     {
         MembershipCommandResult<EndPauseResult> result = await handler.HandleAsync(
@@ -154,7 +154,7 @@ public static class MemberEndpoints
             return Conflict("The membership has no pause to end", result.Result.ToString());
         }
 
-        return TypedResults.Ok(PauseResponse(result.Membership, MembershipLookup.Today(clock)));
+        return TypedResults.Ok(Mine(result.Membership, MembershipLookup.Today(clock)));
     }
 
     // 409 problem details whose extension "code" names what was rejected, e.g. "PauseStartsInThePast"
@@ -166,10 +166,19 @@ public static class MemberEndpoints
             extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = code });
     }
 
-    private static MembershipPauseResponse PauseResponse(Membership membership, DateOnly today)
+    // The body of GET /members/me, and of the pay and pause endpoints. Like the lookup by account, it names the pause period
+    // only while it is running or still to come (#676)
+    private static MyMembershipResponse Mine(Membership membership, DateOnly today)
     {
-        return new MembershipPauseResponse(
-            membership.MemberId, membership.Type, membership.StatusOn(today), membership.IsActiveOn(today), membership.StartDate, membership.PausedFrom, membership.PausedTo);
+        bool pauseNotOver = membership.HasPauseNotOverOn(today);
+        return new MyMembershipResponse(
+            membership.MemberId,
+            membership.Type,
+            membership.StatusOn(today),
+            membership.IsActiveOn(today),
+            membership.StartDate,
+            pauseNotOver ? membership.PausedFrom : null,
+            pauseNotOver ? membership.PausedTo : null);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
@@ -187,7 +196,7 @@ public static class MemberEndpoints
         }
 
         DateOnly today = MembershipLookup.Today(readers.Clock);
-        return new MyMembershipResponse(member.Id, membership.Type, membership.StatusOn(today), membership.IsActiveOn(today), membership.StartDate, membership.PausedFrom, membership.PausedTo);
+        return Mine(membership, today);
     }
 
     private static async Task<Results<Ok<MemberResponse>, NotFound>> GetByAccount(

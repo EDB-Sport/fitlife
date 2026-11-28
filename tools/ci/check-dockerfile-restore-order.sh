@@ -4,6 +4,7 @@
 # and targets. A change to a .cs file then leaves the restore layer cached, so a rebuild doesn't download NuGet packages.
 # A restore that can't run first (MemberPortal.Web: its lock file needs the whole project folder, #374) is allowed
 # when it has a BuildKit cache mount: the packages then survive a source change, so nothing is downloaded again.
+# A restore that does run first is checked in full with or without the mount (#673): the five service Dockerfiles have it.
 # It also checks that the restore layer has all it needs (#420): the .csproj and packages.lock.json of every project
 # the restored project references, directly, through another project, or through Directory.Build.props (the
 # analyzer project). A missing one only showed up later as NETSDK1004 in api-tests (#418).
@@ -82,11 +83,13 @@ for file in "$@"; do
     status=1
     continue
   fi
+  # The mount excuses a restore that comes after the source (#374), nothing else: a restore that comes first is checked
+  # in full with or without it (#673), so a mount doesn't hide a missing project file from the check below.
+  has_mount=false
   if [[ "$restore_text" == *--mount=type=cache* ]]; then
-    echo "PASS  $file restores with a BuildKit cache mount (#374)"
-    continue
+    has_mount=true
   fi
-
+  late_restore=false
   file_failed=0
   line_no=0
   copied=" "
@@ -104,13 +107,23 @@ for file in "$@"; do
       for src in "${sources[@]}"; do
         copied+="$(normalize "$src") "
         if [[ ! "$src" =~ $restore_input ]]; then
-          echo "FAIL  $file:$line_no copies $src before dotnet restore. Only project files, packages.lock.json and the Directory.* build files may come first (#357)"
-          file_failed=1
-          status=1
+          if $has_mount; then
+            late_restore=true
+          else
+            echo "FAIL  $file:$line_no copies $src before dotnet restore. Only project files, packages.lock.json and the Directory.* build files may come first (#357)"
+            file_failed=1
+            status=1
+          fi
         fi
       done
     fi
   done < "$file"
+
+  # The restore comes after the source and has the mount: excused (#374), the packages survive a code change
+  if $late_restore; then
+    echo "PASS  $file restores with a BuildKit cache mount (#374)"
+    continue
+  fi
 
   # Every project the restored one needs must have its project file and lock file in the restore layer (#420)
   restored=$(sed -E 's/.*dotnet[[:space:]]+restore[[:space:]]+([^[:space:]]+\.csproj).*/\1/' <<<"$restore_text")

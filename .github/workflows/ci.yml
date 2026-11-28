@@ -50,7 +50,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -o pipefail
-          dotnet=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" | tools/ci/dotnet-plan.sh) || dotnet=run
+          dotnet=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" | tools/ci/dotnet-plan.sh) || dotnet=run
           echo ".NET jobs: $dotnet"
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
 

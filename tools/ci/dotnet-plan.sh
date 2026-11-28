@@ -7,7 +7,7 @@
 #   AnalyzerReleases.*.md     AdditionalFiles of tools/Analyzers/Team.Analyzers/Team.Analyzers.csproj
 #   ACCESS.md                 docs/domain/ACCESS.md, read by a test (#489)
 # tools/ci/dotnet-plan.test.sh fails when an AdditionalFiles entry or a string in tests/ names a .md not on this list.
-# Usage: git diff --name-only "$BASE_SHA...$HEAD_SHA" | tools/ci/dotnet-plan.sh
+# Usage: git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" | tools/ci/dotnet-plan.sh
 set -uo pipefail
 
 seen=0

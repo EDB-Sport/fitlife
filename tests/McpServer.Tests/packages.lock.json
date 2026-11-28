@@ -391,6 +391,7 @@
       "mcpserver": {
         "type": "Project",
         "dependencies": {
+          "FitLife.Authentication": "[0.3.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "ModelContextProtocol.AspNetCore": "[2.4.0, )",
           "NLog.Targets.Loki": "[2.7.1, )",

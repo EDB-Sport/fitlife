@@ -152,6 +152,15 @@ var serviceSettings = {
       name: 'Seed__Enabled'
       value: 'true'
     }
+    {
+      // Publishes ReservationMade after the save (#192); a failed publish is only logged
+      name: 'RabbitMq__HostName'
+      value: '127.0.0.1'
+    }
+    {
+      name: 'RabbitMq__Port'
+      value: string(rabbitmqPort)
+    }
   ]
   membership: [
     {
@@ -372,6 +381,11 @@ var containerDefinitions = [
         {
           name: 'ASPNETCORE_HTTP_PORTS'
           value: string(uiPort)
+        }
+        {
+          // Where the portal's clients reach the services' APIs: Nginx in the group (compose: http://gateway:80)
+          name: 'Gateway__BaseUrl'
+          value: 'http://127.0.0.1:${gatewayPort}'
         }
       ]
       livenessProbe: healthProbe(uiHealthPath, uiPort, 30)

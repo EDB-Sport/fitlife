@@ -53,10 +53,23 @@ public sealed class MongoDbFixture : IAsyncDisposable
     /// <summary>The port MongoDB is published on.</summary>
     public int Port => _container.GetMappedPublicPort(MongoDbBuilder.MongoDbPort);
 
-    /// <summary>Starts the container and creates the service's user.</summary>
+    /// <summary>
+    /// Starts the container and creates the service's user. A container that exits while it starts is replaced by a new one
+    /// once: the image's entrypoint restarts mongod after its init phase, and the new mongod sometimes finds the port still
+    /// held and exits with code 48, "address in use" (#643).
+    /// </summary>
     public async Task StartAsync()
     {
-        await _container.StartAsync().ConfigureAwait(false);
+        try
+        {
+            await _container.StartAsync().ConfigureAwait(false);
+        }
+        catch (ContainerNotRunningException)
+        {
+            await _container.DisposeAsync().ConfigureAwait(false);
+            _container = _build(2);
+            await _container.StartAsync().ConfigureAwait(false);
+        }
 
         ExecResult result = await _container.ExecScriptAsync(
             $"db.getSiblingDB('membership').createUser({{ user: 'membership-svc', pwd: '{ServicePassword}', roles: [{{ role: 'readWrite', db: 'membership' }}] }})")

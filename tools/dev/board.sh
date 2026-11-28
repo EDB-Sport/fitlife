@@ -14,6 +14,9 @@ REPO=EDB-Sport/fitlife
 PROJECT_NUMBER=7
 PROJECT_ID=PVT_kwDOE1BMEs4Bs1jo
 STATUS_FIELD_ID=PVTSSF_lADOE1BMEs4Bs1jozhrBxUw
+TO_DO_OPTION=19acc3ab
+IN_PROGRESS_OPTION=1301f667
+REVIEW_OPTION=c569c303
 
 GH=${GH:-$(command -v gh || command -v gh.exe)}
 
@@ -29,9 +32,9 @@ if [[ ! $issue =~ ^[0-9]+$ ]]; then
 fi
 
 case "$status" in
-  "To Do")       option=19acc3ab ;;
-  "In Progress") option=1301f667 ;;
-  "Review")      option=c569c303 ;;
+  "To Do")       option=$TO_DO_OPTION ;;
+  "In Progress") option=$IN_PROGRESS_OPTION ;;
+  "Review")      option=$REVIEW_OPTION ;;
   "Done")        echo "Done is set by the board's automation (PR merged / issue closed); not moving by hand." >&2; exit 2 ;;
   *)             echo "unknown status: $status (To Do, In Progress, Review)" >&2; exit 2 ;;
 esac

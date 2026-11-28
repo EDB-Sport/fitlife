@@ -122,6 +122,14 @@ restore_layer A B > "$all_libs"
 missing_lib="$work/missing-lib.Dockerfile"
 restore_layer A > "$missing_lib"
 
+# The same two restore layers with the BuildKit cache mount on the restore (the five service Dockerfiles, #673). The mount
+# excuses a restore that comes after the source (#374). These restores come first, so what they need is still checked.
+with_mount() { sed 's|^RUN dotnet restore|RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore|' "$1"; }
+mounted_all_libs="$work/mounted-all-libs.Dockerfile"
+with_mount "$all_libs" > "$mounted_all_libs"
+mounted_missing_lib="$work/mounted-missing-lib.Dockerfile"
+with_mount "$missing_lib" > "$mounted_missing_lib"
+
 # expect_message <case name> <pattern> <Dockerfile>: fails, and the output matches the pattern
 expect_message() {
   local out
@@ -144,6 +152,9 @@ else
 fi
 expect_message "a lib referenced through another lib, not copied before the restore: fails, naming it and the fix (#420)" \
   'missing-lib\.Dockerfile.*libs/B/B\.csproj.*COPY libs/B/B\.csproj libs/B/packages\.lock\.json libs/B/' "$missing_lib"
+REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes first, every referenced project's csproj and lock file before it: passes (#673)" "$mounted_all_libs"
+expect_message "a restore with a cache mount that comes first, a lib not copied before it: fails, naming it and the fix (#673)" \
+  'mounted-missing-lib\.Dockerfile.*libs/B/B\.csproj.*COPY libs/B/B\.csproj libs/B/packages\.lock\.json libs/B/' "$mounted_missing_lib"
 
 expect 0 "restore inputs first, then source: passes" "$good"
 expect 1 "source directory copied before the restore: fails" "$source_first"

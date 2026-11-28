@@ -1,0 +1,77 @@
+using System.Globalization;
+using MemberPortal.Web.Clients;
+using Microsoft.AspNetCore.Components;
+
+namespace MemberPortal.Web.Components.Pages;
+
+/// <summary>
+/// One class session on <c>/hold</c> (#205), and for a logged-in member its button (#207): "Book" while a seat is free,
+/// "Skriv på venteliste" when the class session is full, none when it is cancelled. Booking decides whether it may; the page
+/// shows its answer.
+/// </summary>
+public partial class ClassSessionRow
+{
+    /// <summary>Shown instead of the free seats when none is left.</summary>
+    public const string FullText = "Fuldt hold";
+
+    /// <summary>Shown instead of the free seats when the class session is cancelled (Hold aflyst).</summary>
+    public const string CancelledText = "Aflyst";
+
+    /// <summary>The class session the row shows.</summary>
+    [Parameter]
+    [EditorRequired]
+    // ! Blazor sets an [EditorRequired] parameter before the first render, so it is never read as null.
+    public ClassSessionResponse Session { get; set; } = null!;
+
+    /// <summary>Whether someone is logged in: only then the row has a button.</summary>
+    [Parameter]
+    public bool IsLoggedIn { get; set; }
+
+    /// <summary>"Book" was pressed, with the class session's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnBook { get; set; }
+
+    /// <summary>"Skriv på venteliste" was pressed, with the class session's id.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnJoinWaitlist { get; set; }
+
+    private string Time => Session.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private bool CanBook => !Session.IsCancelled && Session.FreeSeats > 0;
+
+    private bool CanJoinWaitlist => !Session.IsCancelled && Session.FreeSeats <= 0;
+
+    private string FreeSeats
+    {
+        get
+        {
+            if (Session.IsCancelled)
+            {
+                return CancelledText;
+            }
+
+            if (Session.FreeSeats <= 0)
+            {
+                return FullText;
+            }
+
+            return Session.FreeSeats.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    // One form name per button and class session, so the posted form finds its own handler
+    private string FormName(string action)
+    {
+        return $"{action}-{Session.Id}";
+    }
+
+    private Task BookAsync()
+    {
+        return OnBook.InvokeAsync(Session.Id);
+    }
+
+    private Task JoinWaitlistAsync()
+    {
+        return OnJoinWaitlist.InvokeAsync(Session.Id);
+    }
+}

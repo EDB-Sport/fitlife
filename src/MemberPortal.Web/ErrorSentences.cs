@@ -24,11 +24,34 @@ public static class ErrorSentences
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
     public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt.";
 
-    /// <summary>The sentence for a service's problem-details <c>code</c>.</summary>
+    /// <summary>Booking's <c>ClassSessionFull</c> (#207).</summary>
+    public const string ClassSessionFull = "Holdet er fuldt. Du kan skrive dig på ventelisten.";
+
+    /// <summary>Booking's <c>MemberAlreadyHasReservation</c> (#207).</summary>
+    public const string MemberAlreadyHasReservation = "Du har allerede en plads på holdet.";
+
+    /// <summary>Booking's <c>MembershipNotActive</c>: only Aktiv gives the right to book (#207).</summary>
+    public const string MembershipNotActive = "Dit medlemskab er ikke aktivt.";
+
+    /// <summary>Booking's <c>MembershipUnavailable</c>: Booking couldn't ask Membership (#207).</summary>
+    public const string MembershipUnavailable = "Vi kan ikke tjekke dit medlemskab lige nu. Prøv igen om lidt.";
+
+    /// <summary>Booking's <c>ClassSessionNotFound</c>, or its 404 without a code (#207).</summary>
+    public const string ClassSessionNotFound = "Holdet findes ikke længere.";
+
+    /// <summary>The sentence for a service's problem-details <c>code</c>. The codes are compared exactly, as the services send them.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/>.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/>.</returns>
     public static string ForCode(string? code)
     {
-        return Generic;
+        return code switch
+        {
+            "ClassSessionFull" => ClassSessionFull,
+            "MemberAlreadyHasReservation" => MemberAlreadyHasReservation,
+            "MembershipNotActive" => MembershipNotActive,
+            "MembershipUnavailable" => MembershipUnavailable,
+            "ClassSessionNotFound" => ClassSessionNotFound,
+            _ => Generic,
+        };
     }
 }

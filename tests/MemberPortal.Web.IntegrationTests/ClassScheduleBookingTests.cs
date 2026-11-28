@@ -1,0 +1,154 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using MemberPortal.Web.Clients;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using NUnit.Framework;
+
+namespace MemberPortal.Web.IntegrationTests;
+
+/// <summary>
+/// "Book" on <c>/hold</c> posts its own form through the real pipeline (#207): with one form per class session, the posted
+/// form name decides which class session is reserved, and the antiforgery token is checked.
+/// </summary>
+[TestFixture]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed partial class ClassScheduleBookingTests : IDisposable
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.FromHours(1));
+    private static readonly ClassSessionResponse First = Session(new Guid("11111111-1111-4111-8111-111111111111"), freeSeats: 3);
+    private static readonly ClassSessionResponse Second = Session(new Guid("22222222-2222-4222-8222-222222222222"), freeSeats: 1);
+
+    private readonly PortalFactory _factory = new();
+    private readonly HttpClient _client;
+
+    public ClassScheduleBookingTests()
+    {
+        // HTTPS, because the cookie is Secure; no auto-redirect, so the log-in's redirect is seen and not followed
+        _client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+
+    [Test]
+    public async Task ClassSchedule_Book_PostsTheFormOfThatClassSessionAndShowsTheAnswer()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+
+        // Act: what the browser sends for the second class session's "Book": that form's name and the antiforgery token
+        fields["_handler"] = FormNames(page).Single(name => name.Contains(Second.Id.ToString(), StringComparison.Ordinal) && name.StartsWith("book", StringComparison.Ordinal));
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Booking.Reserved, Is.EqualTo(new[] { Second.Id }));
+            Assert.That(answer, Does.Contain("Du har en plads på holdet."));
+        });
+    }
+
+    [Test]
+    public async Task ClassSchedule_Book_WithoutTheAntiforgeryToken_IsRefused()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal) { ["_handler"] = FormNames(page).First(name => name.StartsWith("book", StringComparison.Ordinal)) };
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(_factory.Booking.Reserved, Is.Empty);
+        });
+    }
+
+    private async Task<HttpResponseMessage> LogInAsync()
+    {
+        string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["Form.Email"] = "medlem@fitlife.test";
+        fields["Form.Password"] = "hemmelig-adgangskode";
+        using var form = new FormUrlEncodedContent(fields);
+        return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
+    }
+
+    // Every form's name on the page: Blazor writes it as the hidden field _handler, once per form
+    private static List<string> FormNames(string page)
+    {
+        return [.. HandlerField().Matches(page).Select(match => WebUtility.HtmlDecode(match.Groups["name"].Value))];
+    }
+
+    private static ClassSessionResponse Session(Guid id, int freeSeats)
+    {
+        return new ClassSessionResponse(id, Guid.NewGuid(), "FitLife Aarhus", Guid.NewGuid(), "Spinning", "Louise", Start, 60, 20, freeSeats, IsCancelled: false);
+    }
+
+    [GeneratedRegex("""<input type="hidden" name="_handler" value="(?<name>[^"]*)" */?>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HandlerField();
+
+    private sealed class PortalFactory : WebApplicationFactory<Program>
+    {
+        public FakeBooking Booking { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IIdentityClient>(new FakeIdentity());
+                services.AddSingleton<IBookingClient>(Booking);
+            });
+        }
+    }
+
+    private sealed class FakeIdentity : IIdentityClient
+    {
+        public Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The class schedule creates no account.");
+        }
+
+        public Task<TokenResponse?> LogInAsync(LogInRequest request, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<TokenResponse?>(new TokenResponse("header.payload.signature", new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
+        }
+    }
+
+    /// <summary>Two class sessions with free seats; every reservation is accepted and remembered.</summary>
+    private sealed class FakeBooking : IBookingClient
+    {
+        public List<Guid> Reserved { get; } = [];
+
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyList<ClassSessionResponse>>([First, Second]);
+        }
+
+        public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            Reserved.Add(classSessionId);
+            return Task.FromResult(BookingAnswer.Accepted());
+        }
+
+        public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Both class sessions have free seats.");
+        }
+    }
+}

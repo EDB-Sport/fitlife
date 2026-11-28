@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests tools/dev/check.sh with a stubbed dotnet (issue #603): silent on green, one FAIL block per failed check.
+# Tests tools/dev/check.sh with a stubbed dotnet (issues #603, #672): on green only each step's seconds, the total and
+# "all checks green"; one FAIL block per failed check.
 # Usage: tools/dev/check.test.sh   (from the repo root, or anywhere in the repo; exit 0 = pass)
-# Never calls the real dotnet: DOTNET, CHECK_CONTRACTS and CHECK_SCRIPT_TESTS point at stubs.
+# Never calls the real dotnet: DOTNET, CHECK_CONTRACTS and CHECK_SCRIPT_TESTS point at stubs, and CHECK_CLOCK at a fake clock.
 # Every expect line checks the status of the test before it, so a $? after [ ] is meant here.
 # shellcheck disable=SC2319
 set -uo pipefail
@@ -14,9 +15,11 @@ failures=0
 mkdir "$tmp/d" # the stubs read their output and failure markers here; each case sets and clears its own
 
 # Stub dotnet: logs its arguments, prints "$STUB_DIR/<verb>.out" if there is one and fails if "$STUB_DIR/<verb>.fail" exists.
+# Every stub also moves the fake clock on by the seconds in "$STUB_DIR/<verb or name>.secs" (no file: it stands still).
 cat >"$tmp/dotnet" <<'STUB'
 #!/usr/bin/env bash
 echo "dotnet $*" >>"$STUB_LOG"
+"$STUB_TICK" "$1"
 [ ! -f "$STUB_DIR/$1.out" ] || cat "$STUB_DIR/$1.out"
 [ ! -f "$STUB_DIR/$1.fail" ]
 STUB
@@ -25,25 +28,42 @@ cat >"$tmp/stub" <<'STUB'
 #!/usr/bin/env bash
 name=$(basename "$0")
 echo "$name $*" >>"$STUB_LOG"
+"$STUB_TICK" "$name"
 [ ! -f "$STUB_DIR/$name.out" ] || cat "$STUB_DIR/$name.out"
 [ ! -f "$STUB_DIR/$name.fail" ]
 STUB
 cp "$tmp/stub" "$tmp/contracts"
 cp "$tmp/stub" "$tmp/scripts.test.sh"
-chmod +x "$tmp/dotnet" "$tmp/stub" "$tmp/contracts" "$tmp/scripts.test.sh"
+# The fake clock: CHECK_CLOCK prints the time in "$STUB_CLOCK", the stubs move it on, so a case sets how long a step takes and nothing waits.
+cat >"$tmp/clock" <<'STUB'
+#!/usr/bin/env bash
+cat "$STUB_CLOCK"
+STUB
+cat >"$tmp/tick" <<'STUB'
+#!/usr/bin/env bash
+[ -f "$STUB_DIR/$1.secs" ] || exit 0
+echo $(($(cat "$STUB_CLOCK") + $(cat "$STUB_DIR/$1.secs"))) >"$STUB_CLOCK"
+STUB
+chmod +x "$tmp/dotnet" "$tmp/stub" "$tmp/contracts" "$tmp/scripts.test.sh" "$tmp/clock" "$tmp/tick"
 
 # run [changed file...] -- [check.sh args...]: runs the script against the stubs, sets $out, $err and $code.
-# The changed files stand in for the git diff against origin/develop.
+# The changed files stand in for the git diff against origin/develop. $script_tests is the CHECK_SCRIPT_TESTS list (empty: unset,
+# so check.sh finds the script tests of the repo it runs in).
+script_tests=$tmp/scripts.test.sh
 run() {
   : >"$tmp/log"
   : >"$tmp/changed"
+  echo 1000 >"$tmp/now"
   while [ $# -gt 0 ] && [ "$1" != "--" ]; do
     echo "$1" >>"$tmp/changed"
     shift
   done
   shift
-  out=$(DOTNET="$tmp/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_SCRIPT_TESTS="$tmp/scripts.test.sh" \
-    CHECK_CHANGED_FILES="$tmp/changed" STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" "$script" "$@" 2>"$tmp/err")
+  out=$(
+    if [ -n "$script_tests" ]; then export CHECK_SCRIPT_TESTS=$script_tests; fi
+    DOTNET="$tmp/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="$tmp/changed" CHECK_CLOCK="$tmp/clock" \
+      STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" "$script" "$@" 2>"$tmp/err"
+  )
   code=$?
 }
 
@@ -61,8 +81,8 @@ expect() { # expect <label> <condition exit status>
 ran() { grep -q -- "$1" "$tmp/log"; }
 
 run src/Booking/Foo.cs --
-[ "$out" = "all checks green" ] && [ "$code" -eq 0 ]
-expect "all green: prints only 'all checks green' and exits 0" $?
+[ "$(printf '%s\n' "$out" | grep -v -E '^[a-z]+  [0-9]+s$')" = "all checks green" ] && [ "$code" -eq 0 ]
+expect "all green: prints 'all checks green' and exits 0, besides the seconds lines" $?
 [ ! -s "$tmp/err" ]; expect "all green: nothing on stderr" $?
 order=$(awk '$1 == "dotnet" { print $2; next } { print $1 }' "$tmp/log" | tr '\n' ' ')
 [ "$order" = "restore build format contracts test " ]; expect "runs restore, build, format, contracts, test in that order (got: $order)" $?
@@ -131,6 +151,119 @@ run src/Booking/Foo.cs -- --skip scripts --all
 
 run src/Booking/Foo.cs -- --skip nonsense
 [ "$code" -eq 2 ] && [ -s "$tmp/err" ] && [ -z "$out" ]; expect "an unknown --skip name: usage error on stderr, exit 2, nothing run" $?
+
+# Seconds per step (#672): each step prints its seconds on its line and the run ends with the total. The fake clock gives the numbers.
+echo 3 >"$tmp/d/restore.secs"
+echo 45 >"$tmp/d/build.secs"
+echo 17 >"$tmp/d/format.secs"
+echo 2 >"$tmp/d/contracts.secs"
+echo 12 >"$tmp/d/test.secs"
+run src/Booking/Foo.cs --
+expected=$(printf '%s\n' "restore  3s" "build  45s" "format  17s" "contracts  2s" "test  12s" "total  79s" "all checks green")
+[ "$out" = "$expected" ] && [ "$code" -eq 0 ]
+expect "each step prints its seconds on its line, then the total, then 'all checks green'" $?
+
+run src/Booking/Foo.cs -- --skip build
+expected=$(printf '%s\n' "restore  3s" "format  17s" "contracts  2s" "test  12s" "total  34s" "all checks green")
+[ "$out" = "$expected" ]; expect "a skipped step prints no seconds line and adds nothing to the total" $?
+
+touch "$tmp/d/build.fail"
+run src/Booking/Foo.cs --
+[ "$code" -eq 1 ] && printf '%s\n' "$out" | grep -q '^build  45s$' && printf '%s\n' "$out" | grep -q '^total  79s$'
+expect "a failing step still prints its seconds, and the run still ends with the total" $?
+rm -f "$tmp/d/build.fail" "$tmp/d"/*.secs
+
+# The new flag is in the usage line, in the usage errors and (for the red/green loop) in AGENTS.md.
+run src/Booking/Foo.cs -- --bogus
+[ "$code" -eq 2 ] && grep -q -- '--tests-for-changes' "$tmp/err"; expect "an unknown argument: the usage error on stderr lists --tests-for-changes" $?
+run src/Booking/Foo.cs -- --skip nonsense
+grep -q -- '--tests-for-changes' "$tmp/err"; expect "an unknown --skip name: the usage error lists --tests-for-changes" $?
+grep -q -E '^# Usage: .*--tests-for-changes' "$script"; expect "the usage line in the header of check.sh lists --tests-for-changes" $?
+before_push=$(grep -F '**Before every push:**' AGENTS.md)
+printf '%s\n' "$before_push" | grep -q -- '--tests-for-changes' && printf '%s\n' "$before_push" | grep -q 'red/green' &&
+  printf '%s\n' "$before_push" | grep -q 'not for the push'
+expect "AGENTS.md, Before every push: --tests-for-changes is for the red/green loop, not for the push" $?
+
+run src/BookingService/Foo.cs --
+[ "$(grep -c '^dotnet test ' "$tmp/log")" -eq 1 ] &&
+  ran '^dotnet test -c Release --no-build -v q -tl:off --blame-hang-timeout 5m --blame-hang-dump-type none --logger console;verbosity=minimal$'
+expect "without --tests-for-changes the test step runs the unchanged command, once, whatever changed" $?
+
+# The cases below run in a scratch repo, so the mappings are tested against folders of their own: a copy of check.sh, three stub script
+# tests and empty test project folders. Booking.Tests and BookingServiceX.Tests start like BookingService but are not tests/BookingService.*;
+# FitLife.Contracts.Tests belongs to no src/ or libs/ folder.
+repo=$tmp/repo
+git init -q "$repo" >/dev/null 2>&1
+mkdir -p "$repo/tools/ci" "$repo/tools/dev"
+cp "$script" "$repo/tools/dev/check.sh"
+cp "$tmp/stub" "$repo/tools/ci/alpha.test.sh"
+cp "$tmp/stub" "$repo/tools/ci/beta.test.sh"
+cp "$tmp/stub" "$repo/tools/dev/gamma.test.sh"
+for project in BookingService.Tests BookingService.IntegrationTests IdentityService.Tests FitLife.Messaging.Tests \
+  FitLife.Messaging.IntegrationTests FitLife.Contracts.Tests Booking.Tests BookingServiceX.Tests; do
+  mkdir -p "$repo/tests/$project"
+done
+script=$repo/tools/dev/check.sh
+script_tests=
+# tested: the test projects the stub dotnet was asked to run (the last argument of each "dotnet test"), sorted.
+tested() { grep '^dotnet test ' "$tmp/log" | awk '{ print $NF }' | sort; }
+# ran_script_tests: the stub script tests that ran, sorted, on one line.
+ran_script_tests() { grep -E '^(alpha|beta|gamma)\.test\.sh' "$tmp/log" | awk '{ print $1 }' | sort | paste -s -d ' ' -; }
+
+# --tests-for-changes (#672)
+run src/BookingService/Foo.cs -- --tests-for-changes
+[ "$code" -eq 0 ] && [ "$(tested)" = "$(printf '%s\n' tests/BookingService.IntegrationTests tests/BookingService.Tests)" ]
+expect "--tests-for-changes: a changed src/BookingService/ runs tests/BookingService.* (unit and integration) and no other project" $?
+[ "$(grep -c '^dotnet test -c Release --no-build -v q -tl:off --blame-hang-timeout 5m --blame-hang-dump-type none --logger console;verbosity=minimal tests/' "$tmp/log")" -eq 2 ]
+expect "--tests-for-changes: each project runs with the options of the full test step" $?
+
+run libs/FitLife.Messaging/Bar.cs -- --tests-for-changes
+[ "$(tested)" = "$(printf '%s\n' tests/FitLife.Messaging.IntegrationTests tests/FitLife.Messaging.Tests)" ]
+expect "--tests-for-changes: a changed libs/FitLife.Messaging/ runs tests/FitLife.Messaging.*" $?
+
+run src/BookingService/A.cs src/BookingService/B.cs src/IdentityService/C.cs -- --tests-for-changes
+[ "$(tested)" = "$(printf '%s\n' tests/BookingService.IntegrationTests tests/BookingService.Tests tests/IdentityService.Tests)" ]
+expect "--tests-for-changes: several changed files and folders run each project once" $?
+
+run docs/README.md -- --tests-for-changes
+[ "$code" -eq 0 ] && [ -z "$(tested)" ] && printf '%s\n' "$out" | grep -q '^test  .*no test project' && ran "dotnet build" &&
+  [ "$(printf '%s\n' "$out" | tail -1)" = "all checks green" ]
+expect "--tests-for-changes: a change outside src/ and libs/ runs no test project and says so; the other steps still run" $?
+
+run src/ReportService/Foo.cs -- --tests-for-changes
+[ "$code" -eq 0 ] && [ -z "$(tested)" ] && printf '%s\n' "$out" | grep -q '^test  .*no test project'
+expect "--tests-for-changes: a changed folder with no tests/<folder>.* project runs none and says so" $?
+
+run src/BookingService/Foo.cs -- --tests-for-changes --skip test
+[ "$code" -eq 0 ] && ran "dotnet build" && [ -z "$(tested)" ] && ! printf '%s\n' "$out" | grep -q '^test '
+expect "--skip test beats --tests-for-changes: no test project runs and the other steps are green" $?
+
+touch "$tmp/d/test.fail"
+run src/BookingService/Foo.cs -- --tests-for-changes
+[ "$code" -eq 1 ] && printf '%s\n' "$out" | grep -q '^FAIL test' && [ "$(grep -c '^dotnet test ' "$tmp/log")" -eq 2 ]
+expect "--tests-for-changes: a failing project is a FAIL block named test, and the other projects still run" $?
+rm -f "$tmp/d/test.fail"
+
+# The scripts step runs only the tests of the changed scripts (#672).
+full="alpha.test.sh beta.test.sh gamma.test.sh"
+run tools/ci/alpha.sh --
+[ "$(ran_script_tests)" = "alpha.test.sh" ]; expect "scripts: a changed tools/ci/alpha.sh runs only alpha.test.sh" $?
+run tools/ci/alpha.test.sh --
+[ "$(ran_script_tests)" = "alpha.test.sh" ]; expect "scripts: a changed alpha.test.sh runs itself, and only itself" $?
+run tools/ci/alpha.sh tools/dev/gamma.sh --
+[ "$(ran_script_tests)" = "alpha.test.sh gamma.test.sh" ]; expect "scripts: two changed scripts run their two tests, not the third" $?
+run tools/ci/alpha.sh src/Booking/Foo.cs --
+[ "$(ran_script_tests)" = "alpha.test.sh" ]; expect "scripts: a changed file outside tools/ and .github/ does not widen the run" $?
+run .github/workflows/ci.yml --
+[ "$(ran_script_tests)" = "$full" ]; expect "scripts: a changed workflow (nothing to map it to) runs the full set" $?
+run tools/Analyzers/Team.Analyzers/Foo.cs --
+[ "$(ran_script_tests)" = "$full" ]; expect "scripts: a changed file under tools/Analyzers runs the full set" $?
+run tools/ci/nomap.sh --
+[ "$(ran_script_tests)" = "$full" ]; expect "scripts: a changed script with no <name>.test.sh runs the full set" $?
+run tools/ci/alpha.sh .github/workflows/ci.yml --
+[ "$(ran_script_tests)" = "$full" ]; expect "scripts: one file that can't be mapped, among files that can, runs the full set" $?
+run tools/ci/alpha.sh -- --all
+[ "$(ran_script_tests)" = "$full" ]; expect "scripts: --all runs the full set whatever changed" $?
 
 if [ "$failures" -eq 0 ]; then echo "All check checks passed."; else echo "$failures check(s) failed."; fi
 exit $((failures > 0))

@@ -5,6 +5,7 @@
 # Shared code (issue #112): a changed libs/ project the service references (directly or not) or a changed
 # root build file counts as a change of the service; a libs/ project it doesn't reference doesn't.
 # Linked files (issue #182): a libs/ file the service links in as Content, None or Compile counts too.
+# Event schemas (issue #702): a breaking change to one fails the gate (against the newest vX.Y.Z tag), a new optional property passes.
 # Needs git and Docker (the breaking-change check runs oasdiff from its image). Usage: tools/ci/release-gate.test.sh
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -80,6 +81,7 @@ service BookingService 1.0.0
 service MembershipService 1.0.0
 service MemberPortal.Web 1.0.0
 contract bookingservice "{\"/classes\":$get_op,\"/reservations\":$get_op}"
+cp "$here/events-breaking.sh" "$repo/tools/ci/" # the gate runs it (#702), so every tag below has it
 commit "release 1.0.0"
 git -C "$repo" tag bookingservice/v1.0.0
 git -C "$repo" tag membershipservice/v1.0.0
@@ -178,5 +180,23 @@ service BookingService 1.8.0 '$(RepoRoot)libs/FitLife.Shared/FitLife.Shared.cspr
 link_nlog BookingService
 commit "raise booking"
 expect 0 release/1.7.0 "a changed linked libs/ file with a raised version passes" "BookingService: 1.7.0 -> 1.8.0"
+
+# Event schemas (#702): the gate runs events-breaking.sh next to oasdiff-breaking.sh, against the newest vX.Y.Z tag
+# (the release as a whole; the services' own tags above are not it). Every service passes from here on.
+mkdir -p "$repo/contracts/events"
+# event <required JSON> [<extra property JSON, with its comma>]: contracts/events/demo.schema.json
+event() {
+  printf '{"type":"object","properties":{"reservationId":{"type":"string"},"memberId":{"type":"string"}%s},"required":%s}\n' \
+    "${2:-}" "$1" > "$repo/contracts/events/demo.schema.json"
+}
+event '["reservationId","memberId"]'; commit "an event schema"
+git -C "$repo" tag v1.8.0
+expect 0 release/1.8.0 "an event schema unchanged since the release tag passes" "demo.schema.json: comparing with v1.8.0"
+
+event '["reservationId"]'; commit "memberId is no longer required"
+expect 1 release/1.8.0 "a breaking event schema change fails" "memberId.*no longer required"
+
+event '["reservationId","memberId"]' ',"note":{"type":"string"}'; commit "a new optional property"
+expect 0 release/1.8.0 "a new optional property in an event schema passes" "demo.schema.json: comparing with v1.8.0"
 
 exit "$failures"

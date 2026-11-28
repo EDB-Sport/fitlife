@@ -2,14 +2,14 @@ using IdentityService.Domain;
 
 namespace IdentityService.Application;
 
-/// <summary>Handles <see cref="ListAccountsQuery"/>: every account, ordered by e-mail address.</summary>
-public sealed class ListAccountsHandler
+/// <summary>Handles <see cref="GetAccountsQuery"/>: every account, ordered by e-mail address.</summary>
+public sealed class GetAccountsHandler
 {
     private readonly IAccountRepository _repository;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="repository">Where accounts are stored.</param>
-    public ListAccountsHandler(IAccountRepository repository)
+    public GetAccountsHandler(IAccountRepository repository)
     {
         _repository = repository;
     }
@@ -18,7 +18,7 @@ public sealed class ListAccountsHandler
     /// <param name="query">The query.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The accounts, ordered by e-mail address without regard to letter case.</returns>
-    public async Task<IReadOnlyList<Account>> HandleAsync(ListAccountsQuery query, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Account>> HandleAsync(GetAccountsQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         IReadOnlyList<Account> accounts = await _repository.ListAsync(cancellationToken).ConfigureAwait(false);

@@ -176,6 +176,48 @@ public sealed class PauseApiTests
     }
 
     [Test]
+    public async Task GetMe_WithAPausePeriod_ReturnsPausedFromAndPausedTo()
+    {
+        // Arrange: the member portal shows the period and "Afslut pause" after a reload, not only after the PUT (#637)
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+        DateOnly from = Today.AddDays(7);
+        DateOnly to = Today.AddDays(37);
+        using HttpResponseMessage paused = await Pause(client, Iso(from), Iso(to)).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(paused.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.RootElement.GetProperty("pausedFrom").GetString(), Is.EqualTo(Iso(from)));
+            Assert.That(body.RootElement.GetProperty("pausedTo").GetString(), Is.EqualTo(Iso(to)));
+        });
+    }
+
+    [Test]
+    public async Task GetMe_WithoutAPausePeriod_ReturnsNullForBoth()
+    {
+        // Arrange
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.RootElement.GetProperty("pausedFrom").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(body.RootElement.GetProperty("pausedTo").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        });
+    }
+
+    [Test]
     public async Task Pause_StartingBeforeToday_Returns409WithItsCode()
     {
         // Arrange

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Sets the category label of a pull request from the prefix of its title (#652).
-# The one table below maps the text before the first ":" of the title (trimmed, compared lowercased) to a label
-# that exists in the repo today. An unknown prefix adds no label and is not an error. On a title edit, OLD_TITLE
-# brings the previous title, and the label of its prefix is removed when the prefix changed, so the old category
-# label is replaced and a label that only the title set is not left behind.
+# The one table below maps the prefix of the title to a label that exists in the repo today. The prefix is the
+# text before the first ":" (the whole title when it has none), trimmed and compared lowercased; a table entry
+# also matches when the title continues after it with a space or "/", so "Release v0.1.0", "Hotfix BookingService
+# 0.1.1:" and "Booking API:" match as well as "Release:" and "Booking:". The longest matching entry wins. An
+# unknown prefix adds no label and is not an error. On a title edit, OLD_TITLE brings the previous title, and the
+# label of its prefix is removed when the prefix changed, so the old category label is replaced and a label that
+# only the title set is not left behind.
 # Only labels that exist in the repo are in the table; a category whose label does not exist is a proposal to the
 # owner, never created here ("release" exists because the owner created it, #652).
 # Usage: tools/ci/pr-label.sh [--dry-run]
@@ -54,33 +57,43 @@ tdd-check|github_actions
 deploy-check|github_actions
 tools/ci|github_actions
 tools/dev|github_actions
+ci.yml|github_actions
+release.yml|github_actions
 build(deps)|dependencies
 Dependabot|dependencies
 Refactor|refactor
-Setup|setup
 Azure|setup
 Docker|docker
 Dockerfiles|docker
-Bug|bug
 Fix|bug
 Release|release
 Hotfix|release
+Back-merge release|release
 '
 # The prefixes and labels are matched in lowercase; the table above stays readable.
 lower_table=$(printf '%s\n' "$table" | tr '[:upper:]' '[:lower:]')
 
 # label_for <title>: the label of the title's prefix, or nothing
 label_for() {
-  local prefix entry_prefix entry_label
+  local prefix entry_prefix entry_label matched best='' best_len=0
   prefix=$(printf '%s' "${1%%:*}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
   [ -n "$prefix" ] || return 0
   while IFS='|' read -r entry_prefix entry_label; do
+    [ -n "$entry_prefix" ] || continue
+    matched=0
     if [ "$prefix" = "$entry_prefix" ]; then
-      printf '%s' "$entry_label"
-      return 0
+      matched=1
+    else
+      case $prefix in
+        "$entry_prefix"/* | "$entry_prefix"[[:space:]]*) matched=1 ;;
+      esac
+    fi
+    if [ "$matched" -eq 1 ] && [ "${#entry_prefix}" -gt "$best_len" ]; then
+      best=$entry_label
+      best_len=${#entry_prefix}
     fi
   done <<< "$lower_table"
-  return 0
+  printf '%s' "$best"
 }
 
 title=${PR_TITLE-}

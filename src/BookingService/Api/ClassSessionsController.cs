@@ -81,7 +81,7 @@ public sealed class ClassSessionsController : ControllerBase
     /// member's reservation. When someone is on the waitlist, the first waitlist entry gets the seat.
     /// </summary>
     /// <param name="id">The class session.</param>
-    /// <param name="cancelReservation">Asks Membership, then the class session.</param>
+    /// <param name="cancelReservation">Asks Membership, then the class session, and publishes ReservationMade for a seat from the waitlist (#192).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="404">No such class session (code ClassSessionNotFound), or the member has no seat on it (code NoReservation).</response>
     /// <response code="409">Another request changed the class session at the same time (code ChangedMeanwhile).</response>

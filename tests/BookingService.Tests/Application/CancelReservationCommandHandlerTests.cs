@@ -1,7 +1,9 @@
 using BookingService.Application;
 using BookingService.Domain;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using ReservationMadeEvent = FitLife.Messaging.Events.ReservationMade;
 
 namespace BookingService.Tests.Application;
 
@@ -16,6 +18,7 @@ public sealed class CancelReservationCommandHandlerTests
     private readonly Mock<IMembershipClient> _membership = new();
     private readonly Mock<IClassSessionRepository> _classSessions = new();
     private readonly Guid _accountId = Guid.NewGuid();
+    private readonly RecordingEventPublisher _events = new();
 
     [SetUp]
     public void EverySaveSucceeds()
@@ -140,6 +143,43 @@ public sealed class CancelReservationCommandHandlerTests
         Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.ChangedMeanwhile));
     }
 
+    [Test]
+    public async Task Handle_WhenTheFirstWaitlistEntryGetsTheSeat_PublishesReservationMadeForIt()
+    {
+        // Arrange
+        var memberId = Guid.NewGuid();
+        var waitingMemberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
+        ClassSession classSession = Stored(reservedBy: memberId);
+        classSession.JoinWaitlist(waitingMemberId, _clock);
+
+        // Act
+        await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the seat went to the waiting member, and the event names that reservation (#192)
+        Reservation fromWaitlist = classSession.Reservations.Single();
+        Assert.That(
+            _events.Published,
+            Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime) }));
+    }
+
+    [Test]
+    public async Task Handle_WhenTheSaveIsRefused_PublishesNothing()
+    {
+        // Arrange
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
+        ClassSession classSession = Stored(reservedBy: memberId);
+        classSession.JoinWaitlist(Guid.NewGuid(), _clock);
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        // Act
+        await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: nothing was stored, so no seat may be announced
+        Assert.That(_events.Published, Is.Empty);
+    }
+
     private CancelReservationCommand Command(Guid classSessionId)
     {
         return new CancelReservationCommand(classSessionId, _accountId, BearerToken);
@@ -160,6 +200,6 @@ public sealed class CancelReservationCommandHandlerTests
 
     private CancelReservationCommandHandler Handler()
     {
-        return new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, _clock);
+        return new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance), _clock);
     }
 }

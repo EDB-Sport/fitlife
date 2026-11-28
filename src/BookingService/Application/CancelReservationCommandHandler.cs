@@ -4,23 +4,26 @@ namespace BookingService.Application;
 
 /// <summary>
 /// Handles <see cref="CancelReservationCommand"/> (#262): asks Membership who the member is, then lets
-/// <see cref="ClassSession.CancelReservation"/> decide, and saves once, only when it cancelled. Whether the membership is active
+/// <see cref="ClassSession.CancelReservation"/> decide, and saves once, only when it cancelled; then publishes ReservationMade for a seat the first waitlist entry got (#192). Whether the membership is active
 /// doesn't matter: a paused member may still cancel. Who gets the seat and whether it is late are the aggregate's rules.
 /// </summary>
 public sealed class CancelReservationCommandHandler
 {
     private readonly IMembershipClient _membership;
     private readonly IClassSessionRepository _classSessions;
+    private readonly BookingEventPublisher _events;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="membership">Who the member behind an account is.</param>
     /// <param name="classSessions">Where class sessions are stored.</param>
+    /// <param name="events">Publishes ReservationMade after the save (#192).</param>
     /// <param name="clock">Tells the time now.</param>
-    public CancelReservationCommandHandler(IMembershipClient membership, IClassSessionRepository classSessions, TimeProvider clock)
+    public CancelReservationCommandHandler(IMembershipClient membership, IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
     {
         _membership = membership;
         _classSessions = classSessions;
+        _events = events;
         _clock = clock;
     }
 
@@ -58,6 +61,7 @@ public sealed class CancelReservationCommandHandler
             return CancelReservationOutcome.ChangedMeanwhile;
         }
 
+        await _events.PublishReservationsMadeAsync(classSession).ConfigureAwait(false); // the seat the first waitlist entry got (#192)
         return CancelReservationOutcome.Cancelled;
     }
 }

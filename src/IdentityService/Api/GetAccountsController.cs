@@ -6,16 +6,16 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace IdentityService.Api;
 
-/// <summary>The list of accounts over HTTP (#364). <see cref="ListAccountsHandler"/> does the work.</summary>
+/// <summary>The list of accounts over HTTP (#364). <see cref="GetAccountsHandler"/> does the work.</summary>
 [ApiController]
 [Route("accounts")]
-public sealed class ListAccountsController : ControllerBase
+public sealed class GetAccountsController : ControllerBase
 {
-    private readonly ListAccountsHandler _handler;
+    private readonly GetAccountsHandler _handler;
 
     /// <summary>Creates the controller.</summary>
     /// <param name="handler">Lists accounts.</param>
-    public ListAccountsController(ListAccountsHandler handler)
+    public GetAccountsController(GetAccountsHandler handler)
     {
         _handler = handler;
     }
@@ -33,7 +33,7 @@ public sealed class ListAccountsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<AccountResponse>>> GetAccounts(CancellationToken cancellationToken)
     {
-        IReadOnlyList<Account> accounts = await _handler.HandleAsync(new ListAccountsQuery(), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Account> accounts = await _handler.HandleAsync(new GetAccountsQuery(), cancellationToken).ConfigureAwait(false);
         return Ok(accounts.Select(AccountResponse.From).ToList());
     }
 }

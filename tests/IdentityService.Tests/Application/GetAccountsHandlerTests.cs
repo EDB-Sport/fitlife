@@ -5,7 +5,7 @@ using Moq;
 namespace IdentityService.Tests.Application;
 
 /// <summary>An Admin lists the accounts (#364): every account, with its roles, ordered by e-mail address.</summary>
-public sealed class ListAccountsHandlerTests
+public sealed class GetAccountsHandlerTests
 {
     private const string Hash = "AQAAAAIAAYagAAAAEhash";
 
@@ -19,10 +19,10 @@ public sealed class ListAccountsHandlerTests
         var bo = Account.Create("bo@fitlife.example", Hash, Role.Traener);
         var repository = new Mock<IAccountRepository>();
         repository.Setup(accounts => accounts.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<Account>)[anna, bo]);
-        var handler = new ListAccountsHandler(repository.Object);
+        var handler = new GetAccountsHandler(repository.Object);
 
         // Act
-        IReadOnlyList<Account> accounts = await handler.HandleAsync(new ListAccountsQuery(), CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<Account> accounts = await handler.HandleAsync(new GetAccountsQuery(), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(accounts.Select(account => account.Id), Is.EqualTo(new[] { anna.Id, bo.Id }));
@@ -37,10 +37,10 @@ public sealed class ListAccountsHandlerTests
         var anna = Account.Create("Anna@fitlife.example", Hash);
         var repository = new Mock<IAccountRepository>();
         repository.Setup(accounts => accounts.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<Account>)[bo, anna]);
-        var handler = new ListAccountsHandler(repository.Object);
+        var handler = new GetAccountsHandler(repository.Object);
 
         // Act
-        IReadOnlyList<Account> accounts = await handler.HandleAsync(new ListAccountsQuery(), CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<Account> accounts = await handler.HandleAsync(new GetAccountsQuery(), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(accounts.Select(account => account.Email), Is.EqualTo(EmailsInOrder));
@@ -50,7 +50,7 @@ public sealed class ListAccountsHandlerTests
     public void Handle_WithoutAQuery_Throws()
     {
         // Arrange
-        var handler = new ListAccountsHandler(new Mock<IAccountRepository>().Object);
+        var handler = new GetAccountsHandler(new Mock<IAccountRepository>().Object);
 
         // Act & Assert
         // ! The test passes null on purpose, to check the guard.

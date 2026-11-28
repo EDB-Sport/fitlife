@@ -7,7 +7,7 @@ using IdentityService.Domain;
 namespace IdentityService.IntegrationTests.Accounts;
 
 /// <summary>GET /accounts (#364): an Admin sees every account with its id, e-mail address and roles. Identity's first endpoint that needs a token.</summary>
-public sealed class ListAccountsApiTests
+public sealed class GetAccountsApiTests
 {
     private const string Hash = "AQAAAAIAAYagAAAAEhash";
 

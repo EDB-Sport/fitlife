@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Tests for tools/ci/devtools-guard.sh (#713): DevTools:Enabled never reaches Azure, and compose sets it on
+# member-portal only. Fixtures stand in for deploy/azure and services.yml; the last case runs it on this repo.
+# Usage: tools/ci/devtools-guard.test.sh   (exit 0 = every case passes)
+. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+script="$here/devtools-guard.sh"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+# fixture <name> <azure file content>: a tree whose compose file sets the setting on member-portal only
+fixture() {
+  mkdir -p "$work/$1/deploy/azure" "$work/$1/deploy/compose"
+  printf 'services:\n  member-portal:\n    environment:\n      DevTools__Enabled: "true"\n' \
+    >"$work/$1/deploy/compose/services.yml"
+  if [ -n "${2-}" ]; then printf '%s\n' "$2" >"$work/$1/deploy/azure/main.bicep"; fi
+}
+
+# expect <case> <want exit> <output pattern> <fixture>
+expect() {
+  local out code
+  out=$(DEPLOY_AZURE_DIR="$work/$4/deploy/azure" SERVICES_YML="$work/$4/deploy/compose/services.yml" \
+    "$script" 2>&1)
+  code=$?
+  if [ "$code" -eq "$2" ] && grep -qE -- "$3" <<<"$out"; then
+    echo "PASS  $1"
+  else
+    echo "FAIL  $1 (want exit $2 and output matching: $3; got exit $code)"
+    sed 's/^/      /' <<<"$out"
+    failures=$((failures + 1))
+  fi
+}
+
+fixture clean
+expect "a clean tree passes" 0 "devtools-guard: ok" clean
+
+fixture azure-dev-tools "param devTools = 'true'"
+expect "Azure mentioning DevTools fails, whatever the case" 1 "deploy/azure/.*[Dd]ev[Tt]ools" azure-dev-tools
+
+fixture azure-spaced "// Dev Tools are local only"
+expect "Azure mentioning Dev Tools fails too" 1 "deploy/azure/.*Dev Tools" azure-spaced
+
+fixture other-service
+printf 'services:\n  booking-svc:\n    environment:\n      DevTools__Enabled: "true"\n  member-portal:\n    environment:\n      DevTools__Enabled: "true"\n' \
+  >"$work/other-service/deploy/compose/services.yml"
+expect "the setting on another service fails" 1 "booking-svc" other-service
+
+fixture missing
+printf 'services:\n  member-portal:\n    environment:\n      Gateway__BaseUrl: http://gateway:80\n' \
+  >"$work/missing/deploy/compose/services.yml"
+expect "member-portal without the setting fails" 1 "member-portal.*DevTools" missing
+
+fixture off
+printf 'services:\n  member-portal:\n    environment:\n      DevTools__Enabled: "false"\n' \
+  >"$work/off/deploy/compose/services.yml"
+expect "the setting off in compose fails" 1 'must be "true"' off
+
+fixture inline-comment
+printf 'services:\n  member-portal:\n    environment:\n      DevTools__Enabled: "true" # only in the local stack\n' \
+  >"$work/inline-comment/deploy/compose/services.yml"
+expect "an inline comment after the value does not count" 0 "devtools-guard: ok" inline-comment
+
+fixture comment
+printf 'services:\n  member-portal:\n    environment:\n      DevTools__Enabled: "true"\n  booking-svc:\n    environment:\n      # DevTools__Enabled: "true" is only for the portal\n      Gateway__BaseUrl: http://gateway:80\n' \
+  >"$work/comment/deploy/compose/services.yml"
+expect "a commented mention on another service does not count" 0 "devtools-guard: ok" comment
+
+out=$("$script" 2>&1)
+code=$?
+if [ "$code" -eq 0 ] && grep -qE 'devtools-guard: ok' <<<"$out"; then
+  echo "PASS  this repo passes"
+else
+  echo "FAIL  this repo (exit $code)"
+  sed 's/^/      /' <<<"$out"
+  failures=$((failures + 1))
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures case(s) failed"
+  exit 1
+fi
+echo "all checks passed"

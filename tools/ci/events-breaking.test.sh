@@ -146,11 +146,12 @@ expect 0 "a schema that is not at the tag yet is skipped" "fresh.schema.json: no
 printf 'not json\n' > "$repo/contracts/events/demo.schema.json"
 expect 1 "a file that is not JSON fails without claiming a break" "not compared" "breaks its contract"
 
-# A service tag is not the baseline: this change is not at v1.0.0 but is at bookingservice/v2.0.0
+# A service tag is not the baseline: this change is not at v1.0.0 but is at zservice/v2.0.0 (a name that sorts
+# after v, so a glob of every tag would put it first)
 demo "$(props id "$str" startTime "$when" memberIds "$ids" note "$str")" "$(names id startTime memberIds)"
 rm "$repo/contracts/events/fresh.schema.json"
 commit "remove count"
-git -C "$repo" tag bookingservice/v2.0.0
+git -C "$repo" tag zservice/v2.0.0
 expect 1 "a service tag is not the baseline" "comparing with v1.0.0"
 
 # The newest tag is the baseline, by version and not by name: v1.10.0 is newer than v1.9.0

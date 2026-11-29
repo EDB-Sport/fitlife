@@ -120,6 +120,7 @@ services:
       # secret. Nothing connects until the first publish, and a failed publish is only logged, so no depends_on
       RabbitMq__HostName: rabbitmq
       RabbitMq__Port: "5672"
+      MonthlyCharge__Enabled: "true" # charges the monthly fee on the first day of a month (#753)
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

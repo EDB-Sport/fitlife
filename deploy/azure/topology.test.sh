@@ -555,6 +555,8 @@ for context in SERVICES:
 #     container name, and secrets as secureValue. Nothing is left out but LEFT_OUT, and nothing is added except
 #     ASPNETCORE_HTTP_PORTS.
 LEFT_OUT = {
+    # #753: only compose switches the monthly charge on, as the group gives Membership no payment provider address
+    "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
     "Loki__Url": "Loki isn't in the group (#277)",
 }
 for context in SERVICES:

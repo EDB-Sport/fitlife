@@ -1,12 +1,12 @@
 using System.Globalization;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Authorization;
 
-namespace MemberPortal.Web.Components.Pages;
+namespace MemberPortal.Web.Components.Pages.Membership;
 
 /// <summary>
 /// The page <c>/mit-medlemskab</c> (#624): the logged-in member's membership type, start date and status. It renders
-/// statically, because the <see cref="BearerTokenHandler"/> needs the request's <see cref="HttpContext"/>.
+/// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <see cref="HttpContext"/>.
 /// </summary>
 /// <param name="membershipClient">Membership, through the gateway, with the cookie's token.</param>
 [Authorize]

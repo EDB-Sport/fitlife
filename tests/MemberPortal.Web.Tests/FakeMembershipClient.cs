@@ -1,4 +1,4 @@
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Membership;
 
 namespace MemberPortal.Web.Tests;
 

@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using MemberPortal.Web.Authentication;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Components;
 
-namespace MemberPortal.Web.Components.Pages;
+namespace MemberPortal.Web.Components.Pages.Account;
 
 /// <summary>
 /// The page <c>/log-ind</c> (#206): gets a token from Identity and signs in with the cookie. It renders statically,

@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>
 /// Membership's <c>POST members</c>, reached through the gateway's route <c>api/membership</c>, over a typed client.

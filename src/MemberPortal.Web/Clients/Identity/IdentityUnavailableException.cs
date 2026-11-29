@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>Identity answered an error or an answer that can't be read, or didn't answer at all.</summary>
 public sealed class IdentityUnavailableException : Exception

@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>Membership, reached through the gateway.</summary>
 public interface IMembershipClient

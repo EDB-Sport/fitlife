@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>
 /// Identity's <c>POST accounts</c> and <c>POST tokens</c>, reached through the gateway's route <c>api/identity</c>, over a typed client.

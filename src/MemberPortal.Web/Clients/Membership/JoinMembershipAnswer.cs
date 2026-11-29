@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>What Membership answers when the account in the token joins (Indmeldelse).</summary>
 public enum JoinMembershipAnswer

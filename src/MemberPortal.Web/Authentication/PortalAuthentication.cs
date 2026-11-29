@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;

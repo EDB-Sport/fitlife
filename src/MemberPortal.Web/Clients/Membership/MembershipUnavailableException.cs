@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>Membership answered an error, or didn't answer at all.</summary>
 public sealed class MembershipUnavailableException : Exception

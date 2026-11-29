@@ -1,6 +1,7 @@
 using Bunit;
-using MemberPortal.Web.Clients;
-using MemberPortal.Web.Components.Pages;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Components.Pages.Account;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 

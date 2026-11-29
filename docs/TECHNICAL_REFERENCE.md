@@ -97,6 +97,8 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **One Blazor Web App, `src/MemberPortal.Web/`**, with Danish routes (for example `/log-ind`, `/bliv-medlem`). Static server-side rendering by default ([ADR 003](adr/003-blazor-render-mode.md)): the JWT never reaches browser script, it travels inside the encrypted, HttpOnly authentication cookie.
 - **Typed clients through the Nginx gateway** (`src/MemberPortal.Web/Clients/`), with the portal's own records matching the committed OpenAPI contracts, and no `ProjectReference` to a service. A `BearerTokenHandler` adds the cookie's token.
+- **Folders:** a feature's pages in `Components/Pages/<Feature>/` (`Account` and `Membership` today, `Booking` when its pages land; `Home` and `Error` at the root), a service's client with its records and exception in `Clients/<Service>/` (`Identity` and `Membership`; shared `ClientRegistration` and `BearerTokenHandler` at the root), and a component more than one feature uses in `Components/Shared/`.
+- **Namespaces follow the folders.** A move changes no route, markup or behaviour (METHODOLOGY section 8).
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
 - **Logic in `.razor.cs` code-behind**, not in `@code` blocks, so the analyzers read it and tdd-check sees it.

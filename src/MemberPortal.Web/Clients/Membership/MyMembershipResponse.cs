@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Membership;
 
 /// <summary>The signed-in member's own membership: Membership's <c>MyMembershipResponse</c> (contracts/openapi/membershipservice.json).</summary>
 /// <param name="MemberId">The member id.</param>

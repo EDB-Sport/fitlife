@@ -10,6 +10,24 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## On a Mac
+
+From the repo root:
+
+```bash
+cd deploy/compose && cp .env.example .env && docker compose up -d --wait
+```
+
+Then open the status page at http://localhost:8080/.
+
+Port 8080 taken? Shift every port with `ports.sh` (#585, "Two stacks side by side" below), still in `deploy/compose/`:
+
+```bash
+PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
+```
+
+The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+
 ## Start and stop
 
 From this folder (`deploy/compose/`):

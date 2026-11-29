@@ -15,6 +15,8 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 | `tools/dev/check.test.sh` | The tests for `check.sh`, with a stub `dotnet` and fixture files. | `tools/dev/check.test.sh` |
 | `tools/dev/pr-body.sh` | Prints a prefilled PR body for an issue, from `.github/pull_request_template.md`, that passes the `pr-description` check. | `tools/dev/pr-body.sh <issue> > body.md` |
 | `tools/dev/pr-body.test.sh` | The tests for `pr-body.sh`. | `tools/dev/pr-body.test.sh` |
+| `tools/dev/pr-gates.sh` | Prints one line per open PR, `<pr> <N> <closes> <title>`, highest N first: N is how many open issues wait, through their `## Start when` sections, on the issues the PR closes. | `tools/dev/pr-gates.sh` |
+| `tools/dev/pr-gates.test.sh` | The tests for `pr-gates.sh`, with fixture JSON through `PR_GATES_ISSUES` and `PR_GATES_PRS`. | `tools/dev/pr-gates.test.sh` |
 | `tools/dev/preview.sh` | Runs a PR's head in its own git worktree and compose stack, under its own compose project name, and prints the demo log-ins. | `tools/dev/preview.sh <pr>` |
 | `tools/dev/preview.test.sh` | The tests for `preview.sh`, with stub `gh`, `git` and `docker`. | `tools/dev/preview.test.sh` |
 | `tools/dev/review-ready.sh` | Says whether a PR is ready for review: every required check green, no conflict, no broken stack, no stale CI. Not ready means no review. | `tools/dev/review-ready.sh <pr>` |
@@ -29,7 +31,7 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 
 - **`gh`**, the GitHub CLI, signed in. On WSL there is no Linux `gh`: set `GH=gh.exe`, e.g.
   `GH=gh.exe tools/dev/review-ready.sh <pr>`.
-- **`jq`**, for `review-ready.sh` and `wait-ci.sh`. On macOS: `brew install jq`.
+- **`jq`**, for `pr-gates.sh`, `review-ready.sh` and `wait-ci.sh`. On macOS: `brew install jq`.
 - **Docker Desktop**, for `preview.sh` (its compose stack) and for `check.sh` (the test step runs the
   Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it isn't, name the Windows CLI:
   `DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe"`, e.g.

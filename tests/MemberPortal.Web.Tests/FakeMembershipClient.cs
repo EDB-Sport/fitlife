@@ -1,6 +1,6 @@
 using System.Net;
-using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Membership;
 
 namespace MemberPortal.Web.Tests;
 

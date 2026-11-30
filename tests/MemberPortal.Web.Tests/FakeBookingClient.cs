@@ -1,5 +1,5 @@
-using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
 
 namespace MemberPortal.Web.Tests;
 

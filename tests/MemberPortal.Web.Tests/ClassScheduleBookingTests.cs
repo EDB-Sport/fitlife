@@ -1,8 +1,8 @@
 using System.Net;
 using AngleSharp.Dom;
 using Bunit;
-using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Pages.Booking;
 using Microsoft.Extensions.DependencyInjection;
 

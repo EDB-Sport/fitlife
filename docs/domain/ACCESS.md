@@ -23,7 +23,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /class-sessions/{id}/reservations` | BookingService | – | yes | – | – | [#260](https://github.com/EDB-Sport/fitlife/issues/260), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `POST /class-sessions/{id}/waitlist` | BookingService | – | yes | – | – | [#263](https://github.com/EDB-Sport/fitlife/issues/263), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
-| `DELETE /class-sessions/{id}/waitlist/mine` (planned) | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
+| `DELETE /class-sessions/{id}/waitlist/mine` | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
 | `GET /reservations/mine` (planned) | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
 | `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238) |
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
@@ -40,12 +40,12 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/mcp`, the five member tools (planned) | McpServer | – | not decided | not decided | not decided | [#215](https://github.com/EDB-Sport/fitlife/issues/215): names no role. The server only passes the member's token to Booking, whose endpoints need the role Medlem ([#260](https://github.com/EDB-Sport/fitlife/issues/260) to [#265](https://github.com/EDB-Sport/fitlife/issues/265)) |
 | `/` (Home) | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8), the status page in the local stack in [#713](https://github.com/EDB-Sport/fitlife/issues/713), up or down per service in [#714](https://github.com/EDB-Sport/fitlife/issues/714), RabbitMQ's queues in [#715](https://github.com/EDB-Sport/fitlife/issues/715) |
 | `/Error` | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8) |
-| `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713), feature progress in [#723](https://github.com/EDB-Sport/fitlife/issues/723) |
+| `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713), feature progress in [#723](https://github.com/EDB-Sport/fitlife/issues/723), log-in as a demo account in [#718](https://github.com/EDB-Sport/fitlife/issues/718) |
 | `/hold` | MemberPortal.Web | yes | yes | yes | yes | [#205](https://github.com/EDB-Sport/fitlife/issues/205) |
 | `/log-ind` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/log-ud` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/bliv-medlem` | MemberPortal.Web | yes | yes | yes | yes | [#209](https://github.com/EDB-Sport/fitlife/issues/209) |
-| `/mine-bookinger` (planned) | MemberPortal.Web | – | not decided | not decided | not decided | [#208](https://github.com/EDB-Sport/fitlife/issues/208) |
+| `/mine-bookinger` | MemberPortal.Web | – | yes | log-in only | log-in only | [#208](https://github.com/EDB-Sport/fitlife/issues/208): the portal checks a log-in; Booking needs Medlem, so a staff-only account sees "Du skal være medlem for at se dine bookinger." |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
 | `/personale/hold` | MemberPortal.Web | – | – | yes | yes | [#739](https://github.com/EDB-Sport/fitlife/issues/739): schedules, moves and cancels a class session with the three staff endpoints above; the nav link only for Træner and Admin ([#774](https://github.com/EDB-Sport/fitlife/issues/774)) |
 | `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740) |

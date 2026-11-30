@@ -248,5 +248,20 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             Cancelled.Add(classSessionId);
             return Task.FromResult(BookingAnswer.Accepted());
         }
+
+        public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /personale/hold is under test.");
+        }
+
+        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /personale/hold is under test.");
+        }
+
+        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /personale/hold is under test.");
+        }
     }
 }

@@ -5,8 +5,8 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>
-/// Booking's class schedule (<c>GET class-sessions</c>), reserving and the waitlist (#207), and staff scheduling, moving and
-/// cancelling a class session (#739), reached through the gateway's route
+/// Booking's class schedule (<c>GET class-sessions</c>), reserving and the waitlist (#207), the member's own reservations
+/// (#208), and staff scheduling, moving and cancelling a class session (#739), reached through the gateway's route
 /// <c>api/booking</c>, over a typed client. A rejection is a <see cref="BookingAnswer"/> with Booking's <c>code</c>; every other
 /// failure becomes a <see cref="BookingUnavailableException"/>.
 /// </summary>
@@ -14,6 +14,8 @@ namespace MemberPortal.Web.Clients.Booking;
 public sealed class BookingClient(HttpClient http) : IBookingClient
 {
     private const string ClassSessionsPath = "api/booking/class-sessions";
+
+    private const string MyReservationsPath = "api/booking/reservations/mine";
 
     // Booking's ClassSessionNotFound: a 404 without a code is read as this one
     private const string ClassSessionNotFoundCode = "ClassSessionNotFound";
@@ -109,6 +111,92 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             }
 
             if (rejections.Contains(response.StatusCode))
+            {
+                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+            }
+
+            throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri(MyReservationsPath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                throw new BookingForbiddenException("Booking answered 403: the account has no role Medlem.");
+            }
+
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");
+            }
+
+            MyReservationsResponse? answer = await response.Content.ReadFromJsonAsync<MyReservationsResponse>(cancellationToken).ConfigureAwait(false);
+            if (answer?.Reservations is null || answer.WaitlistEntries is null)
+            {
+                throw new BookingUnavailableException("Booking's answer has no reservations and waitlist entries.");
+            }
+
+            return answer;
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new BookingUnavailableException("Booking's answer isn't the member's reservations.", exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        return DeleteAsync($"{ClassSessionsPath}/{classSessionId}/reservations/mine", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        return DeleteAsync($"{ClassSessionsPath}/{classSessionId}/waitlist/mine", cancellationToken);
+    }
+
+    // A DELETE of the member's own reservation or waitlist entry: 204 is accepted; 404 is NotFoundCode, there was nothing to
+    // remove; 403, 409 and 503 are rejections with Booking's code; anything else, or no answer, is a BookingUnavailableException
+    private async Task<BookingAnswer> DeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.DeleteAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                return BookingAnswer.Accepted();
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
+            }
+
+            if (RejectionStatuses.Contains(response.StatusCode))
             {
                 return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
             }

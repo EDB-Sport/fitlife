@@ -157,7 +157,7 @@ public sealed class StaffClassSessionsTests : BunitContext
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(_booking.Cancelled, Is.EqualTo(new[] { Spinning.Id }));
+            Assert.That(_booking.CancelledClassSessions, Is.EqualTo(new[] { Spinning.Id }));
             Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo(StaffTexts.Cancelled));
         });
     }

@@ -70,6 +70,12 @@ An integration-test project is the same, named `BookingService.IntegrationTests`
 dotnet test -c Release --collect:"XPlat Code Coverage"
 ```
 
+The integration tests need Docker. **On Linux kernels 6.19.0 to 7.0.13** (`docker info --format '{{.KernelVersion}}'`) the pinned MongoDB image doesn't start (MongoDB SERVER-121912): set the environment variable `MONGO_IMAGE`, which every MongoDB fixture reads before its default, to `mongo:8.2` (#646). CI's runners are not affected, and the pinned default stays.
+
+```bash
+MONGO_IMAGE=mongo:8.2 dotnet test -c Release
+```
+
 Mutation testing with Stryker.NET (config in the root `stryker-config.json`, the build breaks below a 60 % mutation score):
 
 ```bash

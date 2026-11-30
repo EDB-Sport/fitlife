@@ -217,6 +217,21 @@ public sealed class MyReservationsTests : IDisposable
         {
             return Task.FromResult<TokenResponse?>(new TokenResponse("header.payload.signature", new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
         }
+
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The reservations page lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The reservations page gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The reservations page takes no role.");
+        }
     }
 
     /// <summary>One reservation (Yoga) and one waitlist entry (Spinning); every cancel and leave is remembered.</summary>

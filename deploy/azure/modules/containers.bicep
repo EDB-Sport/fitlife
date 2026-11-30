@@ -1,6 +1,7 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
 //   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
 
 @description('Azure region.')
@@ -27,14 +28,14 @@ param dockerHubToken string
 
 @description('A service of the group.')
 type service = {
-  @description('Its bounded context: the key in servicePorts and serviceSettings, the route /api/<context>/ and the container name <context>-svc.')
+  @description('Its key in servicePorts, serviceSettings and containerNames: the bounded context, which Nginx routes /api/<context>/ to, or mcp for the MCP server, on /mcp.')
   context: string
 
   @description('Its image with its tag, e.g. albertarnason/bookingservice:0.1.0.')
   image: string
 }
 
-@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts and its settings in serviceSettings.')
+@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts, its name in containerNames and its settings in serviceSettings.')
 param services service[]
 
 @description('Whether the member portal is in the group. False until it has a release, as there is no image to pull.')
@@ -122,15 +123,24 @@ var servicePorts = {
   notification: 5004
   mcp: 5005
 }
+// The container of each entry of services: its name in deploy/compose/services.yml.
+var containerNames = {
+  booking: 'booking-svc'
+  membership: 'membership-svc'
+  identity: 'identity-svc'
+  notification: 'notification-svc'
+  mcp: 'mcp-server'
+}
 var uiPort = 5101
 var mongoPort = 27017
 var rabbitmqPort = 5672
 var rabbitmqManagementPort = 15672 // inside the group only
 var vaultPort = 8200 // inside the group only; dev mode also takes 8201 for its cluster listener
 
-// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, Vault, MongoDB): the rest of its block in
-// deploy/compose/services.yml, with the group's 127.0.0.1 in place of the container name. Loki isn't in the group yet
-// (#277), so only notification-svc sets Loki__Url, and nothing listens there.
+// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, and Vault and MongoDB unless it is in
+// readsNoSecret): the rest of its block in deploy/compose/services.yml, with the group's 127.0.0.1 in place of the
+// container name. Loki isn't in the group yet (#277), so only notification-svc and mcp-server set Loki__Url, and nothing
+// listens there.
 var serviceSettings = {
   booking: [
     {
@@ -201,7 +211,23 @@ var serviceSettings = {
       value: string(rabbitmqPort)
     }
   ]
+  mcp: [
+    {
+      // Loki isn't in the group yet (#277), so nothing listens here and the log lines aren't collected
+      name: 'Loki__Url'
+      value: 'http://127.0.0.1:3100'
+    }
+    {
+      // It reads Booking's class schedule through the gateway (#214): Nginx in the group (compose: http://gateway:80)
+      name: 'Gateway__BaseUrl'
+      value: 'http://127.0.0.1:${gatewayPort}'
+    }
+  ]
 }
+
+// The services with no database and no secret, so no Vault or MongoDB settings: the MCP server, a channel like the
+// member portal (deploy/compose/services.yml).
+var readsNoSecret = ['mcp']
 
 // The services that read from RabbitMQ: /health fails while it is away, so their liveness probe, which restarts the
 // container, asks /health/live, which runs no dependency check (#303, #697). topology.test.sh finds them in src/.
@@ -572,7 +598,7 @@ var containerDefinitions = [
 // One container per entry of services. Each gets what the group's services share, then its own settings.
 var serviceContainers = [
   for service in services: {
-    name: '${service.context}-svc'
+    name: containerNames[service.context]
     properties: {
       image: service.image
       resources: dotnetContainer
@@ -588,6 +614,8 @@ var serviceContainers = [
             name: 'ASPNETCORE_HTTP_PORTS'
             value: string(servicePorts[service.context])
           }
+        ],
+        contains(readsNoSecret, service.context) ? [] : [
           {
             // Its secret, secret/<context>-svc, from the Vault container in this group (#17). The service
             // waits for Vault and the seed job itself (Vault:WaitSeconds), as in compose.

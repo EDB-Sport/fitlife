@@ -1,7 +1,9 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
 //   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
+//                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
 
 @description('Azure region.')
 param location string
@@ -18,6 +20,12 @@ param caddyShareName string
 @description('File share for MongoDB\'s data directory.')
 param mongoShareName string
 
+@description('File share for Loki\'s chunks and index.')
+param lokiShareName string
+
+@description('File share for Grafana\'s database.')
+param grafanaShareName string
+
 @description('Docker Hub user that owns the pull token.')
 param dockerHubUsername string
 
@@ -27,14 +35,14 @@ param dockerHubToken string
 
 @description('A service of the group.')
 type service = {
-  @description('Its bounded context: the key in servicePorts and serviceSettings, the route /api/<context>/ and the container name <context>-svc.')
+  @description('Its key in servicePorts, serviceSettings and containerNames: the bounded context, which Nginx routes /api/<context>/ to, or mcp for the MCP server, on /mcp.')
   context: string
 
   @description('Its image with its tag, e.g. albertarnason/bookingservice:0.1.0.')
   image: string
 }
 
-@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts and its settings in serviceSettings.')
+@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts, its name in containerNames and its settings in serviceSettings.')
 param services service[]
 
 @description('Whether the member portal is in the group. False until it has a release, as there is no image to pull.')
@@ -61,11 +69,20 @@ param rabbitmqImage string
 @description('Vault image with its tag.')
 param vaultImage string
 
+@description('Loki image with its tag.')
+param lokiImage string
+
+@description('Grafana image with its tag.')
+param grafanaImage string
+
 @description('MongoDB admin user name.')
 param mongoRootUsername string
 
 @description('RabbitMQ user that the services connect as.')
 param rabbitmqUsername string
+
+@description('Grafana admin user name.')
+param grafanaAdminUsername string
 
 @description('See main.bicep.')
 @secure()
@@ -111,6 +128,10 @@ param demoTraenerPassword string
 @secure()
 param demoAdminPassword string
 
+@description('See main.bicep.')
+@secure()
+param grafanaAdminPassword string
+
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
@@ -122,15 +143,25 @@ var servicePorts = {
   notification: 5004
   mcp: 5005
 }
+// The container of each entry of services: its name in deploy/compose/services.yml.
+var containerNames = {
+  booking: 'booking-svc'
+  membership: 'membership-svc'
+  identity: 'identity-svc'
+  notification: 'notification-svc'
+  mcp: 'mcp-server'
+}
 var uiPort = 5101
 var mongoPort = 27017
 var rabbitmqPort = 5672
 var rabbitmqManagementPort = 15672 // inside the group only
 var vaultPort = 8200 // inside the group only; dev mode also takes 8201 for its cluster listener
+var lokiPort = 3100 // http_listen_port in deploy/compose/loki/loki.yml; its gRPC port 9096 stays inside Loki
+var grafanaPort = 3000 // Grafana's default; Nginx routes /grafana/ here
 
-// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, Vault, MongoDB): the rest of its block in
-// deploy/compose/services.yml, with the group's 127.0.0.1 in place of the container name. Loki isn't in the group yet
-// (#277), so only notification-svc sets Loki__Url, and nothing listens there.
+// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, Loki__Url, and Vault and MongoDB unless it
+// is in readsNoSecret): the rest of its block in deploy/compose/services.yml, with the group's 127.0.0.1 in place of the
+// container name.
 var serviceSettings = {
   booking: [
     {
@@ -187,11 +218,6 @@ var serviceSettings = {
   ]
   notification: [
     {
-      // Loki isn't in the group yet (#277), so nothing listens here and the log lines aren't collected
-      name: 'Loki__Url'
-      value: 'http://127.0.0.1:3100'
-    }
-    {
       // Consumes the events it turns into notifications (#191); /health is unhealthy until it does (#258)
       name: 'RabbitMq__HostName'
       value: '127.0.0.1'
@@ -201,7 +227,18 @@ var serviceSettings = {
       value: string(rabbitmqPort)
     }
   ]
+  mcp: [
+    {
+      // It reads Booking's class schedule through the gateway (#214): Nginx in the group (compose: http://gateway:80)
+      name: 'Gateway__BaseUrl'
+      value: 'http://127.0.0.1:${gatewayPort}'
+    }
+  ]
 }
+
+// The services with no database and no secret, so no Vault or MongoDB settings: the MCP server, a channel like the
+// member portal (deploy/compose/services.yml).
+var readsNoSecret = ['mcp']
 
 // The services that read from RabbitMQ: /health fails while it is away, so their liveness probe, which restarts the
 // container, asks /health/live, which runs no dependency check (#303, #697). topology.test.sh finds them in src/.
@@ -227,6 +264,12 @@ var dotnetContainer = {
   }
 }
 var rabbitmqContainer = {
+  requests: {
+    cpu: json('0.25')
+    memoryInGB: json('0.5')
+  }
+}
+var monitoringContainer = {
   requests: {
     cpu: json('0.25')
     memoryInGB: json('0.5')
@@ -352,10 +395,9 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${uiPort}'
         }
         {
-          // The template's /grafana/ route (compose: monitoring.yml). Grafana isn't in the group,
-          // so nothing listens on this port and the route answers 502.
+          // The template's /grafana/ route (compose: monitoring.yml): the grafana container (#277).
           name: 'GRAFANA_URL'
-          value: 'http://127.0.0.1:3000'
+          value: 'http://127.0.0.1:${grafanaPort}'
         }
         {
           // Log-ins per client address on POST /api/identity/tokens (#366), as in compose. Above them: 429.
@@ -398,6 +440,11 @@ var containerDefinitions = [
           // Where the portal's clients reach the services' APIs: Nginx in the group (compose: http://gateway:80)
           name: 'Gateway__BaseUrl'
           value: 'http://127.0.0.1:${gatewayPort}'
+        }
+        {
+          // Its log lines go to the loki container (#277), as in compose
+          name: 'Loki__Url'
+          value: 'http://127.0.0.1:${lokiPort}'
         }
       ]
       livenessProbe: healthProbe(uiHealthPath, uiPort, 30)
@@ -567,12 +614,129 @@ var containerDefinitions = [
       readinessProbe: commandProbe(['/bin/sh', '-c', 'test -f /tmp/vault-seeded && vault status >/dev/null'], 5)
     }
   }
+  {
+    // The log store (#277): the services push their log lines here (Loki__Url). Its config is the compose file, and its
+    // data is on the loki-data share. The image is distroless, so it is probed over HTTP, on /ready.
+    name: 'loki'
+    properties: {
+      image: lokiImage
+      command: [
+        '/usr/bin/loki'
+        '-config.file=/etc/loki/loki.yml'
+      ]
+      resources: monitoringContainer
+      ports: [
+        {
+          port: lokiPort
+          protocol: 'TCP'
+        }
+      ]
+      volumeMounts: [
+        {
+          name: 'loki-config'
+          mountPath: '/etc/loki'
+          readOnly: true
+        }
+        {
+          name: 'loki-data'
+          mountPath: '/loki' // path_prefix in loki.yml
+        }
+      ]
+      livenessProbe: healthProbe('/ready', lokiPort, 60)
+      readinessProbe: healthProbe('/ready', lokiPort, 15)
+    }
+  }
+  {
+    // Dashboards and alert rules on Loki's log lines (#277), at /grafana/ through Nginx. The settings of its block in
+    // deploy/compose/monitoring.yml, and its provisioning is deploy/compose/grafana/provisioning/, one secret volume
+    // per folder (volumes below). Its database is on the grafana-data share.
+    name: 'grafana'
+    properties: {
+      image: grafanaImage
+      resources: monitoringContainer
+      ports: [
+        {
+          port: grafanaPort
+          protocol: 'TCP'
+        }
+      ]
+      environmentVariables: [
+        {
+          name: 'GF_SECURITY_ADMIN_USER'
+          value: grafanaAdminUsername
+        }
+        {
+          // Set when Grafana creates its database: on the first start with an empty grafana-data share
+          name: 'GF_SECURITY_ADMIN_PASSWORD'
+          secureValue: grafanaAdminPassword
+        }
+        {
+          // Served under /grafana/ behind Nginx, on the public address
+          name: 'GF_SERVER_ROOT_URL'
+          value: 'https://${fqdn}/grafana/'
+        }
+        {
+          name: 'GF_SERVER_SERVE_FROM_SUB_PATH'
+          value: 'true'
+        }
+        {
+          name: 'GF_USERS_ALLOW_SIGN_UP'
+          value: 'false'
+        }
+        {
+          name: 'GF_ANALYTICS_REPORTING_ENABLED'
+          value: 'false'
+        }
+        {
+          name: 'GF_ANALYTICS_CHECK_FOR_UPDATES'
+          value: 'false'
+        }
+        {
+          name: 'GF_NEWS_NEWS_FEED_ENABLED'
+          value: 'false'
+        }
+        {
+          // Read by grafana/provisioning/datasources/loki.yml: the loki container (compose: http://loki:3100)
+          name: 'LOKI_URL'
+          value: 'http://127.0.0.1:${lokiPort}'
+        }
+      ]
+      volumeMounts: [
+        {
+          name: 'grafana-alerting'
+          mountPath: '/etc/grafana/provisioning/alerting'
+          readOnly: true
+        }
+        {
+          name: 'grafana-dashboards'
+          mountPath: '/etc/grafana/provisioning/dashboards'
+          readOnly: true
+        }
+        {
+          name: 'grafana-datasources'
+          mountPath: '/etc/grafana/provisioning/datasources'
+          readOnly: true
+        }
+        {
+          name: 'grafana-plugins'
+          mountPath: '/etc/grafana/provisioning/plugins'
+          readOnly: true
+        }
+        {
+          name: 'grafana-data'
+          mountPath: '/var/lib/grafana'
+        }
+      ]
+      livenessProbe: healthProbe('/grafana/api/health', grafanaPort, 60)
+      readinessProbe: healthProbe('/grafana/api/health', grafanaPort, 20)
+    }
+  }
 ]
 
 // One container per entry of services. Each gets what the group's services share, then its own settings.
 var serviceContainers = [
   for service in services: {
-    name: '${service.context}-svc'
+    name: containerNames[service.context]
     properties: {
       image: service.image
       resources: dotnetContainer
@@ -588,6 +752,13 @@ var serviceContainers = [
             name: 'ASPNETCORE_HTTP_PORTS'
             value: string(servicePorts[service.context])
           }
+          {
+            // Its log lines go to the loki container (#277), as in compose
+            name: 'Loki__Url'
+            value: 'http://127.0.0.1:${lokiPort}'
+          }
+        ],
+        contains(readsNoSecret, service.context) ? [] : [
           {
             // Its secret, secret/<context>-svc, from the Vault container in this group (#17). The service
             // waits for Vault and the seed job itself (Vault:WaitSeconds), as in compose.
@@ -675,6 +846,41 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
+        // Loki's config: the compose file (#277).
+        name: 'loki-config'
+        secret: {
+          'loki.yml': loadFileAsBase64('../../compose/loki/loki.yml')
+        }
+      }
+      {
+        // Grafana's provisioning: the compose files, one secret volume per folder of deploy/compose/grafana/provisioning/
+        // (#277). A secret volume holds files but no subfolders. topology.test.sh fails for a file of that folder
+        // that isn't here.
+        name: 'grafana-alerting'
+        secret: {
+          'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
+        }
+      }
+      {
+        name: 'grafana-dashboards'
+        secret: {
+          'fitlife.yml': loadFileAsBase64('../../compose/grafana/provisioning/dashboards/fitlife.yml')
+          'logs.json': loadFileAsBase64('../../compose/grafana/provisioning/dashboards/logs.json')
+        }
+      }
+      {
+        name: 'grafana-datasources'
+        secret: {
+          'loki.yml': loadFileAsBase64('../../compose/grafana/provisioning/datasources/loki.yml')
+        }
+      }
+      {
+        name: 'grafana-plugins'
+        secret: {
+          'README.md': loadFileAsBase64('../../compose/grafana/provisioning/plugins/README.md')
+        }
+      }
+      {
         name: 'caddy-data'
         azureFile: {
           shareName: caddyShareName
@@ -686,6 +892,22 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         name: 'mongodb-data'
         azureFile: {
           shareName: mongoShareName
+          storageAccountName: storageAccount.name
+          storageAccountKey: storageAccount.listKeys().keys[0].value
+        }
+      }
+      {
+        name: 'loki-data'
+        azureFile: {
+          shareName: lokiShareName
+          storageAccountName: storageAccount.name
+          storageAccountKey: storageAccount.listKeys().keys[0].value
+        }
+      }
+      {
+        name: 'grafana-data'
+        azureFile: {
+          shareName: grafanaShareName
           storageAccountName: storageAccount.name
           storageAccountKey: storageAccount.listKeys().keys[0].value
         }

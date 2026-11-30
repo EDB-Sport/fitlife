@@ -9,6 +9,10 @@
 # It also checks that the restore layer has all it needs (#420): the .csproj and packages.lock.json of every project
 # the restored project references, directly, through another project, or through Directory.Build.props (the
 # analyzer project). A missing one only showed up later as NETSDK1004 in api-tests (#418).
+# Such a restore-first Dockerfile also copies the two files of every other lib in libs/, referenced or not (#788): a new
+# reference then needs no Dockerfile change, and only a new lib does.
+# No Dockerfile copies tools/Analyzers/ (or tools/) whole, wherever the line stands, mount or not (#709): the analyzer
+# tests are no part of an image, and a change to them would invalidate the layers from that COPY on.
 # Usage: tools/ci/check-dockerfile-restore-order.sh [Dockerfile...]   (default: src/*/Dockerfile)
 #        REPO_ROOT=<dir> reads the project files from another tree (the tests' fixture repo)
 # Tests: tools/ci/check-dockerfile-restore-order.test.sh
@@ -75,9 +79,15 @@ fi
 restore_input='(\.csproj|packages\.lock\.json|global\.json|Directory\.(Build|Packages)\.(props|targets))$'
 restore_run='^[[:space:]]*RUN[[:space:]].*dotnet[[:space:]]+restore([[:space:]]|$)'
 copy_line='^[[:space:]]*COPY[[:space:]]'
+# tools or tools/Analyzers as a source: a word that another word follows, so not the destination
+wide_analyzers='^[[:space:]]*COPY[[:space:]]+([^[:space:]]+[[:space:]]+)*(\./)?tools(/Analyzers)?/?[[:space:]]+[^[:space:]]'
 status=0
 
 for file in "$@"; do
+  while IFS=: read -r wide_line _; do
+    echo "FAIL  $file:$wide_line copies tools/Analyzers/ whole, tests included. Write: COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/ (#709)"
+    status=1
+  done < <(grep -nE "$wide_analyzers" "$file")
   restore_text=$(grep -E -m1 "$restore_run" "$file")
   if [ -z "$restore_text" ]; then
     echo "FAIL  $file has no dotnet restore, so the check can't see the restore layer (#357)"
@@ -139,6 +149,19 @@ for file in "$@"; do
           break
         fi
       done
+    done
+  fi
+
+  # Every lib, referenced or not (#788). Skipped after the #420 failure above, which already names a line to add.
+  if [[ "$file_failed" = 0 && "$restored" == *.csproj && -f "$projects_root/$restored" ]]; then
+    for project in "$projects_root"/libs/*/*.csproj; do
+      project=${project#"$projects_root"/}
+      dir=$(dirname "$project")
+      if [[ $copied != *" $project "* || $copied != *" $dir/packages.lock.json "* ]]; then
+        echo "FAIL  $file doesn't copy $project and its lock file before dotnet restore. Every service Dockerfile copies every lib's. Add: COPY $project $dir/packages.lock.json $dir/ (#788)"
+        file_failed=1
+        status=1
+      fi
     done
   fi
 

@@ -7,12 +7,16 @@
 # the others, but it fails the run. Reports go to newman-reports/.
 # Prints the seconds of the stack start and of every collection, and the whole run's total (from the top of
 # this script until the stack is stopped), and fails the run when the total goes over its time budget (#703, #809).
-# Needs docker and newman (with newman-reporter-htmlextra) on PATH.
+# After the collections it stops the rabbitmq container: NotificationService, which consumes from it, must answer
+# /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698). It
+# runs last, so it can't disturb a collection, and each wait gives up after 60 s.
+# Needs docker, curl and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
 #        Off by default: compose then reuses the images it has, which may be older than your change (#284).
 #        API_TESTS_BUDGET_SECONDS=900 tools/ci/api-tests.sh   replaces the time budget. Building and pulling
 #        images count against it, so a local run that does either may need a higher one.
+#        API_TESTS_OUTAGE_WAIT_SECONDS=120 tools/ci/api-tests.sh   replaces the 60 s of each wait of the outage step.
 set -uo pipefail
 shopt -s nullglob
 run_started=$SECONDS
@@ -36,6 +40,40 @@ collections=(
 )
 
 stop_stack() { (cd "$compose_dir" && docker compose down -v); }
+
+# NotificationService through the gateway: ports.sh moves the gateway's port.
+notification=http://localhost:${GATEWAY_PORT:-8080}/api/notification
+outage_wait=${API_TESTS_OUTAGE_WAIT_SECONDS:-60}
+
+# expect_status <url> <status>: asks until the url answers that status; false after $outage_wait seconds.
+expect_status() {
+  local until=$((SECONDS + outage_wait)) got
+  while :; do
+    got=$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$1")
+    [ "$got" = "$2" ] && return 0
+    [ "$SECONDS" -ge "$until" ] && break
+    sleep 1
+  done
+  echo "::error::api-tests: $1 answered $got, not $2, for ${outage_wait} s."
+  return 1
+}
+
+start_rabbitmq() { (cd "$compose_dir" && docker compose start rabbitmq); }
+
+# The RabbitMQ outage (#698). rabbitmq is started again whatever the checks say, also when the run is interrupted.
+rabbitmq_outage() {
+  local result=0
+  trap 'start_rabbitmq; stop_stack' EXIT
+  if (cd "$compose_dir" && docker compose stop rabbitmq); then
+    expect_status "$notification/health" 503 && expect_status "$notification/health/live" 200 || result=1
+  else
+    echo "::error::api-tests: rabbitmq couldn't be stopped."
+    result=1
+  fi
+  if ! start_rabbitmq || ! expect_status "$notification/health" 200; then result=1; fi
+  trap stop_stack EXIT
+  return "$result"
+}
 
 # The made-up passwords in .env.example are what CI uses (deploy/compose/README.md). A local .env is kept.
 # Every collection logs in, and one run makes more log-ins than .env.example's burst (10) allows: the collection
@@ -96,6 +134,13 @@ for collection in "$postman"/mocks/*.mock-tests.postman_collection.json; do
   timing_seconds+=("$elapsed")
   echo "::endgroup::"
 done
+
+echo "::group::RabbitMQ outage"
+started=$SECONDS
+rabbitmq_outage || failed=1
+timing_names+=("rabbitmq outage")
+timing_seconds+=("$((SECONDS - started))")
+echo "::endgroup::"
 
 # Stopped here and not only on exit, so the total includes it.
 stop_stack

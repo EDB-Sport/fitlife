@@ -190,6 +190,21 @@ public sealed class LogInTests : IDisposable
 
     private sealed class FakeIdentity : IIdentityClient
     {
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test takes no role.");
+        }
+
         public const string AccessToken = "header.payload.signature-for-the-test";
 
         public TokenResponse? Token { get; set; } = new(AccessToken, ExpiresAt);

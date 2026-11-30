@@ -42,6 +42,27 @@ public static class ErrorSentences
     /// <summary>Booking's <c>ClassSessionNotFound</c>, or its 404 without a code (#207).</summary>
     public const string ClassSessionNotFound = "Holdet findes ikke længere.";
 
+    /// <summary>Booking's <c>ClassSessionStarted</c>: the class session has started (#540).</summary>
+    public const string ClassSessionStarted = "Holdet er startet.";
+
+    /// <summary>Booking's <c>TooFarAhead</c>: a reservation opens 4 weeks before the start (#540).</summary>
+    public const string TooFarAhead = "Du kan tidligst booke 4 uger før holdet starter.";
+
+    /// <summary>Booking's <c>ClassSessionCancelled</c> (#540).</summary>
+    public const string ClassSessionCancelled = "Holdet er aflyst.";
+
+    /// <summary>Booking's <c>WaitlistClosed</c>: the waitlist closes 2 hours before the start (#540).</summary>
+    public const string WaitlistClosed = "Ventelisten lukker 2 timer før start.";
+
+    /// <summary>Booking's <c>ClassSessionNotFull</c>: there is a free seat, so there is no waitlist to join (#540).</summary>
+    public const string ClassSessionNotFull = "Der er en ledig plads. Book den i stedet.";
+
+    /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
+    public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";
+
+    /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
+    public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
+
     /// <summary>Membership's <c>ChargeDeclined</c>: the payment provider did not accept the charge (#535).</summary>
     public const string ChargeDeclined = "Betalingen blev afvist. Prøv igen senere.";
 
@@ -57,6 +78,12 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
+    /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
+    public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
+
+    /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
+    public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
+
     /// <summary>The sentence for a service's problem-details <c>code</c>, never its text. The codes are compared exactly, as the services send them.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
@@ -69,11 +96,19 @@ public static class ErrorSentences
             "MembershipNotActive" => MembershipNotActive,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
+            "ClassSessionStarted" => ClassSessionStarted,
+            "TooFarAhead" => TooFarAhead,
+            "ClassSessionCancelled" => ClassSessionCancelled,
+            "WaitlistClosed" => WaitlistClosed,
+            "ClassSessionNotFull" => ClassSessionNotFull,
+            "MemberAlreadyOnWaitlist" => MemberAlreadyOnWaitlist,
+            "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
+            "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             _ => Generic,
         };
     }

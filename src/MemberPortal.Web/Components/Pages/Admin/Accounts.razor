@@ -1,0 +1,70 @@
+@attribute [Route(PortalRoutes.AdminAccounts)]
+@using MemberPortal.Web.Clients.Identity
+
+<PageTitle>Konti - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="Konti" />
+
+    <p class="role-change-note">@RoleChangeNote</p>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (AccountList is { Count: 0 })
+    {
+        <EmptyState Text="@NoAccountsSentence" />
+    }
+    else if (AccountList is not null)
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">E-mail</th>
+                    <th scope="col">Roller</th>
+                    <th scope="col"><span class="visually-hidden">Træner</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (AccountResponse account in AccountList)
+                {
+                    <tr>
+                        <td>@account.Email</td>
+                        <td>@RolesText(account)</td>
+                        <td>
+                            @* Both forms are always rendered, and each does one thing: a "Giv træner" posted again after the role was
+                               given still gives (Identity's PUT is idempotent), and never takes. Only the label's form has a button *@
+                            @if (IsTraener(account))
+                            {
+                                <form method="post" @formname="@FormName(TakeAction, account)" @onsubmit="() => TakeTraenerAsync(account)">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">@TakeText</button>
+                                </form>
+                                <form method="post" @formname="@FormName(GiveAction, account)" @onsubmit="() => GiveTraenerAsync(account)" hidden>
+                                    <AntiforgeryToken />
+                                </form>
+                            }
+                            else
+                            {
+                                <form method="post" @formname="@FormName(GiveAction, account)" @onsubmit="() => GiveTraenerAsync(account)">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">@GiveText</button>
+                                </form>
+                                <form method="post" @formname="@FormName(TakeAction, account)" @onsubmit="() => TakeTraenerAsync(account)" hidden>
+                                    <AntiforgeryToken />
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

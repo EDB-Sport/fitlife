@@ -156,6 +156,24 @@ public sealed class ClassSession
     }
 
     /// <summary>
+    /// Removes the member's waitlist entry; the entries behind it keep their order. Touches no reservation and raises no event,
+    /// and needs no clock: leaving has no rule of its own (#264).
+    /// </summary>
+    /// <param name="memberId">The member who leaves the waitlist.</param>
+    /// <returns><see cref="LeaveWaitlistResult.NoWaitlistEntry"/> when the member has no waitlist entry; then nothing changes.</returns>
+    public LeaveWaitlistResult LeaveWaitlist(Guid memberId)
+    {
+        int index = _waitlist.FindIndex(waitlistEntry => waitlistEntry.MemberId == memberId);
+        if (index < 0)
+        {
+            return LeaveWaitlistResult.NoWaitlistEntry;
+        }
+
+        _waitlist.RemoveAt(index);
+        return LeaveWaitlistResult.Left;
+    }
+
+    /// <summary>
     /// Cancels the member's reservation. Less than 2 hours before start it is a late cancellation, unless the seat came from the
     /// waitlist. When someone is on the waitlist and it is still open, the first waitlist entry gets the seat; from 2 hours before
     /// start the seat stays free and the waitlist expires (#610).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance check for #23, #371 and #386: the production topology on Azure Container Instances, checked offline.
+# Acceptance check for #23, #277, #371, #386, #554 and #555: the production topology on Azure Container Instances, checked offline.
 # It compiles deploy/azure/main.bicep to ARM JSON, works out the container group the way Azure would (for the
 # values main.bicepparam gives), and checks it. It needs no Azure login and creates nothing.
 #
@@ -15,17 +15,18 @@
 #   5. MongoDB and Caddy keep their data on Azure Files shares
 #   6. MongoDB's init script and Vault's start and seed scripts are the compose files, so there is one source
 #   7. every service reads its secret from Vault in the group (#17): its address on localhost, the token as
-#      a secureValue
+#      a secureValue. The member portal and the MCP server read no secret, so they have no Vault settings (#555)
 #   8. the member portal is in the group only when main.bicepparam gets a UI version (UI_IMAGE_TAG), because
 #      until the portal has a release there is no image to pull (#198)
-#   9. NotificationService (#261): notification-svc gets Loki__Url (the one compose setting of a service that check 12
-#      skips) on the group's localhost, and its database password is a secure parameter
+#   9. NotificationService (#261): notification-svc gets Loki__Url on the group's localhost, and its database password
+#      is a secure parameter
 #  10. NotificationService is one more entry of the services in main.bicepparam (#554), on port 5004, at the version
 #      NOTIFICATION_IMAGE_TAG gives, with no switch of its own (includeNotificationService is gone)
-#  11. Booking, Membership, Identity and NotificationService are in the group (#371, #554), each on its own port (the
-#      one Nginx routes to), with ASPNETCORE_HTTP_PORTS
-#  12. each of the four gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only Loki__Url, #277, and PaymentProvider__BaseUrl, #279, are left out)
+#  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
+#      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
+#  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
+#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, and PaymentProvider__BaseUrl,
+#      #279, are left out). Loki__Url is Loki in the group (#277)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
 #      deploy/azure
@@ -37,6 +38,14 @@
 #      service that reads from RabbitMQ, so a RabbitMQ outage doesn't restart it, and /health for the other
 #      services, Nginx and the member portal. Which service reads from RabbitMQ comes from its code in src/: it
 #      registers an event consumer, and then it must map /health/live
+#  18. the MCP server (#555) is one more entry of the services in main.bicepparam, as mcp-server, at the version
+#      MCP_IMAGE_TAG gives, and gets Loki__Url on the group's localhost
+#  19. Loki and Grafana (#277): a loki and a grafana container, each on its own port with HTTP probes (Loki's /ready,
+#      Grafana's /grafana/api/health), their data on Azure Files shares (check 5), Loki's config and every file of
+#      deploy/compose/grafana/provisioning/ mounted byte for byte from the compose files (not a copy), Grafana with the
+#      settings of its block in deploy/compose/monitoring.yml (Loki and the public /grafana/ address in the group),
+#      GRAFANA_ADMIN_PASSWORD from the @secure() parameter grafanaAdminPassword, Nginx's GRAFANA_URL and the member
+#      portal's Loki__Url on the two containers' ports
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -56,10 +65,10 @@ else
   az bicep build --file deploy/azure/main.bicep --stdout >"$WORK/main.json"
 fi
 
-# main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG) and $2 (NOTIFICATION_IMAGE_TAG),
-# each left unset when empty. Made-up secrets, as the file reads them from the environment and doesn't compile
-# without them. NotificationService's database password and the three demo passwords differ from the rest, so
-# checks 9 and 14 can tell which secret reaches which setting.
+# main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG) and
+# $3 (MCP_IMAGE_TAG), each left unset when empty. Made-up secrets, as the file reads them from the environment and doesn't compile
+# without them. NotificationService's database password, the three demo passwords and Grafana's admin password differ
+# from the rest, so checks 9, 14 and 19 can tell which secret reaches which setting.
 build_params() {
   (
     for name in DOCKERHUB_USERNAME DOCKERHUB_PULL_TOKEN MONGO_ROOT_PASSWORD BOOKING_DB_PASSWORD \
@@ -69,9 +78,11 @@ build_params() {
     export JWT_SIGNING_KEY=made-up-signing-key-of-32-characters
     export NOTIFICATION_DB_PASSWORD=made-up-notification-db
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
-    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG
+    export GRAFANA_ADMIN_PASSWORD=made-up-grafana-admin
+    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
     if [[ -n $2 ]]; then export NOTIFICATION_IMAGE_TAG=$2; fi
+    if [[ -n $3 ]]; then export MCP_IMAGE_TAG=$3; fi
     if [[ -n ${BICEP:-} ]]; then
       "$BICEP" build-params deploy/azure/main.bicepparam --stdout
     else
@@ -79,8 +90,8 @@ build_params() {
     fi
   )
 }
-build_params "" "" >"$WORK/params-without-versions.json"
-build_params 1.2.3 4.5.6 >"$WORK/params-with-versions.json"
+build_params "" "" "" >"$WORK/params-without-versions.json"
+build_params 1.2.3 4.5.6 7.8.9 >"$WORK/params-with-versions.json"
 
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
   "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" <<'PY'
@@ -304,7 +315,7 @@ def environment(container_name):
     return {v["name"]: v for v in containers.get(container_name, {}).get("environmentVariables", [])}
 
 # 1. Containers and the one public port.
-for name in ["caddy", "nginx", "mongodb", "rabbitmq", "vault"]:
+for name in ["caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"]:
     if name in containers:
         ok(f"container {name}")
     else:
@@ -370,7 +381,7 @@ if len(failures) == failures_before:
 volumes = {v["name"]: v for v in properties.get("volumes", [])}
 def mounts(container_name):
     return {m["name"]: m["mountPath"] for m in containers.get(container_name, {}).get("volumeMounts", [])}
-for container_name, path in [("mongodb", "/data/db"), ("caddy", "/data")]:
+for container_name, path in [("mongodb", "/data/db"), ("caddy", "/data"), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
     share = next((v for v, p in mounts(container_name).items() if p == path), None)
     if share and "azureFile" in volumes.get(share, {}):
         ok(f"{container_name} keeps {path} on the Azure Files share {share}")
@@ -403,9 +414,10 @@ for container_name, wanted in expected.items():
 
 # 7. Every service reads its secret from Vault in the group (#17): the address on the group's localhost,
 #    the token as a secureValue. Compose gives it the same settings (deploy/compose/services.yml).
-infrastructure = {"caddy", "nginx", "member-portal", "mongodb", "rabbitmq", "vault"}
+infrastructure = {"caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"}
+reads_no_secret = {"member-portal", "mcp-server"}  # channels: no database, no secret (deploy/compose/services.yml)
 for name, container in containers.items():
-    if name in infrastructure:
+    if name in infrastructure or name in reads_no_secret:
         continue
     variables_of = {v["name"]: v for v in container.get("environmentVariables", [])}
     address = str(variables_of.get("Vault__Address", {}).get("value", ""))
@@ -434,11 +446,12 @@ else:
     fail(f"main.bicepparam with UI_IMAGE_TAG=1.2.3 sets includeMemberPortal {with_ui.get('includeMemberPortal')} "
          f"and uiImageTag {with_ui.get('uiImageTag')}, expected true and 1.2.3")
 
-# The settings of a service's environment block in deploy/compose/services.yml (checks 9 and 12).
-def compose_environment(service):
+# The settings of a service's environment block in deploy/compose/services.yml (checks 9 and 12), or in another compose
+# file (check 19).
+def compose_environment(service, compose_file="deploy/compose/services.yml"):
     in_service = in_environment = False
     settings = {}
-    with open(os.path.join(root, "deploy/compose/services.yml"), encoding="utf-8") as compose:
+    with open(os.path.join(root, compose_file), encoding="utf-8") as compose:
         for line in compose.read().splitlines():
             if re.fullmatch(r"  [\w-]+:", line):
                 in_service, in_environment = line.strip() == f"{service}:", False
@@ -452,8 +465,7 @@ def compose_environment(service):
                     settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
     return settings
 
-# 9. NotificationService's settings that check 12 doesn't compare: Loki__Url (nothing listens there until #277) and
-#    the database password.
+# 9. NotificationService's Loki__Url and its database password.
 loki = environment("notification-svc").get("Loki__Url", {}).get("value")
 if loki == "http://127.0.0.1:3100":
     ok("notification-svc: Loki__Url on the group's localhost")
@@ -495,22 +507,28 @@ else:
     fail(f"notification-svc runs {notification.get('image')} on {notification_ports}, "
          "expected albertarnason/notificationservice:4.5.6 on [5004]")
 
-# 11. The services (#371, #554): one container each, on the port Nginx routes to.
-SERVICES = ["booking", "membership", "identity", "notification"]
+# 11. The services (#371, #554, #555): one container each, on the port Nginx routes to.
+#     context in main.bicepparam -> (container, Nginx's variable for it, folder in src/)
+SERVICES = {
+    "booking": ("booking-svc", "BOOKING_URL", "BookingService"),
+    "membership": ("membership-svc", "MEMBERSHIP_URL", "MembershipService"),
+    "identity": ("identity-svc", "IDENTITY_URL", "IdentityService"),
+    "notification": ("notification-svc", "NOTIFICATION_URL", "NotificationService"),
+    "mcp": ("mcp-server", "MCP_SERVER_URL", "McpServer"),
+}
 nginx = {name: variable.get("value") for name, variable in environment("nginx").items()}
 service_port = {}
-for context in SERVICES:
-    name = f"{context}-svc"
+for context, (name, nginx_variable, _) in SERVICES.items():
     container = containers.get(name)
     if container is None:
         fail(f"no container {name} in the group")
         continue
-    upstream = str(nginx.get(f"{context.upper()}_URL", ""))
+    upstream = str(nginx.get(nginx_variable, ""))
     match = re.fullmatch(r"http://127\.0\.0\.1:(\d+)", upstream)
     port = int(match.group(1)) if match else None
     problems = []
     if port is None:
-        problems.append(f"Nginx's {context.upper()}_URL is '{upstream}', not http://127.0.0.1:<port>")
+        problems.append(f"Nginx's {nginx_variable} is '{upstream}', not http://127.0.0.1:<port>")
     elif port in service_port.values():
         problems.append(f"port {port} is also another service's")
     elif [p.get("port") for p in container.get("ports", [])] != [port]:
@@ -520,7 +538,7 @@ for context in SERVICES:
     if problems:
         fail(f"{name}: " + "; ".join(problems))
     else:
-        service_port[context] = port
+        service_port[name] = port
         ok(f"{name} on port {port}, with ASPNETCORE_HTTP_PORTS")
 
 # 12. Each service gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 in place of the
@@ -529,11 +547,9 @@ for context in SERVICES:
 LEFT_OUT = {
     # #753: only compose switches the monthly charge on, as the group gives Membership no payment provider address
     "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
-    "Loki__Url": "Loki isn't in the group (#277)",
     "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
 }
-for context in SERVICES:
-    name = f"{context}-svc"
+for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
         continue
@@ -551,7 +567,7 @@ for context in SERVICES:
             url = re.fullmatch(r"https?://([^:/]+):(\d+)", value)
             if url:
                 host, port = url.groups()
-                port = service_port.get(host[:-4], port) if host.endswith("-svc") else port
+                port = service_port.get(host, port)
                 want = f"http://127.0.0.1:{port}"
             elif key in ("MongoDb__Host", "RabbitMq__HostName"):  # a bare container name, as in compose
                 want = "127.0.0.1"
@@ -650,8 +666,7 @@ def code_contains(folder, text):
 
 # (container, its port in the template, its folder in src/ if it is a service)
 probed = [("nginx", scope.variable("gatewayPort"), None), ("member-portal", scope.variable("uiPort"), None)]
-probed += [(f"{context}-svc", scope.variable("servicePorts")[context], f"{context.capitalize()}Service")
-           for context in SERVICES]
+probed += [(name, scope.variable("servicePorts")[context], folder) for context, (name, _, folder) in SERVICES.items()]
 for name, port, folder in probed:
     container = containers.get(name) or {}
     consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
@@ -667,6 +682,122 @@ for name, port, folder in probed:
         fail(f"{name}: " + "; ".join(problems))
     else:
         ok(f"{name}: liveness on {liveness}, readiness on /health, port {port}")
+
+# 18. The MCP server (#555): one more entry of the services list, at the version MCP_IMAGE_TAG gives, and Loki__Url on
+#     the group's localhost.
+for values, version in [(without_ui, "0.1.0"), (with_ui, "7.8.9")]:
+    entry = next((s for s in values.get("services", []) if s["context"] == "mcp"), None)
+    wanted = {"context": "mcp", "image": "albertarnason/mcpserver", "imageTag": version}
+    if entry == wanted:
+        ok(f"main.bicepparam lists the MCP server {version} among the services")
+    else:
+        fail(f"main.bicepparam's services should have {wanted}, got {entry}")
+mcp = containers.get("mcp-server") or {}
+if mcp.get("image") == "albertarnason/mcpserver:7.8.9":
+    ok("mcp-server runs albertarnason/mcpserver:7.8.9")
+else:
+    fail(f"mcp-server runs {mcp.get('image')}, expected albertarnason/mcpserver:7.8.9")
+loki = environment("mcp-server").get("Loki__Url", {}).get("value")
+if loki == "http://127.0.0.1:3100":
+    ok("mcp-server: Loki__Url on the group's localhost")
+else:
+    fail(f"mcp-server: Loki__Url is {loki!r}, expected 'http://127.0.0.1:3100'")
+
+# 19. Loki and Grafana (#277). Each on its own port, with HTTP probes; their data on Azure Files (check 5).
+monitoring = {"loki": "/ready", "grafana": "/grafana/api/health"}
+monitoring_port = {}
+for name, health_path in monitoring.items():
+    container = containers.get(name) or {}
+    ports = [p.get("port") for p in container.get("ports", [])]
+    others = {p.get("port") for other, c in containers.items() if other != name for p in c.get("ports", [])}
+    problems = []
+    if len(ports) != 1:
+        problems.append(f"it should listen on one port, got {ports}")
+    elif ports[0] in others:
+        problems.append(f"port {ports[0]} is also another container's")
+    else:
+        monitoring_port[name] = ports[0]
+    for probe in ("livenessProbe", "readinessProbe"):
+        http_get = (container.get(probe) or {}).get("httpGet", {})
+        if http_get.get("path") != health_path or ports[:1] != [http_get.get("port")]:
+            problems.append(f"{probe} should be GET {health_path} on its port, got {http_get}")
+    if problems:
+        fail(f"{name}: " + "; ".join(problems))
+    else:
+        ok(f"{name} on its own port {ports[0]}, probed on {health_path}")
+
+# Loki's config and Grafana's provisioning are the compose files byte for byte, mounted where compose mounts them.
+def mounted_as_compose(container_name, folder, mount_path):
+    wanted = {}
+    for path in sorted(glob.glob(os.path.join(root, folder, "**", "*"), recursive=True)):
+        if os.path.isfile(path):
+            wanted[f"{mount_path}/{os.path.relpath(path, os.path.join(root, folder)).replace(os.sep, '/')}"] = path
+    files = {path: content for path, content in secret_files(container_name).items() if path.startswith(mount_path + "/")}
+    problems = [f"{p} isn't mounted" for p in wanted if p not in files]
+    problems += [f"{p} is not in {folder}" for p in files if p not in wanted]
+    problems += [f"{p} differs from {os.path.relpath(wanted[p], root)}" for p in wanted
+                 if p in files and (files[p].startswith("[") or base64.b64decode(files[p]) != open(wanted[p], "rb").read())]
+    if not wanted:
+        problems.append(f"no files in {folder}")
+    if problems:
+        fail(f"{container_name}: " + "; ".join(problems))
+    else:
+        ok(f"{container_name}: the {len(wanted)} file(s) of {folder} at {mount_path}, byte for byte")
+mounted_as_compose("loki", "deploy/compose/loki", "/etc/loki")
+mounted_as_compose("grafana", "deploy/compose/grafana/provisioning", "/etc/grafana/provisioning")
+loki_command = (containers.get("loki") or {}).get("command")
+if loki_command and "-config.file=/etc/loki/loki.yml" in loki_command:
+    ok("loki starts with -config.file=/etc/loki/loki.yml, as in compose")
+else:
+    fail(f"loki should start with -config.file=/etc/loki/loki.yml, as in compose, got {loki_command}")
+
+# The admin password: a @secure() parameter, reaching Grafana as a secureValue, never a literal.
+if main.get("parameters", {}).get("grafanaAdminPassword", {}).get("type") == "securestring":
+    ok("grafanaAdminPassword is a secure parameter")
+else:
+    fail("main.bicep has no secure parameter grafanaAdminPassword")
+admin_password = environment("grafana").get("GF_SECURITY_ADMIN_PASSWORD", {})
+if admin_password.get("secureValue") == "made-up-grafana-admin" and "value" not in admin_password:
+    ok("grafana: GF_SECURITY_ADMIN_PASSWORD is the secret GRAFANA_ADMIN_PASSWORD, as a secureValue")
+else:
+    fail("grafana: GF_SECURITY_ADMIN_PASSWORD is not a secureValue from GRAFANA_ADMIN_PASSWORD")
+
+# Grafana gets the settings of its compose block: Loki on the group's localhost, and the public address under /grafana/.
+loki_url = f"http://127.0.0.1:{monitoring_port.get('loki')}"
+grafana_url = f"http://127.0.0.1:{monitoring_port.get('grafana')}"
+grafana, problems = environment("grafana"), []
+for key, value in compose_environment("grafana", "deploy/compose/monitoring.yml").items():
+    got = grafana.get(key)
+    if key == "LOKI_URL":
+        want = loki_url
+    elif key == "GF_SERVER_ROOT_URL":
+        want = f"https://{scope.variable('fqdn')}/grafana/"
+    else:
+        want = None if "${" in value else value
+    if got is None:
+        problems.append(f"compose sets {key}, the group doesn't")
+    elif want is not None and got.get("value") != want:
+        problems.append(f"{key} is {got.get('value')!r}, expected {want!r}")
+    elif want is None and not (got.get("value") or got.get("secureValue")):
+        problems.append(f"{key} has no value")
+for key in grafana:
+    if key not in compose_environment("grafana", "deploy/compose/monitoring.yml"):
+        problems.append(f"{key} is not in its compose block")
+if problems:
+    fail("grafana: " + "; ".join(problems))
+else:
+    ok(f"grafana has the settings of its compose block, with LOKI_URL {loki_url} and /grafana/ on the public address")
+
+# Nginx's /grafana/ route and the member portal's log lines reach the containers.
+if nginx.get("GRAFANA_URL") == grafana_url:
+    ok(f"nginx: GRAFANA_URL is {grafana_url}, the grafana container")
+else:
+    fail(f"nginx: GRAFANA_URL is {nginx.get('GRAFANA_URL')!r}, expected {grafana_url!r} (the grafana container)")
+portal_loki = environment("member-portal").get("Loki__Url", {}).get("value")
+if portal_loki == loki_url:
+    ok(f"member-portal: Loki__Url is {loki_url}, the loki container")
+else:
+    fail(f"member-portal: Loki__Url is {portal_loki!r}, expected {loki_url!r} (the loki container)")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

@@ -3,7 +3,7 @@ using BookingService.Domain;
 namespace BookingService.Application;
 
 /// <summary>
-/// Handles <see cref="ReserveSeatCommand"/> (#260): asks Membership who the member is and whether the membership is active, then
+/// Handles <see cref="ReserveSeatCommand"/> (#260): asks Membership who the member is, whether the membership is active and when it is paused (#537), then
 /// lets <see cref="ClassSession.Reserve"/> decide, and saves only when the seat was given; then publishes ReservationMade (#192). A refused
 /// save is tried once more on a freshly read class session (#245). No booking rule lives here.
 /// </summary>
@@ -47,7 +47,7 @@ public sealed class ReserveSeatCommandHandler
 
         try
         {
-            return await ReserveAsync(command.ClassSessionId, member.MemberId, cancellationToken).ConfigureAwait(false);
+            return await ReserveAsync(command.ClassSessionId, member, cancellationToken).ConfigureAwait(false);
         }
         catch (ConcurrencyConflictException)
         {
@@ -56,7 +56,7 @@ public sealed class ReserveSeatCommandHandler
 
         try
         {
-            return await ReserveAsync(command.ClassSessionId, member.MemberId, cancellationToken).ConfigureAwait(false);
+            return await ReserveAsync(command.ClassSessionId, member, cancellationToken).ConfigureAwait(false);
         }
         catch (ConcurrencyConflictException)
         {
@@ -64,12 +64,19 @@ public sealed class ReserveSeatCommandHandler
         }
     }
 
-    private async Task<ReserveSeatResult> ReserveAsync(Guid classSessionId, Guid memberId, CancellationToken cancellationToken)
+    private async Task<ReserveSeatResult> ReserveAsync(Guid classSessionId, MemberLookup member, CancellationToken cancellationToken)
     {
+        Guid memberId = member.MemberId;
         ClassSession? classSession = await _classSessions.GetByIdAsync(classSessionId, cancellationToken).ConfigureAwait(false);
         if (classSession is null)
         {
             return Stopped(ReserveSeatOutcome.ClassSessionNotFound, memberId);
+        }
+
+        if (member.IsPausedOn(classSession.StartTime))
+        {
+            // Inside the member's pause period, also before it has started: the same answer as an inactive membership (#537)
+            return Stopped(ReserveSeatOutcome.MembershipNotActive, memberId);
         }
 
         ReservationResult reservation = classSession.Reserve(memberId, _clock);

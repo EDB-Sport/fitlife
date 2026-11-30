@@ -80,6 +80,55 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         });
     }
 
+    [Test]
+    public async Task ClassSchedule_Book_WhenTheClassSessionIsFullByThen_ShowsBookingsSentence()
+    {
+        // Arrange: the page shows "Book", then the last seats go before the POST arrives
+        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["_handler"] = FormNames(page).Single(name => name.Contains(First.Id.ToString(), StringComparison.Ordinal) && name.StartsWith("book", StringComparison.Ordinal));
+        _factory.Booking.Sessions = [First with { FreeSeats = 0 }, Second];
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Booking.Asked, Is.EqualTo(new[] { First.Id }));
+            Assert.That(answer, Does.Contain(ErrorSentences.ClassSessionFull));
+        });
+    }
+
+    [Test]
+    public async Task ClassSchedule_JoinWaitlist_WhenASeatIsFreeByThen_ShowsBookingsSentence()
+    {
+        // Arrange: the page shows "Skriv på venteliste", then a seat frees up before the POST arrives
+        _factory.Booking.Sessions = [First with { FreeSeats = 0 }, Second];
+        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["_handler"] = FormNames(page).Single(name => name.Contains(First.Id.ToString(), StringComparison.Ordinal) && name.StartsWith("venteliste", StringComparison.Ordinal));
+        _factory.Booking.Sessions = [First, Second];
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Booking.Asked, Is.EqualTo(new[] { First.Id }));
+            Assert.That(answer, Does.Contain(ErrorSentences.ClassSessionNotFull));
+        });
+    }
+
     private async Task<HttpResponseMessage> LogInAsync()
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
@@ -120,6 +169,21 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
 
     private sealed class FakeIdentity : IIdentityClient
     {
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test takes no role.");
+        }
+
         public Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The class schedule creates no account.");
@@ -131,25 +195,75 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         }
     }
 
-    /// <summary>Two class sessions with free seats; every reservation is accepted and remembered.</summary>
+    /// <summary>
+    /// Two class sessions with free seats unless a test changes them; answers like Booking: a full class session refuses a
+    /// reservation, one with a free seat refuses a waitlist entry.
+    /// </summary>
     private sealed class FakeBooking : IBookingClient
     {
+        public IReadOnlyList<ClassSessionResponse> Sessions { get; set; } = [First, Second];
+
         public List<Guid> Reserved { get; } = [];
+
+        /// <summary>Every class session a reservation or a waitlist entry was asked for, accepted or not.</summary>
+        public List<Guid> Asked { get; } = [];
 
         public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
         {
-            return Task.FromResult<IReadOnlyList<ClassSessionResponse>>([First, Second]);
+            return Task.FromResult(Sessions);
         }
 
         public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
+            Asked.Add(classSessionId);
+            if (Sessions.Single(session => session.Id == classSessionId).FreeSeats <= 0)
+            {
+                return Task.FromResult(BookingAnswer.Rejected("ClassSessionFull"));
+            }
+
             Reserved.Add(classSessionId);
             return Task.FromResult(BookingAnswer.Accepted());
         }
 
         public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Both class sessions have free seats.");
+            Asked.Add(classSessionId);
+            if (Sessions.Single(session => session.Id == classSessionId).FreeSeats > 0)
+            {
+                return Task.FromResult(BookingAnswer.Rejected("ClassSessionNotFull"));
+            }
+
+            return Task.FromResult(BookingAnswer.Accepted(position: 1));
+        }
+
+        public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member schedules no class session.");
+        }
+
+        public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member moves no class session.");
+        }
+
+        public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member cancels no class session.");
+        }
+
+        public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
+        }
+
+        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
+        }
+
+        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
         }
     }
 }

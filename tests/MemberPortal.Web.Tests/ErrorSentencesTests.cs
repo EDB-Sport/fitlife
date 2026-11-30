@@ -8,7 +8,14 @@ public sealed class ErrorSentencesTests
     [TestCase("MembershipNotActive", "Dit medlemskab er ikke aktivt.")]
     [TestCase("MembershipUnavailable", "Vi kan ikke tjekke dit medlemskab lige nu. Prøv igen om lidt.")]
     [TestCase("ClassSessionNotFound", "Holdet findes ikke længere.")]
-    public void ErrorSentences_ForBookingsCode_GivesItsSentence(string code, string sentence)
+    [TestCase("ClassSessionStarted", "Holdet er startet.")]
+    [TestCase("TooFarAhead", "Du kan tidligst booke 4 uger før holdet starter.")]
+    [TestCase("ClassSessionCancelled", "Holdet er aflyst.")]
+    [TestCase("WaitlistClosed", "Ventelisten lukker 2 timer før start.")]
+    [TestCase("ClassSessionNotFull", "Der er en ledig plads. Book den i stedet.")]
+    [TestCase("MemberAlreadyOnWaitlist", "Du står allerede på ventelisten.")]
+    [TestCase("ConcurrentChange", "Holdet blev ændret imens. Prøv igen.")]
+    public void ErrorSentences_ForEachBookingCode_GivesItsSentence(string code, string sentence)
     {
         // Act
         string shown = ErrorSentences.ForCode(code);
@@ -17,7 +24,7 @@ public sealed class ErrorSentencesTests
         Assert.That(shown, Is.EqualTo(sentence));
     }
 
-    [TestCase("TooFarAhead")]
+    [TestCase("NoSuchCode")]
     [TestCase("classsessionfull")]
     [TestCase("")]
     [TestCase(null)]

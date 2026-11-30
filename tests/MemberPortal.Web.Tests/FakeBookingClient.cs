@@ -4,7 +4,7 @@ namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// Booking in front of the portal's pages: answers a fixed class schedule or throws, counts the schedule calls, and
-/// remembers which class sessions were reserved or waitlisted (#207).
+/// remembers which class sessions were reserved or waitlisted (#207), and what staff scheduled, moved or cancelled (#739).
 /// </summary>
 internal sealed class FakeBookingClient : IBookingClient
 {
@@ -24,6 +24,22 @@ internal sealed class FakeBookingClient : IBookingClient
     public List<Guid> Reserved { get; } = [];
 
     public List<Guid> Joined { get; } = [];
+
+    /// <summary>The member's reservations and waitlist entries (#208).</summary>
+    public MyReservationsResponse MyReservations { get; set; } = new([], []);
+
+    /// <summary>When set, fetching the member's reservations fails with it (#208).</summary>
+    public Exception? MyReservationsFailure { get; set; }
+
+    public int MyReservationsCalls { get; private set; }
+
+    public BookingAnswer CancelAnswer { get; set; } = BookingAnswer.Accepted();
+
+    public BookingAnswer LeaveAnswer { get; set; } = BookingAnswer.Accepted();
+
+    public List<Guid> Cancelled { get; } = [];
+
+    public List<Guid> Left { get; } = [];
 
     public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
     {
@@ -46,6 +62,55 @@ internal sealed class FakeBookingClient : IBookingClient
     {
         Joined.Add(classSessionId);
         return Answer(JoinAnswer);
+    }
+
+    public BookingAnswer StaffAnswer { get; set; } = BookingAnswer.Accepted();
+
+    public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
+
+    public List<(Guid ClassSessionId, DateTimeOffset StartsAt)> Moved { get; } = [];
+
+    public List<Guid> CancelledClassSessions { get; } = [];
+
+    public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    {
+        Scheduled.Add(request);
+        return Answer(StaffAnswer);
+    }
+
+    public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+    {
+        Moved.Add((classSessionId, startsAt));
+        return Answer(StaffAnswer);
+    }
+
+    public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        CancelledClassSessions.Add(classSessionId);
+        return Answer(StaffAnswer);
+    }
+
+    public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+    {
+        MyReservationsCalls++;
+        if (MyReservationsFailure is not null)
+        {
+            return Task.FromException<MyReservationsResponse>(MyReservationsFailure);
+        }
+
+        return Task.FromResult(MyReservations);
+    }
+
+    public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        Cancelled.Add(classSessionId);
+        return Answer(CancelAnswer);
+    }
+
+    public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        Left.Add(classSessionId);
+        return Answer(LeaveAnswer);
     }
 
     private Task<BookingAnswer> Answer(BookingAnswer answer)

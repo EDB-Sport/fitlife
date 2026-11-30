@@ -146,6 +146,21 @@ public sealed class BecomeMemberTests : IDisposable
 
     private sealed class FakeIdentity(List<string> calls) : IIdentityClient
     {
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test takes no role.");
+        }
+
         public const string AccessToken = "header.payload.signature-for-the-test";
 
         public CreateAccountAnswer CreateAccountAnswer { get; set; } = CreateAccountAnswer.Created;
@@ -202,6 +217,11 @@ public sealed class BecomeMemberTests : IDisposable
         public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member ends no pause.");
+        }
+
+        public Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member cancels nothing.");
         }
     }
 

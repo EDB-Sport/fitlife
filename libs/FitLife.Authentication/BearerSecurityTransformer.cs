@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace IdentityService.Api;
+namespace FitLife.Authentication;
 
 /// <summary>
-/// Writes the token requirement into the OpenAPI document (#364): the scheme <c>Bearer</c> once, and a requirement on each
-/// operation that needs authorization and isn't marked <c>[AllowAnonymous]</c>. The contract then shows which endpoints need a token.
+/// Puts the bearer token in a service's OpenAPI document (#369, #364, #668): the scheme <c>Bearer</c> once, and a security
+/// requirement on each operation that needs authorization and isn't marked <c>[AllowAnonymous]</c>, so a client knows which
+/// calls need the token from Identity. Register it with <see cref="BearerSecurityExtensions.AddFitLifeBearerSecurity"/>.
 /// </summary>
 public sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, IOpenApiOperationTransformer
 {
@@ -16,7 +17,13 @@ public sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, IOp
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
-        document.AddComponent(SchemeName, new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+        document.AddComponent(SchemeName, new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "The token from POST /api/identity/tokens.",
+        });
         return Task.CompletedTask;
     }
 

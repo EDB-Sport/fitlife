@@ -34,7 +34,7 @@ check(set(deploy_on) == {"workflow_dispatch", "workflow_call"},
       "deploy.yml is started only on request: workflow_dispatch (a person or an agent with gh workflow run), or "
       "called by the milestone acceptance run (#694); no push, schedule or workflow_run (#651)")
 dispatch_inputs = (deploy_on.get("workflow_dispatch") or {}).get("inputs") or {}
-version_inputs = ["booking_tag", "membership_tag", "identity_tag", "ui_tag", "notification_tag"]
+version_inputs = ["booking_tag", "membership_tag", "identity_tag", "ui_tag", "notification_tag", "mcp_tag"]
 check(all(name in dispatch_inputs for name in version_inputs) and "service_tag" not in dispatch_inputs,
       "a manual deploy can still name the version of each image (the rollback): " + ", ".join(version_inputs))
 check(all(not (dispatch_inputs.get(name) or {}).get("required") for name in version_inputs),
@@ -56,6 +56,9 @@ for step_name in ["What-if", "Deploy"]:
     step_env = (steps.get(step_name) or {}).get("env") or {}
     check(all(step_env.get(name) == "${{ secrets." + name + " }}" for name in demo_secrets),
           f"the {step_name} step gets {', '.join(demo_secrets)} from the production secrets")
+    # Grafana's admin password (#277): main.bicepparam reads GRAFANA_ADMIN_PASSWORD, a production secret.
+    check(step_env.get("GRAFANA_ADMIN_PASSWORD") == "${{ secrets.GRAFANA_ADMIN_PASSWORD }}",
+          f"the {step_name} step gets GRAFANA_ADMIN_PASSWORD from the production secrets (#277)")
 
 # The smoke test logs in as the Medlem demo account. The password is written to a globals file at run time:
 # on the command line it would show in the runner's process list.

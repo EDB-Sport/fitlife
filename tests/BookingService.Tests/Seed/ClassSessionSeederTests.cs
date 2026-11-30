@@ -234,6 +234,11 @@ public sealed class ClassSessionSeederTests
             return Task.FromResult(Get(id));
         }
 
+        public Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The seeder reads no member's list.");
+        }
+
         public Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
         {
             // MongoDB refuses a second document with the same id, so a seeder that adds twice fails here too

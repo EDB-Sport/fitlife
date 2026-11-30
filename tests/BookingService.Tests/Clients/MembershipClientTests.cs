@@ -48,6 +48,38 @@ public sealed class MembershipClientTests
     }
 
     [Test]
+    public async Task FindMemberAsync_WithAPausePeriod_ReturnsItsFirstAndLastDay()
+    {
+        // Arrange (#537)
+        using var membership = new StubMembership(HttpStatusCode.OK)
+        {
+            Body = $$"""{ "memberId": "{{MemberId}}", "membershipStatus": "Active", "isActive": true, "pausedFrom": "2026-12-01", "pausedTo": "2026-12-14" }""",
+        };
+        using ServiceProvider services = Services(membership);
+
+        // Act
+        MemberLookup result = await Find(services);
+
+        // Assert
+        Assert.That(result, Is.EqualTo(MemberLookup.Found(MemberId, isActive: true, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 14))));
+    }
+
+    [TestCase("""{ "memberId": "7d0f6c1a-2b3c-4d5e-8f90-a1b2c3d4e5f6", "isActive": true }""")] // an older Membership without the fields
+    [TestCase("""{ "memberId": "7d0f6c1a-2b3c-4d5e-8f90-a1b2c3d4e5f6", "isActive": true, "pausedFrom": null, "pausedTo": null }""")]
+    public async Task FindMemberAsync_WithoutAPausePeriod_ReturnsNoPausePeriod(string body)
+    {
+        // Arrange (#537)
+        using var membership = new StubMembership(HttpStatusCode.OK) { Body = body };
+        using ServiceProvider services = Services(membership);
+
+        // Act
+        MemberLookup result = await Find(services);
+
+        // Assert
+        Assert.That((result.PausedFrom, result.PausedTo), Is.EqualTo(((DateOnly?)null, (DateOnly?)null)));
+    }
+
+    [Test]
     public async Task FindMemberAsync_WhenMembershipAnswers404_ReturnsNotAMember()
     {
         // Arrange

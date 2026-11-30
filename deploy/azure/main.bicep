@@ -1,10 +1,10 @@
 // FitLife production on Azure Container Instances (docs/TECHNICAL_REFERENCE.md section 9a, issues #10 and #23).
 // One container group: Caddy (HTTPS) -> Nginx -> the services and the member portal, with MongoDB, RabbitMQ
-// and Vault next to them. Loki and Grafana join with #6, the other services and UIs as they are released.
+// and Vault next to them, and Loki and Grafana (#277) for the logs, Grafana at /grafana/.
 // Deploy: see deploy/azure/README.md. Values for production are in main.bicepparam.
 targetScope = 'resourceGroup'
 
-metadata description = 'FitLife production: one container group with Caddy, Nginx, the services and UIs, MongoDB, RabbitMQ and Vault.'
+metadata description = 'FitLife production: one container group with Caddy, Nginx, the services and UIs, MongoDB, RabbitMQ, Vault, Loki and Grafana.'
 
 @description('Azure region for every resource.')
 param location string = resourceGroup().location
@@ -25,8 +25,8 @@ param dockerHubToken string
 
 @description('A service of the group.')
 type service = {
-  @description('Its bounded context. Nginx routes /api/<context>/ to it.')
-  context: 'booking' | 'membership' | 'identity' | 'notification'
+  @description('Its bounded context, which Nginx routes /api/<context>/ to, or mcp: the MCP server, which Nginx routes /mcp to.')
+  context: 'booking' | 'membership' | 'identity' | 'notification' | 'mcp'
 
   @description('Its Docker Hub repository, without a tag, e.g. albertarnason/bookingservice.')
   image: string
@@ -36,7 +36,7 @@ type service = {
   imageTag: string
 }
 
-@description('The services in the container group, one container each. A further service is one more entry (and its port and settings in modules/containers.bicep).')
+@description('The services in the container group, one container each. A further service is one more entry (and its port, container name and settings in modules/containers.bicep).')
 param services service[]
 
 @description('Whether the member portal is in the container group. False until it has a release (no image to pull yet); then Nginx answers 502 on its routes.')
@@ -67,11 +67,20 @@ param rabbitmqImage string = 'rabbitmq:4.4.1-management'
 @description('Vault image (dev mode). The same version as deploy/compose/infrastructure.yml.')
 param vaultImage string = 'hashicorp/vault:2.2.2'
 
+@description('Loki image, the log store. The same version as deploy/compose/monitoring.yml.')
+param lokiImage string = 'grafana/loki:3.6.22'
+
+@description('Grafana image, served at /grafana/. The same version as deploy/compose/monitoring.yml.')
+param grafanaImage string = 'grafana/grafana:13.3.1'
+
 @description('MongoDB admin user name.')
 param mongoRootUsername string = 'root'
 
 @description('RabbitMQ user that the services connect as.')
 param rabbitmqUsername string = 'fitlife'
+
+@description('Grafana admin user name.')
+param grafanaAdminUsername string = 'fitlife-admin'
 
 // Secrets: the deploy workflow passes them from GitHub Actions secrets (main.bicepparam), and the
 // containers get them as secureValue, which the portal doesn't show. The names match deploy/compose/.env.
@@ -134,10 +143,18 @@ param demoTraenerPassword string
 @minLength(1)
 param demoAdminPassword string
 
+@description('Password of the Grafana admin user (#277). Grafana sets it when it creates its database, on the first start with an empty grafana-data share.')
+@secure()
+@minLength(1)
+param grafanaAdminPassword string
+
 // Caddy keeps its Let's Encrypt certificate here, so a restart doesn't request a new one.
 var caddyShareName = 'caddy-data'
-// MongoDB's data directory. Loki and Grafana get their shares here with #6.
+// MongoDB's data directory.
 var mongoShareName = 'mongodb-data'
+// Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
+var lokiShareName = 'loki-data'
+var grafanaShareName = 'grafana-data'
 
 // Globally unique, and the same on every deploy to this resource group.
 var storageAccountName = 'fitlife${uniqueString(resourceGroup().id)}'
@@ -149,6 +166,8 @@ module storage 'modules/storage.bicep' = {
     shareNames: [
       caddyShareName
       mongoShareName
+      lokiShareName
+      grafanaShareName
     ]
   }
 }
@@ -165,6 +184,8 @@ module containers 'modules/containers.bicep' = {
     storageAccountName: storageAccountName
     caddyShareName: caddyShareName
     mongoShareName: mongoShareName
+    lokiShareName: lokiShareName
+    grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername
     dockerHubToken: dockerHubToken
     services: map(services, s => {
@@ -179,8 +200,11 @@ module containers 'modules/containers.bicep' = {
     mongoImage: mongoImage
     rabbitmqImage: rabbitmqImage
     vaultImage: vaultImage
+    lokiImage: lokiImage
+    grafanaImage: grafanaImage
     mongoRootUsername: mongoRootUsername
     rabbitmqUsername: rabbitmqUsername
+    grafanaAdminUsername: grafanaAdminUsername
     mongoRootPassword: mongoRootPassword
     bookingDbPassword: bookingDbPassword
     membershipDbPassword: membershipDbPassword
@@ -192,6 +216,7 @@ module containers 'modules/containers.bicep' = {
     demoMedlemPassword: demoMedlemPassword
     demoTraenerPassword: demoTraenerPassword
     demoAdminPassword: demoAdminPassword
+    grafanaAdminPassword: grafanaAdminPassword
   }
 }
 

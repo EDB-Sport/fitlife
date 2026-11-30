@@ -361,6 +361,91 @@
         ]
       }
     },
+    "/reservations/mine": {
+      "get": {
+        "tags": [
+          "ClassSessions"
+        ],
+        "summary": "Lists the upcoming reservations and waitlist entries of the member behind the token (#265), each by start, with the\nposition on each waitlist. An account that is not a member gets two empty lists.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/class-sessions/{id}/reservations": {
       "post": {
         "tags": [
@@ -674,6 +759,96 @@
           }
         ]
       }
+    },
+    "/class-sessions/{id}/waitlist/mine": {
+      "delete": {
+        "tags": [
+          "ClassSessions"
+        ],
+        "summary": "Removes the waitlist entry of the member behind the token (#264). The route has no member id, so nobody can leave\nanother member's entry. The entries behind it keep their order; no reservation is touched.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class session.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such class session (code ClassSessionNotFound), the account is not a member, or the member has no waitlist entry there (code NoWaitlistEntry).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -773,6 +948,100 @@
           }
         },
         "description": "One class session in the class schedule."
+      },
+      "MyReservationResponse": {
+        "required": [
+          "classSessionId",
+          "classTypeName",
+          "centerName",
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "classSessionId": {
+            "type": "string",
+            "description": "The class session the seat is on.",
+            "format": "uuid"
+          },
+          "classTypeName": {
+            "type": "string",
+            "description": "The class type's name; empty when Booking doesn't know the class type."
+          },
+          "centerName": {
+            "type": "string",
+            "description": "The centre's name; empty when Booking doesn't know the centre."
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When the class session starts.",
+            "format": "date-time"
+          }
+        },
+        "description": "One of the member's upcoming reservations (#265)."
+      },
+      "MyReservationsResponse": {
+        "required": [
+          "reservations",
+          "waitlistEntries"
+        ],
+        "type": "object",
+        "properties": {
+          "reservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyReservationResponse"
+            },
+            "description": "The member's reservations."
+          },
+          "waitlistEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyWaitlistEntryResponse"
+            },
+            "description": "The member's waitlist entries, with the position on each."
+          }
+        },
+        "description": "The member's upcoming reservations and waitlist entries (#265), each list by start."
+      },
+      "MyWaitlistEntryResponse": {
+        "required": [
+          "classSessionId",
+          "classTypeName",
+          "centerName",
+          "startsAt",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "classSessionId": {
+            "type": "string",
+            "description": "The class session the waitlist belongs to.",
+            "format": "uuid"
+          },
+          "classTypeName": {
+            "type": "string",
+            "description": "The class type's name; empty when Booking doesn't know the class type."
+          },
+          "centerName": {
+            "type": "string",
+            "description": "The centre's name; empty when Booking doesn't know the centre."
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When the class session starts.",
+            "format": "date-time"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's place on the waitlist, 1 for the first.",
+            "format": "int32"
+          }
+        },
+        "description": "One of the member's upcoming waitlist entries (#265)."
       },
       "ProblemDetails": {
         "type": "object",

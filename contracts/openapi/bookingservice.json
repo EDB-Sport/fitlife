@@ -541,7 +541,7 @@
             }
           },
           "409": {
-            "description": "Another request changed the class session at the same time (code ChangedMeanwhile).",
+            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -4,7 +4,7 @@ namespace BookingService.Application;
 
 /// <summary>
 /// Handles <see cref="CancelReservationCommand"/> (#262): asks Membership who the member is, then lets
-/// <see cref="ClassSession.CancelReservation"/> decide, and saves once, only when it cancelled; then publishes ReservationMade for a seat the first waitlist entry got (#192). Whether the membership is active
+/// <see cref="ClassSession.CancelReservation"/> decide, and saves once, only when it cancelled (a refused save throws <see cref="ConcurrencyConflictException"/>, #245); then publishes ReservationMade for a seat the first waitlist entry got (#192). Whether the membership is active
 /// doesn't matter: a paused member may still cancel. Who gets the seat and whether it is late are the aggregate's rules.
 /// </summary>
 public sealed class CancelReservationCommandHandler
@@ -56,11 +56,8 @@ public sealed class CancelReservationCommandHandler
             return CancelReservationOutcome.NoReservation;
         }
 
-        if (!await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false))
-        {
-            return CancelReservationOutcome.ChangedMeanwhile;
-        }
-
+        // A refused save throws ConcurrencyConflictException: the shared mapping answers 409 ConcurrentChange (#245)
+        await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
         await _events.PublishReservationsMadeAsync(classSession).ConfigureAwait(false); // the seat the first waitlist entry got (#192)
         return CancelReservationOutcome.Cancelled;
     }

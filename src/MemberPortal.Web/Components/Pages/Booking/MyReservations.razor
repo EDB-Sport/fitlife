@@ -1,0 +1,69 @@
+@page "/mine-bookinger"
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>Mine bookinger - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <h1 class="mb-4">Mine bookinger</h1>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (Bookings is not null)
+    {
+        <h2 class="h4">Bookinger</h2>
+        @if (Bookings.Reservations.Count == 0)
+        {
+            <EmptyState Text="@NoReservationsSentence" />
+        }
+        else
+        {
+            <ul class="reservations list-unstyled">
+                @foreach (MyReservationResponse reservation in Bookings.Reservations)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName<br />
+                            <span class="text-muted">@When(reservation.StartsAt)</span>
+                        </span>
+                        <form class="cancel-reservation" method="post" @formname="@($"afmeld-{reservation.ClassSessionId}")" @onsubmit="() => CancelAsync(reservation.ClassSessionId)">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Afmeld</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+
+        <h2 class="h4">Venteliste</h2>
+        @if (Bookings.WaitlistEntries.Count == 0)
+        {
+            <EmptyState Text="@NoWaitlistEntriesSentence" />
+        }
+        else
+        {
+            <ul class="waitlist-entries list-unstyled">
+                @foreach (MyWaitlistEntryResponse entry in Bookings.WaitlistEntries)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <strong>@entry.ClassTypeName</strong>, @entry.CenterName<br />
+                            <span class="text-muted">@When(entry.StartsAt) · Nummer @entry.Position på ventelisten</span>
+                        </span>
+                        <form class="leave-waitlist" method="post" @formname="@($"forlad-{entry.ClassSessionId}")" @onsubmit="() => LeaveWaitlistAsync(entry.ClassSessionId)">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Forlad ventelisten</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</div>

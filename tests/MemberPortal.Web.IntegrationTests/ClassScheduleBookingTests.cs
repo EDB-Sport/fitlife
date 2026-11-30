@@ -151,5 +151,20 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         {
             throw new NotSupportedException("Both class sessions have free seats.");
         }
+
+        public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
+        }
+
+        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
+        }
+
+        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only /hold is under test.");
+        }
     }
 }

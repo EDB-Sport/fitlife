@@ -6,6 +6,12 @@ namespace MemberPortal.Web.Clients.Booking;
 /// <param name="RejectionCode">The problem details' <c>code</c> when Booking said no, e.g. <c>ClassSessionFull</c>; <see langword="null"/> when it is accepted, or the answer has no readable code.</param>
 public sealed record BookingAnswer(bool IsAccepted, int? Position, string? RejectionCode)
 {
+    /// <summary>
+    /// The portal's own code for a 404 on cancelling a reservation or leaving a waitlist: there was nothing to remove (#208).
+    /// Booking sends that 404 without a body.
+    /// </summary>
+    public const string NotFoundCode = "NotFound";
+
     /// <summary>Booking said yes.</summary>
     /// <param name="position">The place on the waitlist, if Booking sent it.</param>
     /// <returns>An accepted answer.</returns>

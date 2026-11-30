@@ -42,6 +42,22 @@ public sealed class HealthEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
     }
 
+    [Test]
+    public async Task GetHealthLive_RabbitMqNotReachable_ReturnsOkAndHealthy()
+    {
+        // Arrange: the liveness probe runs no dependency check, so a RabbitMQ outage never restarts the container (#303, #243)
+        using var app = new WebApplicationFactory<Program>();
+        using WebApplicationFactory<Program> factory = app.WithWebHostBuilder(host => host.UseSetting("RabbitMq:Port", "1"));
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/health/live", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo("Healthy"));
+    }
+
     private static string? InformationalVersion()
     {
         return typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

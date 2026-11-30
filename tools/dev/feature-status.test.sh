@@ -7,7 +7,8 @@ set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
 script=tools/dev/feature-status.sh
-tmp=$(mktemp -d)
+# The real path: macOS's temp folder is a symlink, and the script names its output by the repo's real root (#830).
+tmp=$(cd "$(mktemp -d)" && pwd -P) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 failures=0
 

@@ -28,8 +28,7 @@ public static partial class AccessTable
     /// <returns>One line per difference; empty when the rows match the endpoints.</returns>
     public static async Task<IReadOnlyList<string>> CompareAsync(string service, IServiceProvider services)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "docs", "domain", "ACCESS.md");
-        string accessMarkdown = await File.ReadAllTextAsync(path).ConfigureAwait(false);
+        string accessMarkdown = await ReadAccessMarkdownAsync().ConfigureAwait(false);
         return await CompareAsync(service, accessMarkdown, services).ConfigureAwait(false);
     }
 
@@ -131,6 +130,26 @@ public static partial class AccessTable
         }
 
         return missing;
+    }
+
+    /// <summary>
+    /// The refusals the service's rows in the repo's <c>docs/domain/ACCESS.md</c> give that the running service's OpenAPI
+    /// document doesn't list (#784), so the check follows the code and not the committed contract.
+    /// </summary>
+    /// <param name="service">The Service column of the rows, e.g. <c>BookingService</c>.</param>
+    /// <param name="client">A client of the service in Development, where <c>/openapi/v1.json</c> exists.</param>
+    /// <returns>One line per missing response, with service, method and path; empty when the document lists them all.</returns>
+    public static async Task<IReadOnlyList<string>> UndocumentedRefusalsAsync(string service, HttpClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        string accessMarkdown = await ReadAccessMarkdownAsync().ConfigureAwait(false);
+        string document = await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)).ConfigureAwait(false);
+        return UndocumentedRefusals(service, accessMarkdown, document);
+    }
+
+    private static Task<string> ReadAccessMarkdownAsync()
+    {
+        return File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "docs", "domain", "ACCESS.md"));
     }
 
     private static IEnumerable<Row> RowsOf(string service, string accessMarkdown)

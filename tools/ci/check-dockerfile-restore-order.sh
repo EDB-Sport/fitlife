@@ -3,7 +3,9 @@
 # only the restore inputs may be copied: project files, packages.lock.json, global.json and the Directory.* build props
 # and targets. A change to a .cs file then leaves the restore layer cached, so a rebuild doesn't download NuGet packages.
 # A restore that can't run first (MemberPortal.Web: its lock file needs the whole project folder, #374) is allowed
-# when it has a BuildKit cache mount: the packages then survive a source change, so nothing is downloaded again.
+# when it has a BuildKit cache mount and the project's whole folder is copied before it: the packages then survive a
+# source change, so nothing is downloaded again. Any other restore is checked in full with or without the mount (#673):
+# the five service Dockerfiles have the mount, and one source file copied before their restore still fails.
 # It also checks that the restore layer has all it needs (#420): the .csproj and packages.lock.json of every project
 # the restored project references, directly, through another project, or through Directory.Build.props (the
 # analyzer project). A missing one only showed up later as NETSDK1004 in api-tests (#418).
@@ -82,11 +84,15 @@ for file in "$@"; do
     status=1
     continue
   fi
+  restored=$(sed -E 's/.*dotnet[[:space:]]+restore[[:space:]]+([^[:space:]]+\.csproj).*/\1/' <<<"$restore_text")
+  restored=$(normalize "$restored")
+  # The mount excuses a restore that comes after the project's whole folder (#374), nothing else: any other restore is
+  # checked in full with or without it (#673), so a mount doesn't hide a stray source file or a missing project file.
+  has_mount=false
   if [[ "$restore_text" == *--mount=type=cache* ]]; then
-    echo "PASS  $file restores with a BuildKit cache mount (#374)"
-    continue
+    has_mount=true
   fi
-
+  stray=() # "<line> <source>" for each source copied before the restore that isn't a restore input
   file_failed=0
   line_no=0
   copied=" "
@@ -103,18 +109,25 @@ for file in "$@"; do
       done
       for src in "${sources[@]}"; do
         copied+="$(normalize "$src") "
-        if [[ ! "$src" =~ $restore_input ]]; then
-          echo "FAIL  $file:$line_no copies $src before dotnet restore. Only project files, packages.lock.json and the Directory.* build files may come first (#357)"
-          file_failed=1
-          status=1
-        fi
+        [[ "$src" =~ $restore_input ]] || stray+=("$line_no $src")
       done
     fi
   done < "$file"
 
+  # The restore has the mount and comes after the project's whole folder: excused (#374), the packages survive a code change
+  if $has_mount && [[ "$restored" == *.csproj && $copied == *" $(dirname "$restored") "* ]]; then
+    echo "PASS  $file restores with a BuildKit cache mount (#374)"
+    continue
+  fi
+  if [ ${#stray[@]} -gt 0 ]; then
+    for entry in "${stray[@]}"; do
+      echo "FAIL  $file:${entry%% *} copies ${entry#* } before dotnet restore. Only project files, packages.lock.json and the Directory.* build files may come first (#357)"
+    done
+    file_failed=1
+    status=1
+  fi
+
   # Every project the restored one needs must have its project file and lock file in the restore layer (#420)
-  restored=$(sed -E 's/.*dotnet[[:space:]]+restore[[:space:]]+([^[:space:]]+\.csproj).*/\1/' <<<"$restore_text")
-  restored=$(normalize "$restored")
   if [[ "$restored" == *.csproj && -f "$projects_root/$restored" ]]; then
     for project in $(closure "$restored"); do
       dir=$(dirname "$project")

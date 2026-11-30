@@ -150,7 +150,7 @@ EOF
 # expect_message <case name> <pattern> <Dockerfile>: fails, and the output matches the pattern
 expect_message() {
   local out
-  out=$(REPO_ROOT="$repo" "$script" "$3" 2>&1)
+  out=$(REPO_ROOT="${REPO_ROOT:-$repo}" "$script" "$3" 2>&1)
   if [ $? -ne 0 ] && grep -qE -- "$2" <<<"$out"; then
     echo "PASS  $1"
   else
@@ -175,6 +175,19 @@ expect_message "a restore with a cache mount that comes first, a lib not copied 
 REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes after the source: excused, its references aren't checked (#374)" "$late_mount"
 expect_message "a source file copied before a restore with a cache mount, the project's folder not copied whole: fails, naming the file (#673)" \
   'stray-source\.Dockerfile:7 copies src/Svc/Program\.cs before dotnet restore' "$stray_source"
+
+# A lib nothing references: every restore-first Dockerfile copies it all the same, so a later reference needs no
+# Dockerfile change (#788).
+repo_unused="$work/repo-unused"
+cp -R "$repo" "$repo_unused"
+mkdir -p "$repo_unused/libs/C"
+printf '<Project Sdk="Microsoft.NET.Sdk" />\n' > "$repo_unused/libs/C/C.csproj"
+every_lib="$work/every-lib.Dockerfile"
+with_mount <(restore_layer A B C) > "$every_lib"
+REPO_ROOT="$repo_unused" expect 0 "every lib's csproj and lock file before the restore: passes (#788)" "$every_lib"
+REPO_ROOT="$repo_unused" expect_message "a lib nothing references, not copied before the restore: fails, naming it and the fix (#788)" \
+  'mounted-all-libs\.Dockerfile.*libs/C/C\.csproj.*COPY libs/C/C\.csproj libs/C/packages\.lock\.json libs/C/' "$mounted_all_libs"
+REPO_ROOT="$repo_unused" expect 0 "a restore excused by its cache mount (#374) needs no lib lines (#788)" "$late_mount"
 
 expect 0 "restore inputs first, then source: passes" "$good"
 expect 1 "source directory copied before the restore: fails" "$source_first"

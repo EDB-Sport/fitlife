@@ -196,6 +196,11 @@ public sealed class PayMembershipHandlerTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Paying never lists the memberships.");
+        }
+
         public Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
         {
             Membership? stored = Stored.Find(membership => membership.MemberId == memberId);

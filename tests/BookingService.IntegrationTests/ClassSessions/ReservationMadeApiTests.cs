@@ -46,11 +46,12 @@ public sealed class ReservationMadeApiTests
         using BookingApiFactory factory = Factory();
         var memberId = Guid.NewGuid();
         var waitingMemberId = Guid.NewGuid();
+        factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         ClassSession classSession = await StoredAsync(factory, capacity: 1, memberId, waitingMemberId).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/{memberId}", UriKind.Relative)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
         Reservation fromWaitlist = (await ReadAsync(factory, classSession.Id).ConfigureAwait(false)).Reservations.Single();
@@ -69,11 +70,12 @@ public sealed class ReservationMadeApiTests
         // Arrange
         using BookingApiFactory factory = Factory();
         var memberId = Guid.NewGuid();
+        factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         ClassSession classSession = await StoredAsync(factory, capacity: 1, memberId).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/{memberId}", UriKind.Relative)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
         Assert.That(factory.Events.Published.OfType<ReservationMadeEvent>(), Is.Empty);

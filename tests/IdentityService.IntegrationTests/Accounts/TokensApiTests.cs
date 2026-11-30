@@ -161,6 +161,22 @@ public sealed class TokensApiTests
         Assert.That(await wrongPassword.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo(unknownEmailBody));
     }
 
+    [TestCase("{\"password\":\"made-up-password-1\"}")]
+    [TestCase("{\"email\":\"anna@fitlife.example\"}")]
+    public async Task PostTokens_WithoutTheEmailOrThePassword_Returns400(string body)
+    {
+        // Arrange
+        using var factory = new IdentityApiFactory();
+        using HttpClient client = await ClientWithAnAccountAsync(factory).ConfigureAwait(false);
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+
+        // Act
+        using HttpResponseMessage response = await client.PostAsync(Tokens, content).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType), Is.EqualTo((HttpStatusCode.BadRequest, "application/problem+json")));
+    }
+
     [Test]
     public async Task PostTokens_LogLines_HaveNoPasswordOrToken()
     {

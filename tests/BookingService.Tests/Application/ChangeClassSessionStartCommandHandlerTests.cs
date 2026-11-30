@@ -17,7 +17,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
     }
 
     [Test]
@@ -87,17 +87,17 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenAnotherRequestSavedFirst_SaysSo()
+    public void Handle_WhenAnotherRequestSavedFirst_LetsTheConflictThrough()
     {
-        // Arrange
+        // Arrange: the refused save is answered 409 ConcurrentChange by the exception handler, as for every write (#245)
         ClassSession classSession = Stored();
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(2)), CancellationToken.None).ConfigureAwait(false);
+        Task Act() => Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(2)), CancellationToken.None);
 
         // Assert
-        Assert.That(outcome, Is.EqualTo(ChangeClassSessionStartOutcome.ChangedMeanwhile));
+        Assert.ThrowsAsync<ConcurrencyConflictException>(Act);
     }
 
     private ClassSession Stored()

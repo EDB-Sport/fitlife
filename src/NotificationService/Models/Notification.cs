@@ -80,6 +80,60 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt));
     }
 
+    /// <summary>The notice of a paused membership, with the period of the pause.</summary>
+    /// <param name="membershipPaused">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member whose membership is paused.</returns>
+    public static Notification For(MembershipPaused membershipPaused, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(membershipPaused);
+        // The schema's key is the member and the pause's first day
+        return new Notification(
+            $"{MembershipPaused.RoutingKey}:{membershipPaused.MemberId}:{membershipPaused.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            membershipPaused.MemberId,
+            nameof(MembershipPaused),
+            $"Dit medlemskab er sat på pause fra {DayText(membershipPaused.From)} til {DayText(membershipPaused.To)}.",
+            occurredAt);
+    }
+
+    /// <summary>The notice of a cancelled membership, with the last training day.</summary>
+    /// <param name="membershipCancelled">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member whose membership is cancelled.</returns>
+    public static Notification For(MembershipCancelled membershipCancelled, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(membershipCancelled);
+        // The schema's key is the member: a membership is cancelled once
+        return new Notification(
+            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}",
+            membershipCancelled.MemberId,
+            nameof(MembershipCancelled),
+            $"Dit medlemskab er opsagt. Din sidste træningsdag er {DayText(membershipCancelled.LastTrainingDay)}.",
+            occurredAt);
+    }
+
+    /// <summary>The notice of a failed charge of the membership fee. No deadline or consequence: the 7-day rule is not in the PoC.</summary>
+    /// <param name="paymentFailed">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member whose fee was not paid.</returns>
+    public static Notification For(PaymentFailed paymentFailed, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(paymentFailed);
+        // The schema's key is the member and the moment of the failure; as UTC, so one instant gives one id
+        return new Notification(
+            $"{PaymentFailed.RoutingKey}:{paymentFailed.MemberId}:{paymentFailed.FailedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}",
+            paymentFailed.MemberId,
+            nameof(PaymentFailed),
+            "Betalingen af dit medlemskab blev ikke gennemført.",
+            occurredAt);
+    }
+
+    // A date without a time, as dd.MM.yyyy
+    private static string DayText(DateOnly day)
+    {
+        return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    }
+
     // In the offset the event carries, not Danish local time (#545)
     private static string StartText(DateTimeOffset startTime)
     {

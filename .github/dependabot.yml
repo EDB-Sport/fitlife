@@ -22,6 +22,9 @@ updates:
         patterns: ["*"]
     open-pull-requests-limit: 1
 
+  # Dependabot keeps an image tag's suffix: 10.0.15-alpine3.24 only moves to another -alpine3.24 tag. A move to a new
+  # Alpine (alpine3.24 to alpine3.25) is a manual change, and it may then propose an older patch that still has the
+  # old suffix (#320).
   - package-ecosystem: "docker"
     directories:
       - "/src/*"

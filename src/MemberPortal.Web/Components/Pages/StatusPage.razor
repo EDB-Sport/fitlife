@@ -1,0 +1,59 @@
+@attribute [Route(PortalRoutes.Status)]
+@using MemberPortal.Web.DevTools
+
+<PageTitle>Systemstatus</PageTitle>
+
+<div class="container py-4" style="max-width: 36rem;">
+    <h1>Systemstatus</h1>
+    <p class="lead text-muted">Status for FitLife Digital i det lokale compose-miljø.</p>
+
+    <table class="table" id="services">
+        <thead>
+            <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Status</th>
+                <th scope="col">Svartid</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ServiceStatus service in Services)
+            {
+                <tr>
+                    <th scope="row">@service.Name</th>
+                    <td><span class="badge @BadgeClass(service)">@UpOrDown(service)</span></td>
+                    <td>@ResponseTime(service)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <section id="rabbitmq-queues">
+        <h2>RabbitMQ-køer</h2>
+        @if (Queues is null)
+        {
+            <p class="text-muted">ikke tilgængelig</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Kø</th>
+                        <th scope="col">Beskeder</th>
+                        <th scope="col">Forbrugere</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (QueueStatus queue in Queues)
+                    {
+                        <tr>
+                            <th scope="row">@queue.Name</th>
+                            <td>@queue.Messages</td>
+                            <td>@queue.Consumers</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>

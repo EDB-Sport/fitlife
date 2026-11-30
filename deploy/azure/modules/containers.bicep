@@ -441,9 +441,9 @@ var containerDefinitions = [
           secureValue: vaultRootToken
         }
       ]
-      // /health is unhealthy until it consumes (#258), so liveness waits for RabbitMQ's start-up, as
-      // compose's start_period does.
-      livenessProbe: healthProbe('/health', servicePorts.notification, 60)
+      // It reads from RabbitMQ: /health is unhealthy until it consumes (#258) and during a RabbitMQ outage, so only
+      // readiness asks it. Liveness asks /health/live, which runs no dependency check (#303).
+      livenessProbe: healthProbe('/health/live', servicePorts.notification, 60)
       readinessProbe: healthProbe('/health', servicePorts.notification, 10)
     }
   }

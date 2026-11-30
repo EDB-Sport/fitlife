@@ -74,10 +74,9 @@ public sealed class MyMembershipTests : BunitContext
         // Act
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
-        // Assert
-        Assert.That(Text(cut, ".not-a-member"), Does.StartWith("Du er ikke medlem endnu."));
-        Assert.That(cut.Find(".not-a-member a").GetAttribute("href"), Is.EqualTo("/bliv-medlem"));
-        Assert.That(cut.Find(".not-a-member a").TextContent, Is.EqualTo("Bliv medlem"));
+        // Assert: the empty state's sentence and the link to /bliv-medlem
+        Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MyMembership.NotAMemberSentence));
+        Assert.That(cut.Find("a[href='/bliv-medlem']").TextContent, Is.EqualTo("Bliv medlem"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
     }
 
@@ -90,11 +89,12 @@ public sealed class MyMembershipTests : BunitContext
         // Act
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
-        // Assert: the sentence and nothing from the error
+        // Assert: the sentence, in the shared Alert, and nothing from the error
         Assert.That(Text(cut, "[role=alert]"), Is.EqualTo("Det lykkedes ikke. Prøv igen om lidt."));
+        Assert.That(cut.Find("[role=alert]").GetAttribute("class"), Does.Contain("alert-danger"));
         Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
-        Assert.That(cut.FindAll(".not-a-member"), Is.Empty);
+        Assert.That(cut.FindAll("a[href='/bliv-medlem']"), Is.Empty);
     }
 
     [Test]

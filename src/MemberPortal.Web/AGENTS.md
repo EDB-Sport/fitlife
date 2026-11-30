@@ -23,6 +23,10 @@ Every page follows one pattern, so a page issue doesn't invent its own:
 
 The worked example is [`Components/Pages/Membership/MyMembership.razor`](Components/Pages/Membership/MyMembership.razor): a static page that submits with `EditForm` and form posts, shows the confirmation and the failed state in `Alert` and the empty state in `EmptyState`. `MainLayout` wraps `@Body` in an `ErrorBoundary` that shows `ErrorSentences.PageFailed` in place of a page whose component throws.
 
+## Language in this context: where text lives (#732)
+
+Danish UI text lives in one `<Feature>Texts` static class per feature folder (`Components/Pages/Account/AccountTexts.cs`, `Components/Pages/Staff/StaffTexts.cs`), with no i18n framework. Sentences that more pages share are in `ErrorSentences`, and status words in `MembershipStatusText`. A page's short labels and headings may stay in its markup. `UiTextAvoidTermsTests` fails when a `.razor` file's visible text or a `*Texts.cs` string uses a term from `GLOSSARY.md`'s Avoid column, and it names the file, the line and the term.
+
 ## Contracts and access
 
 - OpenAPI: none; it serves pages, not an API.

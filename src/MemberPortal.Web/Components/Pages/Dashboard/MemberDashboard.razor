@@ -1,1 +1,55 @@
-<div class="member-dashboard"></div>
+@attribute [Route(PortalRoutes.Dashboard)]
+@attribute [Authorize]
+@using MemberPortal.Web.Clients.Booking
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Mit overblik - FitLife Digital</PageTitle>
+
+<div class="member-dashboard container py-4">
+    <PageHeading Text="Mit overblik" />
+
+    @if (IsNotAMember)
+    {
+        <Alert Kind="AlertKind.Error">@NotAMemberSentence</Alert>
+    }
+    else
+    {
+        <section class="dashboard-membership mb-4">
+            <h2 class="h4">Medlemskab</h2>
+            @if (MembershipErrorSentence is not null)
+            {
+                <Alert Kind="AlertKind.Error">@MembershipErrorSentence</Alert>
+            }
+            else if (Membership is not null)
+            {
+                <p>Status: <span id="dashboard-membership-status">@MembershipStatusText.InDanish(Membership.MembershipStatus)</span></p>
+            }
+            <a href="/mit-medlemskab">Mit medlemskab</a>
+        </section>
+
+        <section class="dashboard-reservations mb-4">
+            <h2 class="h4">Mine næste bookinger</h2>
+            @if (ReservationsErrorSentence is not null)
+            {
+                <Alert Kind="AlertKind.Error">@ReservationsErrorSentence</Alert>
+            }
+            else if (NextReservations.Count == 0)
+            {
+                <EmptyState Text="@NoReservationsSentence" />
+            }
+            else
+            {
+                <ul class="list-unstyled">
+                    @foreach (MyReservationResponse reservation in NextReservations)
+                    {
+                        @* As Booking sends it, with no time zone conversion (the runtime image has no time zone data) *@
+                        <li>@reservation.ClassTypeName, @reservation.CenterName, <DanishDateTime Value="@reservation.StartsAt.DateTime" /></li>
+                    }
+                </ul>
+            }
+            <a href="/mine-bookinger">Mine bookinger</a>
+        </section>
+
+        <p><a class="btn btn-primary" href="/hold">Se holdplanen</a></p>
+    }
+</div>

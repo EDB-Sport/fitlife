@@ -165,7 +165,7 @@ public sealed class StaffClassSessionsTests : BunitContext
     [TestCase("ClassSessionAlreadyCancelled", "Holdet er allerede aflyst.")]
     [TestCase("ClassSessionStarted", "Holdet er gået i gang og kan ikke ændres.")]
     [TestCase("ClassSessionNotFound", "Holdet findes ikke længere.")]
-    [TestCase("ChangedMeanwhile", "Holdet blev ændret samtidig. Prøv igen.")]
+    [TestCase("ConcurrentChange", "Holdet blev ændret samtidig. Prøv igen.")]
     [TestCase("SomethingNew", "Det lykkedes ikke. Prøv igen om lidt.")]
     public void Cancel_WhenBookingRejects_ShowsTheCodesSentence(string code, string sentence)
     {

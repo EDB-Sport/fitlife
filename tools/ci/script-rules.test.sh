@@ -186,6 +186,17 @@ new_repo deploy-script
 add_script deploy-script deploy/bad.sh 644 <<<"$clean_body"
 expect "a 100644 deploy script fails too" 1 "deploy/bad.sh:1: " deploy-script
 
+# --libraries (#682): tools/dev/check.sh reads the list of sourced libraries from here, so there is only one.
+out=$("$script" --libraries 2>&1); code=$?
+missing=$(while IFS= read -r lib; do [ -f "$root/$lib" ] || echo "$lib"; done <<<"$out")
+if [ "$code" -eq 0 ] && [ -z "$missing" ] && grep -qxF 'tools/ci/test-report.sh' <<<"$out"; then
+  echo "PASS  --libraries prints the sourced libraries, one existing path per line"
+else
+  echo "FAIL  --libraries prints the sourced libraries, one existing path per line (exit $code)"
+  echo "$out" | sed 's/^/      /'
+  failures=$((failures + 1))
+fi
+
 out=$("$script" "$root" 2>&1); code=$?
 if [ "$code" -eq 0 ] && grep -qE 'script-rules: ok' <<<"$out"; then
   echo "PASS  every script in this repo passes the rules"

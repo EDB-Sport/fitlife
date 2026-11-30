@@ -209,17 +209,16 @@ public sealed class ClassSessionApiTests
         classSession.Reserve(Guid.NewGuid(), factory.Clock);
         await factory.AddAsync(classSession).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
-        var memberId = Guid.NewGuid();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(memberId)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         WaitlistEntryResponse? waitlistEntry = await response.Content.ReadFromJsonAsync<WaitlistEntryResponse>().ConfigureAwait(false);
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(waitlistEntry, Is.EqualTo(new WaitlistEntryResponse(classSession.Id, memberId)));
+            Assert.That(waitlistEntry, Is.EqualTo(new WaitlistEntryResponse(Position: 1)));
             Assert.That(response.Headers.Location, Is.Null, "no GET exists for a single waitlist entry, so there is nothing to point at");
         });
     }
@@ -234,7 +233,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -248,11 +247,12 @@ public sealed class ClassSessionApiTests
         ClassSession classSession = ClassSessionAt(Guid.NewGuid(), capacity: 1, Now.AddDays(1));
         var memberId = Guid.NewGuid();
         classSession.Reserve(memberId, factory.Clock);
+        factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         await factory.AddAsync(classSession).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(memberId)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -267,11 +267,12 @@ public sealed class ClassSessionApiTests
         var memberId = Guid.NewGuid();
         classSession.Reserve(Guid.NewGuid(), factory.Clock);
         classSession.JoinWaitlist(memberId, factory.Clock);
+        factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         await factory.AddAsync(classSession).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(memberId)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -288,7 +289,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -305,7 +306,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -374,7 +375,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(WaitlistOf(classSession), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));

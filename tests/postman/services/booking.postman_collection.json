@@ -777,12 +777,7 @@
       ],
       "request": {
         "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
           "host": [
@@ -795,10 +790,6 @@
             "{{classSessionId}}",
             "waitlist"
           ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"memberId\": \"{{member2Id}}\"\n}"
         }
       }
     },
@@ -813,10 +804,8 @@
               "pm.test(\"Status is 201\", function () {",
               "    pm.response.to.have.status(201);",
               "});",
-              "pm.test(\"Body is M2's waitlist entry on the new class session\", function () {",
-              "    const waitlistEntry = pm.response.json();",
-              "    pm.expect(waitlistEntry.classSessionId).to.eql(pm.collectionVariables.get(\"classSessionId\"));",
-              "    pm.expect(waitlistEntry.memberId).to.eql(pm.collectionVariables.get(\"member2Id\"));",
+              "pm.test(\"Body is M2's position on the waitlist: the first\", function () {",
+              "    pm.expect(pm.response.json()).to.eql({ position: 1 });",
               "});"
             ]
           }
@@ -828,10 +817,6 @@
           {
             "key": "Authorization",
             "value": "Bearer {{member2Token}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
           }
         ],
         "url": {
@@ -846,10 +831,6 @@
             "{{classSessionId}}",
             "waitlist"
           ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"memberId\": \"{{member2Id}}\"\n}"
         }
       }
     },

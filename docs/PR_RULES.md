@@ -8,6 +8,8 @@ Checked by CI (`PR description`, `tools/ci/check-pr-body.sh`):
 
 The template's **What to verify and how** section is optional, for feature PRs only; CI doesn't require it.
 
+The PR title's prefix sets its category label (`PR labeler`, `.github/workflows/pr-labeler.yml`; the one table, with every prefix and label, is `tools/ci/pr-label.sh`). The prefix is the text before the first `:`, or the whole title when there is none; it is matched case-insensitively, and a table prefix also matches when the title continues after it with a space or `/` (so `Release v0.1.0`, `Hotfix BookingService 0.1.1:`, `Booking API:` and `tools/dev/check.sh:` match). An unknown prefix adds no label and is not an error; a title edit replaces the old category label. The workflow never creates labels: a category whose label does not exist is a proposal to the owner (#652). `tests-modified` and `contract-change` come from the diff (`tools/ci/diff-scan.sh`), never from the title.
+
 Not checked by CI: assign yourself to the issue when you start, before you open the PR, so nobody else starts the same work.
 
 A PR that adds or changes an endpoint or a page updates its row in `docs/domain/ACCESS.md`. Checked by CI for the endpoints of BookingService, IdentityService, MembershipService and NotificationService (`AccessTableTests` in each service's integration tests, #489): route, method, roles and AllowAnonymous must match the row, and a row not marked "(planned)" needs an endpoint. Not checked by CI: pages, `/mcp`, and the rows of services without an endpoint yet.

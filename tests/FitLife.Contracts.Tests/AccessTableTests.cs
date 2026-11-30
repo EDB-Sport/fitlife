@@ -59,6 +59,20 @@ public sealed class AccessTableTests
     }
 
     [Test]
+    public async Task HealthRow_OfTheService_IsSkippedLikeItsEndpoint()
+    {
+        // Arrange: endpoints under /health are skipped (they share one row), so a /health row must be skipped too
+        await using WebApplication app = App(endpoints => endpoints.MapGet("/health/live", Ok).AllowAnonymous());
+        string table = Table("| `GET /health/live` | TestService | yes | yes | yes | yes | #303 |");
+
+        // Act
+        IReadOnlyList<string> differences = await CompareAsync(table, app).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(differences, Is.Empty);
+    }
+
+    [Test]
     public async Task RowOfAnotherService_IsSkipped()
     {
         // Arrange

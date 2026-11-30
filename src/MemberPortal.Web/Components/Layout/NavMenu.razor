@@ -1,4 +1,5 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@using FitLife.Authentication
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">FitLife Digital</a>
     </div>
@@ -25,6 +26,12 @@
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="mit-medlemskab">Mit medlemskab</NavLink>
                 </div>
+                @* Staff only (#739): hidden by the page's own policy, which the cookie's roles pass (#774) *@
+                <AuthorizeView Policy="@FitLifePolicies.TraenerOrAdmin" Context="staff">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="personale/hold">Planlæg hold</NavLink>
+                    </div>
+                </AuthorizeView>
                 <div class="nav-item px-3 text-light small">
                     <span class="logged-in-email">@context.User.Identity?.Name</span>
                 </div>

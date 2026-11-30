@@ -46,6 +46,13 @@ public static class PortalAuthentication
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 // The ticket ends when the token does (ExpiresUtc at sign-in), and sliding mustn't move it past that
                 options.SlidingExpiration = false;
+                // A logged-in person without the page's role (a Medlem on a staff page, #739) gets 403, not a redirect
+                // to the default /Account/AccessDenied, which the portal doesn't have
+                options.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                };
             });
         // The services' policies with the same roles (#774), but not their fallback policy: the portal has pages for
         // everyone. Hiding a page is for the person; each service still checks the token's role (ADR 009, PS1)

@@ -47,6 +47,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/bliv-medlem` | MemberPortal.Web | yes | yes | yes | yes | [#209](https://github.com/EDB-Sport/fitlife/issues/209) |
 | `/mine-bookinger` (planned) | MemberPortal.Web | – | not decided | not decided | not decided | [#208](https://github.com/EDB-Sport/fitlife/issues/208) |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
+| `/personale/hold` | MemberPortal.Web | – | – | yes | yes | [#739](https://github.com/EDB-Sport/fitlife/issues/739): schedules, moves and cancels a class session with the three staff endpoints above; the nav link only for Træner and Admin ([#774](https://github.com/EDB-Sport/fitlife/issues/774)) |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
 | `GET /health/live` | NotificationService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |
 | The OpenAPI document and Scalar, in Development only | BookingService, IdentityService, MembershipService, NotificationService | yes | yes | yes | yes | – |

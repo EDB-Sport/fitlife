@@ -1,14 +1,67 @@
+using System.Text.Json;
+using McpServer.Booking;
+using ModelContextProtocol.Protocol;
+
 namespace McpServer.Tools;
 
-/// <summary>Placeholder until the red tests are green (#704).</summary>
+/// <summary>
+/// The tool errors of the member tools (#704, #705): Booking's <c>code</c> and one sentence, never an exception's text or a stack
+/// trace. Whether the member may do it is Booking's to say (#369); these only put its no into words.
+/// </summary>
 public static class MemberToolErrors
 {
-    /// <summary>Not built yet.</summary>
-    public const string NotAMember = "unset 403";
+    /// <summary>Booking's 403: the account has no role Medlem, or no active membership (owner decision O14, X5).</summary>
+    public const string NotAMember = "The account is not a member: only a FitLife member can use this tool.";
 
-    /// <summary>Not built yet.</summary>
-    public const string LogIn = "unset 401";
+    /// <summary>Booking's 401: no token, or one that is no longer valid.</summary>
+    public const string LogIn = "Log in to FitLife first: the token is missing or no longer valid.";
 
-    /// <summary>Not built yet.</summary>
-    public const string BookingUnavailable = "unset 5xx";
+    /// <summary>Booking answered a server error, an answer that can't be read, or nothing.</summary>
+    public const string BookingUnavailable = "Booking can't be reached right now. Try again later.";
+
+    /// <summary>Any other rejection: the code says which.</summary>
+    public const string Rejected = "Booking said no. The code says why.";
+
+    private const int Unauthorized = 401;
+
+    private const int Forbidden = 403;
+
+    /// <summary>A rejection from Booking as a tool error.</summary>
+    /// <typeparam name="T">The value an ok answer would have had.</typeparam>
+    /// <param name="answer">Booking's rejection.</param>
+    /// <returns>The tool error with Booking's code and the sentence for its status.</returns>
+    public static CallToolResult For<T>(BookingAnswer<T> answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return Error(answer.Code, SentenceFor(answer.Status));
+    }
+
+    /// <summary>The tool error when Booking can't be reached; it has no code.</summary>
+    /// <returns>The tool error.</returns>
+    public static CallToolResult Unavailable()
+    {
+        return Error(string.Empty, BookingUnavailable);
+    }
+
+    private static string SentenceFor(int status)
+    {
+        switch (status)
+        {
+            case Unauthorized:
+                return LogIn;
+            case Forbidden:
+                return NotAMember;
+            default:
+                return Rejected;
+        }
+    }
+
+    // Our own sentence as the tool error: the SDK would put its own words before an exception's message
+    private static CallToolResult Error(string code, string message)
+    {
+        string text = JsonSerializer.Serialize(new ToolError(code, message), JsonSerializerOptions.Web);
+        return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = text }] };
+    }
+
+    private sealed record ToolError(string Code, string Message);
 }

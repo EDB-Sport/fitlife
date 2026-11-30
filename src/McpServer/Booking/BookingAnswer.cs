@@ -31,25 +31,25 @@ public sealed record BookingAnswer<T>
 /// <summary>Makes a <see cref="BookingAnswer{T}"/>.</summary>
 public static class BookingAnswer
 {
-    /// <summary>Placeholder until the red tests are green (#704).</summary>
+    private const int OkStatus = 200;
+
+    /// <summary>An ok answer with its value.</summary>
     /// <typeparam name="T">The value's type.</typeparam>
-    /// <param name="value">The value.</param>
-    /// <returns>An unset answer.</returns>
+    /// <param name="value">What Booking answered.</param>
+    /// <returns>The answer.</returns>
     public static BookingAnswer<T> Ok<T>(T value)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        return new BookingAnswer<T>(isOk: false, value: default, 0, "unset");
+        return new BookingAnswer<T>(isOk: true, value, OkStatus, string.Empty);
     }
 
-    /// <summary>Placeholder until the red tests are green (#704).</summary>
-    /// <typeparam name="T">The value's type.</typeparam>
-    /// <param name="status">The status.</param>
-    /// <param name="code">The code.</param>
-    /// <returns>An unset answer.</returns>
+    /// <summary>A rejection with Booking's status and <c>code</c>.</summary>
+    /// <typeparam name="T">The value's type an ok answer would have had.</typeparam>
+    /// <param name="status">Booking's status, e.g. 403.</param>
+    /// <param name="code">The problem details' <c>code</c>, or empty when it had none.</param>
+    /// <returns>The answer.</returns>
     public static BookingAnswer<T> Rejected<T>(int status, string code)
     {
         ArgumentNullException.ThrowIfNull(code);
-        ArgumentOutOfRangeException.ThrowIfNegative(status);
-        return new BookingAnswer<T>(isOk: false, value: default, 0, "unset");
+        return new BookingAnswer<T>(isOk: false, value: default, status, code);
     }
 }

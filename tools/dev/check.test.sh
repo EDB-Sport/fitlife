@@ -219,7 +219,7 @@ script_tests=
 # tested: the test projects the stub dotnet was asked to run (the last argument of each "dotnet test"), sorted.
 tested() { grep '^dotnet test ' "$tmp/log" | awk '{ print $NF }' | sort; }
 # ran_script_tests: the stub script tests that ran, sorted, on one line.
-ran_script_tests() { grep -E '^(alpha|beta|gamma)\.test\.sh' "$tmp/log" | awk '{ print $1 }' | sort | paste -s -d ' ' -; }
+ran_script_tests() { grep -E '^(alpha|beta|gamma|lib)\.test\.sh' "$tmp/log" | awk '{ print $1 }' | sort | paste -s -d ' ' -; }
 
 # --tests-for-changes (#672)
 run src/BookingService/Foo.cs -- --tests-for-changes
@@ -275,6 +275,13 @@ run tools/ci/alpha.sh .github/workflows/ci.yml --
 [ "$(ran_script_tests)" = "$full" ]; expect "scripts: one file that can't be mapped, among files that can, runs the full set" $?
 run tools/ci/alpha.sh -- --all
 [ "$(ran_script_tests)" = "$full" ]; expect "scripts: --all runs the full set whatever changed" $?
+
+# A changed script that another script sources runs the full set: its own test cannot see the sourcing script break (review on #672).
+cp "$tmp/stub" "$repo/tools/ci/lib.test.sh"
+printf '. "$(dirname "$0")/lib.sh"\n' >"$repo/tools/ci/alpha.sh"
+run tools/ci/lib.sh --
+[ "$(ran_script_tests)" = "$full lib.test.sh" ]
+expect "scripts: a changed script that another script sources runs the full set" $?
 
 if [ "$failures" -eq 0 ]; then echo "All check checks passed."; else echo "$failures check(s) failed."; fi
 exit $((failures > 0))

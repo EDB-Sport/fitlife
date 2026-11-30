@@ -17,6 +17,7 @@ set -uo pipefail
 LOCAL_ONLY='
 membership-svc:MonthlyCharge__Enabled #753: Azure gives Membership no payment provider address (PaymentProvider:BaseUrl), so the job could not charge there
 *:Loki__Url Azure runs no Loki container, so there is no address to give (only notification-svc sets one)
+membership-svc:PaymentProvider__BaseUrl #279: compose points it at the WireMock stand-in; Azure has no payment provider mock yet (#578)
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
 '

@@ -25,7 +25,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /class-sessions/{id}/waitlist` | BookingService | – | yes | – | – | [#263](https://github.com/EDB-Sport/fitlife/issues/263), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
 | `DELETE /class-sessions/{id}/waitlist/mine` | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
-| `GET /reservations/mine` (planned) | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
+| `GET /reservations/mine` | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
 | `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238) |
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
 | `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241) |

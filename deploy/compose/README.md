@@ -12,7 +12,13 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 ## On a Mac
 
-From the repo root:
+From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):
+
+```bash
+tools/dev/feature-status.sh
+```
+
+Without that file the status page says "ikke genereret" under "Funktionsfremdrift". The file is a snapshot, so run the script again after milestones or issues change. Then start the stack:
 
 ```bash
 cd deploy/compose && cp .env.example .env && docker compose up -d --wait
@@ -29,6 +35,8 @@ PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
 The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
+
+Run `tools/dev/feature-status.sh` from the repo root before the first start, and again after milestones or issues change, as under "On a Mac". Without it the status page says "ikke genereret" under "Funktionsfremdrift".
 
 From this folder (`deploy/compose/`):
 

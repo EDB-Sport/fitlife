@@ -54,5 +54,6 @@ jobs:
     with:
       ref: ${{ needs.commit.outputs.sha }}
       collections: ${{ inputs.collections || 'all' }}
-    # A called job reads its environment's secrets only when the caller passes secrets on.
+    # Without inherit the called job gets its environment's secrets empty (actions/runner#4453, open). deploy.yml
+    # names only the production secrets it uses.
     secrets: inherit

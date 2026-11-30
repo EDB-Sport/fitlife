@@ -9,13 +9,15 @@
 # test, and scripts (the tools/ci/*.test.sh and tools/dev/*.test.sh). A failed check does not stop the later ones.
 # scripts runs only when the change touches tools/ or .github/ (git diff against origin/develop, the working
 # tree and untracked files), and then only the test of each changed script: <name>.test.sh for <name>.sh, a changed
-# *.test.sh is its own. A changed file with no such test (a workflow, tools/Analyzers, a script without a test), or a
-# changed script that another tools/ script sources, runs every *.test.sh; so does --all, which also forces scripts to
-# run. --skip <name> leaves one check out; it beats --all.
+# *.test.sh is its own. A changed file with no such test (a workflow, tools/Analyzers, a script without a test), a changed
+# script that another tools/ script sources, or a changed library that tools/ci/script-rules.sh lists runs every
+# *.test.sh; so does --all, which also forces scripts to run. --skip <name> leaves one check out; it beats --all.
 # --tests-for-changes is for the red/green loop, the full run stays the pre-push run: test then runs only the projects of the
-# changed src/<Svc>/ and libs/<Lib>/ folders, tests/<Svc>.* and tests/<Lib>.* (unit and integration, by name prefix). A change
-# outside those folders runs no test project, and the line says so. Projects that belong to no src/ or libs/ folder
-# (FitLife.Contracts.*, FitLife.Flows.IntegrationTests) run only in the full test step.
+# changed src/<Svc>/ and libs/<Lib>/ folders, tests/<Svc>.* and tests/<Lib>.* (unit and integration, by name prefix), and a
+# changed test project itself (tests/<name>.Tests or .IntegrationTests). Any other change, one to a shared tests/*.Testing
+# library included, selects no test project, and when nothing is selected the line says so. Projects that belong to no
+# src/ or libs/ folder (FitLife.Contracts.Tests, FitLife.Flows.IntegrationTests) run when their own files change, and in
+# the full test step.
 # The log filter is the one in AGENTS.md ("Test and CI logs"): `error [A-Z]+[0-9]+:` and `Failed ` lines; a log
 # without such a line shows its last lines instead.
 # dotnet is found as `dotnet`, or `dotnet.exe` on WSL; set DOTNET to override (the test stubs it).
@@ -126,14 +128,20 @@ check() {
   rm -f "$log.short"
 }
 
-# The test projects of the changed src/<Svc>/ and libs/<Lib>/ folders: tests/<Svc>.* and tests/<Lib>.*, one per line.
+# The test projects to run, each once and one per line: tests/<Svc>.* and tests/<Lib>.* of the changed src/<Svc>/ and
+# libs/<Lib>/ folders, and each changed test project, named as tests/Directory.Build.props names them.
 changed_test_projects() {
   local folder project
-  while IFS= read -r folder; do
-    for project in tests/"$folder".*/; do
-      if [ -d "$project" ]; then echo "${project%/}"; fi
-    done
-  done < <(sed -n -E 's#^(src|libs)/([^/]+)/.*#\2#p' <<<"$changed" | sort -u)
+  {
+    while IFS= read -r folder; do
+      for project in tests/"$folder".*/; do
+        if [ -d "$project" ]; then echo "${project%/}"; fi
+      done
+    done < <(sed -n -E 's#^(src|libs)/([^/]+)/.*#\2#p' <<<"$changed")
+    while IFS= read -r project; do
+      if [ -d "$project" ]; then echo "$project"; fi
+    done < <(sed -n -E 's#^(tests/[^/]+\.(Tests|IntegrationTests))/.*#\1#p' <<<"$changed")
+  } | sort -u
 }
 
 # The test step of --tests-for-changes: one dotnet test per project, every project even when one fails.
@@ -163,11 +171,12 @@ sourced_by_other() {
 }
 
 # The script tests to run, one per line: every one with --all, and the same when a changed file under tools/ or .github/ has
-# no test of its own or is a script another one sources; else the test of each changed script.
+# no test of its own or is a sourced library; else the test of each changed script.
 select_script_tests() {
-  local all test file wanted=
+  local all test file libraries wanted=
   all=$(for test in ${CHECK_SCRIPT_TESTS:-tools/ci/*.test.sh tools/dev/*.test.sh}; do echo "$test"; done)
-  if [ "$run_all" -eq 1 ]; then
+  # script-rules.sh holds the one list of sourced libraries. Without it a library can't be told apart, so everything runs.
+  if [ "$run_all" -eq 1 ] || ! libraries=$(tools/ci/script-rules.sh --libraries); then
     echo "$all"
     return 0
   fi
@@ -185,7 +194,7 @@ select_script_tests() {
       echo "$all"
       return 0
     fi
-    if sourced_by_other "$file"; then
+    if grep -q -x -F -- "$file" <<<"$libraries" || sourced_by_other "$file"; then
       echo "$all"
       return 0
     fi

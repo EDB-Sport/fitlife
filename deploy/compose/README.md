@@ -175,7 +175,7 @@ Which mock each environment uses:
 
 The services don't read `.env`: they get their secrets from Vault (below).
 
-The demo accounts' passwords (`DEMO_*_PASSWORD`) go from `.env` straight to `identity-svc`. They are made-up demo data, not the service's secrets, so they aren't in Vault.
+The demo accounts' passwords (`DEMO_*_PASSWORD`) go from `.env` straight to `identity-svc`, which seeds the accounts, and to `member-portal`, whose status page logs in as them (#718). They are made-up demo data, not the service's secrets, so they aren't in Vault.
 
 ## Vault
 

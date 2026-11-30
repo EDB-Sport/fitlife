@@ -319,6 +319,11 @@ public sealed class WaitlistClosingJobTests
             throw new NotSupportedException("The job lists class sessions.");
         }
 
+        public Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The job reads no member's list.");
+        }
+
         public Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The job adds nothing.");

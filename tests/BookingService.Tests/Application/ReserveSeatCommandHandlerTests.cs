@@ -1,3 +1,4 @@
+using System.Globalization;
 using BookingService.Application;
 using BookingService.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -162,6 +163,43 @@ public sealed class ReserveSeatCommandHandlerTests
             Assert.That(result.Outcome, Is.EqualTo(ReserveSeatOutcome.ConcurrentChange));
             _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         });
+    }
+
+    // The class session starts on 25 November 2026 (UTC); the pause period is both days included (#537)
+    [TestCase("2026-11-25", "2026-11-30")] // the first day of the period
+    [TestCase("2026-11-20", "2026-11-25")] // the last day of the period
+    public async Task Handle_WhenTheClassSessionStartsInsideThePausePeriod_IsRejectedAndSavesNothing(string pausedFrom, string pausedTo)
+    {
+        // Arrange: the pause has not started on the first day's case, so the membership is still active today
+        MembershipAnswers(MemberLookup.Found(Guid.NewGuid(), isActive: true, DateOnly.Parse(pausedFrom, CultureInfo.InvariantCulture), DateOnly.Parse(pausedTo, CultureInfo.InvariantCulture)));
+        ClassSession classSession = Stored(capacity: 1);
+
+        // Act
+        ReserveSeatResult result = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ReserveSeatOutcome.MembershipNotActive));
+            Assert.That(classSession.Reservations, Is.Empty);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        });
+    }
+
+    [TestCase("2026-11-26", "2026-11-30")] // the class session starts the day before the period
+    [TestCase("2026-11-20", "2026-11-24")] // the class session starts the day after the period
+    public async Task Handle_WhenTheClassSessionStartsOutsideThePausePeriod_Reserves(string pausedFrom, string pausedTo)
+    {
+        // Arrange
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true, DateOnly.Parse(pausedFrom, CultureInfo.InvariantCulture), DateOnly.Parse(pausedTo, CultureInfo.InvariantCulture)));
+        ClassSession classSession = Stored(capacity: 1);
+
+        // Act
+        ReserveSeatResult result = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result, Is.EqualTo(new ReserveSeatResult(ReserveSeatOutcome.Answered, ReservationResult.Made, memberId)));
     }
 
     private ReserveSeatCommand Command(Guid classSessionId)

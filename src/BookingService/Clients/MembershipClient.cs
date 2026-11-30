@@ -49,7 +49,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
                 return MemberLookup.Unavailable;
             }
 
-            return MemberLookup.Found(member.MemberId, member.IsActive);
+            return MemberLookup.Found(member.MemberId, member.IsActive, member.PausedFrom, member.PausedTo);
         }
         catch (HttpRequestException)
         {
@@ -74,8 +74,10 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
     }
 
-    /// <summary>The two fields of Membership's answer that Booking reads.</summary>
+    /// <summary>The fields of Membership's answer that Booking reads.</summary>
     /// <param name="MemberId">The member id.</param>
     /// <param name="IsActive">Whether the membership is active.</param>
-    private sealed record MemberResponse(Guid MemberId, bool IsActive);
+    /// <param name="PausedFrom">The first day of a pause period that is running or still to come; missing or null when there is none (#536).</param>
+    /// <param name="PausedTo">The last day of that pause period.</param>
+    private sealed record MemberResponse(Guid MemberId, bool IsActive, DateOnly? PausedFrom = null, DateOnly? PausedTo = null);
 }

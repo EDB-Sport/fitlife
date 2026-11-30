@@ -1,3 +1,4 @@
+using System.Globalization;
 using BookingService.Application;
 using BookingService.Domain;
 using Microsoft.Extensions.Time.Testing;
@@ -114,6 +115,44 @@ public sealed class JoinWaitlistCommandHandlerTests
 
         // Assert
         Assert.That(result.Outcome, Is.EqualTo(JoinWaitlistOutcome.ClassSessionNotFound));
+    }
+
+    // The class session starts on 25 November 2026 (UTC); the pause period is both days included (#537)
+    [TestCase("2026-11-25", "2026-11-30")] // the first day of the period
+    [TestCase("2026-11-20", "2026-11-25")] // the last day of the period
+    public async Task Handle_WhenTheClassSessionStartsInsideThePausePeriod_IsRejectedAndSavesNothing(string pausedFrom, string pausedTo)
+    {
+        // Arrange: a full class session; the pause has not started on the first day's case, so the membership is still active today
+        MembershipAnswers(MemberLookup.Found(Guid.NewGuid(), isActive: true, DateOnly.Parse(pausedFrom, CultureInfo.InvariantCulture), DateOnly.Parse(pausedTo, CultureInfo.InvariantCulture)));
+        ClassSession classSession = Stored(startTime: Now.AddDays(1));
+        classSession.Reserve(Guid.NewGuid(), _clock);
+
+        // Act
+        JoinWaitlistResult result = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Outcome, Is.EqualTo(JoinWaitlistOutcome.MembershipNotActive));
+            Assert.That(classSession.Waitlist, Is.Empty);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        });
+    }
+
+    [TestCase("2026-11-26", "2026-11-30")] // the class session starts the day before the period
+    [TestCase("2026-11-20", "2026-11-24")] // the class session starts the day after the period
+    public async Task Handle_WhenTheClassSessionStartsOutsideThePausePeriod_AddsTheMember(string pausedFrom, string pausedTo)
+    {
+        // Arrange
+        MembershipAnswers(MemberLookup.Found(Guid.NewGuid(), isActive: true, DateOnly.Parse(pausedFrom, CultureInfo.InvariantCulture), DateOnly.Parse(pausedTo, CultureInfo.InvariantCulture)));
+        ClassSession classSession = Stored(startTime: Now.AddDays(1));
+        classSession.Reserve(Guid.NewGuid(), _clock);
+
+        // Act
+        JoinWaitlistResult result = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result, Is.EqualTo(new JoinWaitlistResult(JoinWaitlistOutcome.Answered, WaitlistResult.Joined, Position: 1)));
     }
 
     private JoinWaitlistCommand Command(Guid classSessionId)

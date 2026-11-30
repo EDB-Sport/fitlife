@@ -157,7 +157,7 @@ sed 's|^COPY libs/ libs/|COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Te
 # expect_message <case name> <pattern> <Dockerfile>: fails, and the output matches the pattern
 expect_message() {
   local out
-  out=$(REPO_ROOT="$repo" "$script" "$3" 2>&1)
+  out=$(REPO_ROOT="${REPO_ROOT:-$repo}" "$script" "$3" 2>&1)
   if [ $? -ne 0 ] && grep -qE -- "$2" <<<"$out"; then
     echo "PASS  $1"
   else
@@ -183,6 +183,18 @@ REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes after the so
 expect_message "a source file copied before a restore with a cache mount, the project's folder not copied whole: fails, naming the file (#673)" \
   'stray-source\.Dockerfile:7 copies src/Svc/Program\.cs before dotnet restore' "$stray_source"
 
+# A lib nothing references: every restore-first Dockerfile copies it all the same, so a later reference needs no
+# Dockerfile change (#788).
+repo_unused="$work/repo-unused"
+cp -R "$repo" "$repo_unused"
+mkdir -p "$repo_unused/libs/C"
+printf '<Project Sdk="Microsoft.NET.Sdk" />\n' > "$repo_unused/libs/C/C.csproj"
+every_lib="$work/every-lib.Dockerfile"
+with_mount <(restore_layer A B C) > "$every_lib"
+REPO_ROOT="$repo_unused" expect 0 "every lib's csproj and lock file before the restore: passes (#788)" "$every_lib"
+REPO_ROOT="$repo_unused" expect_message "a lib nothing references, not copied before the restore: fails, naming it and the fix (#788)" \
+  'mounted-all-libs\.Dockerfile.*libs/C/C\.csproj.*COPY libs/C/C\.csproj libs/C/packages\.lock\.json libs/C/' "$mounted_all_libs"
+REPO_ROOT="$repo_unused" expect 0 "a restore excused by its cache mount (#374) needs no lib lines (#788)" "$late_mount"
 expect_message "the whole tools/Analyzers/ folder copied, also with an excused restore: fails, naming the line and the fix (#709)" \
   'wide-analyzers\.Dockerfile:4 copies tools/Analyzers/.*COPY tools/Analyzers/Team\.Analyzers/ tools/Analyzers/Team\.Analyzers/' "$wide_analyzers"
 REPO_ROOT="$repo" expect 0 "only the analyzer project's folder copied: passes (#709)" "$narrow_analyzers"

@@ -47,6 +47,9 @@ try
     // MembershipPaused from Membership frees the member's seats inside the pause period (#243)
     builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
     builder.Services.AddEventConsumer<MembershipPaused>("booking");
+    // MembershipCancelled frees the member's seats after the last training day (#244)
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancelled>("booking");
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)

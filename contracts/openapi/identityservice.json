@@ -240,7 +240,7 @@
       },
       "get": {
         "tags": [
-          "ListAccounts"
+          "GetAccounts"
         ],
         "summary": "Lists every account with its id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Admin.",
         "responses": {
@@ -540,7 +540,7 @@
       "name": "Accounts"
     },
     {
-      "name": "ListAccounts"
+      "name": "GetAccounts"
     },
     {
       "name": "Tokens"

@@ -19,10 +19,10 @@
 #   8. the member portal is in the group only when main.bicepparam gets a UI version (UI_IMAGE_TAG), because
 #      until the portal has a release there is no image to pull (#198)
 #   9. NotificationService (#261): the container notification-svc has every setting of its compose block, on
-#      the group's localhost, with /health as both probes, and its database password is a secure parameter
+#      the group's localhost, and its database password is a secure parameter
 #  10. like the member portal, it is in the group only when main.bicepparam gets NOTIFICATION_IMAGE_TAG
 #  11. Booking, Membership and Identity are in the group (#371), each on its own port (the one Nginx routes to),
-#      with ASPNETCORE_HTTP_PORTS and both probes on /health
+#      with ASPNETCORE_HTTP_PORTS
 #  12. each of the three gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
 #      and its secrets as secureValue, and nothing else (only Loki__Url, #277, and PaymentProvider__BaseUrl, #279, are left out)
 #  13. the Nginx container has a value for every ${...} in the template
@@ -32,6 +32,10 @@
 #      src/BookingService/Program.cs reads, and compose's booking-svc block has the same key
 #  16. the member portal reaches the gateway (#599): member-portal has the gateway address under the key
 #      src/MemberPortal.Web reads, on the group's localhost and Nginx's port, and compose's member-portal sets the same key
+#  17. the HTTP probes (#697): readiness is /health. Liveness, which restarts the container, is /health/live for a
+#      service that reads from RabbitMQ, so a RabbitMQ outage doesn't restart it, and /health for the other
+#      services, Nginx and the member portal. Which service reads from RabbitMQ comes from its code in src/: it
+#      registers an event consumer, and then it must map /health/live
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -82,7 +86,7 @@ build_params "" 4.5.6 >"$WORK/params-notification-only.json"
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
   "$WORK/params-without-optional.json" "$WORK/params-with-optional.json" \
   "$WORK/params-ui-only.json" "$WORK/params-notification-only.json" <<'PY'
-import base64, json, os, re, sys
+import base64, glob, json, os, re, sys
 
 template_path, root, params_without_path, params_with_path, params_ui_path, params_notification_path = sys.argv[1:7]
 main = json.load(open(template_path))
@@ -484,13 +488,7 @@ else:
             ok(f"notification-svc: {name}")
         else:
             fail(f"notification-svc: {name} is '{value}', expected {wanted}")
-    for probe in ("livenessProbe", "readinessProbe"):
-        http_get = (notification.get(probe) or {}).get("httpGet", {})
-        if http_get.get("path") == "/health" and http_get.get("port") == notification_port:
-            ok(f"notification-svc: {probe} is /health on its port")
-        else:
-            fail(f"notification-svc: {probe} should be /health on its port, got {http_get}")
-    image = f"{bicepparam(params_with_path).get('notificationImage')}:4.5.6"
+    image =f"{bicepparam(params_with_path).get('notificationImage')}:4.5.6"
     if notification.get("image") == image:
         ok("notification-svc runs the image in notificationImage")
     else:
@@ -519,7 +517,7 @@ else:
          f"{with_ui.get('includeNotificationService')} and notificationImageTag "
          f"{with_ui.get('notificationImageTag')}, expected true and 4.5.6")
 
-# 11. The services (#371): one container each, on the port Nginx routes to, with both probes on /health.
+# 11. The services (#371): one container each, on the port Nginx routes to.
 SERVICES = ["booking", "membership", "identity"]
 nginx = {name: variable.get("value") for name, variable in environment("nginx").items()}
 service_port = {}
@@ -541,20 +539,18 @@ for context in SERVICES:
         problems.append(f"it listens on {[p.get('port') for p in container.get('ports', [])]}, not on {port} where Nginx routes to it")
     if port is not None and environment(name).get("ASPNETCORE_HTTP_PORTS", {}).get("value") != str(port):
         problems.append(f"ASPNETCORE_HTTP_PORTS is not {port}")
-    for probe in ("livenessProbe", "readinessProbe"):
-        http_get = (container.get(probe) or {}).get("httpGet", {})
-        if http_get.get("path") != "/health" or http_get.get("port") != port:
-            problems.append(f"{probe} is not GET /health on {port}")
     if problems:
         fail(f"{name}: " + "; ".join(problems))
     else:
         service_port[context] = port
-        ok(f"{name} on port {port}, ASPNETCORE_HTTP_PORTS and both probes on /health")
+        ok(f"{name} on port {port}, with ASPNETCORE_HTTP_PORTS")
 
 # 12. Each service gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 in place of the
 #     container name, and secrets as secureValue. Nothing is left out but LEFT_OUT, and nothing is added except
 #     ASPNETCORE_HTTP_PORTS.
 LEFT_OUT = {
+    # #753: only compose switches the monthly charge on, as the group gives Membership no payment provider address
+    "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
     "Loki__Url": "Loki isn't in the group (#277)",
     "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
 }
@@ -649,12 +645,12 @@ else:
         fail(f"compose's booking-svc doesn't set {seed_setting}, the key Program.cs reads")
 
 # 16. The member portal's clients call the APIs through the gateway (#599): the key is the one
-#     src/MemberPortal.Web/Clients/IdentityClient.cs names, written as an environment variable (: becomes __), and in
+#     src/MemberPortal.Web/Clients/Identity/IdentityClient.cs names, written as an environment variable (: becomes __), and in
 #     the group it is Nginx on localhost, where compose has http://gateway:80.
-with open(os.path.join(root, "src/MemberPortal.Web/Clients/IdentityClient.cs"), encoding="utf-8") as client:
+with open(os.path.join(root, "src/MemberPortal.Web/Clients/Identity/IdentityClient.cs"), encoding="utf-8") as client:
     portal_keys = re.findall(r'BaseUrlConfigurationKey\s*=\s*"([\w:]+)"', client.read())
 if len(portal_keys) != 1:
-    fail(f"expected one BaseUrlConfigurationKey in src/MemberPortal.Web/Clients/IdentityClient.cs, found {portal_keys}")
+    fail(f"expected one BaseUrlConfigurationKey in src/MemberPortal.Web/Clients/Identity/IdentityClient.cs, found {portal_keys}")
 else:
     gateway_setting = portal_keys[0].replace(":", "__")
     want = f"http://127.0.0.1:{scope.variable('gatewayPort')}"
@@ -667,6 +663,32 @@ else:
         ok(f"compose's member-portal sets the same key, {gateway_setting}")
     else:
         fail(f"compose's member-portal doesn't set {gateway_setting}, the key the portal reads")
+
+# 17. The HTTP probes (#697). A failing liveness probe restarts the container, and /health fails while a consumer
+#     has no RabbitMQ, so a service that reads from RabbitMQ answers liveness on /health/live (#303).
+def code_contains(folder, text):
+    return any(text in open(path, encoding="utf-8-sig").read()
+               for path in glob.glob(os.path.join(root, "src", folder, "**", "*.cs"), recursive=True))
+
+# (container, its port in the template, its folder in src/ if it is a service)
+probed = [("nginx", scope.variable("gatewayPort"), None), ("member-portal", scope.variable("uiPort"), None)]
+probed += [(f"{context}-svc", scope.variable("servicePorts")[context], f"{context.capitalize()}Service")
+           for context in SERVICES + ["notification"]]
+for name, port, folder in probed:
+    container = containers.get(name) or {}
+    consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
+    liveness = "/health/live" if consumes else "/health"
+    problems = []
+    if consumes and not code_contains(folder, 'MapHealthChecks("/health/live"'):
+        problems.append(f"src/{folder} reads from RabbitMQ but maps no /health/live")
+    for probe, path in [("livenessProbe", liveness), ("readinessProbe", "/health")]:
+        http_get = (container.get(probe) or {}).get("httpGet", {})
+        if http_get.get("path") != path or http_get.get("port") != port:
+            problems.append(f"{probe} should be GET {path} on {port}, got {http_get}")
+    if problems:
+        fail(f"{name}: " + "; ".join(problems))
+    else:
+        ok(f"{name}: liveness on {liveness}, readiness on /health, port {port}")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

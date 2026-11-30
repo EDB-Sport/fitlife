@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\NotificationService\NotificationService.csproj" Aliases="notification" />
     <ProjectReference Include="..\..\libs\FitLife.Authentication\FitLife.Authentication.csproj" />
     <ProjectReference Include="..\..\libs\FitLife.Messaging\FitLife.Messaging.csproj" />
+    <ProjectReference Include="..\FitLife.MongoDb.Testing\FitLife.MongoDb.Testing.csproj" />
   </ItemGroup>
 
 </Project>

@@ -73,24 +73,20 @@
 
         @if (Membership.LastTrainingDay is null)
         {
-            if (IsConfirmingCancellation)
-            {
-                <div class="cancel-confirmation">
-                    <p>Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.</p>
-                    <form class="confirm-cancellation mb-3" method="post" @formname="bekraeft-opsigelse" @onsubmit="CancelAsync">
-                        <AntiforgeryToken />
-                        <button type="submit" class="btn btn-danger">Bekræft opsigelse</button>
-                    </form>
-                    <a href="/mit-medlemskab">Fortryd</a>
-                </div>
-            }
-            else
-            {
-                <form class="cancel-membership mb-3" method="post" @formname="opsig-medlemskab" @onsubmit="OpenCancellation">
+            @* Static SSR: each POST builds a new component instance, so the form that submits must already be in the
+               render tree. Both forms are always rendered, and IsConfirmingCancellation only shows or hides them (#210). *@
+            <div class="cancel-confirmation" hidden="@(!IsConfirmingCancellation)">
+                <p>Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.</p>
+                <form class="confirm-cancellation mb-3" method="post" @formname="bekraeft-opsigelse" @onsubmit="CancelAsync">
                     <AntiforgeryToken />
-                    <button type="submit" class="btn btn-danger">Opsig medlemskab</button>
+                    <button type="submit" class="btn btn-danger">Bekræft opsigelse</button>
                 </form>
-            }
+                <a href="/mit-medlemskab">Fortryd</a>
+            </div>
+            <form class="cancel-membership mb-3" method="post" @formname="opsig-medlemskab" @onsubmit="OpenCancellation" hidden="@IsConfirmingCancellation">
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-danger">Opsig medlemskab</button>
+            </form>
         }
     }
     else if (IsNotAMember)

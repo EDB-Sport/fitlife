@@ -42,7 +42,9 @@ public partial class MyMembership(IMembershipClient membershipClient)
     // Membership answered 404: the account has not joined
     private bool IsNotAMember { get; set; }
 
-    // "Opsig medlemskab" opened the confirmation, and the member has not confirmed yet (#210)
+    // "Opsig medlemskab" opened the confirmation, and the member has not confirmed yet (#210). It only shows or hides
+    // the two forms: both must be in the render tree on the POST that submits one, because static SSR builds a new
+    // component instance for every request.
     private bool IsConfirmingCancellation { get; set; }
 
     // Set from the posted form; null on a GET, and then PauseFields makes an empty one

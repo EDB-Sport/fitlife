@@ -1,4 +1,5 @@
 using FitLife.Correlation;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 
@@ -40,6 +41,23 @@ public static class ClientRegistration
         services.AddHttpClient<IMembershipClient, MembershipClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="BookingClient"/> as the <see cref="IBookingClient"/>: a typed client with the gateway's address from
+    /// <see cref="IdentityClient.BaseUrlConfigurationKey"/> and the correlation ID handler. The class schedule needs no
+    /// log-in (#205), so it has no <see cref="BearerTokenHandler"/>.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The service collection.</returns>
+    public static IServiceCollection AddBookingClient(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddTransient<CorrelationIdHandler>();
+        services.AddHttpClient<IBookingClient, BookingClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>();
 
         return services;
     }

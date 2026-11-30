@@ -33,7 +33,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `GET /members/by-account/{accountId}` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `PUT /members/me/pause` | MembershipService | – | yes | yes | yes | [#248](https://github.com/EDB-Sport/fitlife/issues/248), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `DELETE /members/me/pause` | MembershipService | – | yes | yes | yes | [#248](https://github.com/EDB-Sport/fitlife/issues/248), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
-| `POST /members/me/cancellation` (planned) | MembershipService | – | not decided | not decided | not decided | [#249](https://github.com/EDB-Sport/fitlife/issues/249) |
+| `POST /members/me/cancellation` | MembershipService | – | yes | yes | yes | [#249](https://github.com/EDB-Sport/fitlife/issues/249), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `POST /members/me/payment` | MembershipService | – | yes | yes | yes | [#250](https://github.com/EDB-Sport/fitlife/issues/250), [#267](https://github.com/EDB-Sport/fitlife/issues/267) |
 | `GET /notifications?memberId={id}` | NotificationService | – | – | yes | yes | [#221](https://github.com/EDB-Sport/fitlife/issues/221) |
 | `/mcp`, the tool `list_class_sessions` (planned) | McpServer | yes | yes | yes | yes | [#214](https://github.com/EDB-Sport/fitlife/issues/214) |
@@ -41,7 +41,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/` (Home) | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8), the status page in the local stack in [#713](https://github.com/EDB-Sport/fitlife/issues/713), up or down per service in [#714](https://github.com/EDB-Sport/fitlife/issues/714) |
 | `/Error` | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8) |
 | `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713) |
-| `/hold` (planned) | MemberPortal.Web | yes | yes | yes | yes | [#205](https://github.com/EDB-Sport/fitlife/issues/205) |
+| `/hold` | MemberPortal.Web | yes | yes | yes | yes | [#205](https://github.com/EDB-Sport/fitlife/issues/205) |
 | `/log-ind` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/log-ud` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/bliv-medlem` | MemberPortal.Web | yes | yes | yes | yes | [#209](https://github.com/EDB-Sport/fitlife/issues/209) |

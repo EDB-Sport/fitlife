@@ -9,7 +9,7 @@
 #   - header x-mock-response-code: an example with that status code (priority 2)
 #   - no header: the first example saved for that method and path (priority 5)
 # The path is the example's own request path (its {{variable}} base and query string dropped), so two examples of one
-# request can answer on two paths (GET /users/<known id> and /users/<unknown id>). Disabled headers are left out.
+# request can answer on two paths (GET /accounts/<known id> and /accounts/<unknown id>). Disabled headers are left out.
 # tools/ci/mock-mappings.test.sh fails when the committed mappings differ from what this prints. Needs jq.
 set -uo pipefail
 

@@ -72,6 +72,8 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         public DateOnly? PausedTo { get; init; }
 
+        public DateOnly? LastTrainingDay { get; init; }
+
         public static MembershipDocument From(Membership membership)
         {
             return new MembershipDocument
@@ -84,6 +86,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 ChargedMonth = membership.LastCharge?.Month,
                 PausedFrom = membership.PausedFrom,
                 PausedTo = membership.PausedTo,
+                LastTrainingDay = membership.LastTrainingDay,
             };
         }
 
@@ -96,6 +99,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             }
 
             membership.RestorePausePeriod(PausedFrom, PausedTo);
+            membership.RestoreLastTrainingDay(LastTrainingDay);
             return membership;
         }
     }

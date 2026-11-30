@@ -30,6 +30,18 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
     public const string NothingIsOwed = "Du skylder ikke noget.";
 
+    /// <summary>Membership's <c>MembershipNotActive</c>: only an active membership can be paused (#211).</summary>
+    public const string MembershipNotActive = "Dit medlemskab er ikke aktivt.";
+
+    /// <summary>Membership's <c>PauseStartsInThePast</c> (#211).</summary>
+    public const string PauseStartsInThePast = "Pausen kan ikke starte før i dag.";
+
+    /// <summary>Membership's <c>PauseEndsBeforeItStarts</c> (#211).</summary>
+    public const string PauseEndsBeforeItStarts = "Pausen skal slutte efter den dag, den starter.";
+
+    /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
+    public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -42,6 +54,10 @@ public static class ErrorSentences
         {
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
+            "MembershipNotActive" => MembershipNotActive,
+            "PauseStartsInThePast" => PauseStartsInThePast,
+            "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
+            "NoPauseToEnd" => NoPauseToEnd,
             _ => Generic,
         };
     }

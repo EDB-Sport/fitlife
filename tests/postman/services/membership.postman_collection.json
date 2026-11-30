@@ -1,0 +1,552 @@
+{
+  "info": {
+    "_postman_id": "8f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    "name": "FitLife Membership",
+    "description": "API tests of the Membership service through the gateway: an account joins FitLife, looks up its member, pauses and ends the pause, and each wrong input gets the agreed answer. Needs baseUrl from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses a new e-mail address.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// One e-mail address and one password per run, made once and kept. {{$guid}} is new each time it is used.",
+          "if (!pm.collectionVariables.get(\"accountEmail\")) {",
+          "    pm.collectionVariables.set(\"accountEmail\", pm.variables.replaceIn(\"{{$guid}}@example.test\"));",
+          "    pm.collectionVariables.set(\"accountPassword\", pm.variables.replaceIn(\"pw-{{$guid}}\"));",
+          "}",
+          "// The pause dates: from tomorrow to a week later, yyyy-MM-dd. Made once, so both pause requests send the same days.",
+          "if (!pm.collectionVariables.get(\"pauseFrom\")) {",
+          "    const pad = (n) => String(n).padStart(2, \"0\");",
+          "    const format = (date) => date.getFullYear() + \"-\" + pad(date.getMonth() + 1) + \"-\" + pad(date.getDate());",
+          "    const today = new Date();",
+          "    const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);",
+          "    const to = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);",
+          "    pm.collectionVariables.set(\"pauseFrom\", format(from));",
+          "    pm.collectionVariables.set(\"pauseTo\", format(to));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "accountEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pauseFrom",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pauseTo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherAccountId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is the new account\", function () {",
+              "    const account = pm.response.json();",
+              "    pm.expect(account.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(account.email).to.eql(pm.collectionVariables.get(\"accountEmail\"));",
+              "    pm.collectionVariables.set(\"accountId\", account.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Log in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps the access token\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"accessToken\", accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "My membership before joining",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is the new member, Active\", function () {",
+              "    const member = pm.response.json();",
+              "    pm.expect(member.memberId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(member.membershipStatus).to.eql(\"Active\");",
+              "    pm.collectionVariables.set(\"memberId\", member.memberId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is AccountIsAlreadyAMember\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"AccountIsAlreadyAMember\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Look up my account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body is the member from Join, active\", function () {",
+              "    const member = pm.response.json();",
+              "    pm.expect(member.memberId).to.eql(pm.collectionVariables.get(\"memberId\"));",
+              "    pm.expect(member.isActive).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/by-account/{{accountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "by-account",
+            "{{accountId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Look up another account",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"otherAccountId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/by-account/{{otherAccountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "by-account",
+            "{{otherAccountId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Pause: to before from",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is PauseEndsBeforeItStarts\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"PauseEndsBeforeItStarts\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "pause"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"from\": \"{{pauseTo}}\",\n  \"to\": \"{{pauseFrom}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Pause",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body names the pause period that was sent\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.pausedFrom).to.eql(pm.collectionVariables.get(\"pauseFrom\"));",
+              "    pm.expect(membership.pausedTo).to.eql(pm.collectionVariables.get(\"pauseTo\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "pause"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"from\": \"{{pauseFrom}}\",\n  \"to\": \"{{pauseTo}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "End the pause: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "pause"
+          ]
+        }
+      }
+    },
+    {
+      "name": "End the pause",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body is the membership, Active with no pause\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.membershipStatus).to.eql(\"Active\");",
+              "    pm.expect(membership.pausedFrom).to.eql(null);",
+              "    pm.expect(membership.pausedTo).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "pause"
+          ]
+        }
+      }
+    }
+  ]
+}

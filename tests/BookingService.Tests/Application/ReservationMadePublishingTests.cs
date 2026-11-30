@@ -31,7 +31,7 @@ public sealed class ReservationMadePublishingTests
         _membership.Setup(client => client.FindMemberAsync(_accountId, BearerToken, It.IsAny<CancellationToken>())).ReturnsAsync(MemberLookup.Found(_memberId, isActive: true));
         _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()))
             .Callback(() => _saved = true)
-            .ReturnsAsync(true);
+            .Returns(Task.CompletedTask);
     }
 
     [Test]
@@ -73,9 +73,9 @@ public sealed class ReservationMadePublishingTests
     [Test]
     public async Task Handle_WhenAnotherRequestSavedFirst_PublishesNothing()
     {
-        // Arrange
+        // Arrange: every save is refused (#245), so nothing is stored
         ClassSession classSession = Stored(capacity: 1);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);

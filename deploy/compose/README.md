@@ -51,7 +51,7 @@ docker compose up -d --wait
 | MongoDB | `mongodb://localhost:27018` (27018, so it doesn't clash with a local MongoDB on 27017) |
 | Grafana | http://localhost:8080/grafana/, user and password `GRAFANA_ADMIN_*` from `.env` |
 | Loki | http://localhost:3100 (`/ready`, push and query API), for services run outside compose |
-| Mock server | http://localhost:8090 (`MOCK_SERVER_HOST_PORT`), the stand-in for the payment provider and user registration (below) |
+| Mock server | http://localhost:8090 (`MOCK_SERVER_HOST_PORT`), the stand-in for the payment provider and account registration (below) |
 
 Stop, keeping the data:
 
@@ -161,10 +161,10 @@ The mappings in `mock-server/mappings/` are made from the collections. Don't edi
 
 Which mock each environment uses:
 
-| Where | Payment provider | User registration |
+| Where | Payment provider | Account registration |
 |---|---|---|
 | compose (`membership-svc`) | `http://mock-server:8080` (`PaymentProvider__BaseUrl`) | – (no service calls it yet) |
-| `environments/ci` (`api-tests`) | `http://localhost:8090` (`paymentProviderMockUrl`) | `http://localhost:8090` (`userRegistrationMockUrl`) |
+| `environments/ci` (`api-tests`) | `http://localhost:8090` (`paymentProviderMockUrl`) | `http://localhost:8090` (`accountRegistrationMockUrl`) |
 | `environments/local`, `environments/azure` | not created yet (`tests/postman/README.md`) | the public Postman Mock Server |
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.

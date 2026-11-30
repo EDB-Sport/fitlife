@@ -51,6 +51,7 @@ try
     builder.Services.AddScoped<JoinMembershipHandler>();
     builder.Services.AddScoped<PauseMembershipHandler>();
     builder.Services.AddScoped<EndPauseHandler>();
+    builder.Services.AddScoped<CancelMembershipHandler>();
     builder.Services.AddScoped<PayMembershipHandler>();
     builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
     builder.Services.AddMonthlyCharge(builder.Configuration); // charges the monthly fee on the first day of a month, when enabled (#753)

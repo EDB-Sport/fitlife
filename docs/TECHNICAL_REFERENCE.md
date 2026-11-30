@@ -85,7 +85,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Unit tests stay unit tests:** `tests/Directory.Build.targets` fails the build (`FITLIFE002`) when a `*.Tests` project references Testcontainers, `Microsoft.AspNetCore.Mvc.Testing` or `MongoDB.Driver`.
 - **`FakeTimeProvider`** (`Microsoft.Extensions.TimeProvider.Testing`) in place of the banned clock.
 - **`WebApplicationFactory`** for in-process API tests. `ApiDocumentationTests` in Booking, Identity, Membership and Notification check that `/scalar/v1` and `/openapi/v1.json` answer 404 in `Production` (course rule #7).
-- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ.
+- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ. A MongoDB container starts through `ReplaceableMongoDbContainer` (`tests/FitLife.MongoDb.Testing`), which replaces it once when it exits during start (#643, #687).
 - **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`). Only `reservation-made` has a schema so far.
 - **Postman collections run by Newman:** `services/` (identity, notification), `mocks/` (user registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments.
 - **NLog config tests** (`LoggingConfigurationTests`) load `libs/nlog.config` with `throwConfigExceptions` and check the Loki target and its labels.

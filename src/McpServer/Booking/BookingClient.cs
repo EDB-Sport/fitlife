@@ -57,4 +57,10 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
 
         return sessions;
     }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("Not built yet (#704).");
+    }
 }

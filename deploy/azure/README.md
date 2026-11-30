@@ -1,22 +1,25 @@
 # Production on Azure: Bicep + Azure Container Instances
 
-Production runs as one container group on Azure Container Instances (ACI), described in Bicep (`docs/TECHNICAL_REFERENCE.md` section 9a). It holds Booking, Membership, Identity (#371), NotificationService (#261, #554), the MCP server (#555) and the member portal, plus MongoDB, RabbitMQ and Vault (#23). Identity seeds the three demo accounts, one per role, so the public URL can be logged in to, and Booking seeds the demo class schedule (#386, see "Demo data" below). Loki and Grafana join with #6, and the other services and UIs as they are released (#217).
+Production runs as one container group on Azure Container Instances (ACI), described in Bicep (`docs/TECHNICAL_REFERENCE.md` section 9a). It holds Booking, Membership, Identity (#371), NotificationService (#261, #554), the MCP server (#555) and the member portal, plus MongoDB, RabbitMQ and Vault (#23), and Loki and Grafana for the logs, Grafana at `/grafana/` (#277). Identity seeds the three demo accounts, one per role, so the public URL can be logged in to, and Booking seeds the demo class schedule (#386, see "Demo data" below). Other services and UIs join as they are released (#217).
 
 ```
 internet --HTTPS 443--> caddy --:80--> nginx --/api/<context>/--> services       :5001-5004 --> mongodb  :27017
                                              --/mcp-------------> mcp server     :5005           rabbitmq :5672
                                              --everything else--> member portal  :5101           vault    :8200
+                                             --/grafana/--------> grafana        :3000 --> loki  :3100 <-- the services' log lines
 ```
 
 | Container | Port inside the group | Notes |
 |---|---|---|
 | `caddy` | 443 (public), 8081 | Let's Encrypt certificate for `edb-fitlife.switzerlandnorth.azurecontainer.io`, kept on the `caddy-data` file share. Only 443 is public: `http://` is not answered. |
 | `nginx` | 80 | The same template as compose: `deploy/compose/nginx/default.conf.template`, mounted as a secret volume. It limits log-in (`POST /api/identity/tokens`) per client address and answers 429 above it (`LOGIN_RATE_LIMIT`, `LOGIN_RATE_BURST` in `modules/containers.bicep`); the address is taken from Caddy's `X-Forwarded-For`, trusted only from 127.0.0.1 (#366). |
-| `booking-svc`, `membership-svc`, `identity-svc`, `notification-svc` | 5001, 5002, 5003, 5004 | One container per entry of `services` in `main.bicepparam`, with the settings of its block in `deploy/compose/services.yml` (`127.0.0.1` for the container names, `serviceSettings` in `modules/containers.bicep`). `booking-svc` gets `Seed__Enabled`, as in compose. `identity-svc` also gets `Seed__DemoAccounts` and the three demo passwords, which are secure parameters of their own (`DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD`, `DEMO_ADMIN_PASSWORD`), not the values of `.env.example`. `notification-svc` consumes events from RabbitMQ and stores the notifications in MongoDB; its `Loki__Url` has nothing behind it until #277. |
-| `mcp-server` | 5005 | The MCP server, on `/mcp`: one more entry of `services` (context `mcp`), with the settings of its compose block. A channel like the member portal, so no database and no Vault settings (`readsNoSecret` in `modules/containers.bicep`). `Gateway__BaseUrl` is Nginx in the group (`http://127.0.0.1:80`), through which it reads Booking's class schedule; its `Loki__Url` has nothing behind it until #277. |
+| `booking-svc`, `membership-svc`, `identity-svc`, `notification-svc` | 5001, 5002, 5003, 5004 | One container per entry of `services` in `main.bicepparam`, with the settings of its block in `deploy/compose/services.yml` (`127.0.0.1` for the container names, `serviceSettings` in `modules/containers.bicep`). `booking-svc` gets `Seed__Enabled`, as in compose. `identity-svc` also gets `Seed__DemoAccounts` and the three demo passwords, which are secure parameters of their own (`DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD`, `DEMO_ADMIN_PASSWORD`), not the values of `.env.example`. `notification-svc` consumes events from RabbitMQ and stores the notifications in MongoDB. Every service sends its log lines to `loki` (`Loki__Url`, `http://127.0.0.1:3100`), as in compose. |
+| `mcp-server` | 5005 | The MCP server, on `/mcp`: one more entry of `services` (context `mcp`), with the settings of its compose block. A channel like the member portal, so no database and no Vault settings (`readsNoSecret` in `modules/containers.bicep`). `Gateway__BaseUrl` is Nginx in the group (`http://127.0.0.1:80`), through which it reads Booking's class schedule. |
 | `member-portal` | 5101 | The Blazor UI. Only in the group once it has a release (`includeMemberPortal`, set when `UI_IMAGE_TAG` is). Until then Nginx answers 502 on `/` (#198). |
 | `mongodb` | 27017 | One database and one user per service, created by the compose init script `deploy/compose/mongodb/init/01-service-users.js`. Data on the `mongodb-data` file share. |
 | `rabbitmq` | 5672, 15672 | The management UI isn't routed through Nginx, so it's reachable only inside the group. |
+| `loki` | 3100 | The log store (#277). Its config is the compose file `deploy/compose/loki/loki.yml` (a secret volume), its chunks and index are on the `loki-data` file share. The member portal sends its log lines here too. |
+| `grafana` | 3000 | At `/grafana/` on the public URL, through Nginx (`GRAFANA_URL`). The settings of its block in `deploy/compose/monitoring.yml`, with `LOKI_URL` `http://127.0.0.1:3100` and `GF_SERVER_ROOT_URL` the public address. Its provisioning (the Loki datasource, the FitLife logs dashboard and the error-rate alert rules, #61) is the compose files in `deploy/compose/grafana/provisioning/`, one secret volume per folder, as a secret volume holds no subfolders. Its database is on the `grafana-data` file share. The admin is `fitlife-admin` with the secret `GRAFANA_ADMIN_PASSWORD`; Grafana sets that password only when it creates its database, so after a change of the secret, empty the share or change the password in Grafana. |
 | `vault` | 8200 (on 127.0.0.1) | Dev mode, set up by the compose scripts `deploy/compose/vault/start.sh` and `seed.sh`: seeded from the secure parameters on every start, ready only once seeded. See "Vault in production" below. |
 
 Containers in a group share `localhost`, so each one listens on its own port (`ASPNETCORE_HTTP_PORTS`), and Nginx reaches them at `http://127.0.0.1:<port>`. The ports are set in `modules/containers.bicep`. A further service is one more entry in `services` (`main.bicepparam`), with its port in `servicePorts` and its settings in `serviceSettings`.
@@ -26,7 +29,8 @@ Every container has `restartPolicy: Always` and a liveness and a readiness probe
 | Containers | Liveness | Readiness |
 |---|---|---|
 | A service that reads from RabbitMQ: `notification-svc` | `/health/live` | `/health` |
-| Nginx, the member portal and the other services (`booking-svc`, `membership-svc`, `identity-svc`) | `/health` | `/health` |
+| Nginx, the member portal and the other services (`booking-svc`, `membership-svc`, `identity-svc`, `mcp-server`) | `/health` | `/health` |
+| Loki, Grafana | `/ready`, `/grafana/api/health` | the same |
 | Caddy, MongoDB, RabbitMQ and Vault | a command | a command (Caddy's admin API, `mongosh` ping, `rabbitmq-diagnostics`, `vault status`) |
 
 `/health` runs every check, and for a service that reads from RabbitMQ it is unhealthy while RabbitMQ is away. `/health/live` runs no dependency check, so a RabbitMQ outage doesn't restart the container (#303, #697). A service that starts reading from RabbitMQ maps `/health/live` and moves its liveness probe there; `topology.test.sh` fails until it does.
@@ -43,8 +47,8 @@ A container group has a limit per region: 4 vCPU and 16 GB for Linux containers 
 
 | | vCPU | GB |
 |---|---|---|
-| Today: Caddy, Nginx, Vault (0.25 / 0.3 each, because ACI takes memory in 0.1 GB steps), Booking, Membership, Identity, NotificationService, MCP server, member portal (0.25 / 0.5 each), RabbitMQ (0.25 / 0.5), MongoDB (0.5 / 1.0). While the member portal isn't released, 0.25 vCPU and 0.5 GB less | 3 | 5.4 |
-| Later: one more UI (0.25 / 0.5), Loki and Grafana (0.25 / 0.5 each) | +0.75 | +1.5 |
+| Today: Caddy, Nginx, Vault (0.25 / 0.3 each, because ACI takes memory in 0.1 GB steps), Booking, Membership, Identity, NotificationService, MCP server, member portal, Loki, Grafana (0.25 / 0.5 each), RabbitMQ (0.25 / 0.5), MongoDB (0.5 / 1.0). While the member portal isn't released, 0.25 vCPU and 0.5 GB less | 3.5 | 6.4 |
+| Later: one more UI (0.25 / 0.5) | +0.25 | +0.5 |
 | Total | 3.75 | 6.9 |
 
 That fits in one group. If it ever doesn't, split it into a second group (section 9a).
@@ -58,9 +62,9 @@ Vault runs in dev mode here too, so its secrets live in memory only and are writ
 | File | What |
 |---|---|
 | `main.bicep` | Entry point (resource group scope). Outputs `publicUrl`. |
-| `modules/storage.bicep` | Storage account and Azure Files shares. |
+| `modules/storage.bicep` | Storage account and Azure Files shares: `caddy-data`, `mongodb-data`, `loki-data` and `grafana-data`. |
 | `modules/containers.bicep` | The container group, probes and volumes. |
-| `topology.test.sh` | Offline check of the compiled template: containers, the one public port, the probes and their paths, CPU and memory, secrets as `secureValue`, file shares, the scripts shared with compose, each service's port and settings against its compose block (the MCP server's too, without Vault settings), when the member portal is in the group, the demo passwords, Booking's seed setting, and the member portal's gateway address. |
+| `topology.test.sh` | Offline check of the compiled template: containers, the one public port, the probes and their paths, CPU and memory, secrets as `secureValue`, file shares, the scripts shared with compose, each service's port and settings against its compose block (the MCP server's too, without Vault settings), when the member portal is in the group, the demo passwords, Booking's seed setting, the member portal's gateway address, and Loki and Grafana: their ports, probes, shares, the compose config and provisioning files byte for byte, Grafana's compose settings and its secure admin password (#277). |
 | `main.bicepparam` | Production values: region, DNS label, the services with their image names, and the member portal. Secrets and released versions come from environment variables. |
 | `caddy/Caddyfile` | Caddy's config, mounted as a secret volume. |
 | `budget.bicep` | The monthly cost alert on the subscription. Run once by a person. |
@@ -96,7 +100,7 @@ export MCP_IMAGE_TAG=0.1.0
 
 Leave `UI_IMAGE_TAG` unset to deploy without the member portal.
 
-and the secrets, with the same names as in `deploy/compose/.env` (`MONGO_ROOT_PASSWORD`, `BOOKING_DB_PASSWORD`, `MEMBERSHIP_DB_PASSWORD`, `IDENTITY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`, `RABBITMQ_PASSWORD`, `VAULT_DEV_ROOT_TOKEN`, `JWT_SIGNING_KEY`, `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD`, `DEMO_ADMIN_PASSWORD`), but with production values.
+and the secrets, with the same names as in `deploy/compose/.env` (`MONGO_ROOT_PASSWORD`, `BOOKING_DB_PASSWORD`, `MEMBERSHIP_DB_PASSWORD`, `IDENTITY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`, `RABBITMQ_PASSWORD`, `VAULT_DEV_ROOT_TOKEN`, `JWT_SIGNING_KEY`, `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD`, `DEMO_ADMIN_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`), but with production values.
 
 ```bash
 az deployment group what-if --resource-group rg-fitlife-prod --parameters deploy/azure/main.bicepparam
@@ -113,12 +117,12 @@ Check without Azure: `az bicep build --file deploy/azure/main.bicep`, `az bicep 
 1. Register the resource providers once per subscription: `Microsoft.ContainerInstance` and `Microsoft.Storage`.
 2. Create the resource group `rg-fitlife-prod` in `switzerlandnorth` (the region in `main.bicepparam`; change both if the subscription's policy doesn't allow it).
 3. Create an app registration (e.g. `fitlife-github-deploy`) with a federated credential: issuer `https://token.actions.githubusercontent.com`, subject `repo:EDB-Sport@324029458/fitlife@1468529150:environment:production` (the repo uses GitHub's immutable subject, which names the org and repo by ID), audience `api://AzureADTokenExchange`. Give its service principal **Contributor** on `rg-fitlife-prod` only.
-4. Create the GitHub environment `production` with required reviewers and deployment branch `main`, and these environment secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DOCKERHUB_USERNAME`, `DOCKERHUB_PULL_TOKEN` (a Docker Hub access token with read-only scope), and the secrets `MONGO_ROOT_PASSWORD`, `BOOKING_DB_PASSWORD`, `MEMBERSHIP_DB_PASSWORD`, `IDENTITY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`, `RABBITMQ_PASSWORD`, `VAULT_DEV_ROOT_TOKEN`, `JWT_SIGNING_KEY` (at least 32 characters) and the three demo accounts' passwords `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD`. Generate each with e.g. `openssl rand -base64 32`; never reuse the made-up values from `.env.example`. The public URL is open to anyone, so the demo passwords must not be the ones in `.env.example`, which is public in the repo. Keep them where the group keeps its passwords, so the presenters can log in.
+4. Create the GitHub environment `production` with required reviewers and deployment branch `main`, and these environment secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DOCKERHUB_USERNAME`, `DOCKERHUB_PULL_TOKEN` (a Docker Hub access token with read-only scope), and the secrets `MONGO_ROOT_PASSWORD`, `BOOKING_DB_PASSWORD`, `MEMBERSHIP_DB_PASSWORD`, `IDENTITY_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`, `RABBITMQ_PASSWORD`, `VAULT_DEV_ROOT_TOKEN`, `JWT_SIGNING_KEY` (at least 32 characters) and the three demo accounts' passwords `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD`, and Grafana's admin password `GRAFANA_ADMIN_PASSWORD` (#277). Generate each with e.g. `openssl rand -base64 32`; never reuse the made-up values from `.env.example`. The public URL is open to anyone, so the demo passwords must not be the ones in `.env.example`, which is public in the repo. Keep them where the group keeps its passwords, so the presenters can log in.
 5. Create the budget alert: `az deployment sub create --location switzerlandnorth --template-file deploy/azure/budget.bicep --parameters contactEmails='["<address>"]'`, or the same in the portal (Cost Management → Budgets).
 
 ## Cost
 
-ACI bills per vCPU-second and GB-second while the group runs. With every container in it, the group requests 3 vCPU and 5.4 GB in total today, 2.75 vCPU and 4.9 GB without the member portal (see "CPU and memory").
+ACI bills per vCPU-second and GB-second while the group runs. With every container in it, the group requests 3.5 vCPU and 6.4 GB in total today, 3.25 vCPU and 5.9 GB without the member portal (see "CPU and memory").
 
 Nothing stays up on its own (#651, owner's decision on `research/2026-11-28-azure-costs.md` A5 and A6):
 

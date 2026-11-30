@@ -33,7 +33,7 @@ services:
       # Read by grafana/provisioning/datasources/loki.yml. In Azure: http://127.0.0.1:3100 (section 9a).
       LOKI_URL: http://loki:3100
     volumes:
-      # Datasource, dashboards and alert rules as code. Azure mounts the same folder from Azure Files.
+      # Datasource, dashboards and alert rules as code. Azure mounts the same files, one secret volume per folder (#277).
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     healthcheck:

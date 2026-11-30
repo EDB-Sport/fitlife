@@ -1,3 +1,4 @@
+using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
 using Testcontainers.MongoDb;
 using Testcontainers.RabbitMq;
@@ -13,9 +14,11 @@ public sealed class FlowInfrastructure
     /// <summary>The broker both services use.</summary>
     public static RabbitMqContainer RabbitMq { get; } = new RabbitMqBuilder("rabbitmq:4.4.1-management").Build();
 
+    private static readonly ReplaceableMongoDbContainer Mongo = new(_ => new MongoDbBuilder(
+        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? "mongo:8.0.38").Build());
+
     /// <summary>One server; each service has its own database on it, as in compose.</summary>
-    public static MongoDbContainer MongoDb { get; } = new MongoDbBuilder(
-        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? "mongo:8.0.38").Build();
+    public static MongoDbContainer MongoDb => Mongo.Current;
 
     /// <summary>Starts the containers and sets the signing key for both hosts.</summary>
     /// <returns>A task that completes when both containers run.</returns>
@@ -23,7 +26,7 @@ public sealed class FlowInfrastructure
     public async Task StartAsync()
     {
         Environment.SetEnvironmentVariable(SigningKeyVariable, FlowTokens.SigningKey);
-        await Task.WhenAll(RabbitMq.StartAsync(), MongoDb.StartAsync()).ConfigureAwait(false);
+        await Task.WhenAll(RabbitMq.StartAsync(), Mongo.StartAsync()).ConfigureAwait(false);
     }
 
     /// <summary>Stops the containers.</summary>
@@ -33,6 +36,6 @@ public sealed class FlowInfrastructure
     {
         Environment.SetEnvironmentVariable(SigningKeyVariable, null);
         await RabbitMq.DisposeAsync().ConfigureAwait(false);
-        await MongoDb.DisposeAsync().ConfigureAwait(false);
+        await Mongo.DisposeAsync().ConfigureAwait(false);
     }
 }

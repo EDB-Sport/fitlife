@@ -13,5 +13,6 @@ namespace MembershipService.Api;
 /// <param name="StartDate">The day the membership started.</param>
 /// <param name="PausedFrom">The first day of the pause period while it is running or still to come, else null (#676).</param>
 /// <param name="PausedTo">The last day of the pause period while it is running or still to come, else null.</param>
+/// <param name="LastTrainingDay">The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.</param>
 public sealed record MyMembershipResponse(
-    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo);
+    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo, DateOnly? LastTrainingDay);

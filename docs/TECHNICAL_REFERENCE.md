@@ -85,9 +85,9 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Unit tests stay unit tests:** `tests/Directory.Build.targets` fails the build (`FITLIFE002`) when a `*.Tests` project references Testcontainers, `Microsoft.AspNetCore.Mvc.Testing` or `MongoDB.Driver`.
 - **`FakeTimeProvider`** (`Microsoft.Extensions.TimeProvider.Testing`) in place of the banned clock.
 - **`WebApplicationFactory`** for in-process API tests. `ApiDocumentationTests` in Booking, Identity, Membership and Notification check that `/scalar/v1` and `/openapi/v1.json` answer 404 in `Production` (course rule #7).
-- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ.
+- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ. A MongoDB container starts through `ReplaceableMongoDbContainer` (`tests/FitLife.MongoDb.Testing`), which replaces it once when it exits during start (#643, #687).
 - **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`). Only `reservation-made` has a schema so far.
-- **Postman collections run by Newman:** `services/` (identity, notification), `mocks/` (user registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments.
+- **Postman collections run by Newman:** `services/` (identity, notification), `mocks/` (account registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments.
 - **NLog config tests** (`LoggingConfigurationTests`) load `libs/nlog.config` with `throwConfigExceptions` and check the Loki target and its labels.
 - **tdd-check** (`.github/workflows/tdd-check.yml`, `tools/ci/tdd-check.sh`): production changes in `src/` and `libs/` (and, in a second step, `tools/Analyzers/Team.Analyzers/`) come with tests that fail on the base and pass on the head; no test is deleted or skipped; a PR labelled `refactor` changes no test. A compile error on the base counts as red. It proves that the tests depend on the change, not that they came first: the `red:`/`green:` commits show the order. Details and limits: [`tests/README.md`](../tests/README.md#tdd-check).
 - **Stryker.NET** (`tools/ci/mutation.sh`, `stryker-config.json` with `break: 60`) is wired up, but the `mutation` job is disabled: its condition is `github.event_name == 'workflow_dispatch'`, which nothing triggers (owner's call, 25 November 2026). #385 lists what re-enabling it needs.
@@ -97,7 +97,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **One Blazor Web App, `src/MemberPortal.Web/`**, with Danish routes (for example `/log-ind`, `/bliv-medlem`). Static server-side rendering by default ([ADR 003](adr/003-blazor-render-mode.md)): the JWT never reaches browser script, it travels inside the encrypted, HttpOnly authentication cookie.
 - **Typed clients through the Nginx gateway** (`src/MemberPortal.Web/Clients/`), with the portal's own records matching the committed OpenAPI contracts, and no `ProjectReference` to a service. A `BearerTokenHandler` adds the cookie's token.
-- **Folders:** a feature's pages in `Components/Pages/<Feature>/` (`Account` and `Membership` today, `Booking` when its pages land; `Home` and `Error` at the root), a service's client with its records and exception in `Clients/<Service>/` (`Identity` and `Membership`; shared `ClientRegistration` and `BearerTokenHandler` at the root), and a component more than one feature uses in `Components/Shared/`.
+- **Folders:** a feature's pages in `Components/Pages/<Feature>/` (`Account`, `Booking` and `Membership`; `Home` and `Error` at the root), a service's client with its records and exception in `Clients/<Service>/` (`Booking`, `Identity` and `Membership`; shared `ClientRegistration` and `BearerTokenHandler` at the root), and a component more than one feature uses in `Components/Shared/`.
 - **Namespaces follow the folders.** A move changes no route, markup or behaviour (METHODOLOGY section 8).
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
@@ -110,7 +110,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **One shared [`libs/nlog.config`](../libs/nlog.config):** a Loki target with a `JsonLayout` (`includeEventProperties="true"`), `throwConfigExceptions="true"`, and the labels `app`, `server` and `version` only. Everything else, ids included, goes in the JSON body.
 - **Correlation ID:** Nginx sets `X-Correlation-ID` when the request has none; `libs/FitLife.Correlation` has the middleware (into the logging scope), the `DelegatingHandler` for outgoing calls, and the RabbitMQ publisher and consumer carry it in the message header.
 - **Grafana as code** in `deploy/compose/grafana/provisioning/`: the Loki datasource, the dashboards and an error-rate alert rule, reached at `/grafana/` through Nginx ([`deploy/compose/README.md`](../deploy/compose/README.md)).
-- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes. A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
+- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
 - **Pinned image versions** in compose and Bicep (`grafana/loki:3.6.22`, `grafana/grafana:13.3.1`, `mongo:8.0.38`, `rabbitmq:4.4.1-management`, `nginx:1.30.7-alpine`, `hashicorp/vault:2.2.2`). `deploy-check` fails on `:latest` or a missing tag, and `tools/ci/image-versions.sh` on two versions of one image ([ADR 004](adr/004-pinned-image-versions.md)).
 - Not built: **Loki and Grafana in Azure** (#277), and **semantic monitoring**, a nightly booking flow against Azure in `monitor.yml` (#24).
 
@@ -138,7 +138,7 @@ The branching rules, merging with merge commits and the release steps are in [ME
 
 One container group on ACI in `switzerlandnorth`, described in Bicep (`deploy/azure/main.bicep`, `modules/storage.bicep`, `modules/containers.bicep`, `main.bicepparam`, `budget.bicep`), with Caddy in front for HTTPS (Let's Encrypt), then the same Nginx template as compose, the released services, the portal, MongoDB, RabbitMQ and Vault. Why ACI and one group: [ADR 002](adr/002-azure-container-instances.md). The containers, ports, probes, secrets, CPU and memory, and how to deploy: [`deploy/azure/README.md`](../deploy/azure/README.md).
 
-`deploy.yml` runs after `release.yml` on `main`, or by hand: it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS and runs the Newman smoke test (`tests/postman/smoke/`). `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
+`deploy.yml` runs only when someone starts it (#651; a release no longer starts it, #653): it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS, runs the Newman smoke test (`tests/postman/smoke/`) and stops the container group 30 minutes after it started. `azure-sweep.yml` stops anything left running every 12 hours (`tools/ci/azure-stop-plan.sh`). `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
 
 ## 10. CI pipeline
 
@@ -146,7 +146,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 
 | Workflow | Jobs | What runs |
 |---|---|---|
-| `ci.yml` | `restore`, `build`, `format`, `test`, `contract`, `ci-scripts`, `build-rules`, `stack-check`, `mutation`, `diff-scan` | Locked restore; the build with every analyzer and build rule; `dotnet format`; `dotnet test` with coverage (ReportGenerator, uploaded as an artifact); the contracts and oasdiff; static checks (actionlint, shellcheck) and every `tools/ci/*.test.sh` and `tools/dev/*.test.sh`; `check-build-rules.sh` (each build rule still fails a build); `stack-check.sh` (no commits of another open PR); mutation (disabled, section 6); diff-scan |
+| `ci.yml` | `plan`, `restore`, `build`, `format`, `test`, `contract`, `ci-scripts`, `build-rules`, `stack-check`, `mutation`, `diff-scan` | `plan` (PRs only, not a required check: `tools/ci/dotnet-plan.sh`) skips the .NET jobs `restore`, `build`, `format`, `test`, `contract` and `build-rules` when a PR changes only Markdown the build doesn't read, and fails open (#568); locked restore; the build with every analyzer and build rule; `dotnet format`; `dotnet test` with coverage (ReportGenerator, uploaded as an artifact); the contracts and oasdiff; static checks (actionlint, shellcheck) and every `tools/ci/*.test.sh` and `tools/dev/*.test.sh`; `check-build-rules.sh` (each build rule still fails a build); `stack-check.sh` (no commits of another open PR); mutation (disabled, section 6); diff-scan |
 | `tdd-check.yml` | `tdd-check` | Section 6 |
 | `pr-description.yml` | `pr-description` | `tools/ci/check-pr-body.sh`: the issue link, "What changed and why", the answer about existing tests ([`docs/PR_RULES.md`](PR_RULES.md)) |
 | `security.yml` | `security` | gitleaks, hadolint |
@@ -154,6 +154,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
 | `release.yml`, `deploy.yml` | | Sections 9 and 9a |
+| `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |
 

@@ -7,6 +7,7 @@ using FitLife.Correlation;
 using FitLife.Messaging;
 using MembershipService.Api;
 using MembershipService.Application;
+using MembershipService.Jobs;
 using MembershipService.PaymentProvider;
 using MembershipService.Repositories;
 using NLog;
@@ -50,7 +51,10 @@ try
     builder.Services.AddScoped<JoinMembershipHandler>();
     builder.Services.AddScoped<PauseMembershipHandler>();
     builder.Services.AddScoped<EndPauseHandler>();
+    builder.Services.AddScoped<CancelMembershipHandler>();
     builder.Services.AddScoped<PayMembershipHandler>();
+    builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
+    builder.Services.AddMonthlyCharge(builder.Configuration); // charges the monthly fee on the first day of a month, when enabled (#753)
 
     WebApplication app = builder.Build();
 

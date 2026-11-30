@@ -122,6 +122,28 @@ public sealed class TypeNamesFollowKindAnalyzerTests
     }
 
     [Test]
+    public Task EventWithAnUnlistedIrregularPastForm_SaysWhereToAddIt()
+    {
+        // "Reset" is past tense, but no list knows every irregular verb: the message must show the way out
+        const string source = $$"""
+            {{EventMarkers}}
+
+            namespace FitLife.Messaging.Events
+            {
+                public sealed record {|#0:PasswordReset|}(string MemberId) : FitLife.Messaging.IIntegrationEvent;
+            }
+            """;
+        return VerifyAsync(
+            source,
+            new DiagnosticResult("TEAM013", DiagnosticSeverity.Error)
+                .WithLocation(0)
+                .WithMessage(
+                    "Found the event 'PasswordReset', whose last word 'Reset' neither ends in 'ed' nor is one of TEAM013's irregular past forms. "
+                    + "Do name it <Noun><PastTenseVerb>, for example ReservationMade, or add an irregular past form to IrregularPastForms in "
+                    + "tools/Analyzers/Team.Analyzers/TypeNamesFollowKindAnalyzer.cs (METHODOLOGY 11.2 rule 6)."));
+    }
+
+    [Test]
     public Task EventDerivedFromAnotherEvent_ReportsTeam013()
     {
         const string source = $$"""

@@ -16,13 +16,23 @@ internal sealed class NotificationHost : WebApplicationFactory<notification::Pro
     /// <summary>Its log lines: a notification is logged once it is stored.</summary>
     public WaitingLoggerProvider Logs { get; } = new();
 
-    /// <summary>Starts the host and waits until its ReservationMade queue is bound, so no published event is missed.</summary>
+    /// <summary>Starts the host and waits until its queues for Booking's events are bound, so no published event is missed.</summary>
     /// <param name="timeout">How long to wait.</param>
     /// <returns>A task that completes when it consumes.</returns>
     public Task StartConsumingAsync(TimeSpan timeout)
     {
-        CreateClient().Dispose(); // starts the host; the consumer binds its queue in the background
-        return Services.GetServices<IHostedService>().OfType<RabbitMqEventConsumer<ReservationMade>>().Single().Consuming.WaitAsync(timeout);
+        CreateClient().Dispose(); // starts the host; the consumers bind their queues in the background
+        return Task.WhenAll(
+            ConsumingAsync<ReservationMade>(),
+            ConsumingAsync<ReservationCancelled>(),
+            ConsumingAsync<ClassSessionCancelled>(),
+            ConsumingAsync<ClassSessionChanged>()).WaitAsync(timeout);
+    }
+
+    private Task ConsumingAsync<TEvent>()
+        where TEvent : IIntegrationEvent
+    {
+        return Services.GetServices<IHostedService>().OfType<RabbitMqEventConsumer<TEvent>>().Single().Consuming;
     }
 
     /// <inheritdoc />

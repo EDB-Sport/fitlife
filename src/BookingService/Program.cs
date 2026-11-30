@@ -11,6 +11,8 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
+using FitLife.Messaging.Events;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
@@ -42,6 +44,9 @@ try
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
     builder.Services.AddScoped<BookingEventPublisher>();
+    // MembershipPaused from Membership frees the member's seats inside the pause period (#243)
+    builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
+    builder.Services.AddEventConsumer<MembershipPaused>("booking");
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
@@ -84,6 +89,9 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+
+    // The liveness probe: no dependency checks, so a RabbitMQ outage never restarts the container (#303, #243)
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)

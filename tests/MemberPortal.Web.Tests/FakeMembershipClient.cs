@@ -27,6 +27,12 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public int EndPauseCalls { get; private set; }
 
+    public ClientResult<DateOnly> CancellationAnswer { get; set; } = ClientResult.Problem<DateOnly>(HttpStatusCode.NotFound, string.Empty);
+
+    public Exception? CancellationFailure { get; set; }
+
+    public int CancelCalls { get; private set; }
+
     public int Calls { get; private set; }
 
     public string? AccessToken { get; private set; }
@@ -75,5 +81,16 @@ internal sealed class FakeMembershipClient : IMembershipClient
     {
         EndPauseCalls++;
         return Task.FromResult(EndPauseAnswer);
+    }
+
+    public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
+    {
+        CancelCalls++;
+        if (CancellationFailure is not null)
+        {
+            return Task.FromException<ClientResult<DateOnly>>(CancellationFailure);
+        }
+
+        return Task.FromResult(CancellationAnswer);
     }
 }

@@ -22,6 +22,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string PausePath = "api/membership/members/me/pause";
 
+    private const string CancellationPath = "api/membership/members/me/cancellation";
+
     // MembershipStatus.PaymentMissing in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
 
@@ -112,7 +114,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
             if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
             {
                 // A 404: the account has not joined, so there is nothing to pay and no code
-                return await ProblemAsync(response, cancellationToken).ConfigureAwait(false);
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
@@ -158,7 +160,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
             if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
             {
                 // A 400 or a 404 (a date Membership couldn't read, or not a member) has no code: the page shows the generic sentence
-                return await ProblemAsync(response, cancellationToken).ConfigureAwait(false);
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
@@ -181,10 +183,42 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
     }
 
+    /// <inheritdoc />
+    public async Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.PostAsync(new Uri(CancellationPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
+            {
+                // A 404: the account has not joined, so there is nothing to cancel and no code
+                return await ProblemAsync<DateOnly>(response, cancellationToken).ConfigureAwait(false);
+            }
+
+            response.EnsureSuccessStatusCode();
+            MembershipCancellationResponse cancellation = await response.Content.ReadFromJsonAsync<MembershipCancellationResponse>(cancellationToken).ConfigureAwait(false)
+                ?? throw new MembershipUnavailableException("Membership answered no last training day.");
+            return ClientResult.Ok(cancellation.LastTrainingDay);
+        }
+        catch (JsonException exception)
+        {
+            throw new MembershipUnavailableException("Membership answered a body that isn't a cancellation.", exception);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new MembershipUnavailableException("Membership can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
+        }
+    }
+
     // Membership's no, with its status and the problem details' code
-    private static async Task<ClientResult<MyMembershipResponse>> ProblemAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<ClientResult<T>> ProblemAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         string code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
-        return ClientResult.Problem<MyMembershipResponse>(response.StatusCode, code);
+        return ClientResult.Problem<T>(response.StatusCode, code);
     }
 }

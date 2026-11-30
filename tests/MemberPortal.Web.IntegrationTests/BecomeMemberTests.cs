@@ -219,6 +219,11 @@ public sealed class BecomeMemberTests : IDisposable
         {
             throw new NotSupportedException("Becoming a member ends no pause.");
         }
+
+        public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member cancels nothing.");
+        }
     }
 
     private sealed class PortalFactory : WebApplicationFactory<Program>

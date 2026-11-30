@@ -25,7 +25,7 @@ if [ -d "$azure_dir" ]; then
 fi
 
 # 2. The demo log-in's passwords stay local (#718): in Azure a demo password goes to Identity's seed and nowhere
-#    else, so the portal can't get one under another name either. A setting is the name above its value.
+#    else, so the portal can't get one under another name either. A setting is the name on its value's line or above it.
 demo_value='[Vv]alue:.*demo(Medlem|Traener|Admin)Password'
 setting_name="name:[[:space:]]*'([^']+)'"
 if [ -d "$azure_dir" ]; then
@@ -37,7 +37,8 @@ if [ -d "$azure_dir" ]; then
       [[ $line =~ ^[[:space:]]*// ]] && continue
       if [[ $line =~ $setting_name ]]; then
         setting=${BASH_REMATCH[1]}
-      elif [[ $line =~ $demo_value ]] && [[ $setting != Seed__* ]]; then
+      fi
+      if [[ $line =~ $demo_value ]] && [[ $setting != Seed__* ]]; then
         echo "$file:$number: a demo password goes to the setting '$setting': in Azure only Identity's Seed__ settings may get one"
         status=1
       fi

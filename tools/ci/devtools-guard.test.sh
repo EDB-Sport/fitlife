@@ -84,6 +84,12 @@ expect "another setting getting a demo password fails" 1 "main.bicep:4: .*'Demo_
 fixture azure-plain-value "$(printf "name: 'Gateway__BaseUrl'\nvalue: demoMedlemPassword")"
 expect "a demo password as a plain value fails too" 1 "main.bicep:2: .*'Gateway__BaseUrl'" azure-plain-value
 
+fixture azure-one-line "{ name: 'Demo__Password', secureValue: demoAdminPassword }"
+expect "another setting on one line getting a demo password fails" 1 "main.bicep:1: .*'Demo__Password'" azure-one-line
+
+fixture azure-seed-one-line "{ name: 'Seed__AdminPassword', secureValue: demoAdminPassword }"
+expect "Identity's seed on one line getting a demo password passes" 0 "devtools-guard: ok" azure-seed-one-line
+
 fixture azure-commented-password "$(printf "name: 'Gateway__BaseUrl'\n// value: demoTraenerPassword")"
 expect "a commented demo password does not count" 0 "devtools-guard: ok" azure-commented-password
 

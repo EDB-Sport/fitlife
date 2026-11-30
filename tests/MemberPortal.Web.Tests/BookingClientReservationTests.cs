@@ -33,7 +33,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted() with { Status = HttpStatusCode.Created }));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/reservations")));
         });
@@ -52,7 +52,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted(position: 2)));
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted(position: 2) with { Status = HttpStatusCode.Created }));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/waitlist")));
         });
@@ -71,7 +71,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).JoinWaitlistAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted() with { Status = HttpStatusCode.Created }));
     }
 
     [TestCase(HttpStatusCode.Forbidden, "MembershipNotActive")]
@@ -89,7 +89,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).ReserveAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(code)));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(code) with { Status = status }));
     }
 
     [Test]
@@ -103,7 +103,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).ReserveAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("ClassSessionNotFound")));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("ClassSessionNotFound") with { Status = HttpStatusCode.NotFound }));
     }
 
     [TestCase("""{"status":409}""")]
@@ -119,7 +119,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).JoinWaitlistAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(null)));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(null) with { Status = HttpStatusCode.Conflict }));
     }
 
     [TestCase(HttpStatusCode.InternalServerError)]
@@ -243,7 +243,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted() with { Status = HttpStatusCode.NoContent }));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/reservations/mine")));
         });
@@ -262,7 +262,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted() with { Status = HttpStatusCode.NoContent }));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/waitlist/mine")));
         });
@@ -279,7 +279,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).CancelReservationAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(BookingAnswer.NotFoundCode)));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(BookingAnswer.NotFoundCode) with { Status = HttpStatusCode.NotFound }));
     }
 
     [Test]
@@ -293,7 +293,7 @@ public sealed class BookingClientReservationTests
         BookingAnswer answer = await Client(services).CancelReservationAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("MembershipNotActive")));
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("MembershipNotActive") with { Status = HttpStatusCode.Conflict }));
     }
 
     private static IBookingClient Client(ServiceProvider services)

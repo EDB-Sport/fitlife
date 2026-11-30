@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>Booking's answer to reserving a seat or joining the waitlist (#207).</summary>
@@ -11,6 +13,12 @@ public sealed record BookingAnswer(bool IsAccepted, int? Position, string? Rejec
     /// Booking sends that 404 without a body.
     /// </summary>
     public const string NotFoundCode = "NotFound";
+
+    /// <summary>
+    /// The HTTP status Booking answered a member's reserve, waitlist or delete with, for the status page's flow buttons (#719);
+    /// <see langword="null"/> on a staff answer.
+    /// </summary>
+    public HttpStatusCode? Status { get; init; }
 
     /// <summary>Booking said yes.</summary>
     /// <param name="position">The place on the waitlist, if Booking sent it.</param>

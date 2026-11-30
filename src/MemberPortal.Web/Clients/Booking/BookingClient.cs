@@ -188,17 +188,17 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             using HttpResponseMessage response = await http.DeleteAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NoContent)
             {
-                return BookingAnswer.Accepted();
+                return BookingAnswer.Accepted() with { Status = response.StatusCode };
             }
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
+                return BookingAnswer.Rejected(BookingAnswer.NotFoundCode) with { Status = response.StatusCode };
             }
 
             if (RejectionStatuses.Contains(response.StatusCode))
             {
-                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false)) with { Status = response.StatusCode };
             }
 
             throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");
@@ -223,12 +223,12 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             using HttpResponseMessage response = await http.PostAsync(new Uri(path, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Created)
             {
-                return BookingAnswer.Accepted(await PositionAsync(response, cancellationToken).ConfigureAwait(false));
+                return BookingAnswer.Accepted(await PositionAsync(response, cancellationToken).ConfigureAwait(false)) with { Status = response.StatusCode };
             }
 
             if (RejectionStatuses.Contains(response.StatusCode))
             {
-                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false)) with { Status = response.StatusCode };
             }
 
             throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");

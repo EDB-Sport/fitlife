@@ -1,0 +1,14 @@
+namespace MemberPortal.Web;
+
+/// <summary>
+/// The portal's routes in one place (issue #713). When <c>DevTools:Enabled</c> is on, the front page is
+/// rewritten to <see cref="Status"/>; moving the status page off the front page is deleting that rewrite.
+/// </summary>
+public static class PortalRoutes
+{
+    /// <summary>The front page: the home page, or the status page when the setting is on.</summary>
+    public const string FrontPage = "/";
+
+    /// <summary>The status page: the dev front page when the setting is on, and 404 when it is off.</summary>
+    public const string Status = "/status";
+}

@@ -34,6 +34,20 @@ public sealed class JwtBearerSchemeTests
     }
 
     [Test]
+    public async Task Authenticate_RequestWithATokenFromIdentity_HasTheAccountIdAsTheName()
+    {
+        // Arrange
+        using ServiceProvider provider = BuildProvider();
+        HttpContext request = RequestWithToken(provider, Sign());
+
+        // Act
+        AuthenticateResult result = await request.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+
+        // Assert
+        Assert.That(result.Principal?.Identity?.Name, Is.EqualTo("account-1"), result.Failure?.Message);
+    }
+
+    [Test]
     public async Task Authenticate_RequestWithATokenFromIdentity_IsInTheRoleFromTheRoleClaim()
     {
         // Arrange

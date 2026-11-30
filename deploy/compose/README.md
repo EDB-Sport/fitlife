@@ -10,6 +10,24 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## On a Mac
+
+From the repo root:
+
+```bash
+cd deploy/compose && cp .env.example .env && docker compose up -d --wait
+```
+
+Then open the status page at http://localhost:8080/.
+
+Port 8080 taken? Shift every port with `ports.sh` (#585, "Two stacks side by side" below), still in `deploy/compose/`:
+
+```bash
+PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
+```
+
+The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+
 ## Start and stop
 
 From this folder (`deploy/compose/`):
@@ -24,7 +42,7 @@ docker compose up -d --wait
 
 `--wait` returns when every container's healthcheck passes. Then:
 
-| What | Where |
+| What | Where (port + `PORT_OFFSET` when `ports.sh` is sourced, "Two stacks side by side") |
 |---|---|
 | Gateway | http://localhost:8080 (`/health`, `/api/<context>/...`) |
 | Member portal | http://localhost:8080/ through the gateway (the `member-portal` container, #204) |
@@ -60,6 +78,16 @@ docker compose up -d --wait --build booking-svc
 
 `tools/ci/api-tests.sh` does the same with `API_TESTS_BUILD=1 tools/ci/api-tests.sh`. Without the switch it reuses the images it has, as before. CI starts on a fresh runner with no images, so it builds them either way (#284).
 
+### Pull the images of `develop` instead of building them
+
+Every merge into `develop` builds, scans and pushes the images of the services that need one to Docker Hub as `albertarnason/<service>:develop` and `:sha-<short>` (`.github/workflows/develop-images.yml`, #340). `compose.develop.yml` makes the stack run them instead of building, which is much faster than a first build (most of that time is downloading base images):
+
+```bash
+docker compose -f compose.yaml -f compose.develop.yml up -d --wait
+```
+
+`pull_policy: always` pulls the newest `:develop` on every `up`. To run one service from your own code, leave the override out and build from source (`docker compose up -d --wait --build`). `:develop` is a moving tag, allowed only in `compose.develop.yml` (`tools/ci/image-versions.sh`); the other compose files, CI and the api-tests build the PR's code from source. A run delivers every service whose `:develop` image is missing or older than its source (it compares with the image's revision label, not with the previous push), so a skipped or failed run is made up by the next one. The released versions (`X.Y.Z`, `latest`) are still the release's alone.
+
 ## Run one service from your IDE
 
 Run one service from your IDE or with `dotnet watch`, against the rest of the stack in compose (#525). Every service has a launch profile named `stack`. It runs on the port below and reaches MongoDB (27018), Vault (8200), RabbitMQ (5672), Loki (3100) and the gateway (8080) on your machine. The gateway still runs in compose. You point it at your service with that service's `*_URL` variable, and the other services stay in compose.
@@ -94,7 +122,7 @@ Without `BOOKING_URL` in the shell, the gateway gets its default `http://booking
 
 A local build uses the base images already on your machine. The cheapest source comes first:
 
-- **(a)** pull the published `:develop` images from Docker Hub instead of building (#340, not usable on `develop` until it lands);
+- **(a)** pull the published `:develop` images from Docker Hub instead of building (`compose.develop.yml`, #340; see "Pull the images of `develop` instead of building them" above);
 - **(b)** build with the base images in your local cache. This is what `docker compose up --build` does, and the compose files never force a pull (no `--pull`, no `pull: true`);
 - **(c)** download the base images from MCR (`mcr.microsoft.com`) only as a last resort.
 
@@ -115,7 +143,14 @@ A floating tag (`aspnet:10.0-alpine`, as in `src/MemberPortal.Web/Dockerfile`) d
 
 One group on its own: `docker compose -f infrastructure.yml up -d --wait`.
 
-Two stacks side by side (two worktrees, say): give each its own project name and ports, e.g. `docker compose -p fitlife-6 up -d --wait` with other `*_PORT` values in that folder's `.env`.
+Two stacks side by side (two worktrees, a PR preview): give the second its own project name and shift its ports with `PORT_OFFSET` (#585). Compose can't add numbers, so source `ports.sh` first; it exports every `*_PORT` above as its default + `PORT_OFFSET` and prints the ports:
+
+```bash
+cd deploy/compose
+PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
+```
+
+The gateway is then on http://localhost:8180, MongoDB on 28018, and so on. A `*_PORT` already set in your shell wins; `.env`'s `*_PORT` lines are not used while `ports.sh` is sourced. Stop it with `docker compose -p fitlife-2 down` in the same shell. Without `ports.sh` nothing changes (offset 0), as in CI. A Postman run against the second stack needs `--env-var baseUrl=http://localhost:$GATEWAY_PORT`. Inside the stack the containers reach each other on their container ports, so the offset changes only what your machine sees. `port-offset.test.sh` checks that every published port moves.
 
 ## Passwords
 

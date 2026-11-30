@@ -6,6 +6,11 @@
       "inputs": [
         "centerId"
       ]
+    },
+    {
+      "name": "list_my_reservations",
+      "description": "Lists the logged-in member's upcoming reservations and waitlist entries, with the position on each waitlist. Needs the member's login; only a member can use it.",
+      "inputs": []
     }
   ]
 }

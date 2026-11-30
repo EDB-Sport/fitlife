@@ -18,11 +18,14 @@ try
 
     builder.Services.AddHealthChecks();
 
-    // Booking's class schedule through the gateway (#214), and the MCP SDK over HTTP with its one tool. The default session mode is stateless
+    // Booking through the gateway (#214), and the MCP SDK over HTTP with its tools. The default session mode is stateless, so a member
+    // tool reads the caller's Authorization header from the current request and sends it on to Booking unchanged (#704)
     builder.Services.AddBookingClient();
+    builder.Services.AddHttpContextAccessor();
     builder.Services.AddMcpServer()
         .WithHttpTransport()
         .WithTools<ClassScheduleTools>()
+        .WithTools<MyReservationsTools>()
         .WithToolCallLog(); // one log line per tool call (#216)
 
     // At most Mcp:CallsPerMinute requests to /mcp per account (#216)

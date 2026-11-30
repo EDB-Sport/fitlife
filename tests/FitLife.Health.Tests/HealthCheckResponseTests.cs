@@ -14,7 +14,7 @@ public sealed class HealthCheckResponseTests
         // Arrange
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
-        var report = new HealthReport(new Dictionary<string, HealthReportEntry>(), HealthStatus.Healthy, TimeSpan.Zero);
+        var report = new HealthReport(new Dictionary<string, HealthReportEntry>(StringComparer.Ordinal), HealthStatus.Healthy, TimeSpan.Zero);
 
         // Act
         await HealthCheckResponse.WriteAsync(context, report, "0.4.2").ConfigureAwait(false);

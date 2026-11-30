@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using FitLife.Correlation;
+using FitLife.Health;
 using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
@@ -76,7 +77,7 @@ try
     app.UseAuthorization();
     app.UseAntiforgery();
 
-    app.MapHealthChecks("/health");
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly);
 
     app.MapLogOut();
 

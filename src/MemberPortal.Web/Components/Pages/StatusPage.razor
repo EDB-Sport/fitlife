@@ -11,6 +11,7 @@
         <thead>
             <tr>
                 <th scope="col">Service</th>
+                <th scope="col">Version</th>
                 <th scope="col">Status</th>
                 <th scope="col">Svartid</th>
             </tr>
@@ -20,6 +21,7 @@
             {
                 <tr>
                     <th scope="row">@service.Name</th>
+                    <td>@Version(service)</td>
                     <td><span class="badge @BadgeClass(service)">@UpOrDown(service)</span></td>
                     <td>@ResponseTime(service)</td>
                 </tr>

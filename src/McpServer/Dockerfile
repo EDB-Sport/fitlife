@@ -12,6 +12,7 @@ COPY global.json Directory.Build.props Directory.Build.targets Directory.Package
 COPY tools/Analyzers/Team.Analyzers/Team.Analyzers.csproj tools/Analyzers/Team.Analyzers/packages.lock.json tools/Analyzers/Team.Analyzers/
 COPY libs/FitLife.Authentication/FitLife.Authentication.csproj libs/FitLife.Authentication/packages.lock.json libs/FitLife.Authentication/
 COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlation/packages.lock.json libs/FitLife.Correlation/
+COPY libs/FitLife.Health/FitLife.Health.csproj libs/FitLife.Health/packages.lock.json libs/FitLife.Health/
 COPY src/McpServer/McpServer.csproj src/McpServer/packages.lock.json src/McpServer/
 # The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file
 # doesn't download them again. The publish below mounts the same cache: a mount is only visible in the RUN that declares it.

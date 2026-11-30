@@ -692,6 +692,9 @@
       "fitlife.correlation": {
         "type": "Project"
       },
+      "fitlife.health": {
+        "type": "Project"
+      },
       "fitlife.mongodb.testing": {
         "type": "Project",
         "dependencies": {
@@ -704,6 +707,7 @@
           "FitLife.Authentication": "[0.3.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Health": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "MongoDB.Driver": "[3.14.1, )",
           "NLog.Targets.Loki": "[2.7.1, )",

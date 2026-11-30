@@ -364,9 +364,9 @@ public sealed class MyMembershipTests : BunitContext
         cut.Find("form.pause").Submit();
     }
 
-    private static MembershipPauseResponse PauseMembership(string status, DateOnly? pausedFrom, DateOnly? pausedTo)
+    private static MyMembershipResponse PauseMembership(string status, DateOnly? pausedFrom, DateOnly? pausedTo)
     {
-        return new MembershipPauseResponse(Guid.NewGuid(), "Standard", status, IsActive: true, new DateOnly(2026, 11, 3), pausedFrom, pausedTo);
+        return new MyMembershipResponse(Guid.NewGuid(), "Standard", status, IsActive: true, new DateOnly(2026, 11, 3), pausedFrom, pausedTo);
     }
 
     private static MyMembershipResponse Membership(string status)

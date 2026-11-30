@@ -235,7 +235,7 @@ public sealed class MyMembershipClientTests
 
         // Assert
         Assert.That(answer, Is.EqualTo(new PauseAnswer(
-            new MembershipPauseResponse(
+            new MyMembershipResponse(
                 new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90"), "Standard", "Paused", IsActive: false, new DateOnly(2026, 11, 3), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)),
             RejectionCode: null)));
     }
@@ -325,7 +325,7 @@ public sealed class MyMembershipClientTests
     }
 
     [TestCase(typeof(PauseRequest), "PauseRequest")]
-    [TestCase(typeof(MembershipPauseResponse), "MembershipPauseResponse")]
+    [TestCase(typeof(MyMembershipResponse), "MyMembershipResponse")]
     public void PauseRecord_HasTheFieldsOfMembershipsContract(Type record, string schema)
     {
         // Arrange

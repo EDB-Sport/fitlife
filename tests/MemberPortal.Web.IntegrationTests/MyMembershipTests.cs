@@ -135,7 +135,7 @@ public sealed class MyMembershipTests : IDisposable
         {
             PauseRequest = request;
             return Task.FromResult(new PauseAnswer(
-                new MembershipPauseResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To), RejectionCode: null));
+                new MyMembershipResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To), RejectionCode: null));
         }
 
         public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)

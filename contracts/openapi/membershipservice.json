@@ -13,6 +13,9 @@
         "summary": "The account in the token joins FitLife and gets an active membership",
         "operationId": "JoinMembership",
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -54,6 +57,9 @@
           }
         ],
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -78,6 +84,9 @@
         "summary": "The membership of the account in the token: type, status and start date",
         "operationId": "GetMyMembership",
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -102,6 +111,9 @@
         "summary": "The account in the token pays the missing fee of a membership with Betaling mangler, which becomes Aktiv",
         "operationId": "PayMembership",
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -146,6 +158,9 @@
           "required": true
         },
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -188,6 +203,9 @@
         "summary": "Ends the pause of the membership of the account in the token: it is active from today",
         "operationId": "EndMyPause",
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -222,6 +240,9 @@
         "summary": "Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month",
         "operationId": "CancelMyMembership",
         "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
           "200": {
             "description": "OK",
             "content": {

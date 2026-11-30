@@ -18,7 +18,9 @@ public static class NotificationEndpoints
             .WithTags("Notifications")
             .WithName("ListNotifications")
             .WithSummary("The notifications a member has got, newest first. For staff: Træner and Admin")
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
         return app;
     }
 

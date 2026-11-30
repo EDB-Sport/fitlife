@@ -17,7 +17,9 @@ public static class MemberEndpoints
     /// <returns>The routes.</returns>
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder app)
     {
+        // Every route needs a token, so the group documents the 401, which has no body (#784)
         RouteGroupBuilder members = app.MapGroup("/members").RequireAuthorization().WithTags("Members")
+            .WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status401Unauthorized, typeof(void)))
             .AddEndpointFilter(RequireAccountId);
         members.MapPost("/", Join)
             .WithName("JoinMembership")

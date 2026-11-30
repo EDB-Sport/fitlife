@@ -12,7 +12,9 @@ Open a section of docs/METHODOLOGY.md or docs/PR_RULES.md only when a check belo
 
 Before anything else: run `gh pr view <n> --json latestReviews`. If another member has
 already reviewed and the author hasn't asked for a second review, stop (METHODOLOGY section 3).
-Re-reviews go to the member who reviewed first: if that is you, carry on; a re-review is not a reason to stop.
+A re-review is not a reason to stop: if a review requested changes and the author has pushed fixes
+since, any member may do the re-review, so carry on. If you approve and another member requested
+the changes, dismiss that review afterwards (METHODOLOGY section 3).
 
 Don't re-run what CI already proved. Read the diff and the CI result.
 If the PR is stacked, read the diff against its base branch, not develop.

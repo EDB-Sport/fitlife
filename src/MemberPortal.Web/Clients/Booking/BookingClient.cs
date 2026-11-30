@@ -5,7 +5,8 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>
-/// Booking's class schedule (<c>GET class-sessions</c>), reserving and the waitlist (#207), reached through the gateway's route
+/// Booking's class schedule (<c>GET class-sessions</c>), reserving and the waitlist (#207), the member's own reservations
+/// (#208), and staff scheduling, moving and cancelling a class session (#739), reached through the gateway's route
 /// <c>api/booking</c>, over a typed client. A rejection is a <see cref="BookingAnswer"/> with Booking's <c>code</c>; every other
 /// failure becomes a <see cref="BookingUnavailableException"/>.
 /// </summary>
@@ -22,6 +23,12 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     // The statuses Booking says no with, each with a code (contracts/openapi/bookingservice.json)
     private static readonly HashSet<HttpStatusCode> RejectionStatuses =
         [HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict, HttpStatusCode.ServiceUnavailable];
+
+    // The statuses Booking refuses a move or a cancellation with, each with a code (#239, #241)
+    private static readonly HashSet<HttpStatusCode> StaffRejectionStatuses = [HttpStatusCode.NotFound, HttpStatusCode.Conflict];
+
+    // The statuses Booking refuses to schedule a class session with: a field it doesn't accept, or no such centre or class type (#238)
+    private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound];
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
@@ -64,6 +71,61 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         return PostAsync($"{ClassSessionsPath}/{classSessionId}/waitlist", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(ClassSessionsPath, UriKind.Relative)) { Content = JsonContent.Create(request) };
+        // Booking's 400 and 404 on scheduling carry only a title, so the page has one sentence for them
+        return await SendStaffAsync(message, HttpStatusCode.Created, ScheduleRejectionStatuses, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ClassSessionsPath}/{classSessionId}/start", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new ChangeStartRequest(startsAt)),
+        };
+        return await SendStaffAsync(message, HttpStatusCode.NoContent, StaffRejectionStatuses, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{ClassSessionsPath}/{classSessionId}/cancellation", UriKind.Relative));
+        return await SendStaffAsync(message, HttpStatusCode.NoContent, StaffRejectionStatuses, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A staff change (#739): the accepted status is a yes, a rejection status a no with Booking's code. Anything else, a 403
+    // among them (a token without Træner or Admin, which the page's policy keeps out), is a BookingUnavailableException
+    private async Task<BookingAnswer> SendStaffAsync(HttpRequestMessage message, HttpStatusCode accepted, HashSet<HttpStatusCode> rejections, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == accepted)
+            {
+                return BookingAnswer.Accepted();
+            }
+
+            if (rejections.Contains(response.StatusCode))
+            {
+                return BookingAnswer.Rejected(await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+            }
+
+            throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
     }
 
     /// <inheritdoc />

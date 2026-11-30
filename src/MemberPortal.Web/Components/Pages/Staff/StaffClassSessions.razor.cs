@@ -1,0 +1,156 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using FitLife.Authentication;
+using MemberPortal.Web.Clients.Booking;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
+
+namespace MemberPortal.Web.Components.Pages.Staff;
+
+/// <summary>
+/// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241) and
+/// cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
+/// each call (ADR 009); the page shows its answer. The centres and class types to choose from come from the class schedule:
+/// no endpoint lists them.
+/// </summary>
+/// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
+[Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
+public partial class StaffClassSessions(IBookingClient bookingClient)
+{
+    private const string ScheduleFormName = "planlaeg-hold";
+
+    // Set from the posted schedule form; null otherwise, and then Fields makes an empty one
+    [SupplyParameterFromForm(FormName = ScheduleFormName)]
+    private ScheduleForm? Form { get; set; }
+
+    // The new start from a posted "Flyt" form; every row's input has this name
+    [SupplyParameterFromForm]
+    private DateTime? NewStart { get; set; }
+
+    private ScheduleForm Fields => Form ??= new ScheduleForm();
+
+    private IReadOnlyList<ClassSessionResponse> ClassSessions { get; set; } = [];
+
+    private IReadOnlyList<Choice> Centers { get; set; } = [];
+
+    private IReadOnlyList<Choice> ClassTypes { get; set; } = [];
+
+    private string? ConfirmationSentence { get; set; }
+
+    private string? ErrorSentence { get; set; }
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private static string Seats(ClassSessionResponse session)
+    {
+        if (session.IsCancelled)
+        {
+            return StaffTexts.CancelledText;
+        }
+
+        return $"{session.FreeSeats.ToString(CultureInfo.InvariantCulture)} af {session.Capacity.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            ClassSessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (BookingUnavailableException)
+        {
+            ErrorSentence = StaffTexts.Unavailable;
+            return;
+        }
+
+        Centers = [.. ClassSessions.DistinctBy(session => session.CenterId).Select(session => new Choice(session.CenterId, session.CenterName))];
+        ClassTypes = [.. ClassSessions.DistinctBy(session => session.ClassTypeId).Select(session => new Choice(session.ClassTypeId, session.ClassTypeName))];
+    }
+
+    private async Task ScheduleAsync()
+    {
+        ScheduleForm fields = Fields;
+        var request = new ScheduleClassSessionRequest(
+            fields.CenterId.GetValueOrDefault(),
+            fields.ClassTypeId.GetValueOrDefault(),
+            fields.InstructorName.Trim(),
+            StaffTime.ToBooking(fields.StartsAt.GetValueOrDefault()),
+            fields.DurationMinutes,
+            fields.Capacity);
+        bool scheduled = await ChangeAsync(token => bookingClient.ScheduleClassSessionAsync(request, token), StaffTexts.Scheduled, _ => StaffTexts.ScheduleRejected).ConfigureAwait(false);
+        if (scheduled)
+        {
+            Form = new ScheduleForm();
+        }
+    }
+
+    private async Task MoveAsync(Guid classSessionId)
+    {
+        if (NewStart is not DateTime newStart)
+        {
+            ErrorSentence = StaffTexts.StartNotInTheFuture;
+            return;
+        }
+
+        await ChangeAsync(token => bookingClient.ChangeStartAsync(classSessionId, StaffTime.ToBooking(newStart), token), StaffTexts.Moved, StaffTexts.ForCode).ConfigureAwait(false);
+    }
+
+    private async Task CancelAsync(Guid classSessionId)
+    {
+        await ChangeAsync(token => bookingClient.CancelClassSessionAsync(classSessionId, token), StaffTexts.Cancelled, StaffTexts.ForCode).ConfigureAwait(false);
+    }
+
+    // One staff change: its confirmation and the schedule read again, or the rejection's sentence, or the generic one
+    private async Task<bool> ChangeAsync(Func<CancellationToken, Task<BookingAnswer>> change, string confirmation, Func<string?, string> rejection)
+    {
+        BookingAnswer answer;
+        try
+        {
+            answer = await change(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (BookingUnavailableException)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+            return false;
+        }
+
+        if (!answer.IsAccepted)
+        {
+            ErrorSentence = rejection(answer.RejectionCode);
+            return false;
+        }
+
+        ConfirmationSentence = confirmation;
+        await LoadAsync().ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>One centre or class type to choose in the form.</summary>
+    private sealed record Choice(Guid Id, string Name);
+
+    /// <summary>The fields of the schedule form: those of <see cref="ScheduleClassSessionRequest"/>.</summary>
+    internal sealed class ScheduleForm
+    {
+        [Required(ErrorMessage = "Vælg et center.")]
+        public Guid? CenterId { get; set; }
+
+        [Required(ErrorMessage = "Vælg en holdtype.")]
+        public Guid? ClassTypeId { get; set; }
+
+        [Required(ErrorMessage = "Skriv instruktørens navn.", AllowEmptyStrings = false)]
+        public string InstructorName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vælg en starttid.")]
+        public DateTime? StartsAt { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Varigheden skal være mindst 1 minut.")]
+        public int DurationMinutes { get; set; } = 60;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Pladser skal være mindst 1.")]
+        public int Capacity { get; set; } = 20;
+    }
+}

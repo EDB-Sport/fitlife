@@ -80,6 +80,25 @@ public sealed class LeaveWaitlistCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_BeforeAPauseThatCoversTheClassSession_StillLeaves()
+    {
+        // Arrange: the class session starts on 25 November, inside a pause period that starts tomorrow (#537)
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true, new DateOnly(2026, 11, 25), new DateOnly(2026, 11, 30)));
+        ClassSession classSession = StoredWithWaitlist(memberId);
+
+        // Act
+        LeaveWaitlistOutcome outcome = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(LeaveWaitlistOutcome.Left));
+            Assert.That(classSession.Waitlist, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task Handle_WhenMembershipIsUnavailable_SaysSoAndSavesNothing()
     {
         // Arrange

@@ -9,6 +9,8 @@
 # It also checks that the restore layer has all it needs (#420): the .csproj and packages.lock.json of every project
 # the restored project references, directly, through another project, or through Directory.Build.props (the
 # analyzer project). A missing one only showed up later as NETSDK1004 in api-tests (#418).
+# Such a restore-first Dockerfile also copies the two files of every other lib in libs/, referenced or not (#788): a new
+# reference then needs no Dockerfile change, and only a new lib does.
 # Usage: tools/ci/check-dockerfile-restore-order.sh [Dockerfile...]   (default: src/*/Dockerfile)
 #        REPO_ROOT=<dir> reads the project files from another tree (the tests' fixture repo)
 # Tests: tools/ci/check-dockerfile-restore-order.test.sh
@@ -139,6 +141,19 @@ for file in "$@"; do
           break
         fi
       done
+    done
+  fi
+
+  # Every lib, referenced or not (#788). Skipped after the #420 failure above, which already names a line to add.
+  if [[ "$file_failed" = 0 && "$restored" == *.csproj && -f "$projects_root/$restored" ]]; then
+    for project in "$projects_root"/libs/*/*.csproj; do
+      project=${project#"$projects_root"/}
+      dir=$(dirname "$project")
+      if [[ $copied != *" $project "* || $copied != *" $dir/packages.lock.json "* ]]; then
+        echo "FAIL  $file doesn't copy $project and its lock file before dotnet restore. Every service Dockerfile copies every lib's. Add: COPY $project $dir/packages.lock.json $dir/ (#788)"
+        file_failed=1
+        status=1
+      fi
     done
   fi
 

@@ -42,8 +42,8 @@ try
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
-    // ReservationMade to RabbitMQ after the save (#192). RabbitMq:Username and RabbitMq:Password come from Vault; nothing
-    // connects until the first publish
+    // Booking's events to RabbitMQ after the save (#192, #242). RabbitMq:Username and RabbitMq:Password come from Vault;
+    // nothing connects until the first publish
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
     builder.Services.AddScoped<BookingEventPublisher>();

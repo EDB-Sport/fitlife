@@ -50,9 +50,6 @@ AGENTS.md|documentation
 GLOSSARY|documentation
 METHODOLOGY|documentation
 PR template|documentation
-Contracts|contract-change
-Postman|contract-change
-Tests|tests-modified
 CI|github_actions
 Build|github_actions
 stack-check|github_actions
@@ -88,7 +85,6 @@ expect "a doc name after the prefix" "add documentation" \
   "METHODOLOGY §2.1: start branches the way the §2.2 block does (#518)"
 expect "CI stack-check" "add github_actions" "CI stack-check: fail a PR built on another open PR's branch (#110)"
 expect "a tools/dev path" "add github_actions" "tools/dev/check.sh: run the local checks (#603)"
-expect "Postman mock" "add contract-change" "Postman mock: a local mock server in compose (#279)"
 expect "Azure thin slice" "add setup" "Azure thin slice: Bicep + ACI (Caddy → Nginx → service → UI) and deploy.yml"
 expect "a service name and more text" "add feature" "IdentityService skeleton in the compose stack (#232)"
 # A dot is not a word boundary: a workflow file stays CI work, and not a release or a bare CI prefix
@@ -98,6 +94,11 @@ expect "ci.yml stays a CI label" "add github_actions" "ci.yml: the build (#5)"
 # Not prefixes the repo uses today (review of #690): no title in the last 300 starts with them
 expect "Setup: adds nothing" "" "Setup: a title"
 expect "Bug: adds nothing" "" "Bug: a title"
+# tests-modified and contract-change are set from the diff by tools/ci/diff-scan.sh, never from the title
+# (review of #690): a title edit must not remove a label the diff set correctly. These prefixes add no label.
+expect "Tests: adds nothing" "" "Tests: a title"
+expect "Contracts: adds nothing" "" "Contracts: a title"
+expect "Postman mock" "" "Postman mock: a local mock server in compose (#279)"
 
 expect "a lowercase prefix maps too" "add documentation" "docs: a title"
 expect "a prefix is trimmed" "add feature" "  Booking  : a title"

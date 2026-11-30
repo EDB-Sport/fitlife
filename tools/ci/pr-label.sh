@@ -9,6 +9,8 @@
 # only the title set is not left behind.
 # Only labels that exist in the repo are in the table; a category whose label does not exist is a proposal to the
 # owner, never created here ("release" exists because the owner created it, #652).
+# "tests-modified" and "contract-change" are not in the table on purpose: tools/ci/diff-scan.sh sets them from
+# the diff, and a title edit removing one would hide what the label is for (review of #690).
 # Usage: tools/ci/pr-label.sh [--dry-run]
 #   PR_TITLE     the pull request title (required)
 #   OLD_TITLE    the previous title when the edit changed it (optional)
@@ -47,9 +49,6 @@ AGENTS.md|documentation
 GLOSSARY|documentation
 METHODOLOGY|documentation
 PR template|documentation
-Contracts|contract-change
-Postman|contract-change
-Tests|tests-modified
 CI|github_actions
 Build|github_actions
 stack-check|github_actions

@@ -3,6 +3,7 @@ using BookingService.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using ReservationCancelledEvent = FitLife.Messaging.Events.ReservationCancelled;
 using ReservationMadeEvent = FitLife.Messaging.Events.ReservationMade;
 
 namespace BookingService.Tests.Application;
@@ -152,15 +153,20 @@ public sealed class CancelReservationCommandHandlerTests
         MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
         ClassSession classSession = Stored(reservedBy: memberId);
         classSession.JoinWaitlist(waitingMemberId, _clock);
+        Guid cancelledId = classSession.Reservations.Single().Id;
 
         // Act
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the seat went to the waiting member, and the event names that reservation (#192)
+        // Assert: first the seat given up (#242), then the one the waiting member got, named by that reservation (#192)
         Reservation fromWaitlist = classSession.Reservations.Single();
         Assert.That(
             _events.Published,
-            Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime) }));
+            Is.EqualTo(new object[]
+            {
+                new ReservationCancelledEvent(cancelledId.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
+                new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime),
+            }));
     }
 
     [Test]

@@ -47,6 +47,14 @@ try
     builder.Services.AddScoped<IEventSubscriber<ClassSessionChanged>, ClassSessionChangedSubscriber>();
     builder.Services.AddEventConsumer<ClassSessionChanged>("notification");
 
+    // Membership's three events (#224): one notification to the member, stored under the key the event's schema names
+    builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
+    builder.Services.AddEventConsumer<MembershipPaused>("notification");
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancelled>("notification");
+    builder.Services.AddScoped<IEventSubscriber<PaymentFailed>, PaymentFailedSubscriber>();
+    builder.Services.AddEventConsumer<PaymentFailed>("notification");
+
     WebApplication app = builder.Build();
 
     // First, so every log line of the request carries its X-Correlation-ID

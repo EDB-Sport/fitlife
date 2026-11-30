@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FitLife.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -60,7 +61,7 @@ public static partial class AccessTable
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentNullException.ThrowIfNull(policies);
 
-        List<Row> rows = [.. ReadRows(accessMarkdown).Where(row => string.Equals(row.Service, service, StringComparison.Ordinal) && !IsSharedPath(row.Endpoint[(row.Endpoint.IndexOf(' ', StringComparison.Ordinal) + 1)..]))];
+        List<Row> rows = [.. RowsOf(service, accessMarkdown)];
         Dictionary<string, string> actualEndpoints = await ReadEndpointsAsync(endpoints, policies).ConfigureAwait(false);
         List<string> differences = [];
 
@@ -86,6 +87,75 @@ public static partial class AccessTable
         }
 
         return differences;
+    }
+
+    /// <summary>
+    /// The refusals the service's rows give that its OpenAPI contract doesn't list (#784): 401 for an operation that needs
+    /// a token, and 403 too when a role cell shuts a role out. Rows marked "(planned)" and the shared paths are skipped.
+    /// </summary>
+    /// <param name="service">The Service column of the rows, e.g. <c>BookingService</c>.</param>
+    /// <param name="accessMarkdown">The text of <c>docs/domain/ACCESS.md</c>.</param>
+    /// <param name="openApiJson">The text of the service's contract in <c>contracts/openapi/</c>.</param>
+    /// <returns>One line per missing response, with service, method and path; empty when the contract lists them all.</returns>
+    public static IReadOnlyList<string> UndocumentedRefusals(string service, string accessMarkdown, string openApiJson)
+    {
+        ArgumentNullException.ThrowIfNull(accessMarkdown);
+        ArgumentNullException.ThrowIfNull(openApiJson);
+
+        Dictionary<string, HashSet<string>> operations = ReadResponses(openApiJson);
+        List<string> missing = [];
+        foreach (Row row in RowsOf(service, accessMarkdown).Where(row => !row.Planned))
+        {
+            string[] cells = row.Cells.Split(" | ");
+            if (string.Equals(cells[0], Yes, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // A row without its operation is reported too, so a path that doesn't match can't pass unchecked
+            if (!operations.TryGetValue(row.Endpoint, out HashSet<string>? documented))
+            {
+                missing.Add($"{service} {row.Endpoint}: needs a token, but the contract has no such operation");
+                continue;
+            }
+
+            // The first cell is Open; the rest are the role cells
+            List<string> needed = ["401"];
+            if (cells.Skip(1).Contains(No, StringComparer.Ordinal))
+            {
+                needed.Add("403");
+            }
+
+            missing.AddRange(needed.Where(status => !documented.Contains(status))
+                .Select(status => $"{service} {row.Endpoint}: the contract doesn't list {status}"));
+        }
+
+        return missing;
+    }
+
+    private static IEnumerable<Row> RowsOf(string service, string accessMarkdown)
+    {
+        return ReadRows(accessMarkdown).Where(row => string.Equals(row.Service, service, StringComparison.Ordinal) && !IsSharedPath(row.Endpoint[(row.Endpoint.IndexOf(' ', StringComparison.Ordinal) + 1)..]));
+    }
+
+    /// <summary>The response codes of each operation in an OpenAPI document, by "METHOD /path" as the rows are keyed.</summary>
+    private static Dictionary<string, HashSet<string>> ReadResponses(string openApiJson)
+    {
+        using var contract = JsonDocument.Parse(openApiJson);
+        Dictionary<string, HashSet<string>> operations = new(StringComparer.Ordinal);
+        foreach (JsonProperty path in contract.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            foreach (JsonProperty method in path.Value.EnumerateObject())
+            {
+                if (method.Value.TryGetProperty("responses", out JsonElement responses))
+                {
+                    operations[$"{method.Name.ToUpperInvariant()} {NormalisePath(path.Name)}"] =
+                        [.. responses.EnumerateObject().Select(response => response.Name)];
+                }
+            }
+        }
+
+        return operations;
     }
 
     /// <summary>

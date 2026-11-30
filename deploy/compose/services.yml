@@ -137,6 +137,14 @@ services:
       Gateway__BaseUrl: http://gateway:80 # where the portal's clients reach the services' APIs (#205 on)
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is member-portal in appsettings.json
       DevTools__Enabled: "true" # the status page at / in the local stack (#713); tools/ci/devtools-guard.sh keeps it out of Azure
+      # The /health each row of the status page reads (#714), over the compose network; the key is the row's name
+      DevTools__HealthUrls__Booking: http://booking-svc:8080/health
+      DevTools__HealthUrls__Gateway: http://gateway:80/health
+      DevTools__HealthUrls__Identity: http://identity-svc:8080/health
+      DevTools__HealthUrls__McpServer: http://mcp-server:8080/health
+      DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
+      DevTools__HealthUrls__Membership: http://membership-svc:8080/health
+      DevTools__HealthUrls__Notification: http://notification-svc:8080/health
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

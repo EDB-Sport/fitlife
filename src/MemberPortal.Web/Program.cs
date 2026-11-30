@@ -39,6 +39,9 @@ try
     // Becoming a member joins in Membership with the token (#209)
     builder.Services.AddMembershipClient();
 
+    // Staff read a member's Notification delivery log (#740)
+    builder.Services.AddNotificationClient();
+
     // The class schedule at /hold reads Booking without a log-in (#205)
     builder.Services.AddBookingClient();
 

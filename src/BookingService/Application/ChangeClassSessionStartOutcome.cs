@@ -17,7 +17,4 @@ public enum ChangeClassSessionStartOutcome
 
     /// <summary>The class session has started, so its start can't change (#538).</summary>
     ClassSessionStarted,
-
-    /// <summary>Another request saved the class session first.</summary>
-    ChangedMeanwhile,
 }

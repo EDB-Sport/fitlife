@@ -38,8 +38,8 @@ fixture() {
   echo "PASSWORD=made-up" > "$repo/deploy/compose/.env.example"
   touch "$repo/deploy/compose/compose.yaml" "$repo/tests/postman/environments/ci.postman_environment.json"
   touch "$repo/tests/postman/services/.gitkeep" "$repo/tests/postman/integration/.gitkeep" "$repo/tests/postman/e2e/.gitkeep"
-  echo '{}' > "$repo/tests/postman/mocks/user-registration.mock.postman_collection.json"
-  echo '{}' > "$repo/tests/postman/mocks/user-registration.mock-tests.postman_collection.json"
+  echo '{}' > "$repo/tests/postman/mocks/account-registration.mock.postman_collection.json"
+  echo '{}' > "$repo/tests/postman/mocks/account-registration.mock-tests.postman_collection.json"
   echo "$repo"
 }
 
@@ -81,17 +81,17 @@ check "passes when every collection passes" [ "$status" -eq 0 ]
 check "starts the stack with up -d --wait in deploy/compose" has_call '^docker compose up -d --wait \(in compose\)$'
 check "stops the stack with down -v" has_call '^docker compose down -v \(in compose\)$'
 check "stops the stack last" bash -c '[[ "$(tail -1 <<<"$1")" == "docker compose down -v"* ]]' _ "$calls"
-check "uses .env.example as .env" cmp -s "$repo/deploy/compose/.env.example" "$repo/deploy/compose/.env"
+check "uses .env.example as .env, changing only the CI log-in burst (#556)" bash -c 'diff <(grep -v "^LOGIN_RATE_BURST=\|^$" "$1") <(grep -v "^LOGIN_RATE_BURST=\|^$" "$2") >/dev/null' _ "$repo/deploy/compose/.env.example" "$repo/deploy/compose/.env"
 
 # 2. The collections, with the ci environment and the three reporters
 check "runs services/" has_call '^newman run tests/postman/services/booking\.postman_collection\.json '
 check "runs integration/" has_call '^newman run tests/postman/integration/booking-membership\.postman_collection\.json '
 check "runs e2e/" has_call '^newman run tests/postman/e2e/booking-flow\.postman_collection\.json '
-check "runs the mock tests" has_call '^newman run tests/postman/mocks/user-registration\.mock-tests\.postman_collection\.json '
-check "doesn't run the collection behind the mock server" no_call 'user-registration\.mock\.postman_collection'
-check "runs 4 collections, skipping .gitkeep" call_count '^newman run' 4
+check "runs the mock tests" has_call '^newman run tests/postman/mocks/account-registration\.mock-tests\.postman_collection\.json '
+check "doesn't run the collection behind the mock server" no_call 'account-registration\.mock\.postman_collection'
+check "runs 4 collections, skipping .gitkeep, and the mock tests once more against the public mock (#279)" call_count '^newman run' 5
 check "every run uses environments/ci" call_count '^newman run .* -e tests/postman/environments/ci\.postman_environment\.json( |$)' 4
-check "every run uses the cli, junit and htmlextra reporters" call_count '^newman run .* -r cli,junit,htmlextra( |$)' 4
+check "every run uses the cli, junit and htmlextra reporters" call_count '^newman run .* -r cli,junit,htmlextra( |$)' 5
 check "the HTML report goes to newman-reports/" has_call '--reporter-htmlextra-export newman-reports/e2e-booking-flow\.html'
 check "the JUnit report goes to newman-reports/" has_call '--reporter-junit-export newman-reports/e2e-booking-flow\.xml'
 
@@ -123,9 +123,64 @@ add "$repo" services booking
 API_TESTS_BUILD=0 run "$repo"
 check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose up -d --wait \(in compose\)$'
 
-# 6. The repo's own collections assert status codes and bodies, never response times: a timing
+# 6. Every collection logs in, and the gateway's log-in burst (.env.example: 10) must cover all of them
+#    in one run, or the collection after the limit gets 429 (#556). 11 log-ins here, one more than .env.example allows.
+repo=$(fixture)
+printf 'LOGIN_RATE_BURST=10\n' >> "$repo/deploy/compose/.env.example"
+logins=$(for _ in $(seq 11); do printf '{"request":{"method":"POST","url":{"raw":"{{baseUrl}}/api/identity/tokens"}}},'; done)
+echo "{\"item\":[${logins%,}]}" > "$repo/tests/postman/services/logins.postman_collection.json"
+run "$repo"
+burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
+logins_in_run=$(grep -ho 'identity/tokens' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
+check "the CI stack's log-in burst covers every log-in of one run" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$logins_in_run"
+check "the run with 11 log-ins still passes" [ "$status" -eq 0 ]
+
+# 6b. The repo's own collections: the burst the CI stack gets covers the log-ins they make in one run (#556)
+repo=$(fixture)
+for collection in "$here"/../../tests/postman/*/*.postman_collection.json; do
+  mkdir -p "$repo/tests/postman/$(basename "$(dirname "$collection")")"
+  cp "$collection" "$repo/tests/postman/$(basename "$(dirname "$collection")")/"
+done
+run "$repo"
+burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
+repo_logins=$(grep -ho 'identity/tokens' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
+check "the CI burst covers the log-ins of this repo's collections in one run ($repo_logins)" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$repo_logins"
+check "this repo's collections pass with the CI burst" [ "$status" -eq 0 ]
+
+
+# 7. The mock tests run against the local mock in compose (environments/ci) and once more against the public Postman Mock
+#    Server (environments/local), whose report is the evidence the project needs. A failure there only warns (#279).
+repo=$(fixture)
+run "$repo"
+check "the mock tests run against the public Postman Mock Server with environments/local" \
+  has_call '^newman run tests/postman/mocks/account-registration\.mock-tests\.postman_collection\.json -e tests/postman/environments/local\.postman_environment\.json '
+check "the public run has its own report" has_call '--reporter-htmlextra-export newman-reports/mocks-public-account-registration\.mock-tests\.html'
+repo=$(fixture)
+echo '{}' > "$repo/tests/postman/mocks/failing.mock-tests.postman_collection.json"
+run "$repo"
+check "a failing mock-tests collection still fails the job against the local mock" [ "$status" -ne 0 ]
+repo=$(fixture)
+cp "$work/bin/newman" "$work/newman.default"
+cat > "$work/bin/newman" <<'EOF'
+#!/usr/bin/env bash
+echo "newman $*" >> "$CALLS"
+[[ "$*" == *local.postman_environment* ]] && exit 1
+exit 0
+EOF
+run "$repo"
+cp "$work/newman.default" "$work/bin/newman"
+check "a failure against the public Postman Mock Server doesn't fail the job" [ "$status" -eq 0 ]
+check "a failure against the public Postman Mock Server is a warning" grep -qF "::warning" <<<"$out"
+
+# 8. The repo's own collections assert status codes and bodies, never response times: a timing
 #    assertion against a mock server on the internet depends on the network, not on the code (#135)
 timed=$(grep -rlE 'responseTime' "$here/../../tests/postman" --include='*.postman_collection.json' || true)
 check "no collection asserts a response time" [ -z "$timed" ]
+
+# 9. The collections use the glossary's names: sign-up creates an Account (Konto), and "User" is in its
+#    Avoid column (GLOSSARY.md, #128). A technical name such as the User-Agent header is fine.
+#    The local mock server's mappings are generated from the collections (#279), so they follow.
+avoided=$(grep -rniE 'user' "$here/../../tests/postman" "$here/../../deploy/compose/mock-server" | grep -viE 'user-agent' || true)
+check "no collection, mapping or README uses \"user\" for an account" [ -z "$avoided" ]
 
 exit "$failures"

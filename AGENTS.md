@@ -22,13 +22,14 @@ Follow `docs/PR_RULES.md`. CI fails a PR whose description doesn't follow the te
 
 **A red CI run:** run `gh run view <run id>` first. Its ANNOTATIONS name each failing check and its first error; the run's summary page in the browser adds a hint. Only then use `gh run view --log-failed`, which can be very long (#132).
 
-**Before every push:** run `tools/dev/check.sh` (restore, build, format, contracts, test, and the `*.test.sh` when you touched `tools/` or `.github/`; `--all` forces them, `--skip <name>` leaves one out). It prints `all checks green` or one FAIL block per failed check. Push once per fix round, not once per fix (#603).
+**Before every push:** run `tools/dev/check.sh` (restore, build, format, contracts, test, and, when you touched `tools/` or `.github/`, the `*.test.sh` of the scripts you changed, or all of them when a changed file has no test of its own or another script sources it; `--all` runs all of them whatever changed, `--skip <name>` leaves one check out). It prints each step's seconds and the total; the verdict is `all checks green` or one FAIL block per failed check. `--tests-for-changes` runs only the changed test projects and those of the changed `src/` and `libs/` folders: use it in the red/green loop, not for the push. Push once per fix round, not once per fix (#603).
 
 **Waiting for a PR's checks:** `tools/dev/wait-ci.sh <pr>` waits, prints `all checks green` on success, and otherwise prints only the checks that are not green (#377).
 
 ## Test and CI logs
 
 - **Local tests:** `dotnet test -c Release -v q -tl:off --logger "console;verbosity=minimal" 2>&1 | grep -E -A15 '^\s*Failed |error [A-Z]+[0-9]+:|^(Passed|Failed)!' | head -120`. It shows the failing tests, compiler errors and each project's summary. No `Passed!` or `Failed!` line means the run did not finish.
+- **After a killed or timed-out `dotnet test`:** run `tools/dev/docker-clean.sh` to remove the Testcontainers containers it left behind. Its argument is the minimum age in minutes (default 30), so a running session's containers are kept (#671).
 - **CI log:** `gh run view <run id> --log-failed | cut -f3- | sed 's/^[^ ]* //' | grep -E -B3 -A12 '(^FAIL|error|##\[error\])' | head -80`. It shows the failing steps' error lines.
 
 ## Code

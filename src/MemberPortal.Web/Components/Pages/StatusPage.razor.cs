@@ -4,27 +4,46 @@ using MemberPortal.Web.DevTools;
 namespace MemberPortal.Web.Components.Pages;
 
 /// <summary>
-/// The local status page (#713): one row per service, up or down, with the response time (#714), and one row per
-/// RabbitMQ queue with its message and consumer counts (#715). It renders statically, so the portal reads the
-/// services and RabbitMQ, and the browser calls nothing.
+/// The local status page (#713): one row per service, with its version, up or down, and the response time (#714,
+/// #716), one row per RabbitMQ queue with its message and consumer counts (#715), and the feature progress from the
+/// generated file (#723). It renders statically, so the portal reads the services, RabbitMQ and the file, and the
+/// browser calls nothing.
 /// </summary>
 /// <param name="statusReader">Reads every service's <c>/health</c>.</param>
 /// <param name="queueStatusReader">Reads RabbitMQ's queues.</param>
-public partial class StatusPage(IServiceStatusReader statusReader, IQueueStatusReader queueStatusReader)
+/// <param name="featureStatusReader">Reads the feature status file <c>tools/dev/feature-status.sh</c> generates.</param>
+public partial class StatusPage(
+    IServiceStatusReader statusReader,
+    IQueueStatusReader queueStatusReader,
+    IFeatureStatusReader featureStatusReader)
 {
     private IReadOnlyList<ServiceStatus> Services { get; set; } = [];
 
     private IReadOnlyList<QueueStatus>? Queues { get; set; }
 
+    private FeatureStatus? Features { get; set; }
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        // Both at the same time: one slow read must not wait for the other
+        // All at the same time: one slow read must not wait for the others
         Task<IReadOnlyList<ServiceStatus>> services = statusReader.ReadAllAsync(CancellationToken.None);
         Task<IReadOnlyList<QueueStatus>?> queues = queueStatusReader.ReadAllAsync(CancellationToken.None);
+        Task<FeatureStatus?> features = featureStatusReader.ReadAsync(CancellationToken.None);
 
         Services = await services.ConfigureAwait(false);
         Queues = await queues.ConfigureAwait(false);
+        Features = await features.ConfigureAwait(false);
+    }
+
+    private static string Version(ServiceStatus service)
+    {
+        if (service.Version is not { } version)
+        {
+            return "–";
+        }
+
+        return version;
     }
 
     private static string UpOrDown(ServiceStatus service)

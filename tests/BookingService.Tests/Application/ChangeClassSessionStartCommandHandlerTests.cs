@@ -1,5 +1,6 @@
 using BookingService.Application;
 using BookingService.Domain;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 
@@ -110,6 +111,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
 
     private ChangeClassSessionStartCommandHandler Handler()
     {
-        return new ChangeClassSessionStartCommandHandler(_classSessions.Object, _clock);
+        // The publisher is new in #242; CancelAndChangePublishingTests checks what it publishes
+        return new ChangeClassSessionStartCommandHandler(_classSessions.Object, new BookingEventPublisher(new RecordingEventPublisher(), NullLogger<BookingEventPublisher>.Instance), _clock);
     }
 }

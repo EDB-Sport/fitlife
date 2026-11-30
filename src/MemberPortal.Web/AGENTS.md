@@ -4,7 +4,7 @@ Repo-wide rules: root `AGENTS.md`, `docs/METHODOLOGY.md` and `docs/PR_RULES.md`.
 
 ## What it owns
 
-Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network (`DevTools/`).
+Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network, and the feature status file at `DevTools:FeatureStatusPath` (`DevTools/`).
 
 ## Commands
 
@@ -28,7 +28,7 @@ The worked example is [`Components/Pages/Membership/MyMembership.razor`](Compone
 - OpenAPI: none; it serves pages, not an API.
 - Who may open what: the `MemberPortal.Web` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md).
 - Events: none published or consumed.
-- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page after a deploy.
+- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page, `/hold`, `/log-ind` and `/bliv-medlem` after a deploy.
 
 ## Change here also touches
 

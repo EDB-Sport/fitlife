@@ -6,7 +6,9 @@
 #   2. No added skip markers    (NUnit [Ignore], [Explicit], IgnoreReason, Assert.Ignore, Assert.Inconclusive, Assume.).
 #                               A marker inside a string literal (test data such as [TestCase("Assert.Ignore(\"x\");")]) is not
 #                               a skipped test: the added lines are matched with their string literals emptied (#380).
-#   3. No test removed          (the number of [Test]/[TestCase]/... attributes, outside comment lines, does not go down).
+#   3. No test removed          (the test run lists no fewer test cases than on the base: the cases come from
+#                               LIST_CMD, `dotnet test --list-tests` by default, not from counting attributes, so
+#                               merging [TestCase] lines into one [TestCaseSource] keeps the count, #46).
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
 #                               A test that no longer compiles on base counts as red. A run that stops before
@@ -32,9 +34,11 @@
 #   - That every change is tested. Only the suite's exit code on base is checked, so one red test lets any
 #     amount of untested production code through. And a compile error counts as red, so a PR that adds a
 #     new project under src/ always passes check 4. Stryker (section 6) is meant to cover weak tests.
-#   - Merging several [TestCase] lines into one [TestCaseSource] lowers the count, so check 3 fails it.
 #
 #        SRC_DIR may list several production directories, separated by spaces (src/ libs/).
+#        LIST_CMD lists the test cases (default "$TEST_CMD --list-tests -v q"): it must print the line
+#        "The following Tests are available:" and then one test case per line, indented four spaces, the
+#        way `dotnet test --list-tests` does.
 # Usage: BASE_SHA=<base commit> [PR_LABELS=<label,label>] tools/ci/tdd-check.sh
 #        On a label event also EVENT_ACTION, EVENT_LABEL, PR_HEAD_SHA, GITHUB_REPOSITORY and GH_TOKEN (issue #136).
 #        (run from the repo root; compares BASE_SHA...HEAD)
@@ -44,6 +48,9 @@ set -uo pipefail
 : "${BASE_SHA:?Set BASE_SHA to the base branch commit}"
 HEAD_SHA="${HEAD_SHA:-HEAD}"
 TEST_CMD="${TEST_CMD:-dotnet test -c Release}"
+# The command that lists the test cases of a checkout for check 3 (#46): the same run with --list-tests,
+# and quiet so the projects' build output doesn't interleave with the names.
+LIST_CMD="${LIST_CMD:-$TEST_CMD --list-tests -v q}"
 # SRC_DIR is one directory or several, separated by spaces (src/ libs/): all of them are production code.
 SRC_DIR="${SRC_DIR:-src/}"
 read -r -a src_dirs <<< "$SRC_DIR"
@@ -56,7 +63,6 @@ SETUP_ERRORS="${SETUP_ERRORS:-$default_setup_errors}"
 # Check 2 empties string literals before it looks for a marker: @"..." (a doubled "" is a quote) and "..." (\" is a quote).
 STRING_LITERALS='s/@"([^"]|"")*"/""/g; s/"([^"\\]|\\.)*"/""/g'
 SKIP_MARKERS="${SKIP_MARKERS:-[[,][[:space:]]*(Ignore|Explicit)\b|\bIgnoreReason\b|Assert\.(Ignore|Inconclusive)|\bAssume\.}"
-TEST_MARKERS="${TEST_MARKERS:-[[,][[:space:]]*(Test|TestCase|TestCaseSource|Theory)\b}"
 PR_LABELS="${PR_LABELS:-}"
 
 failed=0
@@ -112,11 +118,20 @@ code_changed_files() {
   done <<< "$1"
 }
 
-# Number of test attributes in the test files of a commit. Comment lines (// ...) don't count.
-count_tests() {
-  git ls-tree -r --name-only "$1" -- "$TEST_DIR" | grep -E "$TEST_FILE_REGEX" | while read -r file; do
-    git show "$1:$file" | grep -Ev '^[[:space:]]*//' | grep -Eo "$TEST_MARKERS" || true
-  done | wc -l | tr -d ' '
+# Number of test cases the suite lists in a directory (#46). The list command builds the tests, so several
+# [TestCase] lines merged into one [TestCaseSource] with the same cases keeps the count, while a case that
+# is really deleted lowers it. dotnet prints each case as a four-space-indented line, interleaved with the
+# test projects' output (other indentations); only the four-space lines are counted, and a run without the
+# "The following Tests are available:" line fails rather than counting 0. On failure the output is kept in
+# $list_error_file for the message.
+list_tests() { # list_tests <dir>
+  local out count
+  if ! out=$(cd "$1" && $LIST_CMD 2>&1); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
+  count=$(awk '/^The following Tests are available:/ { header = 1 }
+               /^    [^ ]/ { n++ }
+               END { print (header ? n : -1) }' <<<"$out")
+  if (( count < 0 )); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
+  echo "$count"
 }
 
 # Refactoring PR: tests unchanged and green, nothing else.
@@ -156,12 +171,39 @@ if [[ -n "$skipped" ]]; then
   fail "the PR adds skipped tests:"; echo "$skipped"
 fi
 
-# 3. No test removed.
-base_tests=$(count_tests "$BASE_SHA")
-head_tests=$(count_tests "$HEAD_SHA")
-echo "Tests on base: $base_tests, tests in the PR: $head_tests"
-if (( head_tests < base_tests )); then
-  fail "the PR removes tests ($base_tests on base, $head_tests in the PR)."
+# A temporary worktree, for the base test list (#46) and the red-on-base run (#4). Removed on every way
+# out: the normal path, a failure, and an interrupt (#479).
+worktree=""
+remove_worktree() { [[ -n "${worktree:-}" ]] && { git worktree remove --force "$worktree" 2>/dev/null; rm -rf "$worktree"; worktree=""; }; }
+trap 'remove_worktree; rm -f "${list_error_file:-}"' EXIT
+trap 'remove_worktree; exit 130' INT TERM
+
+# 3. No test removed. The count comes from the test run (#46), not from the attributes, so merging several
+# [TestCase] lines into one [TestCaseSource] with the same cases keeps it. The base's tests are listed in a
+# worktree at the base commit.
+list_error_file=$(mktemp)
+if ! head_tests=$(list_tests .); then
+  fail "the tests could not be listed in the PR ($LIST_CMD failed or printed no test list), so the test count is not proven."
+  head_tests=""
+fi
+base_tests=""
+worktree=$(mktemp -d)
+if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
+  if ! base_tests=$(list_tests "$worktree"); then
+    list_error=$(grep -Eo "$SETUP_ERRORS" "$list_error_file" | head -1 || true)
+    fail "the tests could not be listed on the base commit (${list_error:-$LIST_CMD failed or printed no test list}), so the test count is not proven."
+    base_tests=""
+  fi
+else
+  fail "could not create a worktree at the base commit, so the test count is not proven."
+fi
+remove_worktree
+rm -f "$list_error_file"
+if [[ -n "$head_tests" && -n "$base_tests" ]]; then
+  echo "Tests on base: $base_tests, tests in the PR: $head_tests"
+  if (( head_tests < base_tests )); then
+    fail "the PR removes tests ($base_tests on base, $head_tests in the PR)."
+  fi
 fi
 
 # 4. Green with the change, red without it. Only meaningful when production code changed.
@@ -173,11 +215,7 @@ if [[ -n "$src_changes" ]]; then
 
   # Fail closed: if the base copy can't be set up, red on base is not proven, so the check fails.
   # Only the test run itself may fail (including a compile error on base), and that counts as red.
-  # The worktree is removed on every way out: the normal path, a failure, and an interrupt (#479).
   worktree=$(mktemp -d)
-  remove_worktree() { [[ -n "${worktree:-}" ]] && { git worktree remove --force "$worktree" 2>/dev/null; rm -rf "$worktree"; worktree=""; }; }
-  trap remove_worktree EXIT
-  trap 'remove_worktree; exit 130' INT TERM
   if git worktree add --quiet --detach "$worktree" "$HEAD_SHA"; then
     (
       cd "$worktree" || exit 1

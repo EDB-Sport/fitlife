@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6d3c1901-7713-547e-9421-2135aca962c8",
     "name": "FitLife thin-slice smoke test",
-    "description": "Run by .github/workflows/deploy.yml right after a deploy to Azure (docs/TECHNICAL_REFERENCE.md section 9a). Checks every hop: Caddy (HTTPS) -> Nginx -> Booking, Membership and Identity and the member portal, logs in as the Medlem demo account (#371) and reads Booking's class schedule, a request that needs its database (#519). baseUrl comes from the Bicep output, medlemPassword from the secret DEMO_MEDLEM_PASSWORD (a globals file that deploy.yml writes at run time, never a committed file). memberPortal is false while the portal has no release, and then its checks are skipped (#198).",
+    "description": "Run by .github/workflows/deploy.yml right after a deploy to Azure (docs/TECHNICAL_REFERENCE.md section 9a). Checks every hop: Caddy (HTTPS) -> Nginx -> Booking, Membership and Identity and the member portal, logs in as the Medlem demo account (#371) and reads Booking's class schedule, a request that needs its database (#519), and asks the portal for its pages /hold, /log-ind and /bliv-medlem (#696). baseUrl comes from the Bicep output, medlemPassword from the secret DEMO_MEDLEM_PASSWORD (a globals file that deploy.yml writes at run time, never a committed file). memberPortal is false while the portal has no release, and then its checks are skipped (#198).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -160,6 +160,36 @@
       "response": []
     },
     {
+      "name": "Notification is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notification/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notification",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "The Medlem demo account logs in",
       "event": [
         {
@@ -264,6 +294,97 @@
             "{{baseUrl}}"
           ],
           "path": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the class schedule page /hold",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The menu names the pages on every page, so the check reads the page's <h1> (#696). Skipped like the home page (#198).",
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Hold', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Hold<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/hold",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "hold"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the log-in page /log-ind",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Log ind', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Log ind<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/log-ind",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "log-ind"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the join page /bliv-medlem",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Bliv medlem', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Bliv medlem<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/bliv-medlem",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bliv-medlem"
+          ]
         }
       },
       "response": []

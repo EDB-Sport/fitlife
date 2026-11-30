@@ -1,13 +1,15 @@
 using System.Net;
+using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace IdentityService.IntegrationTests;
 
-/// <summary>The /health endpoint that docker compose --wait and the Azure probes use.</summary>
+/// <summary>The /health endpoint that docker compose --wait and the Azure probes use, with the service's version (#716).</summary>
 public sealed class HealthEndpointTests
 {
     [Test]
-    public async Task GetHealth_ReturnsOkAndHealthy()
+    public async Task GetHealth_ReturnsOkAndHealthyWithTheServiceVersion()
     {
         // Arrange
         using var factory = new TestKeyFactory();
@@ -18,6 +20,13 @@ public sealed class HealthEndpointTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo("Healthy"));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(body.RootElement.GetProperty("status").GetString(), Is.EqualTo("Healthy"));
+        Assert.That(body.RootElement.GetProperty("version").GetString(), Is.EqualTo(InformationalVersion()));
+    }
+
+    private static string? InformationalVersion()
+    {
+        return typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
     }
 }

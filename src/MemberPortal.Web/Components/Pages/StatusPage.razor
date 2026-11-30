@@ -11,6 +11,7 @@
         <thead>
             <tr>
                 <th scope="col">Service</th>
+                <th scope="col">Version</th>
                 <th scope="col">Status</th>
                 <th scope="col">Svartid</th>
             </tr>
@@ -20,12 +21,28 @@
             {
                 <tr>
                     <th scope="row">@service.Name</th>
+                    <td>@Version(service)</td>
                     <td><span class="badge @BadgeClass(service)">@UpOrDown(service)</span></td>
                     <td>@ResponseTime(service)</td>
                 </tr>
             }
         </tbody>
     </table>
+
+    <h2 class="h4 mt-5">Funktionsfremdrift</h2>
+    @if (Features is null)
+    {
+        <p class="feature-status-empty text-muted">ikke genereret</p>
+    }
+    else
+    {
+        <ul class="feature-status list-unstyled">
+            @foreach (FeatureMilestone milestone in Features.Milestones)
+            {
+                <li>@milestone.Title: @milestone.Open åbne, @milestone.Closed lukkede</li>
+            }
+        </ul>
+    }
 
     <section id="rabbitmq-queues">
         <h2>RabbitMQ-køer</h2>

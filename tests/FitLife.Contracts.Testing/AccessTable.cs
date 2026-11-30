@@ -14,6 +14,7 @@ namespace FitLife.Contracts.Testing;
 /// route, HTTP method, Authorize roles and policies, and AllowAnonymous, read from the endpoint metadata in-process.
 /// Rows marked "(planned)" and rows without an HTTP method (pages, <c>/mcp</c>) are skipped. <c>/health</c>, the
 /// OpenAPI document and Scalar have their own shared rows, so their endpoints and rows are skipped too.
+/// Every row of the table, whatever its service, must also give Admin what it gives Træner (#738).
 /// </summary>
 public static partial class AccessTable
 {
@@ -52,7 +53,7 @@ public static partial class AccessTable
     /// <param name="accessMarkdown">The text of <c>docs/domain/ACCESS.md</c>.</param>
     /// <param name="endpoints">The app's endpoints.</param>
     /// <param name="policies">The app's authorization policies, which give the roles behind a policy name.</param>
-    /// <returns>One line per difference; empty when the rows match the endpoints.</returns>
+    /// <returns>One line per difference; empty when the rows match the endpoints and no row leaves Admin out.</returns>
     public static async Task<IReadOnlyList<string>> CompareAsync(
         string service, string accessMarkdown, IEnumerable<Endpoint> endpoints, IAuthorizationPolicyProvider policies)
     {
@@ -62,7 +63,7 @@ public static partial class AccessTable
 
         List<Row> rows = [.. RowsOf(service, accessMarkdown)];
         Dictionary<string, string> actualEndpoints = await ReadEndpointsAsync(endpoints, policies).ConfigureAwait(false);
-        List<string> differences = [];
+        List<string> differences = [.. RowsWithoutAdmin(accessMarkdown)];
 
         foreach (Row row in rows.Where(row => !row.Planned))
         {
@@ -186,16 +187,28 @@ public static partial class AccessTable
         return SharedRowPaths.Any(shared => path.StartsWith(shared, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Admin may do everything Træner may (ADR 009). Reads every row, also pages, <c>/mcp</c> and "(planned)" ones.
+    /// </summary>
+    private static IEnumerable<string> RowsWithoutAdmin(string accessMarkdown)
+    {
+        return ReadCells(accessMarkdown)
+            .Where(cells => string.Equals(cells[4], Yes, StringComparison.Ordinal) && !string.Equals(cells[5], Yes, StringComparison.Ordinal))
+            .Select(cells => $"{cells[0]}: ACCESS.md says Træner = {Yes} but Admin = {cells[5]}. Admin may do everything Træner may, so allow both");
+    }
+
+    /// <summary>The cells of each table line: endpoint, service, Open, Medlem, Træner, Admin and issue.</summary>
+    private static IEnumerable<string[]> ReadCells(string accessMarkdown)
+    {
+        return accessMarkdown.Split('\n')
+            .Select(line => line.Trim().Trim('|').Split('|').Select(cell => cell.Trim()).ToArray())
+            .Where(cells => cells.Length >= 6);
+    }
+
     private static IEnumerable<Row> ReadRows(string accessMarkdown)
     {
-        foreach (string line in accessMarkdown.Split('\n'))
+        foreach (string[] cells in ReadCells(accessMarkdown))
         {
-            string[] cells = [.. line.Trim().Trim('|').Split('|').Select(cell => cell.Trim())];
-            if (cells.Length < 6)
-            {
-                continue;
-            }
-
             Match endpoint = EndpointCell().Match(cells[0]);
             if (!endpoint.Success)
             {

@@ -22,7 +22,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 |---|---|
 | `src/<Service>/` | BookingService, IdentityService, MembershipService, NotificationService, McpServer; each with its Dockerfile, and a `CONTEXT.md` for the four bounded contexts |
 | `src/MemberPortal.Web/` | The Blazor member portal (section 6a) |
-| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Messaging` (RabbitMQ), and the shared `nlog.config` |
+| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), and the shared `nlog.config` |
 | `tests/` | Unit, integration and Postman tests: [`tests/README.md`](../tests/README.md), [`tests/postman/README.md`](../tests/postman/README.md) |
 | `contracts/` | `openapi/<service>.json` (generated, committed), `events/*.schema.json`, `mcp/tools.json` |
 | `deploy/compose/`, `deploy/azure/` | Local and CI stack, and production: [`deploy/compose/README.md`](../deploy/compose/README.md), [`deploy/azure/README.md`](../deploy/azure/README.md) |
@@ -67,7 +67,7 @@ The root `.globalconfig` switches off, each with its reason in the file: CA2007 
 
 `Team.Analyzers` (`netstandard2.0`) and its NUnit tests, wired into every project by `Directory.Build.props`. The rules version with the repo, need no package feed, are code-owned, and are built test-first. Each message is an instruction: "Found X. Do Y in Z."
 
-Built: TEAM001 to TEAM012. The rule table, with what each one allows, is in [`tools/Analyzers/README.md`](../tools/Analyzers/README.md). In short: MongoDB only in `*.Repositories` (TEAM001), NLog API only in `Program.cs` (TEAM002), no secrets in log calls (TEAM003), every suppression names an issue (TEAM004), readability limits (TEAM005), every test asserts (TEAM006), no waiting in tests (TEAM007), `*.Models` types are in the glossary (TEAM008), controller actions have a verb and a typed result (TEAM009), no hard-coded URLs in `src/` (TEAM010), no public setters on properties of `*.Domain` types (TEAM011, #582), no conditional expression as a return value (TEAM012, #60).
+Built: TEAM001 to TEAM013. The rule table, with what each one allows, is in [`tools/Analyzers/README.md`](../tools/Analyzers/README.md). In short: MongoDB only in `*.Repositories` (TEAM001), NLog API only in `Program.cs` (TEAM002), no secrets in log calls (TEAM003), every suppression names an issue (TEAM004), readability limits (TEAM005), every test asserts (TEAM006), no waiting in tests (TEAM007), `*.Models` types are in the glossary (TEAM008), controller actions have a verb and a typed result (TEAM009), no hard-coded URLs in `src/` (TEAM010), no public setters on properties of `*.Domain` types (TEAM011, #582), no conditional expression as a return value (TEAM012, #60), type names follow their kind: `Get<Noun>Query`, an imperative command, a past-tense event (TEAM013, #661).
 
 ## 5. Formatting, and tools agents call directly
 
@@ -110,7 +110,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **One shared [`libs/nlog.config`](../libs/nlog.config):** a Loki target with a `JsonLayout` (`includeEventProperties="true"`), `throwConfigExceptions="true"`, and the labels `app`, `server` and `version` only. Everything else, ids included, goes in the JSON body.
 - **Correlation ID:** Nginx sets `X-Correlation-ID` when the request has none; `libs/FitLife.Correlation` has the middleware (into the logging scope), the `DelegatingHandler` for outgoing calls, and the RabbitMQ publisher and consumer carry it in the message header.
 - **Grafana as code** in `deploy/compose/grafana/provisioning/`: the Loki datasource, the dashboards and an error-rate alert rule, reached at `/grafana/` through Nginx ([`deploy/compose/README.md`](../deploy/compose/README.md)).
-- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
+- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). The answer is JSON with the overall `status` and the service's `AssemblyInformationalVersion` as `version`, which the status page shows (`libs/FitLife.Health`, #716); the status code is the health checks' own. A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
 - **Pinned image versions** in compose and Bicep (`grafana/loki:3.6.22`, `grafana/grafana:13.3.1`, `mongo:8.0.38`, `rabbitmq:4.4.1-management`, `nginx:1.30.7-alpine`, `hashicorp/vault:2.2.2`). `deploy-check` fails on `:latest` or a missing tag, and `tools/ci/image-versions.sh` on two versions of one image ([ADR 004](adr/004-pinned-image-versions.md)).
 - Not built: **Loki and Grafana in Azure** (#277), and **semantic monitoring**, a nightly booking flow against Azure in `monitor.yml` (#24).
 
@@ -138,7 +138,7 @@ The branching rules, merging with merge commits and the release steps are in [ME
 
 One container group on ACI in `switzerlandnorth`, described in Bicep (`deploy/azure/main.bicep`, `modules/storage.bicep`, `modules/containers.bicep`, `main.bicepparam`, `budget.bicep`), with Caddy in front for HTTPS (Let's Encrypt), then the same Nginx template as compose, the released services, the portal, MongoDB, RabbitMQ and Vault. Why ACI and one group: [ADR 002](adr/002-azure-container-instances.md). The containers, ports, probes, secrets, CPU and memory, and how to deploy: [`deploy/azure/README.md`](../deploy/azure/README.md).
 
-`deploy.yml` runs only when someone starts it (#651; a release no longer starts it, #653): it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS, runs the Newman smoke test (`tests/postman/smoke/`) and stops the container group 30 minutes after it started. `azure-sweep.yml` stops anything left running every 12 hours (`tools/ci/azure-stop-plan.sh`). `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
+`deploy.yml` runs only when someone starts it (#651; a release no longer starts it, #653): it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS, runs the Newman smoke test (`tests/postman/smoke/`) and stops the container group 30 minutes after it started. `azure-sweep.yml` stops anything left running every 12 hours (`tools/ci/azure-stop-plan.sh`). A milestone is checked on the public URL with `milestone-acceptance.yml`, also only on request (#694): it calls `deploy.yml` with a commit from `develop` or `main`, which runs the collections in `tests/postman/e2e/` after the smoke test and stops the group in the same way. `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
 
 ## 10. CI pipeline
 
@@ -154,6 +154,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
 | `release.yml`, `deploy.yml` | | Sections 9 and 9a |
+| `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |

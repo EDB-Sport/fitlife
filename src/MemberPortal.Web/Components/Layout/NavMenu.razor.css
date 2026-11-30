@@ -7,58 +7,70 @@
 }
 
 .nav-toggle:focus + .navbar-toggler {
-    outline: 2px solid var(--fitlife-background);
+    outline: 2px solid var(--fitlife-primary);
 }
 
 .navbar-toggler {
     position: absolute;
-    top: 0.5rem;
-    right: 1rem;
-    color: var(--fitlife-background);
+    top: var(--space-2);
+    right: var(--space-2);
+    color: var(--fitlife-text);
+    font-size: var(--text-body);
     cursor: pointer;
 }
 
 .top-row {
-    min-height: 3.5rem;
+    min-height: 64px;
+    padding-top: var(--space-2);
 }
 
 .navbar-brand {
-    font-size: 1.1rem;
+    color: var(--fitlife-text) !important;
+    font-size: var(--text-body);
+    font-weight: 700;
+    letter-spacing: -0.01em;
 }
 
 .nav-item {
-    font-size: 0.9rem;
-    padding-bottom: 0.5rem;
+    font-size: var(--text-body);
 }
 
-    .nav-item:first-of-type {
-        padding-top: 1rem;
-    }
-
     .nav-item:last-of-type {
-        padding-bottom: 1rem;
+        padding-bottom: var(--space-3);
     }
 
     .nav-item ::deep .nav-link {
-        color: var(--fitlife-background);
+        color: var(--fitlife-text);
         background: none;
         border: none;
-        border-radius: 4px;
-        height: 3rem;
+        border-radius: var(--radius);
+        min-height: var(--control-height);
         display: flex;
         align-items: center;
-        line-height: 3rem;
+        padding: 0 var(--space-2);
         width: 100%;
     }
 
 .nav-item ::deep a.active {
-    color: var(--fitlife-background);
+    background-color: var(--fitlife-background);
+    color: var(--fitlife-primary);
     font-weight: 600;
-    text-decoration: underline;
 }
 
 .nav-item ::deep .nav-link:hover {
-    text-decoration: underline;
+    background-color: var(--fitlife-background);
+    text-decoration: none;
+}
+
+/* The markup says text-light, made for the old dark sidebar */
+.nav-item.text-light {
+    color: var(--fitlife-muted) !important;
+    padding-top: var(--space-2);
+}
+
+.nav-item ::deep .logged-in-email {
+    font-size: var(--text-small);
+    color: var(--fitlife-muted);
 }
 
 .nav-scrollable {
@@ -79,7 +91,7 @@
         display: block;
 
         /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 3.5rem);
+        height: calc(100vh - 64px);
         overflow-y: auto;
     }
 }

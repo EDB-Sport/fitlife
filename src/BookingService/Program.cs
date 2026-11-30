@@ -9,6 +9,7 @@ using BookingService.Seed;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Health;
 using FitLife.Messaging;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
@@ -41,8 +42,8 @@ try
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
-    // ReservationMade to RabbitMQ after the save (#192). RabbitMq:Username and RabbitMq:Password come from Vault; nothing
-    // connects until the first publish
+    // Booking's events to RabbitMQ after the save (#192, #242). RabbitMq:Username and RabbitMq:Password come from Vault;
+    // nothing connects until the first publish
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
     builder.Services.AddScoped<BookingEventPublisher>();
@@ -62,6 +63,7 @@ try
     builder.Services.AddMembershipClient();
     builder.Services.AddScoped<ReserveSeatCommandHandler>();
     builder.Services.AddScoped<CancelReservationCommandHandler>();
+    builder.Services.AddScoped<JoinWaitlistCommandHandler>(); // Medlem with an active membership (#263)
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
     // Reserving, cancelling and joining the waitlist need the role Medlem, scheduling and cancelling a class session Træner or
@@ -84,7 +86,7 @@ try
     app.UseExceptionHandler(); // an unexpected error is a problem-details 500, without the exception's text
     app.UseAuthentication();
     app.UseAuthorization();
-    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)

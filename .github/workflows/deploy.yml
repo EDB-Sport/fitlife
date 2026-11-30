@@ -4,6 +4,8 @@
 # (an agent can start it too). Nothing starts it on its own: no push, no schedule, and release.yml no longer calls it
 # (owner's answer to #653). An empty version means the newest release of that image; a typed-in version is the
 # rollback (run it again with the previous release's versions).
+# The one caller is milestone-acceptance.yml (#694), itself started only on request: it gives the commit to deploy
+# and the end-to-end collections to run after the smoke test.
 #
 # A deploy never stays up: the job's last step stops the container group 30 minutes after the deploy started, also
 # when an earlier step failed. The stop is a step, not a job of its own, because every job on the `production`
@@ -34,8 +36,20 @@ on:
         required: false
         type: string
       notification_tag:
-        description: Version of the NotificationService image (X.Y.Z). Empty means the newest notificationservice/v* release, or none while it has none
+        description: Version of the NotificationService image (X.Y.Z). Empty means the newest notificationservice/v* release
         required: false
+        type: string
+  # Called by milestone-acceptance.yml (#694): the same job, approval and stop. No version input there: each image is
+  # the newest release in that commit's history.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to deploy
+        required: true
+        type: string
+      collections:
+        description: The collections in tests/postman/e2e to run after the smoke test, "all" or names
+        required: true
         type: string
 
 permissions:
@@ -68,8 +82,9 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit the run was started on, not whatever main points at by the time the approval comes.
-          ref: ${{ github.sha }}
+          # The commit a caller gives, else the one the run was started on, not whatever main points at by the time
+          # the approval comes.
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0 # the release tags are needed below
 
       - name: Choose image versions
@@ -81,9 +96,9 @@ jobs:
           INPUT_UI_TAG: ${{ inputs.ui_tag }}
           INPUT_NOTIFICATION_TAG: ${{ inputs.notification_tag }}
         # The newest <prefix>/vX.Y.Z tag of each image on the released commit's history, or the version typed in
-        # by hand. Only X.Y.Z. It sets BOOKING_IMAGE_TAG, MEMBERSHIP_IMAGE_TAG, IDENTITY_IMAGE_TAG and, once the
-        # member portal (#198) and NotificationService (#261) have a release, UI_IMAGE_TAG and
-        # NOTIFICATION_IMAGE_TAG: main.bicepparam reads them. Tested by deploy-versions.test.sh.
+        # by hand. Only X.Y.Z. It sets BOOKING_IMAGE_TAG, MEMBERSHIP_IMAGE_TAG, IDENTITY_IMAGE_TAG,
+        # NOTIFICATION_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
+        # main.bicepparam reads them. Tested by deploy-versions.test.sh.
         run: tools/ci/deploy-versions.sh
 
       - name: Log in to Azure (OpenID Connect)
@@ -179,6 +194,27 @@ jobs:
         with:
           name: newman-smoke
           path: newman/
+          if-no-files-found: ignore
+
+      # Only in a milestone acceptance run (#694), and only after a green smoke test. The 30 minutes don't cut them
+      # off, since the stop comes after this step; its own limit keeps a hanging collection inside the job's.
+      - name: Milestone collections (Newman)
+        if: inputs.collections != ''
+        timeout-minutes: 10
+        env:
+          COLLECTIONS: ${{ inputs.collections }}
+          PUBLIC_URL: ${{ steps.deploy.outputs.public_url }}
+          DEMO_MEDLEM_PASSWORD: ${{ secrets.DEMO_MEDLEM_PASSWORD }}
+          DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
+          DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+        run: tools/ci/milestone-collections.sh
+
+      - name: Upload the milestone collections' reports
+        if: always() && inputs.collections != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: newman-e2e
+          path: newman/e2e-*.xml
           if-no-files-found: ignore
 
       # The last step (#651): the group stops 30 minutes after the deploy started, without a person, also when the

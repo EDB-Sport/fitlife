@@ -71,13 +71,14 @@ Image versions are pinned, never `latest`.
 
 ## How a deploy runs
 
-`.github/workflows/deploy.yml` runs after `release.yml` succeeds on `main`:
+`.github/workflows/deploy.yml` runs only when someone starts it (#651): Actions → deploy → Run workflow from `main`, or `gh workflow run deploy.yml --ref main` (an agent can start it too). A release no longer starts a deploy (#653). It:
 
 1. waits for one approval on the GitHub environment `production`
 2. picks each image's version from its newest release tag (`bookingservice/vX.Y.Z`, `membershipservice/vX.Y.Z`, `identityservice/vX.Y.Z`, `memberportal/vX.Y.Z`, `notificationservice/vX.Y.Z`) with `tools/ci/deploy-versions.sh`, and refuses anything that isn't `X.Y.Z`, or Booking, Membership or Identity without a release. Without a `notificationservice/v*` tag it deploys without NotificationService. Without a `memberportal/v*` tag it deploys without the member portal, and the smoke test skips the portal's checks. Until the portal is released, `/` answers 502: Nginx still routes it to the portal, which isn't in the group
 3. logs in to Azure with OpenID Connect (no stored client secret)
 4. prints `az deployment group what-if`, then runs `az deployment group create`
 5. waits for HTTPS, then runs the Newman smoke test `tests/postman/smoke/thin-slice.postman_collection.json`: the health of each service through the gateway, a log-in as the Medlem demo account (`POST /api/identity/tokens`, a token with the role Medlem), and one data request: Booking's class schedule (`GET /api/booking/class-sessions`, not empty), which fails when Booking can't reach MongoDB (#519)
+6. stops the container group 30 minutes after step 1, also when an earlier step failed, and says so in the run log (`tools/ci/azure-stop-plan.sh wait`)
 
 **Rollback:** run the workflow by hand (Actions → deploy → Run workflow) with the previous release's versions in `booking_tag`, `membership_tag`, `identity_tag`, `ui_tag` and `notification_tag`. An empty one means that image's newest release (for `ui_tag` and `notification_tag`: or none of it in the group while it has no release).
 
@@ -115,6 +116,14 @@ Check without Azure: `az bicep build --file deploy/azure/main.bicep`, `az bicep 
 ## Cost
 
 ACI bills per vCPU-second and GB-second while the group runs. With every container in it, the group requests 2.75 vCPU and 4.9 GB in total today, 2.25 vCPU and 3.9 GB without the member portal and NotificationService (see "CPU and memory").
+
+Nothing stays up on its own (#651, owner's decision on `research/2026-11-28-azure-costs.md` A5 and A6):
+
+- **Every deploy stops itself 30 minutes after it started.** The stop is the deploy job's last step, so it needs no second approval; the job's timeout is 50 minutes. Check one real run's timing once Azure is enabled again: the health wait and the smoke test must fit in the 30 minutes.
+- **A sweep every 12 hours** (`.github/workflows/azure-sweep.yml`, 00:17 and 12:17 UTC, or Actions → azure-sweep → Run workflow) stops the group if it is running, unless a deploy finished less than 30 minutes ago: that deploy's own stop comes first. The decision is `tools/ci/azure-stop-plan.sh sweep`.
+- **To show the PoC for longer** (a meeting, the exam), start it with azure-power below and stop it after; the sweep stops it at the next 00:17 or 12:17 UTC at the latest.
+
+**Set up once, by a person, for the sweep:** it can't use the `production` environment, which waits for an approval and allows only `main`, while a schedule runs on `develop`. Create the GitHub environment `azure-sweep` with no required reviewers and deployment branch `develop`, with the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. Give it its own app registration with a federated credential for subject `repo:EDB-Sport@324029458/fitlife@1468529150:environment:azure-sweep`, and a role on `rg-fitlife-prod` that can only read the container group and the deployments and stop the group (`Microsoft.ContainerInstance/containerGroups/read`, `Microsoft.ContainerInstance/containerGroups/stop/action`, `Microsoft.Resources/deployments/read`), not Contributor. Until then the sweep fails at the log-in and stops nothing.
 
 Start and stop the group from GitHub: Actions → azure-power → Run workflow, with `action` `start` or `stop`. Run it from `main` (the `production` environment allows only that branch), and one group member approves every run on that environment, so the run log records when the PoC was up. A start waits until `/health` answers over HTTPS, the same wait as a deploy. With Azure CLI rights you can also stop it from a terminal: `az container stop --resource-group rg-fitlife-prod --name fitlife`.
 

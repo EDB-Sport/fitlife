@@ -110,6 +110,48 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineBookinger()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=log-ind]").TextContent.Trim(), Is.EqualTo("Log ind"));
+        Assert.That(cut.Find("a[href=bliv-medlem]").TextContent.Trim(), Is.EqualTo("Bliv medlem"));
+        Assert.That(cut.FindAll("a[href=mine-bookinger]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMitMedlemskabAndLogUd()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=mit-medlemskab]").TextContent.Trim(), Is.EqualTo("Mit medlemskab"));
+        Assert.That(cut.Find("form[action=log-ud] button[type=submit]").TextContent, Is.EqualTo("Log ud"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMineBookinger()
+    {
+        // Arrange: the link is hidden by log-in state only, never by role (decision O14)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+    }
+
+    [Test]
     public void NavMenu_LogUd_PostsWithTheAntiforgeryToken()
     {
         // Arrange

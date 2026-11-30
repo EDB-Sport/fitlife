@@ -1,3 +1,4 @@
+using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
 using Testcontainers.MongoDb;
 
@@ -7,10 +8,10 @@ namespace BookingService.IntegrationTests.ClassSessions;
 [SetUpFixture]
 public sealed class MongoDbContainerSetUp
 {
-    private static MongoDbContainer? Container;
+    private static ReplaceableMongoDbContainer? Container;
 
     /// <summary>The connection string of the running container.</summary>
-    internal static string ConnectionString => Container?.GetConnectionString() ?? throw new InvalidOperationException("The MongoDB container hasn't started.");
+    internal static string ConnectionString => Container?.Current.GetConnectionString() ?? throw new InvalidOperationException("The MongoDB container hasn't started.");
 
     /// <summary>
     /// Starts the container. The image is the one compose uses (deploy/compose/infrastructure.yml), and MONGO_IMAGE overrides it
@@ -20,7 +21,7 @@ public sealed class MongoDbContainerSetUp
     public async Task StartAsync()
     {
         IConfiguration environment = new ConfigurationBuilder().AddEnvironmentVariables().Build();
-        Container = new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build();
+        Container = new ReplaceableMongoDbContainer(_ => new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build());
         await Container.StartAsync().ConfigureAwait(false);
     }
 

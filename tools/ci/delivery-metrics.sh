@@ -10,7 +10,7 @@
 #   ended in success, failure or timed_out. release.yml's pull_request runs are the release gate, not a
 #   delivery, and skipped or cancelled runs did nothing; neither counts.
 # - A deployment is a successful deploy.yml run, or a release run whose called "deploy / ..." job succeeded
-#   (release.yml calls deploy.yml since #319). A failed deploy is the same, failed.
+#   (release.yml called deploy.yml from #319 until #651). A failed deploy is the same, failed.
 # - Deployment frequency: deployments per week, from the first run to the last.
 # - Lead time: from the first release merge since the previous deployment to the deployment's end. A
 #   deployment without a new merge (a redeploy or rollback by hand) ships nothing new and has none. Median.

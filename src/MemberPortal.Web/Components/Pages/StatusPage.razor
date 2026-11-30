@@ -1,8 +1,29 @@
 @attribute [Route(PortalRoutes.Status)]
+@using MemberPortal.Web.DevTools
 
 <PageTitle>Systemstatus</PageTitle>
 
-<div class="container py-4">
+<div class="container py-4" style="max-width: 36rem;">
     <h1>Systemstatus</h1>
-    <p class="lead text-muted">Her kommer status for FitLife Digital i det lokale compose-miljø.</p>
+    <p class="lead text-muted">Status for FitLife Digital i det lokale compose-miljø.</p>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Status</th>
+                <th scope="col">Svartid</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ServiceStatus service in Services)
+            {
+                <tr>
+                    <th scope="row">@service.Name</th>
+                    <td><span class="badge @BadgeClass(service)">@UpOrDown(service)</span></td>
+                    <td>@ResponseTime(service)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

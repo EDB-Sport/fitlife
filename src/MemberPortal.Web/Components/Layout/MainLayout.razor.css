@@ -9,12 +9,12 @@ main {
 }
 
 .sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
+    background-color: var(--fitlife-primary);
 }
 
 .top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
+    background-color: var(--fitlife-background);
+    border-bottom: 1px solid var(--fitlife-primary);
     justify-content: flex-end;
     height: 3.5rem;
     display: flex;
@@ -78,9 +78,9 @@ main {
 
 #blazor-error-ui {
     color-scheme: light only;
-    background: lightyellow;
+    background: var(--fitlife-error);
+    color: var(--fitlife-background);
     bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     box-sizing: border-box;
     display: none;
     left: 0;
@@ -89,6 +89,10 @@ main {
     width: 100%;
     z-index: 1000;
 }
+
+    #blazor-error-ui a {
+        color: var(--fitlife-background);
+    }
 
     #blazor-error-ui .dismiss {
         cursor: pointer;

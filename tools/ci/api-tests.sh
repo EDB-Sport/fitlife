@@ -5,10 +5,13 @@
 # against the local mock server, then once more against the public Postman Mock Server) and the
 # cli, junit and htmlextra reporters, and stops the stack again. One failing collection doesn't stop
 # the others, but it fails the run. Reports go to newman-reports/.
+# Prints every collection's seconds and the run's total, and fails the run when the total goes over its
+# time budget (#703): a first budget of 6 minutes, about twice today's 144-183 s.
 # Needs docker and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
 #        Off by default: compose then reuses the images it has, which may be older than your change (#284).
+#        API_TESTS_BUDGET_SECONDS=0 tools/ci/api-tests.sh   replaces the time budget (the tests use a small one).
 set -uo pipefail
 shopt -s nullglob
 
@@ -16,6 +19,10 @@ compose_dir=deploy/compose
 postman=tests/postman
 environment=$postman/environments/ci.postman_environment.json
 reports=newman-reports
+
+# The whole run's time budget in seconds (#703): 6 minutes, about twice today's 144-183 s. One named
+# value; API_TESTS_BUDGET_SECONDS overrides it.
+budget_seconds=${API_TESTS_BUDGET_SECONDS:-360}
 
 # Collections in the order they run. mocks/*.mock.postman_collection.json backs the mock server and isn't a test.
 collections=(
@@ -50,16 +57,24 @@ echo "::endgroup::"
 
 mkdir -p "$reports"
 failed=0
+timing_names=()
+timing_seconds=()
+total_seconds=0
 for collection in "${collections[@]}"; do
   folder=$(basename "$(dirname "$collection")")
   name="$folder-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection"
+  started=$SECONDS
   if ! newman run "$collection" -e "$environment" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::error::api-tests: $collection failed."
     failed=1
   fi
+  elapsed=$((SECONDS - started))
+  timing_names+=("$name")
+  timing_seconds+=("$elapsed")
+  total_seconds=$((total_seconds + elapsed))
   echo "::endgroup::"
 done
 
@@ -68,13 +83,47 @@ done
 for collection in "$postman"/mocks/*.mock-tests.postman_collection.json; do
   name="mocks-public-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection (public Postman Mock Server)"
+  started=$SECONDS
   if ! newman run "$collection" -e "$postman/environments/local.postman_environment.json" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::warning::api-tests: $collection failed against the public Postman Mock Server; the local mock run decides the job."
   fi
+  elapsed=$((SECONDS - started))
+  timing_names+=("$name")
+  timing_seconds+=("$elapsed")
+  total_seconds=$((total_seconds + elapsed))
   echo "::endgroup::"
 done
 
+# The seconds per collection and the total, on stdout and on the run's summary page (#703).
+echo "Timing (seconds per collection):"
+if [ "${#timing_names[@]}" -gt 0 ]; then
+  for i in "${!timing_names[@]}"; do
+    echo "  ${timing_names[$i]}: ${timing_seconds[$i]}s"
+  done
+fi
+echo "  total: ${total_seconds}s of the ${budget_seconds}s budget"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "### api-tests: seconds per collection"
+    echo
+    echo "| Collection | Seconds |"
+    echo "|---|---|"
+    if [ "${#timing_names[@]}" -gt 0 ]; then
+      for i in "${!timing_names[@]}"; do
+        echo "| ${timing_names[$i]} | ${timing_seconds[$i]} |"
+      done
+    fi
+    echo "| **Total** | **${total_seconds}** |"
+    echo
+    echo "The budget is ${budget_seconds}s."
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
+
+if [ "$total_seconds" -gt "$budget_seconds" ]; then
+  echo "::error::api-tests: the run took ${total_seconds}s in total, over the ${budget_seconds}s budget."
+  failed=1
+fi
 if [ "$failed" -eq 0 ]; then echo "Every collection passed (${#collections[@]} run)."; fi
 exit "$failed"

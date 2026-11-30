@@ -3,7 +3,7 @@ using BookingService.Domain;
 namespace BookingService.Application;
 
 /// <summary>
-/// Handles <see cref="JoinWaitlistCommand"/> (#263): asks Membership who the member is and whether the membership is active, then
+/// Handles <see cref="JoinWaitlistCommand"/> (#263): asks Membership who the member is, whether the membership is active and when it is paused (#537), then
 /// lets <see cref="ClassSession.JoinWaitlist"/> decide, and saves once, only when the member joined (a refused save throws
 /// <see cref="ConcurrencyConflictException"/>, #245). The position comes from the order the class session keeps. No waitlist
 /// rule lives here.
@@ -47,6 +47,12 @@ public sealed class JoinWaitlistCommandHandler
         if (classSession is null)
         {
             return Stopped(JoinWaitlistOutcome.ClassSessionNotFound);
+        }
+
+        if (member.IsPausedOn(classSession.StartTime))
+        {
+            // Inside the member's pause period, also before it has started: the same answer as an inactive membership (#537)
+            return Stopped(JoinWaitlistOutcome.MembershipNotActive);
         }
 
         WaitlistResult waitlist = classSession.JoinWaitlist(member.MemberId, _clock);

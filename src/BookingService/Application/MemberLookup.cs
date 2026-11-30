@@ -26,15 +26,14 @@ public sealed record MemberLookup(MemberLookupOutcome Outcome, Guid MemberId, bo
     }
 
     /// <summary>
-    /// Whether the member may reserve a seat or join the waitlist on a class session that starts then: the membership is active
-    /// today and the class session's day (the UTC date of its start) is not inside the pause period, both days included (#537).
+    /// Whether a class session that starts then falls inside the pause period, both days included; its day is the UTC date of
+    /// its start (#537). Inside it the member can't reserve a seat or join the waitlist, also before the pause has started.
     /// </summary>
     /// <param name="startTime">When the class session starts.</param>
-    /// <returns>True when the member may book it.</returns>
-    public bool MayBook(DateTimeOffset startTime)
+    /// <returns>True when the class session's day is inside the pause period; false when there is none.</returns>
+    public bool IsPausedOn(DateTimeOffset startTime)
     {
         var day = DateOnly.FromDateTime(startTime.UtcDateTime);
-        bool insidePause = day >= PausedFrom && day <= PausedTo;
-        return IsActive && !insidePause;
+        return day >= PausedFrom && day <= PausedTo;
     }
 }

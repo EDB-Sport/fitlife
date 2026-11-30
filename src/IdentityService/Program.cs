@@ -3,6 +3,7 @@ using System.Reflection;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Health;
 using IdentityService.Api;
 using IdentityService.Application;
 using IdentityService.Domain;
@@ -67,7 +68,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
-    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401: the fallback policy of AddFitLifeAuthorization() also covers

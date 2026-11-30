@@ -7,15 +7,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
-/// The status page: one row per service, up or down, with the response time (#714), and RabbitMQ's queues with their
-/// message and consumer counts (#715).
+/// The status page: one row per service, with its version, up or down, and the response time (#714, #716), and
+/// RabbitMQ's queues with their message and consumer counts (#715).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageTests : BunitContext
 {
-    private static readonly string[] UpAndDownRows = ["Booking | oppe | 12 ms", "Membership | nede | 1530 ms"];
-    private static readonly string[] NoAnswerRows = ["Identity | nede | –"];
-    private static readonly string[] Columns = ["Service", "Status", "Svartid"];
+    private static readonly string[] UpAndDownRows = ["Booking | 0.1.0 | oppe | 12 ms", "Membership | 1.2.3 | nede | 1530 ms"];
+    private static readonly string[] NoAnswerRows = ["Identity | – | nede | –"];
+    private static readonly string[] Columns = ["Service", "Version", "Status", "Svartid"];
     private static readonly string[] QueueRowsWithCounts = ["booking.reservation-made | 3 | 1", "notification.reservation-made | 0 | 2"];
 
     private readonly FakeServiceStatusReader _reader = new();
@@ -28,13 +28,13 @@ public sealed class StatusPageTests : BunitContext
     }
 
     [Test]
-    public void StatusPage_ShowsEachServiceUpOrDownWithItsResponseTime()
+    public void StatusPage_ShowsEachServiceWithItsVersionUpOrDownAndResponseTime()
     {
         // Arrange
         _reader.Statuses =
         [
-            new ServiceStatus("Booking", IsUp: true, TimeSpan.FromMilliseconds(12.4)),
-            new ServiceStatus("Membership", IsUp: false, TimeSpan.FromMilliseconds(1530)),
+            new ServiceStatus("Booking", IsUp: true, TimeSpan.FromMilliseconds(12.4), Version: "0.1.0"),
+            new ServiceStatus("Membership", IsUp: false, TimeSpan.FromMilliseconds(1530), Version: "1.2.3"),
         ];
 
         // Act
@@ -45,7 +45,7 @@ public sealed class StatusPageTests : BunitContext
     }
 
     [Test]
-    public void StatusPage_AServiceThatDoesNotAnswer_ShowsNede()
+    public void StatusPage_AServiceThatDoesNotAnswer_ShowsNedeWithoutAVersion()
     {
         // Arrange
         _reader.Statuses = [new ServiceStatus("Identity", IsUp: false, ResponseTime: null)];

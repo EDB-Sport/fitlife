@@ -9,6 +9,7 @@ using BookingService.Seed;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Health;
 using FitLife.Messaging;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
@@ -84,7 +85,7 @@ try
     app.UseExceptionHandler(); // an unexpected error is a problem-details 500, without the exception's text
     app.UseAuthentication();
     app.UseAuthorization();
-    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)

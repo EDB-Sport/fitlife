@@ -1,13 +1,16 @@
 namespace MemberPortal.Web;
 
 /// <summary>
-/// The Danish sentences the portal shows when a service says no. A page shows a sentence, never the service's own text,
-/// status code or <c>code</c>. #207 to #210 add their rows.
+/// The Danish sentences the portal shows when a service says no, and when a page's component throws (#773). A page
+/// shows a sentence, never the service's own text, status code or <c>code</c>. #207 to #210 add their rows.
 /// </summary>
 public static class ErrorSentences
 {
     /// <summary>Shown for any answer the page has no sentence for, and for no answer at all.</summary>
     public const string Generic = "Det lykkedes ikke. Prøv igen om lidt.";
+
+    /// <summary>Shown in place of the page when one of its components throws (#773).</summary>
+    public const string PageFailed = "Der skete en fejl. Prøv igen om lidt.";
 
     /// <summary>Identity's <c>EmailAlreadyTaken</c>. The page adds a link to the log-in page.</summary>
     public const string EmailAlreadyTaken = "Der findes allerede en konto med den e-mail. Log ind i stedet.";

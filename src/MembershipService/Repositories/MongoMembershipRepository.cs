@@ -32,6 +32,14 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
+    {
+        return await _memberships.Find(FilterDefinition<MembershipDocument>.Empty)
+            .Project(membership => membership.MemberId)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
     {
         MembershipDocument? document = await _memberships.Find(membership => membership.MemberId == memberId)
@@ -57,6 +65,9 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         public DateOnly StartDate { get; init; }
 
+        /// <summary>The month of <see cref="Membership.LastCharge"/>.</summary>
+        public DateOnly? ChargedMonth { get; init; }
+
         public DateOnly? PausedFrom { get; init; }
 
         public DateOnly? PausedTo { get; init; }
@@ -72,6 +83,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 Type = membership.Type,
                 Status = membership.Status,
                 StartDate = membership.StartDate,
+                ChargedMonth = membership.LastCharge?.Month,
                 PausedFrom = membership.PausedFrom,
                 PausedTo = membership.PausedTo,
                 LastTrainingDay = membership.LastTrainingDay,
@@ -81,6 +93,11 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
         public Membership ToMembership()
         {
             var membership = Membership.Restore(Id, MemberId, Type, Status, StartDate);
+            if (ChargedMonth is { } month)
+            {
+                membership.RestoreLastCharge(new MembershipCharge(month));
+            }
+
             membership.RestorePausePeriod(PausedFrom, PausedTo);
             membership.RestoreLastTrainingDay(LastTrainingDay);
             return membership;

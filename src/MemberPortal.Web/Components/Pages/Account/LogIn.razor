@@ -7,22 +7,18 @@
 
     @if (ErrorSentence is not null)
     {
-        <div class="alert alert-danger" role="alert">@ErrorSentence</div>
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
     <EditForm Model="Fields" FormName="log-ind" OnValidSubmit="LogInAsync" method="post">
         <DataAnnotationsValidator />
-        <div class="mb-3">
-            <label for="email" class="form-label">E-mail</label>
+        <FormField Id="email" Label="E-mail" For="() => Fields.Email">
             <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Fields.Email" />
-            <ValidationMessage For="() => Fields.Email" />
-        </div>
-        <div class="mb-3">
-            <label for="password" class="form-label">Adgangskode</label>
+        </FormField>
+        <FormField Id="password" Label="Adgangskode" For="() => Fields.Password">
             @* The password is never written back into the page (#612): the input always renders empty, also after a failed log-in *@
             <InputText id="password" type="password" class="form-control" autocomplete="current-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
-            <ValidationMessage For="() => Fields.Password" />
-        </div>
+        </FormField>
         <button type="submit" class="btn btn-primary">Log ind</button>
     </EditForm>
 </div>

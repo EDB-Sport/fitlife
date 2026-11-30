@@ -5,6 +5,7 @@ using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Components;
+using MemberPortal.Web.DevTools;
 using NLog;
 using NLog.Web;
 
@@ -23,6 +24,12 @@ try
         .AddInteractiveServerComponents();
 
     builder.Services.AddHealthChecks();
+
+    // The status page reads every service's /health (#714), so only where that page runs
+    if (devToolsEnabled)
+    {
+        builder.Services.AddServiceStatusReader();
+    }
 
     // Log-in with a token from Identity, kept in the authentication cookie (#206, ADR 003)
     builder.Services.AddPortalAuthentication();

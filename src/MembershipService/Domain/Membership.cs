@@ -30,6 +30,9 @@ public sealed class Membership
     /// <summary>The day the membership started.</summary>
     public DateOnly StartDate { get; }
 
+    /// <summary>The latest monthly charge (Opkrævning), paid or declined; null before the first one.</summary>
+    public MembershipCharge? LastCharge { get; private set; }
+
     /// <summary>The first day of the pause period, both days included; null without one.</summary>
     public DateOnly? PausedFrom { get; private set; }
 
@@ -93,6 +96,45 @@ public sealed class Membership
     public bool IsActiveOn(DateOnly day)
     {
         return StatusOn(day) == MembershipStatus.Active;
+    }
+
+    /// <summary>Whether memberships are charged on a day: the first day of a month.</summary>
+    /// <param name="day">The day.</param>
+    /// <returns>True on the first day of a month.</returns>
+    public static bool IsChargeDay(DateOnly day)
+    {
+        return day.Day == 1;
+    }
+
+    /// <summary>
+    /// Starts this month's charge (UC18), when one is due: on a charge day, for a membership that is Aktiv that day, once per
+    /// month. A membership that started that day has paid its first fee by joining. Store the membership before the charge,
+    /// so a month is never charged twice.
+    /// </summary>
+    /// <param name="today">Today.</param>
+    /// <returns>True when the fee is to be charged now.</returns>
+    public bool TryStartMonthlyCharge(DateOnly today)
+    {
+        var charge = new MembershipCharge(today);
+        if (!IsChargeDay(today) || StartDate == today || !IsActiveOn(today) || LastCharge == charge)
+        {
+            return false;
+        }
+
+        LastCharge = charge;
+        return true;
+    }
+
+    /// <summary>
+    /// The monthly charge didn't go through: Aktiv becomes Betaling mangler (TO-BE-kontekst §8, UC18). Any other stored
+    /// status stays.
+    /// </summary>
+    public void RegisterDeclinedCharge()
+    {
+        if (Status == MembershipStatus.Active)
+        {
+            Status = MembershipStatus.PaymentMissing;
+        }
     }
 
     /// <summary>
@@ -200,6 +242,13 @@ public sealed class Membership
     public static Membership Restore(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
     {
         return new Membership(id, memberId, type, status, startDate);
+    }
+
+    /// <summary>Gives a restored membership back its stored monthly charge. Only the repository calls it.</summary>
+    /// <param name="lastCharge">The stored charge, or null.</param>
+    internal void RestoreLastCharge(MembershipCharge? lastCharge)
+    {
+        LastCharge = lastCharge;
     }
 
     /// <summary>

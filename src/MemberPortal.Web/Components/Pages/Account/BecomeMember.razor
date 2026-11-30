@@ -12,33 +12,29 @@
     }
     else if (ShowLogInLink)
     {
-        <div class="alert alert-danger" role="alert"><a href="@PortalAuthentication.LogInPath" class="alert-link">@ErrorSentence</a></div>
+        <Alert Kind="AlertKind.Error"><a href="@PortalAuthentication.LogInPath" class="alert-link">@ErrorSentence</a></Alert>
     }
     else if (ErrorSentence is not null)
     {
-        <div class="alert alert-danger" role="alert">@ErrorSentence</div>
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
     @if (!PaymentIsMissing)
     {
         <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">
             <DataAnnotationsValidator />
-            <div class="mb-3">
-                <label for="name" class="form-label">Navn</label>
+            <FormField Id="name" Label="Navn" For="() => Fields.Name">
                 <InputText id="name" class="form-control" autocomplete="name" @bind-Value="Fields.Name" />
-                <ValidationMessage For="() => Fields.Name" />
-            </div>
+            </FormField>
             @if (!IsLoggedIn)
             {
-                <div class="mb-3">
-                    <label for="email" class="form-label">E-mail</label>
+                <FormField Id="email" Label="E-mail" For="() => Fields.Email">
                     <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Fields.Email" />
-                </div>
-                <div class="mb-3">
-                    <label for="password" class="form-label">Adgangskode</label>
+                </FormField>
+                <FormField Id="password" Label="Adgangskode" For="() => Fields.Password">
                     @* The password is never written back into the page (#541): the input always renders empty, also after an invalid post *@
                     <InputText id="password" type="password" class="form-control" autocomplete="new-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
-                </div>
+                </FormField>
             }
             <button type="submit" class="btn btn-primary">Bliv medlem</button>
         </EditForm>

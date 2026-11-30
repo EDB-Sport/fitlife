@@ -22,7 +22,15 @@ internet --HTTPS 443--> caddy --:80--> nginx --/api/<context>/--> services      
 
 Containers in a group share `localhost`, so each one listens on its own port (`ASPNETCORE_HTTP_PORTS`), and Nginx reaches them at `http://127.0.0.1:<port>`. The ports are set in `modules/containers.bicep`. A further service is one more entry in `services` (`main.bicepparam`), with its port in `servicePorts` and its settings in `serviceSettings`.
 
-Every container has `restartPolicy: Always` and a liveness and a readiness probe: `/health` for Nginx and the .NET containers, and a command for the others (Caddy's admin API, `mongosh` ping, `rabbitmq-diagnostics`, `vault status`).
+Every container has `restartPolicy: Always` and a liveness and a readiness probe; a failing liveness probe restarts the container.
+
+| Containers | Liveness | Readiness |
+|---|---|---|
+| A service that reads from RabbitMQ: `notification-svc` | `/health/live` | `/health` |
+| Nginx, the member portal and the other services (`booking-svc`, `membership-svc`, `identity-svc`) | `/health` | `/health` |
+| Caddy, MongoDB, RabbitMQ and Vault | a command | a command (Caddy's admin API, `mongosh` ping, `rabbitmq-diagnostics`, `vault status`) |
+
+`/health` runs every check, and for a service that reads from RabbitMQ it is unhealthy while RabbitMQ is away. `/health/live` runs no dependency check, so a RabbitMQ outage doesn't restart the container (#303, #697). A service that starts reading from RabbitMQ maps `/health/live` and moves its liveness probe there; `topology.test.sh` fails until it does.
 
 ### Demo data
 
@@ -53,7 +61,7 @@ Vault runs in dev mode here too, so its secrets live in memory only and are writ
 | `main.bicep` | Entry point (resource group scope). Outputs `publicUrl`. |
 | `modules/storage.bicep` | Storage account and Azure Files shares. |
 | `modules/containers.bicep` | The container group, probes and volumes. |
-| `topology.test.sh` | Offline check of the compiled template: containers, the one public port, probes, CPU and memory, secrets as `secureValue`, file shares, the scripts shared with compose, each service's port and settings against its compose block, when the member portal and NotificationService are in the group, the demo passwords, Booking's seed setting, and the member portal's gateway address. |
+| `topology.test.sh` | Offline check of the compiled template: containers, the one public port, the probes and their paths, CPU and memory, secrets as `secureValue`, file shares, the scripts shared with compose, each service's port and settings against its compose block, when the member portal and NotificationService are in the group, the demo passwords, Booking's seed setting, and the member portal's gateway address. |
 | `main.bicepparam` | Production values: region, DNS label, the services with their image names, and the member portal. Secrets and released versions come from environment variables. |
 | `caddy/Caddyfile` | Caddy's config, mounted as a secret volume. |
 | `budget.bicep` | The monthly cost alert on the subscription. Run once by a person. |

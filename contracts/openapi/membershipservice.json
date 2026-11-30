@@ -151,7 +151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MembershipPauseResponse"
+                  "$ref": "#/components/schemas/MyMembershipResponse"
                 }
               }
             }
@@ -193,7 +193,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MembershipPauseResponse"
+                  "$ref": "#/components/schemas/MyMembershipResponse"
                 }
               }
             }
@@ -306,59 +306,6 @@
         },
         "description": "A member and whether the membership gives access and the right to book."
       },
-      "MembershipPauseResponse": {
-        "required": [
-          "memberId",
-          "membershipType",
-          "membershipStatus",
-          "isActive",
-          "startDate",
-          "pausedFrom",
-          "pausedTo"
-        ],
-        "type": "object",
-        "properties": {
-          "memberId": {
-            "type": "string",
-            "description": "The member id.",
-            "format": "uuid"
-          },
-          "membershipType": {
-            "description": "The kind of membership.",
-            "$ref": "#/components/schemas/MembershipType"
-          },
-          "membershipStatus": {
-            "description": "Where the membership is today.",
-            "$ref": "#/components/schemas/MembershipStatus"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the member may book and enter today."
-          },
-          "startDate": {
-            "type": "string",
-            "description": "The day the membership started.",
-            "format": "date"
-          },
-          "pausedFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The first day of the pause period, or null.",
-            "format": "date"
-          },
-          "pausedTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day of the pause period, or null.",
-            "format": "date"
-          }
-        },
-        "description": "The signed-in member's membership after a pause was set or ended: the body of `GET /members/me` plus the pause period."
-      },
       "MembershipStatus": {
         "enum": [
           "Active",
@@ -379,7 +326,9 @@
           "membershipType",
           "membershipStatus",
           "isActive",
-          "startDate"
+          "startDate",
+          "pausedFrom",
+          "pausedTo"
         ],
         "type": "object",
         "properties": {
@@ -404,9 +353,25 @@
             "type": "string",
             "description": "The day the membership started.",
             "format": "date"
+          },
+          "pausedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day of the pause period while it is running or still to come, else null (#676).",
+            "format": "date"
+          },
+          "pausedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of the pause period while it is running or still to come, else null.",
+            "format": "date"
           }
         },
-        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210)."
+        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."
       },
       "PauseRequest": {
         "required": [

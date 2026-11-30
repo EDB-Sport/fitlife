@@ -16,6 +16,7 @@ set -uo pipefail
 # A real gap in Azure is listed here with its issue, so deploy-check stays green until that issue closes it.
 LOCAL_ONLY='
 *:Loki__Url Azure runs no Loki container, so there is no address to give (only notification-svc sets one)
+*:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
 '
 
 root=$(cd "$(dirname "$0")/../.." && pwd)

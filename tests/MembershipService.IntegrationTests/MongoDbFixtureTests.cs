@@ -1,8 +1,13 @@
+using DotNet.Testcontainers.Containers;
 using Microsoft.Extensions.Configuration;
+using Testcontainers.MongoDb;
 
 namespace MembershipService.IntegrationTests;
 
-/// <summary>The fixture's image is compose's, and MONGO_IMAGE overrides it as in the other services' fixtures (#588).</summary>
+/// <summary>
+/// The fixture's image is compose's, and MONGO_IMAGE overrides it as in the other services' fixtures (#588). A container that
+/// exits while it starts (mongod's exit code 48, #643) is replaced once.
+/// </summary>
 public sealed class MongoDbFixtureTests
 {
     [Test]
@@ -31,5 +36,40 @@ public sealed class MongoDbFixtureTests
 
         // Assert
         Assert.That(fixture.Image, Is.EqualTo("mongo:8.0.38"));
+    }
+
+    [Test]
+    public async Task StartAsync_WhenTheFirstContainerExitsWhileStarting_StartsASecondOne()
+    {
+        // Arrange: the first container exits with mongod's "address in use" code while it starts, as in the port race (#643)
+        IConfiguration environment = new ConfigurationBuilder().Build();
+        await using var fixture = new MongoDbFixture(environment, (builder, attempt) => attempt == 1 ? ExitingAtStart(builder) : builder);
+
+        // Act
+        await fixture.StartAsync().ConfigureAwait(false);
+
+        // Assert
+        await Assert.ThatAsync(
+            () => fixture.RunScriptAsync("if (db.getSiblingDB('membership').getUser('membership-svc') === null) { quit(1) }"),
+            Throws.Nothing).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task StartAsync_WhenTheSecondContainerExitsToo_Throws()
+    {
+        // Arrange
+        IConfiguration environment = new ConfigurationBuilder().Build();
+        await using var fixture = new MongoDbFixture(environment, (builder, _) => ExitingAtStart(builder));
+
+        // Act
+        Task start = fixture.StartAsync();
+
+        // Assert
+        await Assert.ThatAsync(() => start, Throws.TypeOf<ContainerNotRunningException>()).ConfigureAwait(false);
+    }
+
+    private static MongoDbBuilder ExitingAtStart(MongoDbBuilder builder)
+    {
+        return builder.WithEntrypoint("sh", "-c", "sleep 2; exit 48");
     }
 }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using FitLife.Correlation;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -1,7 +1,58 @@
 @page "/personale/beskeder"
+@using FitLife.Authentication
+@using MemberPortal.Web.Clients.Notification
 
 <PageTitle>Notifikationslog - FitLife Digital</PageTitle>
 
-<div class="container py-4" style="max-width: 48rem;">
-    <h1 class="mb-4">Notifikationslog</h1>
-</div>
+@* The page's [Authorize] is the real gate; the policy view keeps the content from a render without the staff role (#740) *@
+<AuthorizeView Policy="@FitLifePolicies.TraenerOrAdmin" Context="staff">
+    <Authorized>
+        <div class="container py-4" style="max-width: 48rem;">
+            <h1 class="mb-4">Notifikationslog</h1>
+
+            @if (ErrorSentence is not null)
+            {
+                <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+            }
+
+            <EditForm Model="SearchFields" FormName="vis-notifikationer" OnValidSubmit="ShowAsync" method="post" class="notification-log-form mb-4">
+                <DataAnnotationsValidator />
+                <AntiforgeryToken />
+                <FormField Id="member-id" Label="Medlems-id" For="() => SearchFields.MemberId">
+                    <InputText id="member-id" class="form-control" @bind-Value="SearchFields.MemberId" />
+                </FormField>
+                <button type="submit" class="btn btn-primary">Vis notifikationer</button>
+            </EditForm>
+
+            @if (Entries is not null)
+            {
+                @if (Entries.Count == 0)
+                {
+                    <EmptyState Text="@NoEntriesSentence" />
+                }
+                else
+                {
+                    <table class="table notification-log">
+                        <thead>
+                            <tr>
+                                <th scope="col">Begivenhed</th>
+                                <th scope="col">Tid</th>
+                                <th scope="col">Tekst</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (NotificationResponse entry in Entries)
+                            {
+                                <tr>
+                                    <td class="notification-kind">@entry.Kind</td>
+                                    <td class="notification-time">@StaffTime.InDanish(entry.OccurredAt)</td>
+                                    <td class="notification-text">@entry.Text</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+        </div>
+    </Authorized>
+</AuthorizeView>

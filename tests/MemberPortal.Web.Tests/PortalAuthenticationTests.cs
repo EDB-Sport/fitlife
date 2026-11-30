@@ -1,10 +1,13 @@
 using System.Security.Claims;
+using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace MemberPortal.Web.Tests;
 
@@ -32,6 +35,48 @@ public sealed class PortalAuthenticationTests
         Assert.That(authentication.Principal?.Identity?.Name, Is.EqualTo("medlem@fitlife.test"));
         Assert.That(authentication.Properties?.ExpiresUtc, Is.EqualTo(ExpiresAt));
         Assert.That(authentication.Properties?.GetTokenValue(PortalAuthentication.AccessTokenName), Is.EqualTo("header.payload.signature"));
+    }
+
+    [Test]
+    public async Task SignInAsync_PutsTheTokensRolesInTheCookie()
+    {
+        // Arrange
+        var authentication = new RecordingAuthentication();
+        ServiceProvider services = new ServiceCollection().AddSingleton<IAuthenticationService>(authentication).BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        string token = TokenWithRoles(FitLifeRoles.Medlem, FitLifeRoles.Traener);
+
+        // Act
+        await PortalAuthentication.SignInAsync(context, "traener@fitlife.test", new TokenResponse(token, ExpiresAt)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(authentication.Principal?.IsInRole(FitLifeRoles.Medlem), Is.True);
+        Assert.That(authentication.Principal?.IsInRole(FitLifeRoles.Traener), Is.True);
+        Assert.That(authentication.Principal?.IsInRole(FitLifeRoles.Admin), Is.False);
+    }
+
+    [TestCase(FitLifeRoles.Traener, true)]
+    [TestCase(FitLifeRoles.Admin, true)]
+    [TestCase(FitLifeRoles.Medlem, false)]
+    public async Task TraenerOrAdmin_ForACookieWithTheRole_PassesOnlyForStaff(string role, bool passes)
+    {
+        // Arrange
+        ServiceProvider services = new ServiceCollection().AddLogging().AddPortalAuthentication().BuildServiceProvider();
+        IAuthorizationService authorization = services.GetRequiredService<IAuthorizationService>();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], CookieAuthenticationDefaults.AuthenticationScheme));
+
+        // Act
+        AuthorizationResult result = await authorization.AuthorizeAsync(user, FitLifePolicies.TraenerOrAdmin).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Succeeded, Is.EqualTo(passes));
+    }
+
+    // An unsigned token: the portal reads the claims of the token Identity just gave it, and never checks the signature
+    private static string TokenWithRoles(params string[] roles)
+    {
+        var claims = new Dictionary<string, object>(StringComparer.Ordinal) { [FitLifeJwt.AccountIdClaim] = "3f2504e0-4f89-11d3-9a0c-0305e82c3301", [FitLifeJwt.RoleClaim] = roles };
+        return new JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor { Claims = claims });
     }
 
     /// <summary>The authentication service: remembers the sign-in.</summary>

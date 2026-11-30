@@ -154,7 +154,8 @@ check "no collection asserts a response time" [ -z "$timed" ]
 
 # 7. The collections use the glossary's names: sign-up creates an Account (Konto), and "User" is in its
 #    Avoid column (GLOSSARY.md, #128). A technical name such as the User-Agent header is fine.
-avoided=$(grep -rniE 'user' "$here/../../tests/postman" | grep -viE 'user-agent' || true)
-check "no collection or README uses \"user\" for an account" [ -z "$avoided" ]
+#    The local mock server's mappings are generated from the collections (#279), so they follow.
+avoided=$(grep -rniE 'user' "$here/../../tests/postman" "$here/../../deploy/compose/mock-server" | grep -viE 'user-agent' || true)
+check "no collection, mapping or README uses \"user\" for an account" [ -z "$avoided" ]
 
 exit "$failures"

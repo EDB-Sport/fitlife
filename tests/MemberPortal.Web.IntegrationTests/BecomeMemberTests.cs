@@ -1,4 +1,5 @@
 using System.Net;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
@@ -204,17 +205,17 @@ public sealed class BecomeMemberTests : IDisposable
             return Task.FromResult<MyMembershipResponse?>(null);
         }
 
-        public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member pays nothing.");
         }
 
-        public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member pauses nothing.");
         }
 
-        public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member ends no pause.");
         }

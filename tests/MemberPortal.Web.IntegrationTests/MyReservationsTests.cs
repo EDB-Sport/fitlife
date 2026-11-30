@@ -1,6 +1,7 @@
 using System.Net;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -74,7 +75,7 @@ public sealed class MyReservationsTests : IDisposable
         // Arrange: Booking no longer lists it, and answers 404 (the back button, a double click, a second tab)
         await LogInAsync().ConfigureAwait(false);
         _factory.Booking.Reservations = [];
-        _factory.Booking.CancelAnswer = BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
+        _factory.Booking.CancelAnswer = ClientResult.Problem<int?>(HttpStatusCode.NotFound, "NoReservation");
 
         // Act
         (HttpResponseMessage response, string page) = await PostAsync("afmeld", "CancelClassSessionId", Yoga).ConfigureAwait(false);
@@ -95,7 +96,7 @@ public sealed class MyReservationsTests : IDisposable
     {
         // Arrange
         await LogInAsync().ConfigureAwait(false);
-        _factory.Booking.CancelAnswer = BookingAnswer.Rejected("MembershipUnavailable");
+        _factory.Booking.CancelAnswer = ClientResult.Problem<int?>(HttpStatusCode.ServiceUnavailable, "MembershipUnavailable");
 
         // Act
         (HttpResponseMessage response, string page) = await PostAsync("afmeld", "CancelClassSessionId", Yoga).ConfigureAwait(false);
@@ -134,7 +135,7 @@ public sealed class MyReservationsTests : IDisposable
         // Arrange
         await LogInAsync().ConfigureAwait(false);
         _factory.Booking.WaitlistEntries = [];
-        _factory.Booking.LeaveAnswer = BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
+        _factory.Booking.LeaveAnswer = ClientResult.Problem<int?>(HttpStatusCode.NotFound, "NoWaitlistEntry");
 
         // Act
         (HttpResponseMessage response, string page) = await PostAsync("forlad-venteliste", "LeaveClassSessionId", Spinning).ConfigureAwait(false);
@@ -226,9 +227,9 @@ public sealed class MyReservationsTests : IDisposable
 
         public IReadOnlyList<MyWaitlistEntryResponse> WaitlistEntries { get; set; } = [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)];
 
-        public BookingAnswer CancelAnswer { get; set; } = BookingAnswer.Accepted();
+        public ClientResult<int?> CancelAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
-        public BookingAnswer LeaveAnswer { get; set; } = BookingAnswer.Accepted();
+        public ClientResult<int?> LeaveAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
         public List<Guid> Cancelled { get; } = [];
 
@@ -239,13 +240,13 @@ public sealed class MyReservationsTests : IDisposable
             return Task.FromResult(new MyReservationsResponse(Reservations, WaitlistEntries));
         }
 
-        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Cancelled.Add(classSessionId);
             return Task.FromResult(CancelAnswer);
         }
 
-        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Left.Add(classSessionId);
             return Task.FromResult(LeaveAnswer);
@@ -256,12 +257,12 @@ public sealed class MyReservationsTests : IDisposable
             throw new NotSupportedException("Only /mine-bookinger is under test.");
         }
 
-        public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /mine-bookinger is under test.");
         }
 
-        public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /mine-bookinger is under test.");
         }

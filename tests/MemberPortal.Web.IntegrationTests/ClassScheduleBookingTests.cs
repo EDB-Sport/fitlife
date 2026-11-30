@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -156,13 +157,13 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             return Task.FromResult<IReadOnlyList<ClassSessionResponse>>([First, Second]);
         }
 
-        public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Reserved.Add(classSessionId);
-            return Task.FromResult(BookingAnswer.Accepted());
+            return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
-        public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Both class sessions have free seats.");
         }
@@ -172,12 +173,12 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             throw new NotSupportedException("Only /hold is under test.");
         }
 
-        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /hold is under test.");
         }
 
-        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /hold is under test.");
         }

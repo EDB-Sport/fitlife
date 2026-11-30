@@ -133,12 +133,11 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PaymentAnswer answer = await Pay(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pay(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PaymentAnswer(
-            new MyMembershipResponse(new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90"), "Standard", "Active", IsActive: true, new DateOnly(2026, 11, 3)),
-            RejectionCode: null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Ok(
+            new MyMembershipResponse(new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90"), "Standard", "Active", IsActive: true, new DateOnly(2026, 11, 3)))));
     }
 
     [TestCase("ChargeDeclined")]
@@ -150,10 +149,10 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PaymentAnswer answer = await Pay(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pay(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PaymentAnswer(Membership: null, code)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, code)));
     }
 
     [TestCase(HttpStatusCode.Conflict, """{"title":"Rejected","status":409}""")]
@@ -166,10 +165,10 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PaymentAnswer answer = await Pay(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pay(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PaymentAnswer(Membership: null, RejectionCode: null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(status, string.Empty)));
     }
 
     [TestCase(HttpStatusCode.InternalServerError, "{}")]
@@ -231,13 +230,12 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PauseAnswer answer = await Pause(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pause(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PauseAnswer(
+        Assert.That(answer, Is.EqualTo(ClientResult.Ok(
             new MyMembershipResponse(
-                new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90"), "Standard", "Paused", IsActive: false, new DateOnly(2026, 11, 3), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)),
-            RejectionCode: null)));
+                new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90"), "Standard", "Paused", IsActive: false, new DateOnly(2026, 11, 3), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)))));
     }
 
     [TestCase("PauseStartsInThePast")]
@@ -249,10 +247,10 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PauseAnswer answer = await Pause(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pause(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PauseAnswer(Membership: null, code)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, code)));
     }
 
     [TestCase(HttpStatusCode.NotFound, "")]
@@ -264,10 +262,10 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PauseAnswer answer = await Pause(services).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await Pause(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PauseAnswer(Membership: null, RejectionCode: null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(status, string.Empty)));
     }
 
     [Test]
@@ -293,10 +291,10 @@ public sealed class MyMembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        PauseAnswer answer = await services.GetRequiredService<IMembershipClient>().EndPauseAsync(CancellationToken.None).ConfigureAwait(false);
+        ClientResult<MyMembershipResponse> answer = await services.GetRequiredService<IMembershipClient>().EndPauseAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new PauseAnswer(Membership: null, "NoPauseToEnd")));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, "NoPauseToEnd")));
     }
 
     [TestCase(HttpStatusCode.InternalServerError, "{}")]
@@ -351,12 +349,12 @@ public sealed class MyMembershipClientTests
         Assert.That(fields, Is.EqualTo(contract));
     }
 
-    private static Task<PauseAnswer> Pause(ServiceProvider services)
+    private static Task<ClientResult<MyMembershipResponse>> Pause(ServiceProvider services)
     {
         return services.GetRequiredService<IMembershipClient>().PauseAsync(new PauseRequest(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), CancellationToken.None);
     }
 
-    private static Task<PaymentAnswer> Pay(ServiceProvider services)
+    private static Task<ClientResult<MyMembershipResponse>> Pay(ServiceProvider services)
     {
         return services.GetRequiredService<IMembershipClient>().PayAsync(CancellationToken.None);
     }

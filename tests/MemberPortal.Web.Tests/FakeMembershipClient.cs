@@ -1,4 +1,6 @@
+using System.Net;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients;
 
 namespace MemberPortal.Web.Tests;
 
@@ -9,7 +11,7 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public MyMembershipResponse? MyMembership { get; set; }
 
-    public PaymentAnswer PaymentAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+    public ClientResult<MyMembershipResponse> PaymentAnswer { get; set; } = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.NotFound, string.Empty);
 
     public int PayCalls { get; private set; }
 
@@ -17,11 +19,11 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public Exception? PaymentFailure { get; set; }
 
-    public PauseAnswer PauseAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+    public ClientResult<MyMembershipResponse> PauseAnswer { get; set; } = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.NotFound, string.Empty);
 
     public PauseRequest? PauseRequest { get; private set; }
 
-    public PauseAnswer EndPauseAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+    public ClientResult<MyMembershipResponse> EndPauseAnswer { get; set; } = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.NotFound, string.Empty);
 
     public int EndPauseCalls { get; private set; }
 
@@ -52,24 +54,24 @@ internal sealed class FakeMembershipClient : IMembershipClient
         return Task.FromResult(MyMembership);
     }
 
-    public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+    public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
     {
         PayCalls++;
         if (PaymentFailure is not null)
         {
-            return Task.FromException<PaymentAnswer>(PaymentFailure);
+            return Task.FromException<ClientResult<MyMembershipResponse>>(PaymentFailure);
         }
 
         return Task.FromResult(PaymentAnswer);
     }
 
-    public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+    public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
     {
         PauseRequest = request;
         return Task.FromResult(PauseAnswer);
     }
 
-    public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+    public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
     {
         EndPauseCalls++;
         return Task.FromResult(EndPauseAnswer);

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -80,7 +81,7 @@ public partial class MyMembership(IMembershipClient membershipClient)
     // "Betal nu": the membership from the answer, or the code's sentence and the membership as it was
     private async Task PayAsync()
     {
-        PaymentAnswer answer;
+        ClientResult<MyMembershipResponse> answer;
         try
         {
             answer = await membershipClient.PayAsync(CancellationToken.None).ConfigureAwait(false);
@@ -91,13 +92,13 @@ public partial class MyMembership(IMembershipClient membershipClient)
             return;
         }
 
-        if (answer.Membership is null)
+        if (answer is not { IsOk: true, Value: MyMembershipResponse membership })
         {
-            ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
+            ErrorSentence = ErrorSentences.ForCode(answer.Code);
             return;
         }
 
-        Membership = answer.Membership;
+        Membership = membership;
         ConfirmationSentence = PaymentReceivedSentence;
     }
 
@@ -130,9 +131,9 @@ public partial class MyMembership(IMembershipClient membershipClient)
     }
 
     // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
-    private async Task ShowPauseAnswerAsync(Func<Task<PauseAnswer>> call, string confirmation)
+    private async Task ShowPauseAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
     {
-        PauseAnswer answer;
+        ClientResult<MyMembershipResponse> answer;
         try
         {
             answer = await call().ConfigureAwait(false);
@@ -143,9 +144,9 @@ public partial class MyMembership(IMembershipClient membershipClient)
             return;
         }
 
-        if (answer.Membership is not MyMembershipResponse membership)
+        if (answer is not { IsOk: true, Value: MyMembershipResponse membership })
         {
-            ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
+            ErrorSentence = ErrorSentences.ForCode(answer.Code);
             return;
         }
 

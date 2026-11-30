@@ -32,8 +32,13 @@ exit 0
 FAKE
 chmod +x "$work/docker"
 
-# stamp <minutes>: a Docker {{.CreatedAt}} value that many minutes ago, e.g. "2026-11-28 12:10:13 +0000 UTC"
-stamp() { date -u -d "@$(( $(date +%s) - $1 * 60 ))" '+%Y-%m-%d %H:%M:%S +0000 UTC'; }
+# stamp <minutes>: a Docker {{.CreatedAt}} value that many minutes ago, e.g. "2026-11-28 12:10:13 +0000 UTC".
+# GNU date reads the epoch with -d, BSD date (macOS) with -r.
+stamp() {
+  local epoch=$(( $(date +%s) - $1 * 60 ))
+  date -u -d "@$epoch" '+%Y-%m-%d %H:%M:%S +0000 UTC' 2>/dev/null \
+    || date -u -r "$epoch" '+%Y-%m-%d %H:%M:%S +0000 UTC'
+}
 
 # new_case: a fresh fixture directory with no containers
 new_case() {
@@ -47,9 +52,10 @@ container() {
   printf '%s|%s|%s|%s\n' "$1" "$2" "$3" "$(stamp "$4")" >>"$fx/containers"
 }
 
-# run [args...]: runs the script with the fake docker; sets out, status and calls
+# run [args...]: runs the script with the fake docker; sets out, status and calls. case_path prepends a directory to
+# PATH for the script (the BSD-date case).
 run() {
-  out=$(FAKE_DIR="$fx" DOCKER="$work/docker" "$script" "$@" 2>&1)
+  out=$(FAKE_DIR="$fx" DOCKER="$work/docker" PATH="${case_path:-$PATH}" "$script" "$@" 2>&1)
   status=$?
   calls=$(cat "$fx/calls")
 }
@@ -68,6 +74,26 @@ has() { grep -qF -- "$1" <<<"$out"; }
 lacks() { ! has "$1"; }
 has_call() { grep -qF -- "$1" <<<"$calls"; }
 no_call() { ! grep -qF -- "$1" <<<"$calls"; }
+
+# On a GNU-date host, a fake `date` that behaves like BSD's (macOS): it refuses -d, and answers the BSD forms the
+# script and stamp() fall back to (-j -f <format> <value> +%s, and -u -r <epoch> <format>) by translating them to
+# this host's date. On a BSD-date host every case already takes the fallback, so there is no shim and no extra case.
+shim=""
+if date -d @0 +%s >/dev/null 2>&1; then
+  real_date=$(command -v date)
+  shim="$work/bsd-date"
+  mkdir "$shim"
+  cat >"$shim/date" <<SHIM
+#!/usr/bin/env bash
+for arg in "\$@"; do
+  if [ "\$arg" = -d ]; then echo "date: illegal option -- d" >&2; exit 1; fi
+done
+if [ "\$1" = -u ] && [ "\$2" = -r ]; then exec "$real_date" -u -d "@\$3" "\$4"; fi
+if [ "\$1" = -j ] && [ "\$2" = -f ]; then exec "$real_date" -d "\$4" "\$5"; fi
+exec "$real_date" "\$@"
+SHIM
+  chmod +x "$shim/date"
+fi
 
 new_case
 container yes tc-old mongo:6 45
@@ -115,6 +141,18 @@ container yes tc-70 mongo:6 70
 run 60
 check "the minutes argument: keeps a container younger than it" no_call "docker rm -f tc-45"
 check "the minutes argument: removes one older than it" has_call "docker rm -f tc-70"
+
+# Where date is BSD's (macOS), which has no -d: stamp() and the script must still read the age.
+if [ -n "$shim" ]; then
+  new_case
+  case_path="$shim:$PATH"
+  printf 'yes|tc-old|mongo:6|%s\n' "$(PATH="$shim:$PATH" stamp 45)" >>"$fx/containers"
+  run
+  case_path=
+  check "BSD date: an old labelled container: exit 0" test "$status" = 0
+  check "BSD date: an old labelled container: removed with its age" has "removed tc-old mongo:6 45m old"
+  check "BSD date: an old labelled container: no age warning" lacks "warning:"
+fi
 
 new_case
 run soon

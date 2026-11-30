@@ -5,6 +5,7 @@
 # Usage: tools/dev/docker-clean.sh [minutes]   (default 30; on WSL: DOCKER=docker.exe tools/dev/docker-clean.sh)
 #   exit 0  removed what was old, or nothing was old; 1  docker failed; 2  bad argument
 # DOCKER names the docker command (default docker), as in preview.sh. Tests: tools/dev/docker-clean.test.sh
+# The age is read with GNU date -d, or BSD date -j -f where date has no -d (macOS).
 set -uo pipefail
 
 docker_cmd=${DOCKER:-docker}
@@ -26,10 +27,13 @@ now=$(date +%s)
 removed=0
 while IFS='|' read -r name image created; do
   [ -n "$name" ] || continue
-  created_epoch=$(date -d "${created% *}" +%s 2>/dev/null) || {
-    echo "warning: cannot read the age of $name ($created); keeping it" >&2
-    continue
-  }
+  created_stamp=${created% *} # drop the zone name Docker appends: "+0000 UTC" -> "+0000"
+  created_epoch=$(date -d "$created_stamp" +%s 2>/dev/null) \
+    || created_epoch=$(date -j -f '%Y-%m-%d %H:%M:%S %z' "$created_stamp" +%s 2>/dev/null) \
+    || {
+      echo "warning: cannot read the age of $name ($created); keeping it" >&2
+      continue
+    }
   age=$((now - created_epoch))
   [ "$age" -gt "$limit" ] || continue
   "$docker_cmd" rm -f "$name" >/dev/null || {

@@ -38,6 +38,9 @@ try
     // Becoming a member joins in Membership with the token (#209)
     builder.Services.AddMembershipClient();
 
+    // The class schedule at /hold reads Booking without a log-in (#205)
+    builder.Services.AddBookingClient();
+
     WebApplication app = builder.Build();
 
     // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the

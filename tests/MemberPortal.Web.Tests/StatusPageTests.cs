@@ -1,16 +1,25 @@
 using AngleSharp.Dom;
 using Bunit;
+using FitLife.Authentication;
+using MemberPortal.Web.Authentication;
+using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Components.Pages;
 using MemberPortal.Web.DevTools;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// The status page: one row per service, with its version, up or down, and the response time (#714, #716),
-/// RabbitMQ's queues with their message and consumer counts (#715), and the feature progress from the generated
-/// file (#723).
+/// RabbitMQ's queues with their message and consumer counts (#715), the feature progress from the generated
+/// file (#723), and the log-in as a demo account (#718).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageTests : BunitContext
@@ -20,9 +29,13 @@ public sealed class StatusPageTests : BunitContext
     private static readonly string[] Columns = ["Service", "Version", "Status", "Svartid"];
     private static readonly string[] QueueRowsWithCounts = ["booking.reservation-made | 3 | 1", "notification.reservation-made | 0 | 2"];
     private static readonly string[] MilestoneLines = ["M1: 2 åbne, 3 lukkede", "M2: 0 åbne, 1 lukkede"];
+    private static readonly string[] DemoButtons = ["Log ind som demo-Medlem", "Log ind som demo-Træner", "Log ind som demo-Admin"];
+    private const string AccountId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
     private readonly FakeServiceStatusReader _reader = new();
     private readonly FakeQueueStatusReader _queueReader = new();
+    private readonly FakeCookie _cookie = new();
+    private FakeIdentityClient _identity = new(token: null);
     private readonly string _featuresPath = Path.Combine(Path.GetTempPath(), $"fitlife-features-{Guid.NewGuid():N}.json");
 
     public StatusPageTests()
@@ -31,9 +44,17 @@ public sealed class StatusPageTests : BunitContext
         Services.AddSingleton<IQueueStatusReader>(_queueReader);
         // The real reader and registration: the tests write (or don't write) the file the script generates
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-            .AddInMemoryCollection(new[] { KeyValuePair.Create(FeatureStatusReader.FeatureStatusPathConfigurationKey, (string?)_featuresPath) })
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                [FeatureStatusReader.FeatureStatusPathConfigurationKey] = _featuresPath,
+                ["DevTools:DemoMedlemPassword"] = "the-medlem-setting",
+                ["DevTools:DemoTraenerPassword"] = "the-traener-setting",
+                ["DevTools:DemoAdminPassword"] = "the-admin-setting",
+            })
             .Build());
         Services.AddFeatureStatusReader();
+        // Resolved at the first render, so a test can set its own answer from Identity first
+        Services.AddSingleton<IIdentityClient>(_ => _identity);
     }
 
     [TearDown]
@@ -164,6 +185,138 @@ public sealed class StatusPageTests : BunitContext
         cut.WaitForAssertion(() => Assert.That(
             cut.Find(".feature-status li").TextContent.Trim(),
             Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede")));
+    }
+
+    [Test]
+    public void StatusPage_HasOneDemoLogInButtonPerRole()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        Assert.That(cut.FindAll("#demo-log-ind button[type=submit]").Select(button => button.TextContent.Trim()), Is.EqualTo(DemoButtons));
+    }
+
+    [Test]
+    public void StatusPage_LoginAsDemoMember_ShowsTheRolesFromTheToken()
+    {
+        // Arrange & Act
+        IRenderedComponent<StatusPage> next = LogInAsDemoAndOpenTheNextPage(FitLifeRoles.Medlem, Token(FitLifeRoles.Medlem));
+
+        // Assert
+        Assert.That(_identity.Request, Is.EqualTo(new LogInRequest("medlem@fitlife.example", "the-medlem-setting")));
+        Assert.That(next.Find("#demo-log-ind .token-roles").TextContent, Is.EqualTo("Medlem"));
+        Assert.That(next.Find("#demo-log-ind .token-account-id").TextContent, Is.EqualTo(AccountId));
+    }
+
+    [Test]
+    public void StatusPage_LoginAsDemoTraener_ShowsTheRolesFromTheToken()
+    {
+        // Arrange & Act
+        IRenderedComponent<StatusPage> next = LogInAsDemoAndOpenTheNextPage(FitLifeRoles.Traener, Token(FitLifeRoles.Traener));
+
+        // Assert
+        Assert.That(_identity.Request, Is.EqualTo(new LogInRequest("traener@fitlife.example", "the-traener-setting")));
+        Assert.That(next.Find("#demo-log-ind .token-roles").TextContent, Is.EqualTo("Træner"));
+        Assert.That(next.Find("#demo-log-ind .token-account-id").TextContent, Is.EqualTo(AccountId));
+    }
+
+    [Test]
+    public void StatusPage_LoginAsDemoAdmin_ShowsTheRolesFromTheToken()
+    {
+        // Arrange & Act: two roles in the token, so the page can only show them by reading the token
+        IRenderedComponent<StatusPage> next = LogInAsDemoAndOpenTheNextPage(FitLifeRoles.Admin, Token(FitLifeRoles.Admin, FitLifeRoles.Traener));
+
+        // Assert
+        Assert.That(_identity.Request, Is.EqualTo(new LogInRequest("admin@fitlife.example", "the-admin-setting")));
+        Assert.That(next.Find("#demo-log-ind .token-roles").TextContent, Is.EqualTo("Admin, Træner"));
+        Assert.That(next.Find("#demo-log-ind .token-account-id").TextContent, Is.EqualTo(AccountId));
+    }
+
+    [Test]
+    public void StatusPage_DemoLogIn_SignsInWithTheCookieAndGoesToTheFrontPage()
+    {
+        // Arrange
+        string token = Token(FitLifeRoles.Medlem);
+
+        // Act
+        LogInAsDemoAndOpenTheNextPage(FitLifeRoles.Medlem, token);
+
+        // Assert
+        Assert.That(_cookie.Ticket?.AuthenticationScheme, Is.EqualTo(CookieAuthenticationDefaults.AuthenticationScheme));
+        Assert.That(_cookie.Ticket?.Principal.IsInRole(FitLifeRoles.Medlem), Is.True);
+        Assert.That(_cookie.Ticket?.Properties.GetTokenValue(PortalAuthentication.AccessTokenName), Is.EqualTo(token));
+        Assert.That(new Uri(Services.GetRequiredService<NavigationManager>().Uri).AbsolutePath, Is.EqualTo(PortalRoutes.FrontPage));
+    }
+
+    [Test]
+    public void StatusPage_DemoLogIn_NeverWritesTheTokenToThePage()
+    {
+        // Arrange
+        string token = Token(FitLifeRoles.Admin);
+
+        // Act
+        IRenderedComponent<StatusPage> next = LogInAsDemoAndOpenTheNextPage(FitLifeRoles.Admin, token);
+
+        // Assert
+        Assert.That(next.Markup, Does.Contain(AccountId));
+        Assert.That(next.Markup, Does.Not.Contain(token));
+    }
+
+    [Test]
+    public void StatusPage_LoginAsDemoMember_WhenIdentitySaysNo_ShowsTheSentence()
+    {
+        // Arrange: Identity answers 401
+        _identity = new FakeIdentityClient(token: null);
+        IRenderedComponent<StatusPage> cut = RenderRequest();
+
+        // Act
+        LogInAs(cut, FitLifeRoles.Medlem);
+
+        // Assert
+        Assert.That(cut.Find("#demo-log-ind [role=alert]").TextContent, Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(_cookie.Ticket, Is.Null);
+    }
+
+    [Test]
+    public void StatusPage_LoginAsDemoMember_WhenIdentityIsUnavailable_ShowsTheSentence()
+    {
+        // Arrange
+        _identity = new FakeIdentityClient(new IdentityUnavailableException("Identity can't be reached."));
+        IRenderedComponent<StatusPage> cut = RenderRequest();
+
+        // Act
+        LogInAs(cut, FitLifeRoles.Medlem);
+
+        // Assert
+        Assert.That(cut.Find("#demo-log-ind [role=alert]").TextContent, Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(_cookie.Ticket, Is.Null);
+    }
+
+    // A log-in is two requests: the form post signs in with the cookie and redirects, and the next request shows the token
+    private IRenderedComponent<StatusPage> LogInAsDemoAndOpenTheNextPage(string button, string token)
+    {
+        _identity = new FakeIdentityClient(new TokenResponse(token, new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
+        LogInAs(RenderRequest(), button);
+        return RenderRequest();
+    }
+
+    private IRenderedComponent<StatusPage> RenderRequest()
+    {
+        HttpContext request = _cookie.Request();
+        return Render<StatusPage>(parameters => parameters.AddCascadingValue(request));
+    }
+
+    private static void LogInAs(IRenderedComponent<StatusPage> cut, string role)
+    {
+        cut.Find($"#demo-log-ind form[data-role='{role}']").Submit();
+    }
+
+    // An unsigned token: the portal reads the claims of the token Identity just gave it, and never checks the signature
+    private static string Token(params string[] roles)
+    {
+        var claims = new Dictionary<string, object>(StringComparer.Ordinal) { [FitLifeJwt.AccountIdClaim] = AccountId, [FitLifeJwt.RoleClaim] = roles };
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor { Claims = claims });
     }
 
     private static string[] Rows(IRenderedComponent<StatusPage> cut)

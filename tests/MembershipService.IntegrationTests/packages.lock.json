@@ -681,7 +681,8 @@
       "fitlife.authentication": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )"
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
         }
       },
       "fitlife.configuration": {
@@ -690,7 +691,7 @@
       "fitlife.contracts.testing": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.3.0, )",
+          "FitLife.Authentication": "[0.4.0, )",
           "JsonSchema.Net": "[9.6.0, )"
         }
       },
@@ -722,7 +723,7 @@
       "membershipservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.3.0, )",
+          "FitLife.Authentication": "[0.4.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",

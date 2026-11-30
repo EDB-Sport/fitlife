@@ -543,6 +543,7 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
+        "description": "The token from POST /api/identity/tokens.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

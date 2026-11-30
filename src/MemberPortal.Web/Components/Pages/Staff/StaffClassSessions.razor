@@ -1,0 +1,103 @@
+@page "/personale/hold"
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>Planlæg hold - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@StaffTexts.Heading" />
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <section class="mb-5" style="max-width: 28rem;">
+        <EditForm Model="Fields" FormName="@ScheduleFormName" OnValidSubmit="ScheduleAsync" method="post" class="schedule">
+            <DataAnnotationsValidator />
+            <FormField Id="center" Label="Center" For="() => Fields.CenterId">
+                <InputSelect id="center" class="form-select" @bind-Value="Fields.CenterId">
+                    <option value="">Vælg center</option>
+                    @foreach (Choice center in Centers)
+                    {
+                        <option value="@center.Id">@center.Name</option>
+                    }
+                </InputSelect>
+            </FormField>
+            <FormField Id="class-type" Label="Holdtype" For="() => Fields.ClassTypeId">
+                <InputSelect id="class-type" class="form-select" @bind-Value="Fields.ClassTypeId">
+                    <option value="">Vælg holdtype</option>
+                    @foreach (Choice classType in ClassTypes)
+                    {
+                        <option value="@classType.Id">@classType.Name</option>
+                    }
+                </InputSelect>
+            </FormField>
+            <FormField Id="instructor" Label="Instruktør" For="() => Fields.InstructorName">
+                <InputText id="instructor" class="form-control" @bind-Value="Fields.InstructorName" />
+            </FormField>
+            <FormField Id="starts-at" Label="Starttid" For="() => Fields.StartsAt">
+                <InputDate id="starts-at" Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="Fields.StartsAt" />
+            </FormField>
+            <FormField Id="duration" Label="Varighed (minutter)" For="() => Fields.DurationMinutes">
+                <InputNumber id="duration" class="form-control" @bind-Value="Fields.DurationMinutes" />
+            </FormField>
+            <FormField Id="capacity" Label="Pladser" For="() => Fields.Capacity">
+                <InputNumber id="capacity" class="form-control" @bind-Value="Fields.Capacity" />
+            </FormField>
+            <button type="submit" class="btn btn-primary">@StaffTexts.Heading</button>
+        </EditForm>
+    </section>
+
+    <h2 class="h4">Kommende hold</h2>
+    @if (ClassSessions.Count == 0 && ErrorSentence is null)
+    {
+        <EmptyState Text="@StaffTexts.NoClassSessions" />
+    }
+    else if (ClassSessions.Count > 0)
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Start</th>
+                    <th>Hold</th>
+                    <th>Center</th>
+                    <th>Instruktør</th>
+                    <th>Ledige pladser</th>
+                    <th><span class="visually-hidden">Ændr</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ClassSessionResponse session in ClassSessions)
+                {
+                    <tr class="class-session">
+                        <td>@StaffTime.Show(session.StartTime)</td>
+                        <td>@session.ClassTypeName</td>
+                        <td>@session.CenterName</td>
+                        <td>@session.InstructorName</td>
+                        <td>@Seats(session)</td>
+                        <td>
+                            @if (!session.IsCancelled)
+                            {
+                                <form class="move d-flex gap-2 mb-2" method="post" @formname="@($"flyt-{session.Id}")" @onsubmit="() => MoveAsync(session.Id)">
+                                    <AntiforgeryToken />
+                                    <label for="@($"new-start-{session.Id}")" class="visually-hidden">Ny starttid</label>
+                                    <input id="@($"new-start-{session.Id}")" type="datetime-local" name="NewStart" class="form-control form-control-sm" value="@StaffTime.ForInput(session.StartTime)" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Flyt</button>
+                                </form>
+                                <form class="cancel" method="post" @formname="@($"aflys-{session.Id}")" @onsubmit="() => CancelAsync(session.Id)">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Aflys</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

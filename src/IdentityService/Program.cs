@@ -25,12 +25,11 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
+    // The token requirement in the contract (#364, #668) and
+    // the problem details' code and its values (#785)
     builder.Services.AddOpenApi(options =>
     {
-        // The token requirement in the contract (#364)
-        options.AddDocumentTransformer<BearerSecurityTransformer>();
-        options.AddOperationTransformer<BearerSecurityTransformer>();
-        // The problem details' code and its values in the contract (#785)
+        options.AddFitLifeBearerSecurity();
         options.AddOperationTransformer<ProblemCodesTransformer>();
     });
     builder.Services.AddHealthChecks();

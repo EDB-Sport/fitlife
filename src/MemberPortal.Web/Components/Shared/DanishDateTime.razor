@@ -1,0 +1,8 @@
+@* The date and time as Danes read it, dd-MM-yyyy HH:mm (#729). The text comes from DanishDateTimeFormat. *@
+@DanishDateTimeFormat.Format(Value)
+
+@code {
+    /// <summary>The date and time to show.</summary>
+    [Parameter, EditorRequired]
+    public DateTime Value { get; set; }
+}

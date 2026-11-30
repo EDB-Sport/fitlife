@@ -171,7 +171,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
             }
 
             response.EnsureSuccessStatusCode();
-            MembershipPauseResponse membership = await response.Content.ReadFromJsonAsync<MembershipPauseResponse>(cancellationToken).ConfigureAwait(false)
+            MyMembershipResponse membership = await response.Content.ReadFromJsonAsync<MyMembershipResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no membership.");
             return new PauseAnswer(membership, RejectionCode: null);
         }

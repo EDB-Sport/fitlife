@@ -147,13 +147,13 @@ public partial class MyMembership(IMembershipClient membershipClient)
             return;
         }
 
-        if (answer.Membership is not MembershipPauseResponse membership)
+        if (answer.Membership is not MyMembershipResponse membership)
         {
             ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
             return;
         }
 
-        Membership = new MyMembershipResponse(membership.MemberId, membership.MembershipType, membership.MembershipStatus, membership.IsActive, membership.StartDate);
+        Membership = membership;
         PausedFrom = membership.PausedFrom;
         PausedTo = membership.PausedTo;
         ConfirmationSentence = confirmation;

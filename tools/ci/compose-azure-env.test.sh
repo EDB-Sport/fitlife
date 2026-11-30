@@ -164,6 +164,34 @@ status=$?
 check "a missing file fails" test "$status" != 0
 
 # The repo's own files, with the script's own list: develop passes.
+# The loop names its containers from a map (#555): containerNames[service.context], so an entry can have a name that
+# isn't <context>-svc, like the MCP server's mcp-server.
+sed -e "s/^    name: '\${service.context}-svc'$/    name: containerNames[service.context]/" \
+  -e "s/^  membership: \[\]$/  membership: []\n  mcp: [\n    {\n      name: 'Gateway__BaseUrl'\n    }\n  ]/" \
+  "$work/containers.bicep" >"$work/named.bicep"
+cat >>"$work/named.bicep" <<'BICEP'
+
+var containerNames = {
+  booking: 'booking-svc'
+  membership: 'membership-svc'
+  mcp: 'mcp-server'
+}
+BICEP
+sed 's/^]$/  {\n    context: '"'mcp'"'\n    image: '"'albertarnason\/mcpserver'"'\n  }\n]/' "$work/main.bicepparam" >"$work/named.bicepparam"
+membership_keys="Vault__Address Vault__Token"
+compose Vault__Address Vault__Token
+printf '  mcp-server:\n    environment:\n      Gateway__BaseUrl: x\n' >>"$work/services.yml"
+out=$(COMPOSE_AZURE_LOCAL_ONLY="" "$script" "$work/services.yml" "$work/named.bicep" "$work/named.bicepparam" 2>&1)
+status=$?
+check "containers named by containerNames[service.context] pass" test "$status" = 0
+check "an entry is compared under its name in containerNames" has "booking-svc (Azure: booking-svc)"
+check "an entry whose name isn't <context>-svc is compared under that name" has "mcp-server (Azure: mcp-server)"
+
+printf '      Only__InCompose: x\n' >>"$work/services.yml"
+out=$(COMPOSE_AZURE_LOCAL_ONLY="" "$script" "$work/services.yml" "$work/named.bicep" "$work/named.bicepparam" 2>&1)
+status=$?
+check "a key that mcp-server's Azure container lacks fails, named" has "FAIL mcp-server: Only__InCompose is in compose but not in Azure's mcp-server container"
+
 out=$("$script" 2>&1)
 status=$?
 check "the repo's compose and Azure files pass with the local-only list in the script" test "$status" = 0

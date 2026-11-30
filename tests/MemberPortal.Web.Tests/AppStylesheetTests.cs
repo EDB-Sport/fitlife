@@ -57,6 +57,19 @@ public sealed partial class AppStylesheetTests
         Assert.That(column, Is.True);
     }
 
+    [Test]
+    public void AppCss_GivesEveryButtonTheControlHeight()
+    {
+        // Arrange: #811 asks for buttons at least 44 px tall, the small ones too
+        string css = Stylesheet();
+
+        // Act
+        string[] heights = [.. ButtonMinHeight().Matches(css).Select(match => match.Groups["height"].Value.Trim())];
+
+        // Assert
+        Assert.That(heights, Is.Not.Empty.And.All.EqualTo("var(--control-height)"));
+    }
+
     // The :root block, where the look is defined
     private static string Root()
     {
@@ -80,6 +93,10 @@ public sealed partial class AppStylesheetTests
 
         return File.ReadAllText(Path.Combine(directory.FullName, "src", "MemberPortal.Web", "wwwroot", "app.css"));
     }
+
+    // min-height in a rule whose selector names a .btn class
+    [GeneratedRegex("\\.btn[^{,]*\\{[^}]*min-height:(?<height>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ButtonMinHeight();
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HexColour();

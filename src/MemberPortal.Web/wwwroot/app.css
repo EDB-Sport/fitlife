@@ -100,7 +100,8 @@ a:hover, .btn-link:hover {
 }
 
 .btn-sm {
-    min-height: 36px;
+    /* Smaller text, the same height: every button is at least 44 px to tap (#811) */
+    min-height: var(--control-height);
     padding: 0 var(--space-2);
     font-size: var(--text-small);
 }
@@ -141,7 +142,6 @@ a:hover, .btn-link:hover {
 }
 
 .btn-link {
-    min-height: auto;
     padding: 0;
 }
 

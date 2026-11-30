@@ -16,7 +16,6 @@ namespace BookingService.Api;
 [Route("class-sessions")]
 public sealed class ClassSessionsController : ControllerBase
 {
-    private const string ChangedMeanwhileTitle = "The class session changed at the same time. Try again.";
     private const string ClassSessionCancelledTitle = "The class session is cancelled.";
     private const string NoReservationTitle = "You have no seat on this class session.";
 
@@ -69,8 +68,8 @@ public sealed class ClassSessionsController : ControllerBase
                 return ReservationProblems.Create(this, StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", result.Outcome.ToString());
             case ReserveSeatOutcome.ClassSessionNotFound:
                 return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class session.", result.Outcome.ToString());
-            case ReserveSeatOutcome.ChangedMeanwhile:
-                return ReservationProblems.Create(this, StatusCodes.Status409Conflict, ChangedMeanwhileTitle, result.Outcome.ToString());
+            case ReserveSeatOutcome.ConcurrentChange:
+                return ReservationProblems.Create(this, StatusCodes.Status409Conflict, ConcurrentChangeExceptionHandler.Title, result.Outcome.ToString());
             default:
                 throw new UnreachableException($"ReserveSeatOutcome.{result.Outcome} has no status code.");
         }
@@ -84,7 +83,7 @@ public sealed class ClassSessionsController : ControllerBase
     /// <param name="cancelReservation">Asks Membership, then the class session, and publishes ReservationMade for a seat from the waitlist (#192).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="404">No such class session (code ClassSessionNotFound), or the member has no seat on it (code NoReservation).</response>
-    /// <response code="409">Another request changed the class session at the same time (code ChangedMeanwhile).</response>
+    /// <response code="409">Another request changed the class session at the same time (code ConcurrentChange).</response>
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpDelete("{id:guid}/reservations/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
@@ -114,8 +113,6 @@ public sealed class ClassSessionsController : ControllerBase
                 return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
             case CancelReservationOutcome.MembershipUnavailable:
                 return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", outcome.ToString());
-            case CancelReservationOutcome.ChangedMeanwhile:
-                return CodedProblem(StatusCodes.Status409Conflict, ChangedMeanwhileTitle, outcome.ToString());
             default:
                 throw new UnreachableException($"CancelReservationOutcome.{outcome} has no status code.");
         }
@@ -160,11 +157,7 @@ public sealed class ClassSessionsController : ControllerBase
                 throw new UnreachableException($"WaitlistResult.{result} has no status code.");
         }
 
-        if (!await _repository.SaveAsync(classSession, cancellationToken).ConfigureAwait(false))
-        {
-            return ChangedMeanwhile();
-        }
-
+        await _repository.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
         return StatusCode(StatusCodes.Status201Created, new WaitlistEntryResponse(id, request.MemberId));
     }
 
@@ -176,10 +169,5 @@ public sealed class ClassSessionsController : ControllerBase
     private ObjectResult ClassSessionNotFound(Guid id)
     {
         return Problem(statusCode: StatusCodes.Status404NotFound, title: "No such class session.", detail: $"There is no class session {id}.");
-    }
-
-    private ObjectResult ChangedMeanwhile()
-    {
-        return Problem(statusCode: StatusCodes.Status409Conflict, title: ChangedMeanwhileTitle);
     }
 }

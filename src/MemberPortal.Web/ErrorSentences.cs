@@ -30,7 +30,7 @@ public static class ErrorSentences
     /// <summary>Booking's <c>MemberAlreadyHasReservation</c> (#207).</summary>
     public const string MemberAlreadyHasReservation = "Du har allerede en plads på holdet.";
 
-    /// <summary>Booking's <c>MembershipNotActive</c>: only Aktiv gives the right to book (#207).</summary>
+    /// <summary>Booking's and Membership's <c>MembershipNotActive</c>: only an active membership may book (#207) or be paused (#211).</summary>
     public const string MembershipNotActive = "Dit medlemskab er ikke aktivt.";
 
     /// <summary>Booking's <c>MembershipUnavailable</c>: Booking couldn't ask Membership (#207).</summary>
@@ -44,6 +44,15 @@ public static class ErrorSentences
 
     /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
     public const string NothingIsOwed = "Du skylder ikke noget.";
+
+    /// <summary>Membership's <c>PauseStartsInThePast</c> (#211).</summary>
+    public const string PauseStartsInThePast = "Pausen kan ikke starte før i dag.";
+
+    /// <summary>Membership's <c>PauseEndsBeforeItStarts</c> (#211).</summary>
+    public const string PauseEndsBeforeItStarts = "Pausen skal slutte efter den dag, den starter.";
+
+    /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
+    public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
     /// <summary>The sentence for a service's problem-details <c>code</c>, never its text. The codes are compared exactly, as the services send them.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
@@ -59,6 +68,9 @@ public static class ErrorSentences
             "ClassSessionNotFound" => ClassSessionNotFound,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
+            "PauseStartsInThePast" => PauseStartsInThePast,
+            "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
+            "NoPauseToEnd" => NoPauseToEnd,
             _ => Generic,
         };
     }

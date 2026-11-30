@@ -4,10 +4,10 @@
       "priority": 1,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-name": {
-            "equalTo": "user-created"
+            "equalTo": "account-created"
           }
         }
       },
@@ -16,7 +16,7 @@
         "body": "{\n  \"id\": \"3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c\",\n  \"email\": \"anna.jensen@example.com\",\n  \"firstName\": \"Anna\",\n  \"lastName\": \"Jensen\",\n  \"createdAt\": \"2026-11-23T10:00:00Z\"\n}",
         "headers": {
           "Content-Type": "application/json",
-          "Location": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
+          "Location": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
         }
       }
     },
@@ -24,10 +24,10 @@
       "priority": 1,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-name": {
-            "equalTo": "user-invalid"
+            "equalTo": "account-invalid"
           }
         }
       },
@@ -43,16 +43,16 @@
       "priority": 1,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-name": {
-            "equalTo": "user-email-taken"
+            "equalTo": "account-email-taken"
           }
         }
       },
       "response": {
         "status": 409,
-        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\n  \"title\": \"Email already registered\",\n  \"status\": 409,\n  \"detail\": \"A user with the email 'anna.jensen@example.com' already exists.\"\n}",
+        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\n  \"title\": \"Email already registered\",\n  \"status\": 409,\n  \"detail\": \"An account with the email 'anna.jensen@example.com' already exists.\"\n}",
         "headers": {
           "Content-Type": "application/problem+json"
         }
@@ -62,10 +62,10 @@
       "priority": 1,
       "request": {
         "method": "GET",
-        "urlPath": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c",
+        "urlPath": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c",
         "headers": {
           "x-mock-response-name": {
-            "equalTo": "user-found"
+            "equalTo": "account-found"
           }
         }
       },
@@ -81,16 +81,16 @@
       "priority": 1,
       "request": {
         "method": "GET",
-        "urlPath": "/users/00000000-0000-0000-0000-000000000000",
+        "urlPath": "/accounts/00000000-0000-0000-0000-000000000000",
         "headers": {
           "x-mock-response-name": {
-            "equalTo": "user-not-found"
+            "equalTo": "account-not-found"
           }
         }
       },
       "response": {
         "status": 404,
-        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"User not found\",\n  \"status\": 404,\n  \"detail\": \"No user with id '00000000-0000-0000-0000-000000000000'.\"\n}",
+        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"Account not found\",\n  \"status\": 404,\n  \"detail\": \"No account with id '00000000-0000-0000-0000-000000000000'.\"\n}",
         "headers": {
           "Content-Type": "application/problem+json"
         }
@@ -100,7 +100,7 @@
       "priority": 2,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-code": {
             "equalTo": "201"
@@ -112,7 +112,7 @@
         "body": "{\n  \"id\": \"3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c\",\n  \"email\": \"anna.jensen@example.com\",\n  \"firstName\": \"Anna\",\n  \"lastName\": \"Jensen\",\n  \"createdAt\": \"2026-11-23T10:00:00Z\"\n}",
         "headers": {
           "Content-Type": "application/json",
-          "Location": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
+          "Location": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
         }
       }
     },
@@ -120,7 +120,7 @@
       "priority": 2,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-code": {
             "equalTo": "400"
@@ -139,7 +139,7 @@
       "priority": 2,
       "request": {
         "method": "POST",
-        "urlPath": "/users",
+        "urlPath": "/accounts",
         "headers": {
           "x-mock-response-code": {
             "equalTo": "409"
@@ -148,7 +148,7 @@
       },
       "response": {
         "status": 409,
-        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\n  \"title\": \"Email already registered\",\n  \"status\": 409,\n  \"detail\": \"A user with the email 'anna.jensen@example.com' already exists.\"\n}",
+        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.10\",\n  \"title\": \"Email already registered\",\n  \"status\": 409,\n  \"detail\": \"An account with the email 'anna.jensen@example.com' already exists.\"\n}",
         "headers": {
           "Content-Type": "application/problem+json"
         }
@@ -158,7 +158,7 @@
       "priority": 2,
       "request": {
         "method": "GET",
-        "urlPath": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c",
+        "urlPath": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c",
         "headers": {
           "x-mock-response-code": {
             "equalTo": "200"
@@ -177,7 +177,7 @@
       "priority": 2,
       "request": {
         "method": "GET",
-        "urlPath": "/users/00000000-0000-0000-0000-000000000000",
+        "urlPath": "/accounts/00000000-0000-0000-0000-000000000000",
         "headers": {
           "x-mock-response-code": {
             "equalTo": "404"
@@ -186,7 +186,7 @@
       },
       "response": {
         "status": 404,
-        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"User not found\",\n  \"status\": 404,\n  \"detail\": \"No user with id '00000000-0000-0000-0000-000000000000'.\"\n}",
+        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"Account not found\",\n  \"status\": 404,\n  \"detail\": \"No account with id '00000000-0000-0000-0000-000000000000'.\"\n}",
         "headers": {
           "Content-Type": "application/problem+json"
         }
@@ -196,11 +196,11 @@
       "priority": 5,
       "request": {
         "method": "GET",
-        "urlPath": "/users/00000000-0000-0000-0000-000000000000"
+        "urlPath": "/accounts/00000000-0000-0000-0000-000000000000"
       },
       "response": {
         "status": 404,
-        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"User not found\",\n  \"status\": 404,\n  \"detail\": \"No user with id '00000000-0000-0000-0000-000000000000'.\"\n}",
+        "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\n  \"title\": \"Account not found\",\n  \"status\": 404,\n  \"detail\": \"No account with id '00000000-0000-0000-0000-000000000000'.\"\n}",
         "headers": {
           "Content-Type": "application/problem+json"
         }
@@ -210,7 +210,7 @@
       "priority": 5,
       "request": {
         "method": "GET",
-        "urlPath": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
+        "urlPath": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
       },
       "response": {
         "status": 200,
@@ -224,14 +224,14 @@
       "priority": 5,
       "request": {
         "method": "POST",
-        "urlPath": "/users"
+        "urlPath": "/accounts"
       },
       "response": {
         "status": 201,
         "body": "{\n  \"id\": \"3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c\",\n  \"email\": \"anna.jensen@example.com\",\n  \"firstName\": \"Anna\",\n  \"lastName\": \"Jensen\",\n  \"createdAt\": \"2026-11-23T10:00:00Z\"\n}",
         "headers": {
           "Content-Type": "application/json",
-          "Location": "/users/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
+          "Location": "/accounts/3f2b8c1e-5a4d-4e7b-9c6a-1d2e3f4a5b6c"
         }
       }
     }

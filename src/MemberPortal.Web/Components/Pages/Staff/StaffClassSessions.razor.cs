@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using FitLife.Authentication;
-using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 

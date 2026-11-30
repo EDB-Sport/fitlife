@@ -88,7 +88,7 @@ public sealed class AuthorizationTests
         using HttpClient client = ClientWith(factory, role);
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(UnknownWaitlist(), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(UnknownWaitlist(), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(expected));
@@ -116,7 +116,7 @@ public sealed class AuthorizationTests
         using HttpClient client = ClientWithoutAToken(factory);
 
         // Act
-        using HttpResponseMessage response = await client.PostAsJsonAsync(UnknownWaitlist(), new WaitlistEntryRequest(Guid.NewGuid())).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(UnknownWaitlist(), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));

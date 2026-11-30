@@ -87,6 +87,28 @@ public sealed class CancelReservationCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_WhenTheClassSessionHasStarted_SaysSoAndSavesNothing()
+    {
+        // Arrange
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
+        ClassSession classSession = Stored(reservedBy: memberId);
+        _clock.SetUtcNow(classSession.StartTime);
+
+        // Act
+        CancelReservationOutcome outcome = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.ClassSessionStarted));
+            Assert.That(classSession.Reservations.Single().MemberId, Is.EqualTo(memberId));
+            Assert.That(_events.Published, Is.Empty);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        });
+    }
+
+    [Test]
     public async Task Handle_WhenTheMemberHasNoReservationThere_SaysNotFoundAndSavesNothing()
     {
         // Arrange

@@ -21,6 +21,11 @@ public interface IMembershipRepository
     /// <returns>A task.</returns>
     Task SaveAsync(Membership membership, CancellationToken cancellationToken);
 
+    /// <summary>Lists the member of every membership. The monthly charge reads each membership when it gets to it.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The member ids.</returns>
+    Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken);
+
     /// <summary>Finds the member's membership.</summary>
     /// <param name="memberId">The member id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

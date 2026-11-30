@@ -43,9 +43,8 @@ public sealed class NotificationLogTests : IDisposable
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: the pipeline refuses the page, and Notification is never asked
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo("/Account/AccessDenied"));
+        // Assert: the pipeline refuses the page with 403 (#741: the portal has no /Account/AccessDenied), and Notification is never asked
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(_factory.Notifications.Calls, Is.Zero);
     }
 
@@ -61,6 +60,21 @@ public sealed class NotificationLogTests : IDisposable
 
     private sealed class FakeIdentity : IIdentityClient
     {
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test takes no role.");
+        }
+
         private static readonly DateTimeOffset ExpiresAt = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
         // An unsigned token, so the cookie has the login and none of the roles

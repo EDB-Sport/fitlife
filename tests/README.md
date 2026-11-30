@@ -70,6 +70,12 @@ An integration-test project is the same, named `BookingService.IntegrationTests`
 dotnet test -c Release --collect:"XPlat Code Coverage"
 ```
 
+The integration tests need Docker. **On Linux kernels 6.19.0 to 7.0.13** (`docker info --format '{{.KernelVersion}}'`) the pinned MongoDB image doesn't start (MongoDB SERVER-121912): set the environment variable `MONGO_IMAGE`, which every MongoDB fixture reads before its default, to `mongo:8.2` (#646). CI's runners are not affected, and the pinned default stays.
+
+```bash
+MONGO_IMAGE=mongo:8.2 dotnet test -c Release
+```
+
 Mutation testing with Stryker.NET (config in the root `stryker-config.json`, the build breaks below a 60 % mutation score):
 
 ```bash
@@ -83,7 +89,7 @@ This is what the `mutation` CI job runs. It mutates only the C# files changed si
 Every PR into `develop` or `main` runs `.github/workflows/tdd-check.yml`, which calls `tools/ci/tdd-check.sh`. It fails when:
 1. code under `src/` (`.cs` files) changed but no test under `tests/` was added or changed
 2. the PR adds a skipped test (`[Ignore]`, `[Explicit]`, `Assert.Ignore`, `Assert.Inconclusive`)
-3. the PR removes tests (fewer `[Test]`/`[TestCase]`/`[TestCaseSource]`/`[Theory]` attributes than on the base)
+3. the PR removes test cases (the test run lists fewer tests than on the base; a `[TestCase]` → `[TestCaseSource]` cleanup that keeps the same cases passes, #46)
 4. the PR's tests don't pass, or they **also pass with `src/` reset to the base branch**, so they don't test the change. A test that doesn't compile against the base counts as failing, which is fine.
 
 Run it locally before you open a PR:

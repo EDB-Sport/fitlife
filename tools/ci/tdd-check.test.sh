@@ -24,6 +24,21 @@ fixture() {
   mkdir -p "$repo/src" "$repo/libs" "$repo/tests"
   cat > "$repo/run-tests.sh" <<'EOF'
 #!/usr/bin/env bash
+# --list-tests stands in for `dotnet test --list-tests` (#46): the names after the line dotnet prints, one
+# per test case NUnit would discover. A [Test] or [Theory] is one case, and so is each [TestCase] line and
+# each TestCaseData entry of a [TestCaseSource] (the source is the array under test in these fixtures).
+if [ "${1:-}" = --list-tests ]; then
+  echo 'The following Tests are available:'
+  for file in tests/*.cs; do
+    while IFS= read -r line; do
+      case "$line" in
+        *"[Test]"*|*"[Theory]"*) echo "    $file: test" ;;
+        *"[TestCase("*|*"new TestCaseData("* ) echo "    $file: case" ;;
+      esac
+    done < <(grep -Ev '^[[:space:]]*//' "$file")
+  done
+  exit 0
+fi
 status=0
 while read -r word; do
   grep -rqF "$word" src/ libs/ 2>/dev/null || { echo "red: $word"; status=1; }
@@ -200,6 +215,67 @@ edit "$repo/tests/CalculatorTests.cs" 's|    \[Test\] // needs: Add|    // [Test
 commit "$repo" "comment out a test"
 expect "commented-out [Test] fails" fail "$repo" "removes tests"
 
+# 4e. The count comes from the test run, not from the attributes (#46). Merging several [TestCase] lines into
+# one [TestCaseSource] with the same cases keeps the count, so check 3 passes; the attribute count drops from
+# three to one, which is what the old regex got wrong.
+repo=$(fixture)
+cat > "$repo/tests/CalculatorTests.cs" <<'EOF'
+public class CalculatorTests
+{
+    [Test] // needs: Add
+    public void Add_TwoNumbers_ReturnsSum() { }
+
+    [TestCase(1, 2)]
+    [TestCase(2, 3)]
+    [TestCase(3, 4)]
+    public void Add_Cases_ReturnSum(int a, int b) { }
+}
+EOF
+commit "$repo" "three test cases"
+cat > "$repo/tests/CalculatorTests.cs" <<'EOF'
+public class CalculatorTests
+{
+    [Test] // needs: Add
+    public void Add_TwoNumbers_ReturnsSum() { }
+
+    private static readonly object[] SumCases =
+    {
+        new TestCaseData(1, 2),
+        new TestCaseData(2, 3),
+        new TestCaseData(3, 4),
+    };
+
+    [TestCaseSource(nameof(SumCases))]
+    public void Add_Cases_ReturnSum(int a, int b) { }
+}
+EOF
+commit "$repo" "merge the cases into one TestCaseSource"
+expect "a [TestCase] to [TestCaseSource] cleanup passes check 3" pass "$repo"
+
+# The same list still catches a case really deleted from the source.
+repo=$(fixture)
+cat > "$repo/tests/CalculatorTests.cs" <<'EOF'
+public class CalculatorTests
+{
+    [Test] // needs: Add
+    public void Add_TwoNumbers_ReturnsSum() { }
+
+    private static readonly object[] SumCases =
+    {
+        new TestCaseData(1, 2),
+        new TestCaseData(2, 3),
+        new TestCaseData(3, 4),
+    };
+
+    [TestCaseSource(nameof(SumCases))]
+    public void Add_Cases_ReturnSum(int a, int b) { }
+}
+EOF
+commit "$repo" "three cases from a source"
+edit "$repo/tests/CalculatorTests.cs" '/new TestCaseData(3, 4),/d'
+commit "$repo" "delete a case from the source"
+expect "deleting a case from a TestCaseSource still fails check 3" fail "$repo" "removes tests"
+
 # 4b. The run without the change fails before any test runs (issue #49).
 # pr_with_runner <repo> <error line>: a feature PR whose test runner prints <error line> and exits 1
 # when src/Project.marker is missing, the way `dotnet test` stops when it finds no project to build.
@@ -279,6 +355,7 @@ runs() { # runs <status:conclusion>...: a check-runs answer, oldest first, with 
 label_event() { # label_event <description> <pass|fail> <repo> <action> <label> <check runs> <text the output must contain>
   local out status
   out=$(cd "$3" && rm -f suite-ran && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests-marked.sh" \
+    LIST_CMD="bash run-tests.sh --list-tests" \
     EVENT_ACTION="$4" EVENT_LABEL="$5" PR_HEAD_SHA=abc123 GITHUB_REPOSITORY=example/repo STUB_CHECK_RUNS="$6" \
     PATH="$stub_bin:$PATH" "$check" 2>&1)
   status=$?

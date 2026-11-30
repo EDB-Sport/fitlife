@@ -11,4 +11,7 @@ public static class PortalRoutes
 
     /// <summary>The status page: the dev front page when the setting is on, and 404 when it is off.</summary>
     public const string Status = "/status";
+
+    /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
+    public const string AdminAccounts = "/admin/konti";
 }

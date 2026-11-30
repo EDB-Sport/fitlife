@@ -106,7 +106,9 @@ expect "ci-scripts sets FITLIFE_MUTATION=1 exactly when the mutation job runs (j
 expect "ci-scripts runs every tools/ci/*.test.sh, with no special case for mutation.test.sh" \
   bash -c '! grep -qF "mutation.test.sh" <<<"$1"' _ "$(job_block ci-scripts | grep -v '^ *#\|- uses:')"
 if [ "$mutation_enabled" = 0 ]; then
-  skipped=$(env -u FITLIFE_MUTATION timeout 30 "$root/tools/ci/mutation.test.sh" 2>&1)
+  # The 30 s limit needs GNU timeout (gtimeout from Homebrew); macOS has none, and there the case runs without it (#830).
+  limit=$(command -v timeout || command -v gtimeout || true)
+  skipped=$(env -u FITLIFE_MUTATION ${limit:+"$limit" 30} "$root/tools/ci/mutation.test.sh" 2>&1)
   skipped_status=$?
   expect "a local run of mutation.test.sh exits 0 while mutation is disabled (got $skipped_status)" test "$skipped_status" -eq 0
   expect "a local run of mutation.test.sh says it is skipped while mutation is disabled" \

@@ -7,6 +7,8 @@
     <h1>Systemstatus</h1>
     <p class="lead text-muted">Status for FitLife Digital i det lokale compose-miljø.</p>
 
+    <DemoLogIn />
+
     <table class="table" id="services">
         <thead>
             <tr>
@@ -28,6 +30,21 @@
             }
         </tbody>
     </table>
+
+    <h2 class="h4 mt-5">Funktionsfremdrift</h2>
+    @if (Features is null)
+    {
+        <p class="feature-status-empty text-muted">ikke genereret</p>
+    }
+    else
+    {
+        <ul class="feature-status list-unstyled">
+            @foreach (FeatureMilestone milestone in Features.Milestones)
+            {
+                <li>@milestone.Title: @milestone.Open åbne, @milestone.Closed lukkede</li>
+            }
+        </ul>
+    }
 
     <section id="rabbitmq-queues">
         <h2>RabbitMQ-køer</h2>

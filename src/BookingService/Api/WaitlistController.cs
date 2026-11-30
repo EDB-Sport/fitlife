@@ -3,79 +3,132 @@ using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookingService.Api;
 
 /// <summary>
-/// The waitlist over HTTP (#171). The rules live in <see cref="ClassSession"/>; this class only loads it, calls it, saves
-/// it and turns its answer into a status code. The class schedule is <see cref="ClassScheduleController"/> and
-/// reservations are <see cref="ReservationsController"/>.
+/// The waitlist over HTTP (#171). The rules live in <see cref="ClassSession"/>; this class only calls the handler and turns its
+/// answer into a status code, with the codes <see cref="ReservationsController"/> uses (#260). The class schedule is
+/// <see cref="ClassScheduleController"/>.
 /// </summary>
 [ApiController]
 [Route("class-sessions")]
 [Tags("ClassSessions")]
 public sealed class WaitlistController : ControllerBase
 {
-    private const string ClassSessionCancelledTitle = "The class session is cancelled.";
+    private const string NoWaitlistEntryTitle = "You have no waitlist entry on this class session.";
 
-    private readonly IClassSessionRepository _repository;
-    private readonly TimeProvider _clock;
-
-    /// <summary>Creates the controller.</summary>
-    /// <param name="repository">Where class sessions are stored.</param>
-    /// <param name="clock">Tells the time now.</param>
-    public WaitlistController(IClassSessionRepository repository, TimeProvider clock)
-    {
-        _repository = repository;
-        _clock = clock;
-    }
-
-    /// <summary>Puts the member at the end of the waitlist of a full class session.</summary>
+    /// <summary>
+    /// Puts the member behind the token at the end of the waitlist of a full class session (#263). Membership says who the member
+    /// is and whether they may book: a waitlist entry turns into a reservation by itself.
+    /// </summary>
     /// <param name="id">The class session.</param>
-    /// <param name="request">The member who wants to wait for a seat.</param>
+    /// <param name="joinWaitlist">Asks Membership, then the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="409">A seat is free, the waitlist has closed, the class session is cancelled, or the member already has a place.</response>
+    /// <response code="201">The member is on the waitlist; position is the entry's place, 1 for the first.</response>
+    /// <response code="403">The token has no role Medlem, or the account has no active membership (code MembershipNotActive).</response>
+    /// <response code="404">No such class session (code ClassSessionNotFound).</response>
+    /// <response code="409">The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull or WaitlistClosed.</response>
+    /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpPost("{id:guid}/waitlist")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
-    [Consumes("application/json")]
     [ProducesResponseType<WaitlistEntryResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
-    public async Task<ActionResult<WaitlistEntryResponse>> PostWaitlistEntry(Guid id, WaitlistEntryRequest request, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<ActionResult<WaitlistEntryResponse>> PostWaitlistEntry(Guid id, [FromServices] JoinWaitlistCommandHandler joinWaitlist, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ClassSession? classSession = await _repository.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
-        if (classSession is null)
+        ArgumentNullException.ThrowIfNull(joinWaitlist);
+        if (!Guid.TryParse(User.GetAccountId(), out Guid accountId))
         {
-            return ClassSessionNotFound(id);
+            return ReservationProblems.Create(this, StatusCodes.Status403Forbidden, "The token's account id is not an account.", nameof(JoinWaitlistOutcome.MembershipNotActive));
         }
 
-        WaitlistResult result = classSession.JoinWaitlist(request.MemberId, _clock);
-        switch (result)
+        string bearerToken = Request.Headers.Authorization.ToString()["Bearer ".Length..];
+        JoinWaitlistResult result = await joinWaitlist.Handle(new JoinWaitlistCommand(id, accountId, bearerToken), cancellationToken).ConfigureAwait(false);
+        switch (result.Outcome)
         {
-            case WaitlistResult.Joined:
-                break;
-            case WaitlistResult.ClassSessionNotFull:
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: "A seat is free. Reserve it instead.");
-            case WaitlistResult.WaitlistClosed:
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: "The waitlist closed 2 hours before start.");
-            case WaitlistResult.MemberAlreadyHasReservation:
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: "The member already has a seat on this class session.");
-            case WaitlistResult.MemberAlreadyOnWaitlist:
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: "The member is already on the waitlist of this class session.");
-            case WaitlistResult.ClassSessionCancelled:
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: ClassSessionCancelledTitle);
+            case JoinWaitlistOutcome.Answered when result.Waitlist == WaitlistResult.Joined:
+                return StatusCode(StatusCodes.Status201Created, new WaitlistEntryResponse(result.Position));
+            case JoinWaitlistOutcome.Answered:
+                return ReservationProblems.Create(this, StatusCodes.Status409Conflict, TitleOf(result.Waitlist), result.Waitlist.ToString());
+            case JoinWaitlistOutcome.MembershipNotActive:
+                return ReservationProblems.Create(this, StatusCodes.Status403Forbidden, "Only an active membership gives the right to book.", result.Outcome.ToString());
+            case JoinWaitlistOutcome.MembershipUnavailable:
+                return ReservationProblems.Create(this, StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", result.Outcome.ToString());
+            case JoinWaitlistOutcome.ClassSessionNotFound:
+                return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class session.", result.Outcome.ToString());
             default:
-                throw new UnreachableException($"WaitlistResult.{result} has no status code.");
+                throw new UnreachableException($"JoinWaitlistOutcome.{result.Outcome} has no status code.");
         }
-
-        await _repository.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
-        return StatusCode(StatusCodes.Status201Created, new WaitlistEntryResponse(id, request.MemberId));
     }
 
-    private ObjectResult ClassSessionNotFound(Guid id)
+    /// <summary>
+    /// Removes the waitlist entry of the member behind the token (#264). The route has no member id, so nobody can leave
+    /// another member's entry. The entries behind it keep their order; no reservation is touched.
+    /// </summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="leaveWaitlist">Asks Membership, then the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="404">No such class session (code ClassSessionNotFound), the account is not a member, or the member has no waitlist entry there (code NoWaitlistEntry).</response>
+    /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
+    [HttpDelete("{id:guid}/waitlist/mine")]
+    [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<Results<NoContent, ProblemHttpResult>> DeleteMyWaitlistEntry(Guid id, [FromServices] LeaveWaitlistCommandHandler leaveWaitlist, CancellationToken cancellationToken)
     {
-        return Problem(statusCode: StatusCodes.Status404NotFound, title: "No such class session.", detail: $"There is no class session {id}.");
+        ArgumentNullException.ThrowIfNull(leaveWaitlist);
+        if (!Guid.TryParse(User.GetAccountId(), out Guid accountId))
+        {
+            return CodedProblem(StatusCodes.Status404NotFound, NoWaitlistEntryTitle, nameof(LeaveWaitlistOutcome.NoWaitlistEntry));
+        }
+
+        string bearerToken = Request.Headers.Authorization.ToString()["Bearer ".Length..];
+        LeaveWaitlistOutcome outcome = await leaveWaitlist.Handle(new LeaveWaitlistCommand(id, accountId, bearerToken), cancellationToken).ConfigureAwait(false);
+        switch (outcome)
+        {
+            case LeaveWaitlistOutcome.Left:
+                return TypedResults.NoContent();
+            case LeaveWaitlistOutcome.NoWaitlistEntry:
+                return CodedProblem(StatusCodes.Status404NotFound, NoWaitlistEntryTitle, outcome.ToString());
+            case LeaveWaitlistOutcome.ClassSessionNotFound:
+                return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case LeaveWaitlistOutcome.MembershipUnavailable:
+                return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", outcome.ToString());
+            default:
+                throw new UnreachableException($"LeaveWaitlistOutcome.{outcome} has no status code.");
+        }
+    }
+
+    private static ProblemHttpResult CodedProblem(int status, string title, string code)
+    {
+        return TypedResults.Problem(statusCode: status, title: title, extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [ReservationProblems.CodeExtension] = code });
+    }
+
+    private static string TitleOf(WaitlistResult result)
+    {
+        switch (result)
+        {
+            case WaitlistResult.ClassSessionNotFull:
+                return "A seat is free. Reserve it instead.";
+            case WaitlistResult.WaitlistClosed:
+                return "The waitlist closed 2 hours before start.";
+            case WaitlistResult.MemberAlreadyHasReservation:
+                return "The member already has a seat on this class session.";
+            case WaitlistResult.MemberAlreadyOnWaitlist:
+                return "The member is already on the waitlist of this class session.";
+            case WaitlistResult.ClassSessionCancelled:
+                return "The class session is cancelled.";
+            default:
+                throw new UnreachableException($"WaitlistResult.{result} is not a rejection with a title.");
+        }
     }
 }

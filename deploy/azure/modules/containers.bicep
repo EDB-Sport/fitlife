@@ -1,6 +1,7 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
 //   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
 
 @description('Azure region.')
@@ -27,14 +28,14 @@ param dockerHubToken string
 
 @description('A service of the group.')
 type service = {
-  @description('Its bounded context: the key in servicePorts and serviceSettings, the route /api/<context>/ and the container name <context>-svc.')
+  @description('Its key in servicePorts, serviceSettings and containerNames: the bounded context, which Nginx routes /api/<context>/ to, or mcp for the MCP server, on /mcp.')
   context: string
 
   @description('Its image with its tag, e.g. albertarnason/bookingservice:0.1.0.')
   image: string
 }
 
-@description('The services in the group besides NotificationService, one container each. A further service is one more entry here, with its port in servicePorts and its settings in serviceSettings.')
+@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts, its name in containerNames and its settings in serviceSettings.')
 param services service[]
 
 @description('Whether the member portal is in the group. False until it has a release, as there is no image to pull.')
@@ -45,12 +46,6 @@ param uiImage string
 
 @description('Health endpoint of the member portal.')
 param uiHealthPath string
-
-@description('Whether NotificationService is in the group. False until it has a release, as there is no image to pull.')
-param includeNotificationService bool
-
-@description('NotificationService image with its tag. Unused while includeNotificationService is false.')
-param notificationImage string
 
 @description('Nginx image with its tag.')
 param nginxImage string
@@ -128,15 +123,24 @@ var servicePorts = {
   notification: 5004
   mcp: 5005
 }
+// The container of each entry of services: its name in deploy/compose/services.yml.
+var containerNames = {
+  booking: 'booking-svc'
+  membership: 'membership-svc'
+  identity: 'identity-svc'
+  notification: 'notification-svc'
+  mcp: 'mcp-server'
+}
 var uiPort = 5101
 var mongoPort = 27017
 var rabbitmqPort = 5672
 var rabbitmqManagementPort = 15672 // inside the group only
 var vaultPort = 8200 // inside the group only; dev mode also takes 8201 for its cluster listener
 
-// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, Vault, MongoDB): the rest of its block in
-// deploy/compose/services.yml, with the group's 127.0.0.1 in place of the container name. Loki isn't in the group yet
-// (#277), so Loki__Url is not set.
+// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, and Vault and MongoDB unless it is in
+// readsNoSecret): the rest of its block in deploy/compose/services.yml, with the group's 127.0.0.1 in place of the
+// container name. Loki isn't in the group yet (#277), so only notification-svc and mcp-server set Loki__Url, and nothing
+// listens there.
 var serviceSettings = {
   booking: [
     {
@@ -191,7 +195,43 @@ var serviceSettings = {
       secureValue: demoAdminPassword
     }
   ]
+  notification: [
+    {
+      // Loki isn't in the group yet (#277), so nothing listens here and the log lines aren't collected
+      name: 'Loki__Url'
+      value: 'http://127.0.0.1:3100'
+    }
+    {
+      // Consumes the events it turns into notifications (#191); /health is unhealthy until it does (#258)
+      name: 'RabbitMq__HostName'
+      value: '127.0.0.1'
+    }
+    {
+      name: 'RabbitMq__Port'
+      value: string(rabbitmqPort)
+    }
+  ]
+  mcp: [
+    {
+      // Loki isn't in the group yet (#277), so nothing listens here and the log lines aren't collected
+      name: 'Loki__Url'
+      value: 'http://127.0.0.1:3100'
+    }
+    {
+      // It reads Booking's class schedule through the gateway (#214): Nginx in the group (compose: http://gateway:80)
+      name: 'Gateway__BaseUrl'
+      value: 'http://127.0.0.1:${gatewayPort}'
+    }
+  ]
 }
+
+// The services with no database and no secret, so no Vault or MongoDB settings: the MCP server, a channel like the
+// member portal (deploy/compose/services.yml).
+var readsNoSecret = ['mcp']
+
+// The services that read from RabbitMQ: /health fails while it is away, so their liveness probe, which restarts the
+// container, asks /health/live, which runs no dependency check (#303, #697). topology.test.sh finds them in src/.
+var rabbitmqReaders = ['notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
@@ -250,8 +290,8 @@ func commandProbe(command string[], initialDelaySeconds int) object => {
   failureThreshold: 3
 }
 
-// Every container the group can hold besides the ones of services (below). The member portal (#198) and
-// NotificationService (#261) are dropped below until they have a release.
+// Every container the group can hold besides the ones of services (below). The member portal (#198) is dropped below
+// until it has a release.
 var containerDefinitions = [
   {
     name: 'caddy'
@@ -326,10 +366,8 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.identity}'
         }
         {
-          // The template's /api/notification/ route (#221). Notification isn't in the group yet,
-          // so nothing listens on this port and the route answers 502, like /grafana/.
           name: 'NOTIFICATION_URL'
-          value: 'http://127.0.0.1:5004'
+          value: 'http://127.0.0.1:${servicePorts.notification}'
         }
         {
           name: 'MCP_SERVER_URL'
@@ -390,61 +428,6 @@ var containerDefinitions = [
       ]
       livenessProbe: healthProbe(uiHealthPath, uiPort, 30)
       readinessProbe: healthProbe(uiHealthPath, uiPort, 10)
-    }
-  }
-  {
-    // Consumes ReservationMade from RabbitMQ (#191), with the settings of compose's notification-svc. Nginx has
-    // no route to it.
-    name: 'notification-svc'
-    properties: {
-      image: notificationImage
-      resources: dotnetContainer
-      ports: [
-        {
-          port: servicePorts.notification
-          protocol: 'TCP'
-        }
-      ]
-      environmentVariables: [
-        {
-          name: 'ASPNETCORE_HTTP_PORTS'
-          value: string(servicePorts.notification)
-        }
-        {
-          // Loki isn't in the group yet (#6), so nothing listens here and the log lines aren't collected.
-          name: 'Loki__Url'
-          value: 'http://127.0.0.1:3100'
-        }
-        {
-          name: 'RabbitMq__HostName'
-          value: '127.0.0.1'
-        }
-        {
-          name: 'RabbitMq__Port'
-          value: string(rabbitmqPort)
-        }
-        {
-          name: 'MongoDb__Host'
-          value: '127.0.0.1'
-        }
-        {
-          name: 'MongoDb__Port'
-          value: string(mongoPort)
-        }
-        {
-          // secret/notification-svc: MongoDb:Password, RabbitMq:Username and RabbitMq:Password (#259)
-          name: 'Vault__Address'
-          value: 'http://127.0.0.1:${vaultPort}'
-        }
-        {
-          name: 'Vault__Token'
-          secureValue: vaultRootToken
-        }
-      ]
-      // It reads from RabbitMQ: /health is unhealthy until it consumes (#258) and during a RabbitMQ outage, so only
-      // readiness asks it. Liveness asks /health/live, which runs no dependency check (#303).
-      livenessProbe: healthProbe('/health/live', servicePorts.notification, 60)
-      readinessProbe: healthProbe('/health', servicePorts.notification, 10)
     }
   }
   {
@@ -615,7 +598,7 @@ var containerDefinitions = [
 // One container per entry of services. Each gets what the group's services share, then its own settings.
 var serviceContainers = [
   for service in services: {
-    name: '${service.context}-svc'
+    name: containerNames[service.context]
     properties: {
       image: service.image
       resources: dotnetContainer
@@ -631,6 +614,8 @@ var serviceContainers = [
             name: 'ASPNETCORE_HTTP_PORTS'
             value: string(servicePorts[service.context])
           }
+        ],
+        contains(readsNoSecret, service.context) ? [] : [
           {
             // Its secret, secret/<context>-svc, from the Vault container in this group (#17). The service
             // waits for Vault and the seed job itself (Vault:WaitSeconds), as in compose.
@@ -653,7 +638,7 @@ var serviceContainers = [
         ],
         serviceSettings[service.context]
       )
-      livenessProbe: healthProbe('/health', servicePorts[service.context], 30)
+      livenessProbe: healthProbe(contains(rabbitmqReaders, service.context) ? '/health/live' : '/health', servicePorts[service.context], 30)
       readinessProbe: healthProbe('/health', servicePorts[service.context], 10)
     }
   }
@@ -687,7 +672,7 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       ]
     }
-    containers: concat(filter(containerDefinitions, c => (includeMemberPortal || c.name != 'member-portal') && (includeNotificationService || c.name != 'notification-svc')), serviceContainers)
+    containers: concat(filter(containerDefinitions, c => includeMemberPortal || c.name != 'member-portal'), serviceContainers)
     volumes: [
       {
         // One source for the gateway config: the compose template, mounted as a file.

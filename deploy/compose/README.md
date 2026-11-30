@@ -12,7 +12,13 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 ## On a Mac
 
-From the repo root:
+From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):
+
+```bash
+tools/dev/feature-status.sh
+```
+
+Without that file the status page says "ikke genereret" under "Funktionsfremdrift". The file is a snapshot, so run the script again after milestones or issues change. Then start the stack:
 
 ```bash
 cd deploy/compose && cp .env.example .env && docker compose up -d --wait
@@ -29,6 +35,8 @@ PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
 The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
+
+Run `tools/dev/feature-status.sh` from the repo root before the first start, and again after milestones or issues change, as under "On a Mac". Without it the status page says "ikke genereret" under "Funktionsfremdrift".
 
 From this folder (`deploy/compose/`):
 
@@ -175,7 +183,7 @@ Which mock each environment uses:
 
 The services don't read `.env`: they get their secrets from Vault (below).
 
-The demo accounts' passwords (`DEMO_*_PASSWORD`) go from `.env` straight to `identity-svc`. They are made-up demo data, not the service's secrets, so they aren't in Vault.
+The demo accounts' passwords (`DEMO_*_PASSWORD`) go from `.env` straight to `identity-svc`, which seeds the accounts, and to `member-portal`, whose status page logs in as them (#718). They are made-up demo data, not the service's secrets, so they aren't in Vault.
 
 ## Vault
 
@@ -215,7 +223,7 @@ A service's connection string inside the stack:
 mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=booking
 ```
 
-**MongoDB 8 won't start on Linux kernels 6.19 to 7.0.13** ("MongoDB cannot start: Linux kernel versions 6.19.0 through 7.0.13 have a known incompatibility", MongoDB SERVER-121912). Docker Desktop versions with such a kernel hit this. Check with `docker info --format '{{.KernelVersion}}'`. Update Docker Desktop, or until then add `MONGO_IMAGE=mongo:7.0.48` to your own `.env`.
+**MongoDB 8 won't start on Linux kernels 6.19 to 7.0.13** ("MongoDB cannot start: Linux kernel versions 6.19.0 through 7.0.13 have a known incompatibility", MongoDB SERVER-121912). Docker Desktop versions with such a kernel hit this. Check with `docker info --format '{{.KernelVersion}}'`. Update Docker Desktop, or until then add `MONGO_IMAGE=mongo:8.2`, which starts on these kernels, to your own `.env` (#646). A data volume that another MongoDB major version wrote may not start under it: `docker compose down -v` removes the volumes, with all local data. The integration tests read the same variable from the environment (`tests/README.md`).
 
 ## The gateway
 

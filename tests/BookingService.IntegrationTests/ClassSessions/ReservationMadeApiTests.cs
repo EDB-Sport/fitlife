@@ -3,6 +3,7 @@ using BookingService.Application;
 using BookingService.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ReservationCancelledEvent = FitLife.Messaging.Events.ReservationCancelled;
 using ReservationMadeEvent = FitLife.Messaging.Events.ReservationMade;
 
 namespace BookingService.IntegrationTests.ClassSessions;
@@ -49,18 +50,23 @@ public sealed class ReservationMadeApiTests
         factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         ClassSession classSession = await StoredAsync(factory, capacity: 1, memberId, waitingMemberId).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
+        Guid cancelledId = classSession.Reservations.Single().Id;
 
         // Act
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert
+        // Assert: first the seat given up (#242), then the one from the waitlist (#192)
         Reservation fromWaitlist = (await ReadAsync(factory, classSession.Id).ConfigureAwait(false)).Reservations.Single();
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That(
                 factory.Events.Published,
-                Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime) }));
+                Is.EqualTo(new object[]
+                {
+                    new ReservationCancelledEvent(cancelledId.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
+                    new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime),
+                }));
         });
     }
 

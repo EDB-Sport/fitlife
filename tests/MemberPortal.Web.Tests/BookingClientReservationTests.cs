@@ -63,7 +63,7 @@ public sealed class BookingClientReservationTests
     [TestCase("")]
     public async Task JoinWaitlistAsync_On201WithoutAPosition_IsAcceptedWithoutOne(string body)
     {
-        // Arrange: today's develop answers WaitlistEntryResponse, which has no position yet
+        // Arrange: an older Booking answered a waitlist entry without a position (before #263)
         using var gateway = new StubGateway(HttpStatusCode.Created, body);
         using ServiceProvider services = Services(gateway);
 
@@ -183,6 +183,117 @@ public sealed class BookingClientReservationTests
 
         // Assert
         Assert.That(gateway.Authorization, Is.Null);
+    }
+
+    [Test]
+    public async Task GetMyReservationsAsync_GetsReservationsMine_AndReadsBothLists()
+    {
+        // Arrange: #265's answer
+        using var gateway = new StubGateway(HttpStatusCode.OK, $$"""
+            {"reservations":[{"classSessionId":"{{ClassSessionId}}","classTypeName":"Yoga","centerName":"Odense","startsAt":"2026-12-01T17:30:00+00:00"}],
+             "waitlistEntries":[{"classSessionId":"{{ClassSessionId}}","classTypeName":"Spinning","centerName":"Vejle","startsAt":"2026-12-02T08:00:00+00:00","position":3}]}
+            """);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        MyReservationsResponse answer = await Client(services).GetMyReservationsAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/reservations/mine")));
+            Assert.That(answer.Reservations.Single(), Is.EqualTo(new MyReservationResponse(ClassSessionId, "Yoga", "Odense", new DateTimeOffset(2026, 12, 1, 17, 30, 0, TimeSpan.Zero))));
+            Assert.That(answer.WaitlistEntries.Single().Position, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task GetMyReservationsAsync_On403_ThrowsBookingForbidden()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Forbidden, "{}");
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => Client(services).GetMyReservationsAsync(CancellationToken.None), Throws.TypeOf<BookingForbiddenException>()).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task GetMyReservationsAsync_OnAnError_ThrowsBookingUnavailable()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.ServiceUnavailable, "{}");
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => Client(services).GetMyReservationsAsync(CancellationToken.None), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task CancelReservationAsync_DeletesReservationsMine_AndIsAcceptedOn204()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NoContent, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        BookingAnswer answer = await Client(services).CancelReservationAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/reservations/mine")));
+        });
+    }
+
+    [Test]
+    public async Task LeaveWaitlistAsync_DeletesWaitlistMine_AndIsAcceptedOn204()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NoContent, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        BookingAnswer answer = await Client(services).LeaveWaitlistAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/waitlist/mine")));
+        });
+    }
+
+    [Test]
+    public async Task CancelReservationAsync_On404_IsRejectedAsNotFound()
+    {
+        // Arrange: Booking's 404 has no body (contracts/openapi/bookingservice.json)
+        using var gateway = new StubGateway(HttpStatusCode.NotFound, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        BookingAnswer answer = await Client(services).CancelReservationAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected(BookingAnswer.NotFoundCode)));
+    }
+
+    [Test]
+    public async Task CancelReservationAsync_On409WithACode_IsRejectedWithTheCode()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, """{"status":409,"code":"MembershipNotActive"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        BookingAnswer answer = await Client(services).CancelReservationAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("MembershipNotActive")));
     }
 
     private static IBookingClient Client(ServiceProvider services)

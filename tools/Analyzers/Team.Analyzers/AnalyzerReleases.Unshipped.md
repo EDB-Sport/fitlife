@@ -17,3 +17,4 @@ TEAM009 | Design | Error | ControllerActionContractAnalyzer: controller actions 
 TEAM010 | Design | Error | NoHardCodedUrlsAnalyzer: no hard-coded http, https, mongodb or amqp addresses in src/
 TEAM011 | Design | Error | NoPublicSettersInDomainAnalyzer: no public setters in *.Domain
 TEAM012 | Style | Error | ConditionalExpressionAnalyzer: no conditional expression in place of if/return
+TEAM013 | Naming | Error | TypeNamesFollowKindAnalyzer: queries are Get<Noun>Query, commands imperative, events past tense

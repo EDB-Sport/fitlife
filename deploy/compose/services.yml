@@ -152,6 +152,15 @@ services:
       DevTools__RabbitMqQueuesUrl: http://rabbitmq:15672/api/queues
       DevTools__RabbitMqUsername: ${RABBITMQ_USERNAME:?set it in deploy/compose/.env}
       DevTools__RabbitMqPassword: ${RABBITMQ_PASSWORD:?set it in deploy/compose/.env}
+      # The feature progress section reads the file tools/dev/feature-status.sh generates (#723)
+      DevTools__FeatureStatusPath: /app/status/features.json
+      # The status page's demo log-in buttons (#718): the passwords identity-svc seeds the demo accounts with, from .env
+      DevTools__DemoMedlemPassword: ${DEMO_MEDLEM_PASSWORD:?set it in deploy/compose/.env}
+      DevTools__DemoTraenerPassword: ${DEMO_TRAENER_PASSWORD:?set it in deploy/compose/.env}
+      DevTools__DemoAdminPassword: ${DEMO_ADMIN_PASSWORD:?set it in deploy/compose/.env}
+    volumes:
+      # The generated feature status file (#723), read-only: the script on the host writes it, never the container
+      - ../../status:/app/status:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance check for #23, #371 and #386: the production topology on Azure Container Instances, checked offline.
+# Acceptance check for #23, #371, #386, #554 and #555: the production topology on Azure Container Instances, checked offline.
 # It compiles deploy/azure/main.bicep to ARM JSON, works out the container group the way Azure would (for the
 # values main.bicepparam gives), and checks it. It needs no Azure login and creates nothing.
 #
@@ -15,15 +15,16 @@
 #   5. MongoDB and Caddy keep their data on Azure Files shares
 #   6. MongoDB's init script and Vault's start and seed scripts are the compose files, so there is one source
 #   7. every service reads its secret from Vault in the group (#17): its address on localhost, the token as
-#      a secureValue
+#      a secureValue. The member portal and the MCP server read no secret, so they have no Vault settings (#555)
 #   8. the member portal is in the group only when main.bicepparam gets a UI version (UI_IMAGE_TAG), because
 #      until the portal has a release there is no image to pull (#198)
-#   9. NotificationService (#261): the container notification-svc has every setting of its compose block, on
-#      the group's localhost, and its database password is a secure parameter
-#  10. like the member portal, it is in the group only when main.bicepparam gets NOTIFICATION_IMAGE_TAG
-#  11. Booking, Membership and Identity are in the group (#371), each on its own port (the one Nginx routes to),
-#      with ASPNETCORE_HTTP_PORTS
-#  12. each of the three gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
+#   9. NotificationService (#261): notification-svc gets Loki__Url (the one compose setting of a service that check 12
+#      skips) on the group's localhost, and its database password is a secure parameter
+#  10. NotificationService is one more entry of the services in main.bicepparam (#554), on port 5004, at the version
+#      NOTIFICATION_IMAGE_TAG gives, with no switch of its own (includeNotificationService is gone)
+#  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
+#      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
+#  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
 #      and its secrets as secureValue, and nothing else (only Loki__Url, #277, and PaymentProvider__BaseUrl, #279, are left out)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
@@ -36,6 +37,8 @@
 #      service that reads from RabbitMQ, so a RabbitMQ outage doesn't restart it, and /health for the other
 #      services, Nginx and the member portal. Which service reads from RabbitMQ comes from its code in src/: it
 #      registers an event consumer, and then it must map /health/live
+#  18. the MCP server (#555) is one more entry of the services in main.bicepparam, as mcp-server, at the version
+#      MCP_IMAGE_TAG gives, and gets Loki__Url on the group's localhost (the compose setting check 12 skips)
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -55,10 +58,10 @@ else
   az bicep build --file deploy/azure/main.bicep --stdout >"$WORK/main.json"
 fi
 
-# main.bicepparam as deploy.yml compiles it, with the optional versions $1 (UI_IMAGE_TAG) and $2
-# (NOTIFICATION_IMAGE_TAG), each left unset when empty. Made-up secrets, as the file reads them from the
-# environment and doesn't compile without them. NotificationService's database password and the three demo
-# passwords differ from the rest, so checks 9 and 14 can tell which secret reaches which setting.
+# main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG) and
+# $3 (MCP_IMAGE_TAG), each left unset when empty. Made-up secrets, as the file reads them from the environment and doesn't compile
+# without them. NotificationService's database password and the three demo passwords differ from the rest, so
+# checks 9 and 14 can tell which secret reaches which setting.
 build_params() {
   (
     for name in DOCKERHUB_USERNAME DOCKERHUB_PULL_TOKEN MONGO_ROOT_PASSWORD BOOKING_DB_PASSWORD \
@@ -68,9 +71,10 @@ build_params() {
     export JWT_SIGNING_KEY=made-up-signing-key-of-32-characters
     export NOTIFICATION_DB_PASSWORD=made-up-notification-db
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
-    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG
+    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
     if [[ -n $2 ]]; then export NOTIFICATION_IMAGE_TAG=$2; fi
+    if [[ -n $3 ]]; then export MCP_IMAGE_TAG=$3; fi
     if [[ -n ${BICEP:-} ]]; then
       "$BICEP" build-params deploy/azure/main.bicepparam --stdout
     else
@@ -78,17 +82,14 @@ build_params() {
     fi
   )
 }
-build_params "" "" >"$WORK/params-without-optional.json"
-build_params 1.2.3 4.5.6 >"$WORK/params-with-optional.json"
-build_params 1.2.3 "" >"$WORK/params-ui-only.json"
-build_params "" 4.5.6 >"$WORK/params-notification-only.json"
+build_params "" "" "" >"$WORK/params-without-versions.json"
+build_params 1.2.3 4.5.6 7.8.9 >"$WORK/params-with-versions.json"
 
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
-  "$WORK/params-without-optional.json" "$WORK/params-with-optional.json" \
-  "$WORK/params-ui-only.json" "$WORK/params-notification-only.json" <<'PY'
+  "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" <<'PY'
 import base64, glob, json, os, re, sys
 
-template_path, root, params_without_path, params_with_path, params_ui_path, params_notification_path = sys.argv[1:7]
+template_path, root, params_without_path, params_with_path = sys.argv[1:5]
 main = json.load(open(template_path))
 failures = []
 
@@ -99,8 +100,8 @@ def fail(message):
 
 # ---- Working out the container group --------------------------------------------------------------------
 # The group's containers are an ARM expression over the parameters (a loop over the services, and a filter for the
-# member portal and NotificationService). This evaluates the few functions the compiled template uses, so the checks
-# below see the containers Azure would create for the values main.bicepparam gives.
+# member portal). This evaluates the few functions the compiled template uses, so the checks below see the containers
+# Azure would create for the values main.bicepparam gives.
 
 def tokenize(text):
     tokens, i = [], 0
@@ -236,6 +237,7 @@ class Scope:
         if name == "map": return [values[1](x) for x in values[0]]
         if name == "filter": return [x for x in values[0] if values[1](x)]
         if name == "equals": return values[0] == values[1]
+        if name == "contains": return values[1] in values[0]
         if name == "or": return any(values)
         if name == "and": return all(values)
         if name == "not": return not values[0]
@@ -282,7 +284,7 @@ template, variables = scope.template, scope.template.get("variables", {})
 def containers_for(params_path):
     values_scope, values_group = group_for(params_path)
     return {c["name"]: c["properties"] for c in values_scope.resolve(values_group["properties"]["containers"])}
-# With both optional versions: every container the group can hold.
+# With both versions: every container the group can hold.
 containers = {c["name"]: c["properties"] for c in scope.resolve(properties["containers"])}
 
 # Resolve the simple expressions the volumes use: [variables('x')], [json('0.25')], numbers.
@@ -404,9 +406,10 @@ for container_name, wanted in expected.items():
 
 # 7. Every service reads its secret from Vault in the group (#17): the address on the group's localhost,
 #    the token as a secureValue. Compose gives it the same settings (deploy/compose/services.yml).
-infrastructure = {"caddy", "nginx", "member-portal", "mongodb", "rabbitmq", "vault"}
+infrastructure = {"caddy", "nginx", "mongodb", "rabbitmq", "vault"}
+reads_no_secret = {"member-portal", "mcp-server"}  # channels: no database, no secret (deploy/compose/services.yml)
 for name, container in containers.items():
-    if name in infrastructure:
+    if name in infrastructure or name in reads_no_secret:
         continue
     variables_of = {v["name"]: v for v in container.get("environmentVariables", [])}
     address = str(variables_of.get("Vault__Address", {}).get("value", ""))
@@ -415,26 +418,15 @@ for name, container in containers.items():
     else:
         fail(f"{name} has no Vault__Address on 127.0.0.1 and Vault__Token as a secureValue")
 
-# 8. The member portal only with a UI version (and notification-svc likewise, check 10): the group is worked out
-#    with each combination of the two versions, and main.bicepparam sets includeMemberPortal from UI_IMAGE_TAG.
+# 8. The member portal only with a UI version: main.bicepparam sets includeMemberPortal from UI_IMAGE_TAG.
 if "member-portal" in containers:
     ok("container member-portal (when it has a release)")
 else:
     fail("no container member-portal in the group, with a UI version")
-wrong = []
-for params_path, with_portal, with_notification, versions in [
-        (params_without_path, False, False, "no optional version"),
-        (params_ui_path, True, False, "only a UI version"),
-        (params_notification_path, False, True, "only a NotificationService version"),
-        (params_with_path, True, True, "both versions")]:
-    group_containers = containers_for(params_path)
-    for name, wanted in [("member-portal", with_portal), ("notification-svc", with_notification)]:
-        if (name in group_containers) != wanted:
-            wrong.append(f"with {versions} the group {'has no' if wanted else 'has'} {name}")
-if wrong:
-    fail("; ".join(wrong))
+if "member-portal" in containers_for(params_without_path):
+    fail("without a UI version the group has member-portal")
 else:
-    ok("member-portal and notification-svc are in the group only with their own version")
+    ok("member-portal is in the group only with a UI version")
 without_ui, with_ui = bicepparam(params_without_path), bicepparam(params_with_path)
 if without_ui.get("includeMemberPortal") is False:
     ok("main.bicepparam without UI_IMAGE_TAG: no member portal")
@@ -464,35 +456,13 @@ def compose_environment(service):
                     settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
     return settings
 
-# 9. NotificationService. The setting names come from its compose block, so a new one there fails here.
-compose_settings = [name for name in compose_environment("notification-svc") if "__" in name]
-notification = containers.get("notification-svc")
-if notification is None:
-    fail("no container notification-svc in the group")
+# 9. NotificationService's settings that check 12 doesn't compare: Loki__Url (nothing listens there until #277) and
+#    the database password.
+loki = environment("notification-svc").get("Loki__Url", {}).get("value")
+if loki == "http://127.0.0.1:3100":
+    ok("notification-svc: Loki__Url on the group's localhost")
 else:
-    ok("container notification-svc (when it has a release)")
-    settings = {v["name"]: v for v in notification.get("environmentVariables", [])}
-    missing = [name for name in compose_settings if name not in settings]
-    if compose_settings and not missing:
-        ok(f"notification-svc has the {len(compose_settings)} settings of its compose block")
-    else:
-        fail(f"notification-svc lacks compose settings: {missing or 'none found in deploy/compose/services.yml'}")
-    # In the group everything is on localhost.
-    notification_port = scope.variable("servicePorts")["notification"]
-    for name, wanted in [("RabbitMq__HostName", "127.0.0.1"), ("RabbitMq__Port", str(scope.variable("rabbitmqPort"))),
-                         ("MongoDb__Host", "127.0.0.1"), ("MongoDb__Port", str(scope.variable("mongoPort"))),
-                         ("Loki__Url", "http://127.0.0.1:3100"),
-                         ("ASPNETCORE_HTTP_PORTS", str(notification_port))]:
-        value = settings.get(name, {}).get("value", "")
-        if value == wanted:
-            ok(f"notification-svc: {name}")
-        else:
-            fail(f"notification-svc: {name} is '{value}', expected {wanted}")
-    image =f"{bicepparam(params_with_path).get('notificationImage')}:4.5.6"
-    if notification.get("image") == image:
-        ok("notification-svc runs the image in notificationImage")
-    else:
-        fail(f"notification-svc runs {notification.get('image')}, expected {image}")
+    fail(f"notification-svc: Loki__Url is {loki!r}, expected 'http://127.0.0.1:3100'")
 if main.get("parameters", {}).get("notificationDbPassword", {}).get("type") == "securestring":
     ok("notificationDbPassword is a secure parameter")
 else:
@@ -504,35 +474,53 @@ for name in ["mongodb", "vault"]:
     else:
         fail(f"{name} doesn't get NOTIFICATION_DB_PASSWORD from notificationDbPassword as a secureValue")
 
-# 10. NotificationService only with a version (check 8 compares the filter).
-if without_ui.get("includeNotificationService") is False:
-    ok("main.bicepparam without NOTIFICATION_IMAGE_TAG: no notification-svc")
+# 10. NotificationService is one more entry of the services list (#554): in the group like the others, with or without
+#     NOTIFICATION_IMAGE_TAG, and with no switch of its own.
+if "includeNotificationService" in json.dumps(main) or "includeNotificationService" in {**without_ui, **with_ui}:
+    fail("includeNotificationService still exists")
 else:
-    fail("main.bicepparam without NOTIFICATION_IMAGE_TAG sets includeNotificationService to "
-         f"{without_ui.get('includeNotificationService')}, expected false")
-if with_ui.get("includeNotificationService") is True and with_ui.get("notificationImageTag") == "4.5.6":
-    ok("main.bicepparam with NOTIFICATION_IMAGE_TAG=4.5.6: NotificationService 4.5.6")
+    ok("includeNotificationService is gone")
+for values, version in [(without_ui, "0.1.0"), (with_ui, "4.5.6")]:
+    entry = next((s for s in values.get("services", []) if s["context"] == "notification"), None)
+    wanted = {"context": "notification", "image": "albertarnason/notificationservice", "imageTag": version}
+    if entry == wanted:
+        ok(f"main.bicepparam lists NotificationService {version} among the services")
+    else:
+        fail(f"main.bicepparam's services should have {wanted}, got {entry}")
+if "notification-svc" in containers_for(params_without_path):
+    ok("without NOTIFICATION_IMAGE_TAG the group still has notification-svc")
 else:
-    fail("main.bicepparam with NOTIFICATION_IMAGE_TAG=4.5.6 sets includeNotificationService "
-         f"{with_ui.get('includeNotificationService')} and notificationImageTag "
-         f"{with_ui.get('notificationImageTag')}, expected true and 4.5.6")
+    fail("without NOTIFICATION_IMAGE_TAG the group has no notification-svc")
+notification = containers.get("notification-svc") or {}
+notification_ports = [p.get("port") for p in notification.get("ports", [])]
+if notification.get("image") == "albertarnason/notificationservice:4.5.6" and notification_ports == [5004]:
+    ok("notification-svc runs albertarnason/notificationservice:4.5.6 on port 5004")
+else:
+    fail(f"notification-svc runs {notification.get('image')} on {notification_ports}, "
+         "expected albertarnason/notificationservice:4.5.6 on [5004]")
 
-# 11. The services (#371): one container each, on the port Nginx routes to.
-SERVICES = ["booking", "membership", "identity"]
+# 11. The services (#371, #554, #555): one container each, on the port Nginx routes to.
+#     context in main.bicepparam -> (container, Nginx's variable for it, folder in src/)
+SERVICES = {
+    "booking": ("booking-svc", "BOOKING_URL", "BookingService"),
+    "membership": ("membership-svc", "MEMBERSHIP_URL", "MembershipService"),
+    "identity": ("identity-svc", "IDENTITY_URL", "IdentityService"),
+    "notification": ("notification-svc", "NOTIFICATION_URL", "NotificationService"),
+    "mcp": ("mcp-server", "MCP_SERVER_URL", "McpServer"),
+}
 nginx = {name: variable.get("value") for name, variable in environment("nginx").items()}
 service_port = {}
-for context in SERVICES:
-    name = f"{context}-svc"
+for context, (name, nginx_variable, _) in SERVICES.items():
     container = containers.get(name)
     if container is None:
         fail(f"no container {name} in the group")
         continue
-    upstream = str(nginx.get(f"{context.upper()}_URL", ""))
+    upstream = str(nginx.get(nginx_variable, ""))
     match = re.fullmatch(r"http://127\.0\.0\.1:(\d+)", upstream)
     port = int(match.group(1)) if match else None
     problems = []
     if port is None:
-        problems.append(f"Nginx's {context.upper()}_URL is '{upstream}', not http://127.0.0.1:<port>")
+        problems.append(f"Nginx's {nginx_variable} is '{upstream}', not http://127.0.0.1:<port>")
     elif port in service_port.values():
         problems.append(f"port {port} is also another service's")
     elif [p.get("port") for p in container.get("ports", [])] != [port]:
@@ -542,7 +530,7 @@ for context in SERVICES:
     if problems:
         fail(f"{name}: " + "; ".join(problems))
     else:
-        service_port[context] = port
+        service_port[name] = port
         ok(f"{name} on port {port}, with ASPNETCORE_HTTP_PORTS")
 
 # 12. Each service gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 in place of the
@@ -554,8 +542,7 @@ LEFT_OUT = {
     "Loki__Url": "Loki isn't in the group (#277)",
     "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
 }
-for context in SERVICES:
-    name = f"{context}-svc"
+for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
         continue
@@ -573,7 +560,7 @@ for context in SERVICES:
             url = re.fullmatch(r"https?://([^:/]+):(\d+)", value)
             if url:
                 host, port = url.groups()
-                port = service_port.get(host[:-4], port) if host.endswith("-svc") else port
+                port = service_port.get(host, port)
                 want = f"http://127.0.0.1:{port}"
             elif key in ("MongoDb__Host", "RabbitMq__HostName"):  # a bare container name, as in compose
                 want = "127.0.0.1"
@@ -672,8 +659,7 @@ def code_contains(folder, text):
 
 # (container, its port in the template, its folder in src/ if it is a service)
 probed = [("nginx", scope.variable("gatewayPort"), None), ("member-portal", scope.variable("uiPort"), None)]
-probed += [(f"{context}-svc", scope.variable("servicePorts")[context], f"{context.capitalize()}Service")
-           for context in SERVICES + ["notification"]]
+probed += [(name, scope.variable("servicePorts")[context], folder) for context, (name, _, folder) in SERVICES.items()]
 for name, port, folder in probed:
     container = containers.get(name) or {}
     consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
@@ -689,6 +675,26 @@ for name, port, folder in probed:
         fail(f"{name}: " + "; ".join(problems))
     else:
         ok(f"{name}: liveness on {liveness}, readiness on /health, port {port}")
+
+# 18. The MCP server (#555): one more entry of the services list, at the version MCP_IMAGE_TAG gives, and Loki__Url (the
+#     compose setting check 12 skips) on the group's localhost; nothing listens there until #277.
+for values, version in [(without_ui, "0.1.0"), (with_ui, "7.8.9")]:
+    entry = next((s for s in values.get("services", []) if s["context"] == "mcp"), None)
+    wanted = {"context": "mcp", "image": "albertarnason/mcpserver", "imageTag": version}
+    if entry == wanted:
+        ok(f"main.bicepparam lists the MCP server {version} among the services")
+    else:
+        fail(f"main.bicepparam's services should have {wanted}, got {entry}")
+mcp = containers.get("mcp-server") or {}
+if mcp.get("image") == "albertarnason/mcpserver:7.8.9":
+    ok("mcp-server runs albertarnason/mcpserver:7.8.9")
+else:
+    fail(f"mcp-server runs {mcp.get('image')}, expected albertarnason/mcpserver:7.8.9")
+loki = environment("mcp-server").get("Loki__Url", {}).get("value")
+if loki == "http://127.0.0.1:3100":
+    ok("mcp-server: Loki__Url on the group's localhost")
+else:
+    fail(f"mcp-server: Loki__Url is {loki!r}, expected 'http://127.0.0.1:3100'")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

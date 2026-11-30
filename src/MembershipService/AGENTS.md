@@ -17,7 +17,7 @@ The Membership context (supporting subdomain): members, memberships and membersh
 
 - OpenAPI: [`contracts/openapi/membershipservice.json`](../../contracts/openapi/membershipservice.json). `dotnet build -c Release` regenerates it; commit it (`tools/ci/check-contracts.sh`).
 - Who may call what: the `MembershipService` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md).
-- Events: publishes `MembershipPaused` (`PauseMembershipHandler`) and `PaymentFailed` (`JoinMembershipHandler`, `ChargeMonthlyFeeHandler`) and `MembershipCancelled` (`CancelMembershipHandler`, #649), after the save, through `Application/MembershipEventPublisher`. Consumes none.
+- Events: publishes `MembershipPaused` (`PauseMembershipHandler`) and `PaymentFailed` (`JoinMembershipHandler`, `ChargeMonthlyFeeHandler`) and `MembershipCancelled` (`CancelMembershipHandler`, #649) and `PaymentDeadlinePassed` (`AnnouncePaymentDeadlinesHandler`, #863), after the save, through `Application/MembershipEventPublisher`. Consumes none.
 - Postman: [`tests/postman/services/`](../../tests/postman/services/).
 
 ## Change here also touches

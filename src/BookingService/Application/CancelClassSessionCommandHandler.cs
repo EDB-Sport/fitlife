@@ -4,20 +4,24 @@ namespace BookingService.Application;
 
 /// <summary>
 /// Handles <see cref="CancelClassSessionCommand"/> (#239): lets <see cref="ClassSession.Cancel"/> empty the reservations and the
-/// waitlist, and saves once. A class session that is already cancelled or has started (#538) is not saved. A refused save throws
-/// <see cref="ConcurrencyConflictException"/>, which the API answers with 409 <c>ConcurrentChange</c> (#245).
+/// waitlist, and saves once; then publishes ClassSessionCancelled (#242). A class session that is already cancelled or has started
+/// (#538) is not saved. A refused save throws <see cref="ConcurrencyConflictException"/>, which the API answers with 409
+/// <c>ConcurrentChange</c> (#245).
 /// </summary>
 public sealed class CancelClassSessionCommandHandler
 {
     private readonly IClassSessionRepository _classSessions;
+    private readonly BookingEventPublisher _events;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="classSessions">Where class sessions are stored.</param>
+    /// <param name="events">Publishes ClassSessionCancelled after the save (#242).</param>
     /// <param name="clock">Tells the time now.</param>
-    public CancelClassSessionCommandHandler(IClassSessionRepository classSessions, TimeProvider clock)
+    public CancelClassSessionCommandHandler(IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
     {
         _classSessions = classSessions;
+        _events = events;
         _clock = clock;
     }
 
@@ -45,6 +49,7 @@ public sealed class CancelClassSessionCommandHandler
         }
 
         await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
+        await _events.PublishClassSessionCancelledAsync(classSession).ConfigureAwait(false);
         return CancelClassSessionOutcome.Cancelled;
     }
 }

@@ -210,6 +210,7 @@ cp "$script" "$repo/tools/dev/check.sh"
 cp "$tmp/stub" "$repo/tools/ci/alpha.test.sh"
 cp "$tmp/stub" "$repo/tools/ci/beta.test.sh"
 cp "$tmp/stub" "$repo/tools/dev/gamma.test.sh"
+cp tools/ci/script-rules.sh "$repo/tools/ci/script-rules.sh" # check.sh asks it which scripts are sourced libraries (#682)
 for project in BookingService.Tests BookingService.IntegrationTests IdentityService.Tests FitLife.Messaging.Tests \
   FitLife.Messaging.IntegrationTests FitLife.Contracts.Tests Booking.Tests BookingServiceX.Tests; do
   mkdir -p "$repo/tests/$project"
@@ -282,6 +283,37 @@ printf '. "$(dirname "$0")/lib.sh"\n' >"$repo/tools/ci/alpha.sh"
 run tools/ci/lib.sh --
 [ "$(ran_script_tests)" = "$full lib.test.sh" ]
 expect "scripts: a changed script that another script sources runs the full set" $?
+
+# The libraries script-rules.sh lists run the full set whether or not a line that sources them is found (#682). Here none is.
+cp "$tmp/stub" "$repo/tools/ci/test-report.test.sh"
+run tools/ci/test-report.sh --
+[ "$(ran_script_tests)" = "$full lib.test.sh" ] && ran '^test-report\.test\.sh'
+expect "scripts: a changed library listed in script-rules.sh, with a test of its own, runs the full set" $?
+run tools/ci/services.sh --
+[ "$(ran_script_tests)" = "$full lib.test.sh" ] && ran '^test-report\.test\.sh'
+expect "scripts: a changed library with no test of its own runs the full set" $?
+run tools/ci/alpha.sh --
+[ "$(ran_script_tests)" = "alpha.test.sh" ] && ! ran '^test-report\.test\.sh'
+expect "scripts: a script that is not a library still runs only its own test" $?
+rm "$repo/tools/ci/script-rules.sh"
+run tools/ci/alpha.sh --
+[ "$(ran_script_tests)" = "$full lib.test.sh" ]
+expect "scripts: when the list of libraries can't be read, the full set runs" $?
+
+# --tests-for-changes: a changed test project runs itself (#682). tests/*.Testing is a shared library, not a test project.
+mkdir -p "$repo/tests/FitLife.Contracts.Testing" "$repo/tests/postman"
+run tests/BookingService.Tests/FooTests.cs -- --tests-for-changes
+[ "$code" -eq 0 ] && [ "$(tested)" = "tests/BookingService.Tests" ]
+expect "--tests-for-changes: a changed unit test project runs, and only it" $?
+run tests/FitLife.Messaging.IntegrationTests/Sub/BarTests.cs tests/FitLife.Contracts.Tests/BazTests.cs -- --tests-for-changes
+[ "$(tested)" = "$(printf '%s\n' tests/FitLife.Contracts.Tests tests/FitLife.Messaging.IntegrationTests)" ]
+expect "--tests-for-changes: changed integration test projects, and ones with no src/ or libs/ folder, run themselves" $?
+run src/BookingService/Foo.cs tests/BookingService.Tests/FooTests.cs -- --tests-for-changes
+[ "$(tested)" = "$(printf '%s\n' tests/BookingService.IntegrationTests tests/BookingService.Tests)" ]
+expect "--tests-for-changes: a project named by both its source folder and its own change runs once" $?
+run tests/FitLife.Contracts.Testing/Table.cs tests/postman/a.json tests/Directory.Build.props tests/Gone.Tests/X.cs -- --tests-for-changes
+[ "$code" -eq 0 ] && [ -z "$(tested)" ] && printf '%s\n' "$out" | grep -q '^test  .*no test project'
+expect "--tests-for-changes: a shared library, other files under tests/ and a deleted project run no test project" $?
 
 if [ "$failures" -eq 0 ]; then echo "All check checks passed."; else echo "$failures check(s) failed."; fi
 exit $((failures > 0))

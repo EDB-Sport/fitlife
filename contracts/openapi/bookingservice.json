@@ -170,7 +170,7 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Cancels a class session (#239): its reservations and waitlist entries are removed, the class schedule shows it as cancelled\nand nobody can reserve a seat on it. The members are not told yet (#242, #222).",
+        "summary": "Cancels a class session (#239): its reservations and waitlist entries are removed, the class schedule shows it as cancelled\nand nobody can reserve a seat on it. The members who had a reservation or a waitlist entry are told through ClassSessionCancelled (#242).",
         "parameters": [
           {
             "name": "id",
@@ -260,7 +260,7 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a\nreservation can cancel free. The members are not told yet (#242, #222).",
+        "summary": "Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a\nreservation can cancel free; they are told through ClassSessionChanged (#242).",
         "parameters": [
           {
             "name": "id",
@@ -573,7 +573,7 @@
         "tags": [
           "ClassSessions"
         ],
-        "summary": "Puts the member at the end of the waitlist of a full class session.",
+        "summary": "Puts the member behind the token at the end of the waitlist of a full class session (#263). Membership says who the member\nis and whether they may book: a waitlist entry turns into a reservation by itself.",
         "parameters": [
           {
             "name": "id",
@@ -586,25 +586,9 @@
             }
           }
         ],
-        "requestBody": {
-          "description": "Stops the request.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaitlistEntryRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaitlistEntryRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "201": {
-            "description": "Created",
+            "description": "The member is on the waitlist; position is the entry's place, 1 for the first.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -623,8 +607,38 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token has no role Medlem, or the account has no active membership (code MembershipNotActive).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "Not Found",
+            "description": "No such class session (code ClassSessionNotFound).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -634,7 +648,17 @@
             }
           },
           "409": {
-            "description": "A seat is free, the waitlist has closed, the class session is cancelled, or the member already has a place.",
+            "description": "The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull or WaitlistClosed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -859,39 +883,23 @@
         },
         "description": "The body of `POST /class-sessions` (#238)."
       },
-      "WaitlistEntryRequest": {
-        "required": [
-          "memberId"
-        ],
-        "type": "object",
-        "properties": {
-          "memberId": {
-            "type": "string",
-            "description": "The member who wants to wait for a seat.",
-            "format": "uuid"
-          }
-        },
-        "description": "A member asks for a place on the waitlist of a full class session. Until #172, the member id comes in the body."
-      },
       "WaitlistEntryResponse": {
         "required": [
-          "classSessionId",
-          "memberId"
+          "position"
         ],
         "type": "object",
         "properties": {
-          "classSessionId": {
-            "type": "string",
-            "description": "The class session.",
-            "format": "uuid"
-          },
-          "memberId": {
-            "type": "string",
-            "description": "The member who is waiting.",
-            "format": "uuid"
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's place on the waitlist, 1 for the first; the order the class session keeps.",
+            "format": "int32"
           }
         },
-        "description": "A member's place on the waitlist of a class session."
+        "description": "The member's new waitlist entry (#263)."
       }
     },
     "securitySchemes": {

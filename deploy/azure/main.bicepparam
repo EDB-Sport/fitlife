@@ -25,8 +25,7 @@ param demoTraenerPassword = readEnvironmentVariable('DEMO_TRAENER_PASSWORD')
 param demoAdminPassword = readEnvironmentVariable('DEMO_ADMIN_PASSWORD')
 
 // The services in the group. One image tag per service, never latest: deploy.yml sets each from the newest
-// <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry. NotificationService
-// (#261) has its own parameters below, as it is left out while it has no release.
+// <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry.
 param services = [
   {
     context: 'booking'
@@ -43,13 +42,14 @@ param services = [
     image: 'albertarnason/identityservice'
     imageTag: readEnvironmentVariable('IDENTITY_IMAGE_TAG', '0.1.0')
   }
+  {
+    context: 'notification'
+    image: 'albertarnason/notificationservice'
+    imageTag: readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', '0.1.0')
+  }
 ]
 
 param uiImage = 'albertarnason/memberportal'
 param uiImageTag = readEnvironmentVariable('UI_IMAGE_TAG', '0.1.0')
 // No UI_IMAGE_TAG, no member portal: deploy.yml sets it only once the portal has a release (#198).
 param includeMemberPortal = !empty(readEnvironmentVariable('UI_IMAGE_TAG', ''))
-param notificationImage = 'albertarnason/notificationservice'
-param notificationImageTag = readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', '0.1.0')
-// Likewise: no NOTIFICATION_IMAGE_TAG, no NotificationService.
-param includeNotificationService = !empty(readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', ''))

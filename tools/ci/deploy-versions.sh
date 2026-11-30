@@ -5,8 +5,7 @@
 # Each image gets the version of its newest <prefix>/vX.Y.Z tag in the history of HEAD (the released commit).
 # A run started by hand can name a version instead (INPUT_<IMAGE>_TAG, the rollback); empty means the newest release.
 # Only X.Y.Z is deployed: this rules out latest, develop, typos and pre-release tags.
-# A service without a release is refused. The member portal (#198) and NotificationService (#261) without one
-# are left out of the group.
+# A service without a release is refused. The member portal (#198) without one is left out of the group.
 #
 # Writes <NAME>_IMAGE_TAG=<version> to $GITHUB_ENV, which main.bicepparam reads, and ui_tag=<version or empty> to
 # $GITHUB_OUTPUT, which the smoke test reads. Writes neither if it refuses.
@@ -25,7 +24,7 @@ memberportal        UI_IMAGE_TAG           INPUT_UI_TAG
 notificationservice NOTIFICATION_IMAGE_TAG INPUT_NOTIFICATION_TAG
 '
 # The images that are left out of the group while they have no release.
-OPTIONAL=" memberportal notificationservice "
+OPTIONAL=" memberportal "
 
 known_prefixes=" $(services | awk '{ print $2 }' | tr '\n' ' ')"
 failed=0
@@ -65,7 +64,7 @@ if [[ $failed -ne 0 ]]; then
   exit 1
 fi
 
-# main.bicepparam leaves the member portal out unless UI_IMAGE_TAG is set, and NotificationService unless
-# NOTIFICATION_IMAGE_TAG is, so each is written only when there is a version: an empty one is not the same as none.
+# main.bicepparam leaves the member portal out unless UI_IMAGE_TAG is set, so it is written only when there is a
+# version: an empty one is not the same as none.
 printf '%s\n' "${chosen[@]}" >>"${GITHUB_ENV:-/dev/null}"
 echo "ui_tag=$ui_tag" >>"${GITHUB_OUTPUT:-/dev/null}"

@@ -26,7 +26,7 @@ param dockerHubToken string
 @description('A service of the group.')
 type service = {
   @description('Its bounded context. Nginx routes /api/<context>/ to it.')
-  context: 'booking' | 'membership' | 'identity'
+  context: 'booking' | 'membership' | 'identity' | 'notification'
 
   @description('Its Docker Hub repository, without a tag, e.g. albertarnason/bookingservice.')
   image: string
@@ -36,7 +36,7 @@ type service = {
   imageTag: string
 }
 
-@description('The services in the container group besides NotificationService, one container each. A further service is one more entry (and its port and settings in modules/containers.bicep).')
+@description('The services in the container group, one container each. A further service is one more entry (and its port and settings in modules/containers.bicep).')
 param services service[]
 
 @description('Whether the member portal is in the container group. False until it has a release (no image to pull yet); then Nginx answers 502 on its routes.')
@@ -48,16 +48,6 @@ param uiImage string
 @description('Released version of the member portal image, X.Y.Z. Never latest. Unused while includeMemberPortal is false.')
 @minLength(5)
 param uiImageTag string
-
-@description('Whether NotificationService is in the container group. False until it has a release (no image to pull yet).')
-param includeNotificationService bool
-
-@description('Docker Hub repository of NotificationService, without a tag.')
-param notificationImage string
-
-@description('Released version of the NotificationService image, X.Y.Z. Never latest. Unused while includeNotificationService is false.')
-@minLength(5)
-param notificationImageTag string
 
 @description('Health endpoint of the member portal, for its liveness and readiness probes (section 7).')
 param uiHealthPath string = '/health'
@@ -184,8 +174,6 @@ module containers 'modules/containers.bicep' = {
     includeMemberPortal: includeMemberPortal
     uiImage: '${uiImage}:${uiImageTag}'
     uiHealthPath: uiHealthPath
-    includeNotificationService: includeNotificationService
-    notificationImage: '${notificationImage}:${notificationImageTag}'
     nginxImage: nginxImage
     caddyImage: caddyImage
     mongoImage: mongoImage

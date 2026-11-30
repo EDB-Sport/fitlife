@@ -63,7 +63,7 @@ public sealed class BookingClientReservationTests
     [TestCase("")]
     public async Task JoinWaitlistAsync_On201WithoutAPosition_IsAcceptedWithoutOne(string body)
     {
-        // Arrange: today's develop answers WaitlistEntryResponse, which has no position yet
+        // Arrange: an older Booking answered a waitlist entry without a position (before #263)
         using var gateway = new StubGateway(HttpStatusCode.Created, body);
         using ServiceProvider services = Services(gateway);
 

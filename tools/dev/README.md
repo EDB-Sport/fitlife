@@ -23,15 +23,19 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 | `tools/dev/review-ready.test.sh` | The tests for `review-ready.sh`. | `tools/dev/review-ready.test.sh` |
 | `tools/dev/wait-ci.sh` | Waits for a PR's checks and prints `all checks green`, or only the checks that are not green. | `tools/dev/wait-ci.sh <pr>` |
 | `tools/dev/wait-ci.test.sh` | The tests for `wait-ci.sh`. | `tools/dev/wait-ci.test.sh` |
+| `tools/dev/feature-status.sh` | Writes `status/features.json` for the status page's feature progress section: one entry per milestone with its title, open and closed counts and open issues, from `gh`. The file is generated and never committed (`status/` is in `.gitignore`); the page says "ikke genereret" without it. | `tools/dev/feature-status.sh` |
+| `tools/dev/feature-status.test.sh` | The tests for `feature-status.sh`, with a stub `gh`. | `tools/dev/feature-status.test.sh` |
 | `tools/dev/board.sh` | Moves an issue's card on the FitLife board (project 7) to `To Do`, `In Progress` or `Review`, adding the issue to the board first if it isn't there. `Done` is left to the board's automation. | `tools/dev/board.sh <issue> "In Progress"` |
 | `tools/dev/board.test.sh` | The tests for `board.sh`, with a stub `gh`. | `tools/dev/board.test.sh` |
 | `tools/dev/readme.test.sh` | Fails when a `tools/dev/*.sh` has no line in this README. | `tools/dev/readme.test.sh` |
+| `tools/dev/docker-clean.sh` | Removes the Testcontainers containers a killed or timed-out `dotnet test` left behind: every container labelled `org.testcontainers.session-id` older than the given minutes, and never a younger one. | `tools/dev/docker-clean.sh [minutes]` |
+| `tools/dev/docker-clean.test.sh` | The tests for `docker-clean.sh`, with a fake `DOCKER`. | `tools/dev/docker-clean.test.sh` |
 
 ## Prerequisites
 
 - **`gh`**, the GitHub CLI, signed in. On WSL there is no Linux `gh`: set `GH=gh.exe`, e.g.
   `GH=gh.exe tools/dev/review-ready.sh <pr>`.
-- **`jq`**, for `pr-gates.sh`, `review-ready.sh` and `wait-ci.sh`. On macOS: `brew install jq`.
+- **`jq`**, for `pr-gates.sh`, `review-ready.sh`, `wait-ci.sh` and `feature-status.sh`. On macOS: `brew install jq`.
 - **Docker Desktop**, for `preview.sh` (its compose stack) and for `check.sh` (the test step runs the
   Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it isn't, name the Windows CLI:
   `DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe"`, e.g.

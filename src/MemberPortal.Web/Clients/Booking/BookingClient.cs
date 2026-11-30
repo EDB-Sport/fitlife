@@ -64,6 +64,24 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         return PostAsync($"{ClassSessionsPath}/{classSessionId}/waitlist", cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("Red: not built yet (#739).");
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("Red: not built yet (#739).");
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("Red: not built yet (#739).");
+    }
+
     // A POST without a body: 201 is accepted (with the waitlist position when the body has one); 403, 404, 409 and 503 are
     // rejections with Booking's code; anything else, or no answer, is a BookingUnavailableException
     private async Task<BookingAnswer> PostAsync(string path, CancellationToken cancellationToken)

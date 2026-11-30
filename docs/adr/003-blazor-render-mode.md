@@ -1,8 +1,8 @@
 # ADR 003: Blazor with static rendering and Interactive Server, not WebAssembly
 
-- **Status:** proposed
-- **Date:** 2026-11-23
-- **Deciders:** to be confirmed by the group (issue #1)
+- **Status:** accepted
+- **Date:** 2026-11-28
+- **Deciders:** the owner (albertarnason)
 
 ## Context
 
@@ -11,6 +11,8 @@ The project description asks for a user interface that demonstrates the implemen
 ## Decision
 
 Each UI is a Blazor Web App in `src/<Name>.Web/` that uses **static server-side rendering by default** and the **Interactive Server** render mode only on components that need it. The UI saves the JWT in the authentication cookie's properties. ASP.NET Core serializes those properties into the cookie, so the token does travel to the browser inside it, encrypted and signed by Data Protection. The cookie is HttpOnly, Secure and SameSite, so browser script can't read it. A `DelegatingHandler` adds the token to the typed `HttpClient`s that call the services. A server-side ticket store, which would keep the token off the browser, is not part of this decision.
+
+**No component library.** The portal uses Bootstrap 5 (already in `wwwroot/lib`) and its own components in `Components/Shared/`, not MudBlazor or Fluent UI Blazor: static rendering works natively with plain components, while a library needs an interactive render mode or a JavaScript setup, and the UI is about eight pages of forms, lists and buttons. Revisit this only if a page needs a date picker or a data grid.
 
 ## Alternatives considered
 

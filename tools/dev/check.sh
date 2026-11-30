@@ -9,8 +9,9 @@
 # test, and scripts (the tools/ci/*.test.sh and tools/dev/*.test.sh). A failed check does not stop the later ones.
 # scripts runs only when the change touches tools/ or .github/ (git diff against origin/develop, the working
 # tree and untracked files), and then only the test of each changed script: <name>.test.sh for <name>.sh, a changed
-# *.test.sh is its own. A changed file with no such test (a workflow, tools/Analyzers, a script without a test) runs every
-# *.test.sh, and so does --all, which also forces scripts to run. --skip <name> leaves one check out; it beats --all.
+# *.test.sh is its own. A changed file with no such test (a workflow, tools/Analyzers, a script without a test), or a
+# changed script that another tools/ script sources, runs every *.test.sh; so does --all, which also forces scripts to
+# run. --skip <name> leaves one check out; it beats --all.
 # --tests-for-changes is for the red/green loop, the full run stays the pre-push run: test then runs only the projects of the
 # changed src/<Svc>/ and libs/<Lib>/ folders, tests/<Svc>.* and tests/<Lib>.* (unit and integration, by name prefix). A change
 # outside those folders runs no test project, and the line says so. Projects that belong to no src/ or libs/ folder
@@ -148,8 +149,21 @@ run_changed_tests() {
   return $status
 }
 
+# Whether another script under tools/ sources this one: a changed script's own test cannot see a sourcing script break.
+sourced_by_other() {
+  local file=$1 base other sourced
+  base=$(basename "$file")
+  for other in tools/ci/*.sh tools/dev/*.sh; do
+    [ "$other" = "$file" ] && continue
+    [ -f "$other" ] || continue
+    sourced=$(grep -E '^[[:space:]]*(\.|source)[[:space:]]' "$other") || continue
+    case $sourced in *"$base"*) return 0 ;; esac
+  done
+  return 1
+}
+
 # The script tests to run, one per line: every one with --all, and the same when a changed file under tools/ or .github/ has
-# no test of its own; else the test of each changed script.
+# no test of its own or is a script another one sources; else the test of each changed script.
 select_script_tests() {
   local all test file wanted=
   all=$(for test in ${CHECK_SCRIPT_TESTS:-tools/ci/*.test.sh tools/dev/*.test.sh}; do echo "$test"; done)
@@ -168,6 +182,10 @@ select_script_tests() {
       *) test= ;;
     esac
     if [ -z "$test" ] || ! grep -q -x -F -- "$test" <<<"$all"; then
+      echo "$all"
+      return 0
+    fi
+    if sourced_by_other "$file"; then
       echo "$all"
       return 0
     fi

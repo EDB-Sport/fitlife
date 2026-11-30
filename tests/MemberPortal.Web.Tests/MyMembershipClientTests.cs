@@ -18,6 +18,7 @@ public sealed class MyMembershipClientTests
     private const string MyMembership = """{"memberId":"0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90","membershipType":"Standard","membershipStatus":"Paused","isActive":false,"startDate":"2026-11-03"}""";
     private const string PausedMembership = """{"memberId":"0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90","membershipType":"Standard","membershipStatus":"Paused","isActive":false,"startDate":"2026-11-03","pausedFrom":"2026-12-01","pausedTo":"2026-12-31"}""";
     private const string ActiveMembership = """{"memberId":"0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90","membershipType":"Standard","membershipStatus":"Active","isActive":true,"startDate":"2026-11-03"}""";
+    private const string Cancellation = """{"lastTrainingDay":"2027-01-31"}""";
 
     [Test]
     public async Task GetMyMembershipAsync_GetsFromMembershipThroughTheGateway()
@@ -324,6 +325,78 @@ public sealed class MyMembershipClientTests
             () => services.GetRequiredService<IMembershipClient>().EndPauseAsync(CancellationToken.None), Throws.TypeOf<MembershipUnavailableException>()).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task CancelAsync_PostsToMembershipThroughTheGatewayWithoutABody()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, Cancellation);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Cancel(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/membership/members/me/cancellation")));
+        Assert.That(gateway.HadBody, Is.False);
+    }
+
+    [Test]
+    public async Task CancelAsync_On200_ReturnsTheLastTrainingDay()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, Cancellation);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(new CancellationAnswer(new DateOnly(2027, 1, 31), RejectionCode: null)));
+    }
+
+    [Test]
+    public async Task CancelAsync_On409_ReturnsTheCode()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, """{"title":"Rejected","status":409,"code":"MembershipAlreadyCancelled"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(new CancellationAnswer(LastTrainingDay: null, "MembershipAlreadyCancelled")));
+    }
+
+    [TestCase(HttpStatusCode.Conflict, """{"title":"Rejected","status":409}""")]
+    [TestCase(HttpStatusCode.NotFound, "")]
+    public async Task CancelAsync_OnAnAnswerWithoutACode_ReturnsNoLastTrainingDayAndNoCode(HttpStatusCode status, string body)
+    {
+        // Arrange
+        using var gateway = new StubGateway(status, body);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(new CancellationAnswer(LastTrainingDay: null, RejectionCode: null)));
+    }
+
+    [TestCase(HttpStatusCode.InternalServerError, "{}")]
+    [TestCase(HttpStatusCode.OK, "not json")]
+    [TestCase(HttpStatusCode.OK, "null")]
+    public async Task CancelAsync_OnAnErrorOrABodyThatIsNotACancellation_ThrowsMembershipUnavailable(HttpStatusCode status, string body)
+    {
+        // Arrange
+        using var gateway = new StubGateway(status, body);
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => Cancel(services), Throws.TypeOf<MembershipUnavailableException>()).ConfigureAwait(false);
+    }
+
     [TestCase(typeof(PauseRequest), "PauseRequest")]
     [TestCase(typeof(MyMembershipResponse), "MyMembershipResponse")]
     public void PauseRecord_HasTheFieldsOfMembershipsContract(Type record, string schema)
@@ -351,6 +424,19 @@ public sealed class MyMembershipClientTests
         Assert.That(fields, Is.EqualTo(contract));
     }
 
+    [Test]
+    public void MembershipCancellationResponse_HasTheFieldsOfMembershipsContract()
+    {
+        // Arrange
+        string[] contract = ContractProperties("MembershipCancellationResponse");
+
+        // Act
+        string[] fields = [.. typeof(MembershipCancellationResponse).GetProperties().Select(property => JsonNamingPolicy.CamelCase.ConvertName(property.Name)).Order(StringComparer.Ordinal)];
+
+        // Assert
+        Assert.That(fields, Is.EqualTo(contract));
+    }
+
     private static Task<PauseAnswer> Pause(ServiceProvider services)
     {
         return services.GetRequiredService<IMembershipClient>().PauseAsync(new PauseRequest(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), CancellationToken.None);
@@ -359,6 +445,11 @@ public sealed class MyMembershipClientTests
     private static Task<PaymentAnswer> Pay(ServiceProvider services)
     {
         return services.GetRequiredService<IMembershipClient>().PayAsync(CancellationToken.None);
+    }
+
+    private static Task<CancellationAnswer> Cancel(ServiceProvider services)
+    {
+        return services.GetRequiredService<IMembershipClient>().CancelAsync(CancellationToken.None);
     }
 
     private static Task<MyMembershipResponse?> GetMyMembership(ServiceProvider services)

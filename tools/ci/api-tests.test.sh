@@ -16,13 +16,33 @@ unset API_TESTS_BUILD
 # Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
 # a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1,
 # and `docker compose <command>` takes 2 seconds when STUB_SLOW_COMPOSE=<command> (#809).
+# For the RabbitMQ outage step (#698), `docker compose stop|start rabbitmq` keeps the file rabbitmq-stopped, and
+# the stub curl answers as NotificationService does through the gateway: /health 503 while it is stopped, else
+# 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes.
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $* (in ${PWD##*/})" >> "$CALLS"
 if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then sleep 2; fi
 if [ "${STUB_UP_FAILS:-0}" = 1 ] && [[ " $* " == *" up "* ]]; then exit 1; fi
+if [[ " $* " == *" stop rabbitmq "* ]]; then : > "$CALLS.rabbitmq-stopped"; fi
+if [[ " $* " == *" start rabbitmq "* ]]; then rm -f "$CALLS.rabbitmq-stopped"; : > "$CALLS.rabbitmq-restarted"; fi
 exit 0
+EOF
+cat > "$work/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+url=${*: -1}
+echo "curl $url" >> "$CALLS"
+code=200
+if [ -f "$CALLS.rabbitmq-stopped" ]; then
+  case $url in
+    */health/live) code=${STUB_LIVE_STOPPED:-200} ;;
+    */health) code=${STUB_HEALTH_STOPPED:-503} ;;
+  esac
+elif [ -f "$CALLS.rabbitmq-restarted" ]; then
+  code=${STUB_HEALTH_AFTER:-200}
+fi
+printf '%s' "$code"
 EOF
 cat > "$work/bin/newman" <<'EOF'
 #!/usr/bin/env bash
@@ -31,7 +51,7 @@ echo "newman $*" >> "$CALLS"
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
-chmod +x "$work/bin/docker" "$work/bin/newman"
+chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl"
 
 # fixture: a repo with the compose folder and the Postman layout. Prints its path.
 fixture() {
@@ -54,6 +74,7 @@ summary="$work/summary.md"
 run() {
   : > "$work/calls"
   : > "$summary"
+  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
@@ -222,5 +243,38 @@ add "$repo" services quick
 STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack stop alone puts the run over the budget" [ "$status" -ne 0 ]
 check "the stack is stopped once" call_count '^docker compose down' 1
+
+# 12. RabbitMQ goes away (#698): after the collections, /health on NotificationService answers 503 and /health/live
+#     200 while rabbitmq is stopped, and /health 200 again once it is started. rabbitmq is started again also when
+#     a check fails. The waits are 1s here (API_TESTS_OUTAGE_WAIT_SECONDS).
+line_of() { grep -nE -m1 -- "$1" <<<"$calls" | cut -d: -f1; }
+before() { local a b; a=$(line_of "$1"); b=$(line_of "$2"); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
+gateway=http://localhost:8080/api/notification
+repo=$(fixture)
+add "$repo" services booking
+API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a stack whose health follows RabbitMQ passes" [ "$status" -eq 0 ]
+check "rabbitmq is stopped after the collections" before 'local\.postman_environment' '^docker compose stop rabbitmq \(in compose\)$'
+check "/health is asked through the gateway while it is stopped" before '^docker compose stop rabbitmq' "^curl $gateway/health$"
+check "/health/live is asked while it is stopped" before "^curl $gateway/health/live$" '^docker compose start rabbitmq'
+check "rabbitmq is started again before the stack is stopped" before '^docker compose start rabbitmq' '^docker compose down'
+check "the timing summary lists the outage step" grep -qE '^  rabbitmq outage: [0-9]+s$' <<<"$out"
+
+repo=$(fixture)
+STUB_HEALTH_STOPPED=200 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "/health that stays 200 with RabbitMQ stopped fails the run" [ "$status" -ne 0 ]
+check "it says what it waited for" grep -qF "::error::api-tests: $gateway/health answered 200, not 503" <<<"$out"
+check "rabbitmq is started again after that failure" has_call '^docker compose start rabbitmq'
+
+repo=$(fixture)
+STUB_LIVE_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "/health/live that fails with RabbitMQ stopped fails the run" [ "$status" -ne 0 ]
+check "it names /health/live" grep -qF "::error::api-tests: $gateway/health/live answered 503, not 200" <<<"$out"
+check "rabbitmq is started again after that failure too" has_call '^docker compose start rabbitmq'
+
+repo=$(fixture)
+STUB_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "/health that doesn't recover fails the run" [ "$status" -ne 0 ]
+check "the stack is still stopped" has_call '^docker compose down -v'
 
 exit "$failures"

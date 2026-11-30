@@ -4,9 +4,9 @@
 # drift apart unnoticed (#519 was such a drift). Step 8 of tools/ci/deploy-check.sh.
 # Usage: tools/ci/compose-azure-env.sh [services.yml containers.bicep main.bicepparam]   (default: the repo's files)
 # Compared: the services that have a container in Azure. The gateway is Azure's "nginx" container. The services' containers
-# come from the `for service in services` loop: one '${service.context}-svc' per entry of services in main.bicepparam, with
-# the names in its concat(...): the shared list and its own <var>[service.context] (serviceSettings). A service with no
-# Azure container is named and skipped.
+# come from the `for service in services` loop: one per entry of services in main.bicepparam, named
+# containerNames[service.context] (#555; or '${service.context}-svc'), with the names in its concat(...): the shared lists
+# and its own <var>[service.context] (serviceSettings). A service with no Azure container is named and skipped.
 # Fails, naming the service and key, for a compose key the container lacks, and for a local-only entry that matches no
 # compose key (so the list can't go stale). COMPOSE_AZURE_LOCAL_ONLY replaces the list (tests). Needs python3.
 # Tests: tools/ci/compose-azure-env.test.sh
@@ -16,12 +16,13 @@ set -uo pipefail
 # A real gap in Azure is listed here with its issue, so deploy-check stays green until that issue closes it.
 LOCAL_ONLY='
 membership-svc:MonthlyCharge__Enabled #753: Azure gives Membership no payment provider address (PaymentProvider:BaseUrl), so the job could not charge there
-*:Loki__Url Azure runs no Loki container, so there is no address to give (only notification-svc sets one)
+*:Loki__Url Azure runs no Loki container, so there is no address to give (only notification-svc and mcp-server set one)
 membership-svc:PaymentProvider__BaseUrl #279: compose points it at the WireMock stand-in; Azure has no payment provider mock yet (#578)
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
 member-portal:DevTools__RabbitMq* the queues the local status page reads over the compose network (#715); the page does not run in Azure
 member-portal:DevTools__FeatureStatusPath the path of the generated feature status file (#723); the page does not run in Azure
+member-portal:DevTools__Demo*Password the demo log-in buttons of the local status page (#718); tools/ci/devtools-guard.sh keeps them out of Azure
 '
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -69,13 +70,18 @@ for line in open(bicepparam_file, encoding="utf-8"):
 # bicep: container name -> the names in its environmentVariables, either a list or concat(lists, <var>[service.context]);
 # and each `var <name> = {` object of lists (serviceSettings) -> key -> the names in that key's list
 azure, container, in_env, env_end, refs = {}, None, False, None, {}
-objects, obj, obj_key = {}, None, None
+objects, obj, obj_key, names = {}, None, None, {}
 for line in open(bicep_file, encoding="utf-8"):
     if m := re.match(r"^var (\w+) = \{\s*$", line):
         obj, obj_key = m.group(1), None
         objects[obj] = {}
     elif obj and re.match(r"^\}", line):
         obj = None
+    elif obj == "containerNames" and (m := re.match(r"^  (\w+): '([^']+)'", line)):
+        names[m.group(1)] = m.group(2)
+    elif m := re.match(r"^    name: containerNames\[service\.context\]", line):
+        container, in_env = "${service.context}-svc", False
+        azure[container], refs[container] = set(), []
     elif obj and (m := re.match(r"^  (\w+): \[", line)):
         obj_key = m.group(1)
         objects[obj][obj_key] = set()
@@ -97,7 +103,7 @@ for line in open(bicep_file, encoding="utf-8"):
 template = "${service.context}-svc"
 if template in azure:
     for context in contexts:
-        azure[f"{context}-svc"] = azure[template] | set().union(
+        azure[names.get(context, f"{context}-svc")] = azure[template] | set().union(
             *(objects.get(var, {}).get(context, set()) for var in refs[template]))
     del azure[template]
 

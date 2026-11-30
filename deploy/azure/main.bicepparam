@@ -47,6 +47,12 @@ param services = [
     image: 'albertarnason/notificationservice'
     imageTag: readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', '0.1.0')
   }
+  {
+    // The MCP server (#555), container mcp-server: a channel with no database and no secret, on /mcp
+    context: 'mcp'
+    image: 'albertarnason/mcpserver'
+    imageTag: readEnvironmentVariable('MCP_IMAGE_TAG', '0.1.0')
+  }
 ]
 
 param uiImage = 'albertarnason/memberportal'

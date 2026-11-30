@@ -33,8 +33,8 @@ public sealed partial class StatusPageTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         string[] rows = Rows(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(rows, Has.Length.EqualTo(2));
-        Assert.That(rows[0], Does.Match(@"^Booking \| oppe \| \d+ ms$"));
-        Assert.That(rows[1], Does.StartWith("Identity | nede | "));
+        Assert.That(rows[0], Does.Match(@"^Booking \| 9\.9\.9 \| oppe \| \d+ ms$"));
+        Assert.That(rows[1], Does.StartWith("Identity | – | nede | "));
     }
 
     [Test]
@@ -51,7 +51,7 @@ public sealed partial class StatusPageTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         string[] rows = Rows(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(rows, Has.Length.EqualTo(1));
-        Assert.That(rows[0], Does.StartWith("Identity | nede | "));
+        Assert.That(rows[0], Does.StartWith("Identity | – | nede | "));
     }
 
     [Test]
@@ -87,7 +87,7 @@ public sealed partial class StatusPageTests
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0"); // a free port
         WebApplication service = builder.Build();
-        service.MapGet("/health", () => "Healthy");
+        service.MapGet("/health", () => Results.Json(new { status = "Healthy", version = "9.9.9" }));
         await service.StartAsync().ConfigureAwait(false);
         return service;
     }

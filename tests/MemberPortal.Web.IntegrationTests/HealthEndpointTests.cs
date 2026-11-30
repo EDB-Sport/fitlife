@@ -1,9 +1,11 @@
 using System.Net;
+using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using NUnit.Framework;
 
 namespace MemberPortal.Web.IntegrationTests;
 
+/// <summary>The portal's own /health, with its version, so the status page can show it (#716).</summary>
 [TestFixture]
 public sealed class HealthEndpointTests : IDisposable
 {
@@ -23,14 +25,17 @@ public sealed class HealthEndpointTests : IDisposable
     }
 
     [Test]
-    public async Task HealthEndpoint_ReturnsOkAndHealthy()
+    public async Task HealthEndpoint_ReturnsOkAndHealthyWithThePortalsVersion()
     {
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/health", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        Assert.That(content, Is.EqualTo("Healthy"));
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(body.RootElement.GetProperty("status").GetString(), Is.EqualTo("Healthy"));
+        Assert.That(
+            body.RootElement.GetProperty("version").GetString(),
+            Is.EqualTo(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion));
     }
 }

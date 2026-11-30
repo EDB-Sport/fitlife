@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\NotificationService\NotificationService.csproj" />
     <ProjectReference Include="..\FitLife.Contracts.Testing\FitLife.Contracts.Testing.csproj" />
+    <ProjectReference Include="..\FitLife.MongoDb.Testing\FitLife.MongoDb.Testing.csproj" />
   </ItemGroup>
 
 </Project>

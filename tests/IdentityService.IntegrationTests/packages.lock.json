@@ -692,6 +692,12 @@
       "fitlife.correlation": {
         "type": "Project"
       },
+      "fitlife.mongodb.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Testcontainers.MongoDb": "[4.17.0, )"
+        }
+      },
       "identityservice": {
         "type": "Project",
         "dependencies": {

@@ -1,3 +1,4 @@
+using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
 using Testcontainers.MongoDb;
 
@@ -7,9 +8,9 @@ namespace IdentityService.IntegrationTests.Repositories;
 [SetUpFixture]
 public sealed class MongoDbContainerSetUp
 {
-    private static MongoDbContainer? Container;
+    private static ReplaceableMongoDbContainer? Container;
 
-    private static MongoDbContainer Running => Container ?? throw new InvalidOperationException("The MongoDB container hasn't started.");
+    private static MongoDbContainer Running => Container?.Current ?? throw new InvalidOperationException("The MongoDB container hasn't started.");
 
     /// <summary>The root user's connection string, to create the service's user.</summary>
     internal static string RootConnectionString => Running.GetConnectionString();
@@ -28,7 +29,7 @@ public sealed class MongoDbContainerSetUp
     public async Task StartAsync()
     {
         IConfiguration environment = new ConfigurationBuilder().AddEnvironmentVariables().Build();
-        Container = new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build();
+        Container = new ReplaceableMongoDbContainer(_ => new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build());
         await Container.StartAsync().ConfigureAwait(false);
     }
 

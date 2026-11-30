@@ -2,6 +2,14 @@
 
 This repo is built by a group where everyone uses their own agent setup. The shared rules are in `docs/METHODOLOGY.md`: read it before you start. These are the rules agents most often skip.
 
+## Issues
+
+- **`## Start when`**: an issue that waits on another lists each blocking issue as `#n` in a
+  `## Start when` section (`- #262 is merged to develop`), and only when the work uses that
+  issue's code, not for an ordering preference. `tools/dev/pr-gates.sh` counts those sections
+  transitively and prints, for each open PR, how many open issues it gates, so a reviewer starts
+  with the PR that unblocks the most. A `#n` anywhere else in the body is not a dependency.
+
 ## Pull requests
 
 Follow `docs/PR_RULES.md`. CI fails a PR whose description doesn't follow the template.

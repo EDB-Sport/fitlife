@@ -704,6 +704,12 @@
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },
+      "fitlife.mongodb.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Testcontainers.MongoDb": "[4.17.0, )"
+        }
+      },
       "membershipservice": {
         "type": "Project",
         "dependencies": {

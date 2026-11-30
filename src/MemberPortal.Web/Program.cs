@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Reflection;
 using FitLife.Correlation;
+using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Components;
+using MemberPortal.Web.DevTools;
 using NLog;
 using NLog.Web;
 
@@ -15,10 +17,19 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
+    // The local compose stack sets this; Azure never does (#713, tools/ci/devtools-guard.sh). Read once.
+    bool devToolsEnabled = builder.Configuration.GetValue<bool>("DevTools:Enabled");
+
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
 
     builder.Services.AddHealthChecks();
+
+    // The status page reads every service's /health (#714), so only where that page runs
+    if (devToolsEnabled)
+    {
+        builder.Services.AddServiceStatusReader();
+    }
 
     // Log-in with a token from Identity, kept in the authentication cookie (#206, ADR 003)
     builder.Services.AddPortalAuthentication();
@@ -29,7 +40,26 @@ try
 
     WebApplication app = builder.Build();
 
-    // First, so every log line of the request carries its X-Correlation-ID
+    // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the
+    // endpoint: on, the front page is the status page; off, the status page's own route answers 404, so the
+    // dev page never runs in Azure. Routing is called explicitly to let this run first.
+    app.Use(async (context, next) =>
+    {
+        if (devToolsEnabled && context.Request.Path == PortalRoutes.FrontPage)
+        {
+            context.Request.Path = PortalRoutes.Status;
+        }
+        else if (!devToolsEnabled && context.Request.Path == PortalRoutes.Status)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next(context).ConfigureAwait(false);
+    });
+    app.UseRouting();
+
+    // First after the dev rewrite, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
 
     if (!app.Environment.IsDevelopment())

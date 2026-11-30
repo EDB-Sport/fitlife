@@ -12,7 +12,7 @@ namespace FitLife.Contracts.Testing;
 /// Compares a service's rows in <c>docs/domain/ACCESS.md</c> with the service's real endpoints (#489):
 /// route, HTTP method, Authorize roles and policies, and AllowAnonymous, read from the endpoint metadata in-process.
 /// Rows marked "(planned)" and rows without an HTTP method (pages, <c>/mcp</c>) are skipped. <c>/health</c>, the
-/// OpenAPI document and Scalar have their own shared rows, so their endpoints are skipped too.
+/// OpenAPI document and Scalar have their own shared rows, so their endpoints and rows are skipped too.
 /// </summary>
 public static partial class AccessTable
 {
@@ -60,7 +60,7 @@ public static partial class AccessTable
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentNullException.ThrowIfNull(policies);
 
-        List<Row> rows = [.. ReadRows(accessMarkdown).Where(row => string.Equals(row.Service, service, StringComparison.Ordinal))];
+        List<Row> rows = [.. ReadRows(accessMarkdown).Where(row => string.Equals(row.Service, service, StringComparison.Ordinal) && !IsSharedPath(row.Endpoint[(row.Endpoint.IndexOf(' ', StringComparison.Ordinal) + 1)..]))];
         Dictionary<string, string> actualEndpoints = await ReadEndpointsAsync(endpoints, policies).ConfigureAwait(false);
         List<string> differences = [];
 
@@ -86,6 +86,15 @@ public static partial class AccessTable
         }
 
         return differences;
+    }
+
+    /// <summary>
+    /// <c>/health</c>, the OpenAPI document and Scalar: skipped on both sides, so a service's own row such as
+    /// <c>GET /health/live</c> (#697) doesn't count as a row without an endpoint.
+    /// </summary>
+    private static bool IsSharedPath(string path)
+    {
+        return SharedRowPaths.Any(shared => path.StartsWith(shared, StringComparison.Ordinal));
     }
 
     private static IEnumerable<Row> ReadRows(string accessMarkdown)
@@ -120,7 +129,7 @@ public static partial class AccessTable
         {
             IHttpMethodMetadata? methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>();
             string path = NormalisePath(endpoint.RoutePattern.RawText ?? string.Empty);
-            if (methods is null || SharedRowPaths.Any(shared => path.StartsWith(shared, StringComparison.Ordinal)))
+            if (methods is null || IsSharedPath(path))
             {
                 continue;
             }

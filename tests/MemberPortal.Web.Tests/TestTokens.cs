@@ -12,9 +12,14 @@ internal static class TestTokens
     public static string WithRoles(params string[] roles)
     {
         // One role is a string and several are an array, as a JWT writes them
-        object role = roles.Length == 1 ? roles[0] : roles;
-        string header = Encode(new Dictionary<string, object> { ["alg"] = "HS256", ["typ"] = "JWT" });
-        string payload = Encode(new Dictionary<string, object> { ["sub"] = "7d0c6a4e-3a52-4f7e-9d43-1c2b8f0e5a11", ["role"] = role });
+        object role = roles;
+        if (roles.Length == 1)
+        {
+            role = roles[0];
+        }
+
+        string header = Encode(new Dictionary<string, object>(StringComparer.Ordinal) { ["alg"] = "HS256", ["typ"] = "JWT" });
+        string payload = Encode(new Dictionary<string, object>(StringComparer.Ordinal) { ["sub"] = "7d0c6a4e-3a52-4f7e-9d43-1c2b8f0e5a11", ["role"] = role });
         return $"{header}.{payload}.c2lnbmF0dXJl";
     }
 

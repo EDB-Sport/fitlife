@@ -9,8 +9,8 @@ public static class ClientRegistration
 {
     /// <summary>
     /// Adds <see cref="IdentityClient"/> as the <see cref="IIdentityClient"/>: a typed client with the gateway's address from
-    /// <see cref="IdentityClient.BaseUrlConfigurationKey"/> and the correlation ID handler. Logging in needs no token, so it
-    /// has no <see cref="BearerTokenHandler"/>.
+    /// <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>,
+    /// which the Admin's calls need (#741). Logging in needs no token, and a request without the cookie gets no header.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection.</returns>
@@ -18,8 +18,10 @@ public static class ClientRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddTransient<CorrelationIdHandler>();
+        services.AddTransient<BearerTokenHandler>();
         services.AddHttpClient<IIdentityClient, IdentityClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
-            .AddHttpMessageHandler<CorrelationIdHandler>();
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
 
         return services;
     }

@@ -1,5 +1,5 @@
-using FitLife.Authentication;
 using Bunit;
+using FitLife.Authentication;
 using MemberPortal.Web.Components.Layout;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <!-- Shared code: correlation ID middleware and handler (docs/TECHNICAL_REFERENCE.md section 7) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Authentication/FitLife.Authentication.csproj" />
     <ProjectReference Include="$(RepoRoot)libs/FitLife.Correlation/FitLife.Correlation.csproj" />
   </ItemGroup>
 

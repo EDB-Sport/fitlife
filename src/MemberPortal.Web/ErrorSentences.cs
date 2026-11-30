@@ -30,6 +30,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
     public const string NothingIsOwed = "Du skylder ikke noget.";
 
+    /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
+    public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
+
     /// <summary>The sentence for a service's problem-details <c>code</c>, never its text.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>

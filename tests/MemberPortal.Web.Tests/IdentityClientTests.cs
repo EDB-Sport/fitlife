@@ -190,9 +190,9 @@ public sealed class IdentityClientTests
         IReadOnlyList<AccountResponse> accounts = await services.GetRequiredService<IIdentityClient>().GetAccountsAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(accounts.Select(account => account.Email), Is.EqualTo(new[] { "medlem@fitlife.test", "traener@fitlife.test" }));
+        Assert.That(string.Join(" | ", accounts.Select(account => account.Email)), Is.EqualTo("medlem@fitlife.test | traener@fitlife.test"));
         Assert.That(accounts[0].Id, Is.EqualTo(new Guid("7d0c6a4e-3a52-4f7e-9d43-1c2b8f0e5a11")));
-        Assert.That(accounts[1].Roles, Is.EqualTo(new[] { "Medlem", "Træner" }));
+        Assert.That(string.Join(", ", accounts[1].Roles), Is.EqualTo("Medlem, Træner"));
     }
 
     [Test]

@@ -90,7 +90,7 @@ public sealed class AdminAccountsTests : IDisposable
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(_factory.Identity.GivenTraener, Is.EqualTo(new[] { MedlemId }));
+        Assert.That(_factory.Identity.GivenTraener, Is.EqualTo((Guid[])[MedlemId]));
         string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(answer, Does.Contain("medlem@fitlife.test er nu træner."));
     }
@@ -149,7 +149,12 @@ public sealed class AdminAccountsTests : IDisposable
         public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
         {
             GetAccountsCalls++;
-            string[] roles = GivenTraener.Count == 0 ? ["Medlem"] : ["Medlem", "Træner"];
+            string[] roles = ["Medlem"];
+            if (GivenTraener.Count > 0)
+            {
+                roles = ["Medlem", "Træner"];
+            }
+
             return Task.FromResult<IReadOnlyList<AccountResponse>>([new AccountResponse(MedlemId, "medlem@fitlife.test", roles)]);
         }
 
@@ -167,8 +172,15 @@ public sealed class AdminAccountsTests : IDisposable
         // Shaped as Identity's token (ADR 009), not signed: the portal only reads it
         private static string Token(string[] roles)
         {
-            object role = roles.Length == 1 ? roles[0] : roles;
-            return $"{Encode(new Dictionary<string, object> { ["alg"] = "HS256" })}.{Encode(new Dictionary<string, object> { ["sub"] = Guid.NewGuid(), ["role"] = role })}.c2lnbmF0dXJl";
+            object role = roles;
+            if (roles.Length == 1)
+            {
+                role = roles[0];
+            }
+
+            string header = Encode(new Dictionary<string, object>(StringComparer.Ordinal) { ["alg"] = "HS256" });
+            string payload = Encode(new Dictionary<string, object>(StringComparer.Ordinal) { ["sub"] = Guid.NewGuid(), ["role"] = role });
+            return $"{header}.{payload}.c2lnbmF0dXJl";
         }
 
         private static string Encode(Dictionary<string, object> part)

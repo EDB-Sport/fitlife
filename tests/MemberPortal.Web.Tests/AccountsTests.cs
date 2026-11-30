@@ -35,8 +35,8 @@ public sealed class AccountsTests : BunitContext
 
         // Assert: Identity's order, the e-mail address and the roles
         Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Konti"));
-        Assert.That(Column(cut, 0), Is.EqualTo(new[] { "admin@fitlife.test", "medlem@fitlife.test", "traener@fitlife.test" }));
-        Assert.That(Column(cut, 1), Is.EqualTo(new[] { "Admin", "Medlem", "Medlem, Træner" }));
+        Assert.That(Column(cut, 0), Is.EqualTo("admin@fitlife.test | medlem@fitlife.test | traener@fitlife.test"));
+        Assert.That(Column(cut, 1), Is.EqualTo("Admin | Medlem | Medlem, Træner"));
     }
 
     [Test]
@@ -46,7 +46,7 @@ public sealed class AccountsTests : BunitContext
         IRenderedComponent<Accounts> cut = Render<Accounts>();
 
         // Assert
-        Assert.That(Column(cut, 2), Is.EqualTo(new[] { "Giv træner", "Giv træner", "Fjern træner" }));
+        Assert.That(Column(cut, 2), Is.EqualTo("Giv træner | Giv træner | Fjern træner"));
         Assert.That(cut.FindAll("tbody form").Select(form => form.GetAttribute("method")), Is.All.EqualTo("post"));
     }
 
@@ -70,10 +70,10 @@ public sealed class AccountsTests : BunitContext
         Form(cut, "medlem@fitlife.test").Submit();
 
         // Assert: Identity got the account's id, and the list shows the new role
-        Assert.That(_identity.GivenTraener, Is.EqualTo(new[] { MedlemId }));
+        Assert.That(_identity.GivenTraener, Is.EqualTo((Guid[])[MedlemId]));
         Assert.That(cut.Find("[role=status]").TextContent.Trim(), Is.EqualTo("medlem@fitlife.test er nu træner. Det gælder fra kontoens næste log-ind."));
-        Assert.That(Column(cut, 1)[1], Is.EqualTo("Medlem, Træner"));
-        Assert.That(Column(cut, 2)[1], Is.EqualTo("Fjern træner"));
+        Assert.That(Column(cut, 1), Is.EqualTo("Admin | Medlem, Træner | Medlem, Træner"));
+        Assert.That(Column(cut, 2), Is.EqualTo("Giv træner | Fjern træner | Fjern træner"));
     }
 
     [Test]
@@ -86,10 +86,10 @@ public sealed class AccountsTests : BunitContext
         Form(cut, "traener@fitlife.test").Submit();
 
         // Assert
-        Assert.That(_identity.TakenTraener, Is.EqualTo(new[] { TraenerId }));
+        Assert.That(_identity.TakenTraener, Is.EqualTo((Guid[])[TraenerId]));
         Assert.That(cut.Find("[role=status]").TextContent.Trim(), Is.EqualTo("traener@fitlife.test er ikke længere træner. Det gælder fra kontoens næste log-ind."));
-        Assert.That(Column(cut, 1)[2], Is.EqualTo("Medlem"));
-        Assert.That(Column(cut, 2)[2], Is.EqualTo("Giv træner"));
+        Assert.That(Column(cut, 1), Is.EqualTo("Admin | Medlem | Medlem"));
+        Assert.That(Column(cut, 2), Is.EqualTo("Giv træner | Giv træner | Giv træner"));
     }
 
     [Test]
@@ -106,7 +106,7 @@ public sealed class AccountsTests : BunitContext
         // Assert: the sentence, and the account as it was
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Træner er kontoens eneste rolle, og en konto har altid mindst én rolle."));
         Assert.That(cut.FindAll("[role=status]"), Is.Empty);
-        Assert.That(Column(cut, 1)[2], Is.EqualTo("Træner"));
+        Assert.That(Column(cut, 1), Is.EqualTo("Admin | Medlem | Træner"));
     }
 
     [Test]
@@ -138,14 +138,15 @@ public sealed class AccountsTests : BunitContext
         Assert.That(cut.FindAll("table"), Is.Empty);
     }
 
-    private static string[] Column(IRenderedComponent<Accounts> cut, int index)
+    // One column of the table, its cells joined with " | "
+    private static string Column(IRenderedComponent<Accounts> cut, int index)
     {
-        return [.. cut.FindAll("tbody tr").Select(row => row.QuerySelectorAll("td")[index].TextContent.Trim())];
+        return string.Join(" | ", cut.FindAll("tbody tr").Select(row => row.QuerySelectorAll("td")[index].TextContent.Trim()));
     }
 
     private static AngleSharp.Dom.IElement Form(IRenderedComponent<Accounts> cut, string email)
     {
-        return cut.FindAll("tbody tr").Single(row => row.QuerySelector("td")?.TextContent.Trim() == email).QuerySelector("form")
+        return cut.FindAll("tbody tr").Single(row => string.Equals(row.QuerySelector("td")?.TextContent.Trim(), email, StringComparison.Ordinal)).QuerySelector("form")
             ?? throw new InvalidOperationException($"Found no form for {email}.");
     }
 }

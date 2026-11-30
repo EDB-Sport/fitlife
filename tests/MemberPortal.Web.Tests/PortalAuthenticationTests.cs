@@ -78,7 +78,7 @@ public sealed class PortalAuthenticationTests
 
         // Assert
         Assert.That(authentication.Principal?.Identity?.Name, Is.EqualTo("medlem@fitlife.test"));
-        Assert.That(authentication.Principal?.Claims.Where(claim => claim.Type == ClaimTypes.Role), Is.Empty);
+        Assert.That(authentication.Principal?.Claims.Where(claim => string.Equals(claim.Type, ClaimTypes.Role, StringComparison.Ordinal)), Is.Empty);
     }
 
     [TestCase("Admin", true)]

@@ -1,7 +1,9 @@
 # Sets a PR's category label from its title prefix (#652), from the one table in tools/ci/pr-label.sh.
-# pull_request_target reads the title from the event and the table from the base commit, and never checks out
-# or runs PR code. The repo is public, so the table is fetched without a token: a checkout would need
-# contents: read, and this workflow's only permission is pull-requests: write.
+# pull_request_target reads the title from the event and never checks out or runs PR code. The table comes from
+# the workflow's own commit, on the default branch: it is as trusted as this file and always holds the script,
+# which the PR's base commit doesn't when it is older than the script (#823). The repo is public, so the table
+# is fetched without a token: a checkout would need contents: read, and this workflow's only permission is
+# pull-requests: write.
 name: PR labeler
 
 on:
@@ -21,12 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read the label table from the base commit
-        # The base commit is the trusted side of a pull_request_target event, and raw.githubusercontent.com
-        # serves a public repo without a token.
-        run: curl -fsSL --proto '=https' "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$BASE_SHA/tools/ci/pr-label.sh" -o "$RUNNER_TEMP/pr-label.sh"
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Read the label table from the workflow's commit
+        # raw.githubusercontent.com serves a public repo without a token. Nothing here comes from the PR.
+        run: curl -fsSL --proto '=https' "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_WORKFLOW_SHA/tools/ci/pr-label.sh" -o "$RUNNER_TEMP/pr-label.sh"
       - name: Label the pull request
         # The title goes in through the environment, never into the script's text.
         run: bash "$RUNNER_TEMP/pr-label.sh"

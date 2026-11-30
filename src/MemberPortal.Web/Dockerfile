@@ -13,7 +13,7 @@ COPY BannedSymbols.txt .
 COPY SonarLint.xml .
 COPY .globalconfig .
 COPY GLOSSARY.md .
-COPY tools/Analyzers/ tools/Analyzers/
+COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/
 
 # Shared code (correlation ID, nlog.config)
 COPY libs/ libs/

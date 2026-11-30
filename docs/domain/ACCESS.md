@@ -6,11 +6,12 @@ This table is a reference, not a second spec. When an issue and the table disagr
 
 **How to read it**
 - **Open** `yes`: no token is needed, so every role may call it and the three role cells say `yes`. `–` in Open: a valid token is needed.
-- A role cell is `yes` (the role may), `–` (the role may not) or `not decided`. `not decided` means the issue in the last column names no role. It links the issue, because the builder doesn't decide it.
+- A role cell is `yes` (the role may) or `–` (the role may not).
 - A row marked **(planned)** is not on `develop` yet. Its cells are what its issue says.
 - A row without "(planned)" shows the code on `develop`. Where the Issue column also names an open issue that changes it, the cells show the code today and the issue says what changes.
 - Paths are the service's own. The gateway adds `/api/<service>/` in front (for example `/api/booking/class-sessions`). Roles are the glossary's values: Medlem, Træner, Admin (`FitLifeRoles`).
 - Staff is Træner or Admin: Admin may do everything Træner may, so a staff action has `yes` for both, and a new one uses `TraenerOrAdmin`, never Træner alone ([ADR 009](../adr/009-log-in-and-roles.md)).
+- Roles add up: one account may hold Medlem and Træner at once, and may do what either role may ([ADR 009](../adr/009-log-in-and-roles.md) on the roles; [#710](https://github.com/EDB-Sport/fitlife/issues/710)).
 
 | Endpoint or page | Service | Open | Medlem | Træner | Admin | Issue |
 |---|---|---|---|---|---|---|
@@ -23,7 +24,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /class-sessions/{id}/reservations` | BookingService | – | yes | – | – | [#260](https://github.com/EDB-Sport/fitlife/issues/260), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `POST /class-sessions/{id}/waitlist` | BookingService | – | yes | – | – | [#263](https://github.com/EDB-Sport/fitlife/issues/263), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
-| `DELETE /class-sessions/{id}/waitlist/mine` (planned) | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
+| `DELETE /class-sessions/{id}/waitlist/mine` | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
 | `GET /reservations/mine` (planned) | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
 | `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238) |
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
@@ -37,17 +38,18 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /members/me/payment` | MembershipService | – | yes | yes | yes | [#250](https://github.com/EDB-Sport/fitlife/issues/250), [#267](https://github.com/EDB-Sport/fitlife/issues/267) |
 | `GET /notifications?memberId={id}` | NotificationService | – | – | yes | yes | [#221](https://github.com/EDB-Sport/fitlife/issues/221) |
 | `/mcp`, the tool `list_class_sessions` (planned) | McpServer | yes | yes | yes | yes | [#214](https://github.com/EDB-Sport/fitlife/issues/214) |
-| `/mcp`, the five member tools (planned) | McpServer | – | not decided | not decided | not decided | [#215](https://github.com/EDB-Sport/fitlife/issues/215): names no role. The server only passes the member's token to Booking, whose endpoints need the role Medlem ([#260](https://github.com/EDB-Sport/fitlife/issues/260) to [#265](https://github.com/EDB-Sport/fitlife/issues/265)) |
+| `/mcp`, the five member tools (planned) | McpServer | – | yes | – | – | [#215](https://github.com/EDB-Sport/fitlife/issues/215), Medlem only ([#710](https://github.com/EDB-Sport/fitlife/issues/710)). The server passes the token to Booking ([#260](https://github.com/EDB-Sport/fitlife/issues/260) to [#265](https://github.com/EDB-Sport/fitlife/issues/265)): a staff-only account gets 403 from Booking, and the tool's error says the account is not a member |
 | `/` (Home) | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8), the status page in the local stack in [#713](https://github.com/EDB-Sport/fitlife/issues/713), up or down per service in [#714](https://github.com/EDB-Sport/fitlife/issues/714), RabbitMQ's queues in [#715](https://github.com/EDB-Sport/fitlife/issues/715) |
 | `/Error` | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8) |
-| `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713), feature progress in [#723](https://github.com/EDB-Sport/fitlife/issues/723) |
+| `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713), feature progress in [#723](https://github.com/EDB-Sport/fitlife/issues/723), log-in as a demo account in [#718](https://github.com/EDB-Sport/fitlife/issues/718) |
 | `/hold` | MemberPortal.Web | yes | yes | yes | yes | [#205](https://github.com/EDB-Sport/fitlife/issues/205) |
 | `/log-ind` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/log-ud` | MemberPortal.Web | yes | yes | yes | yes | [#206](https://github.com/EDB-Sport/fitlife/issues/206) |
 | `/bliv-medlem` | MemberPortal.Web | yes | yes | yes | yes | [#209](https://github.com/EDB-Sport/fitlife/issues/209) |
-| `/mine-bookinger` (planned) | MemberPortal.Web | – | not decided | not decided | not decided | [#208](https://github.com/EDB-Sport/fitlife/issues/208) |
+| `/mine-bookinger` | MemberPortal.Web | – | yes | – | – | [#208](https://github.com/EDB-Sport/fitlife/issues/208), Medlem only ([#710](https://github.com/EDB-Sport/fitlife/issues/710)): the page checks only a log-in and Booking needs Medlem ([#369](https://github.com/EDB-Sport/fitlife/issues/369)), so a staff-only account sees "Du skal være medlem for at se dine bookinger." |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
 | `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740) |
+| `/admin/konti` | MemberPortal.Web | – | – | – | yes | [#741](https://github.com/EDB-Sport/fitlife/issues/741): `FitLifePolicies.Admin`; a Træner or a Medlem gets 403 |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
 | `GET /health/live` | NotificationService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |
 | The OpenAPI document and Scalar, in Development only | BookingService, IdentityService, MembershipService, NotificationService | yes | yes | yes | yes | – |

@@ -3,6 +3,7 @@ using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookingService.Api;
@@ -17,6 +18,8 @@ namespace BookingService.Api;
 [Tags("ClassSessions")]
 public sealed class WaitlistController : ControllerBase
 {
+    private const string NoWaitlistEntryTitle = "You have no waitlist entry on this class session.";
+
     /// <summary>
     /// Puts the member behind the token at the end of the waitlist of a full class session (#263). Membership says who the member
     /// is and whether they may book: a waitlist entry turns into a reservation by itself.
@@ -62,6 +65,52 @@ public sealed class WaitlistController : ControllerBase
             default:
                 throw new UnreachableException($"JoinWaitlistOutcome.{result.Outcome} has no status code.");
         }
+    }
+
+    /// <summary>
+    /// Removes the waitlist entry of the member behind the token (#264). The route has no member id, so nobody can leave
+    /// another member's entry. The entries behind it keep their order; no reservation is touched.
+    /// </summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="leaveWaitlist">Asks Membership, then the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="404">No such class session (code ClassSessionNotFound), the account is not a member, or the member has no waitlist entry there (code NoWaitlistEntry).</response>
+    /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
+    [HttpDelete("{id:guid}/waitlist/mine")]
+    [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<Results<NoContent, ProblemHttpResult>> DeleteMyWaitlistEntry(Guid id, [FromServices] LeaveWaitlistCommandHandler leaveWaitlist, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(leaveWaitlist);
+        if (!Guid.TryParse(User.GetAccountId(), out Guid accountId))
+        {
+            return CodedProblem(StatusCodes.Status404NotFound, NoWaitlistEntryTitle, nameof(LeaveWaitlistOutcome.NoWaitlistEntry));
+        }
+
+        string bearerToken = Request.Headers.Authorization.ToString()["Bearer ".Length..];
+        LeaveWaitlistOutcome outcome = await leaveWaitlist.Handle(new LeaveWaitlistCommand(id, accountId, bearerToken), cancellationToken).ConfigureAwait(false);
+        switch (outcome)
+        {
+            case LeaveWaitlistOutcome.Left:
+                return TypedResults.NoContent();
+            case LeaveWaitlistOutcome.NoWaitlistEntry:
+                return CodedProblem(StatusCodes.Status404NotFound, NoWaitlistEntryTitle, outcome.ToString());
+            case LeaveWaitlistOutcome.ClassSessionNotFound:
+                return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case LeaveWaitlistOutcome.MembershipUnavailable:
+                return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", outcome.ToString());
+            default:
+                throw new UnreachableException($"LeaveWaitlistOutcome.{outcome} has no status code.");
+        }
+    }
+
+    private static ProblemHttpResult CodedProblem(int status, string title, string code)
+    {
+        return TypedResults.Problem(statusCode: status, title: title, extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [ReservationProblems.CodeExtension] = code });
     }
 
     private static string TitleOf(WaitlistResult result)

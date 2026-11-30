@@ -2,7 +2,8 @@
 # devtools-guard.sh: DevTools:Enabled stays local (#713). The portal image carries the status page, so this
 # guard fails when a file under deploy/azure/ mentions DevTools (either spelling, any case, comments included),
 # or when deploy/compose/services.yml sets DevTools__Enabled (or DevTools:Enabled) anywhere but member-portal,
-# in either compose syntax (mapping or list), or when member-portal does not set it to "true".
+# in either compose syntax (mapping or list), or when member-portal does not set it to "true". It also fails when a
+# .bicep file under deploy/azure/ gives a demo password to any setting but Identity's seed, Seed__* (#718).
 # Usage: tools/ci/devtools-guard.sh [repo root]   (default: this repo; exit 0 = clean, 1 = findings, "path:line: reason" each)
 # DEPLOY_AZURE_DIR and SERVICES_YML replace the two inputs (the test's fixtures).
 set -uo pipefail
@@ -23,7 +24,29 @@ if [ -d "$azure_dir" ]; then
   done < <(find "$azure_dir" -type f)
 fi
 
-# 2. services.yml: only member-portal sets it, and it must be "true" there. A commented line is not a setting.
+# 2. The demo log-in's passwords stay local (#718): in Azure a demo password goes to Identity's seed and nowhere
+#    else, so the portal can't get one under another name either. A setting is the name on its value's line or above it.
+demo_value='[Vv]alue:.*demo(Medlem|Traener|Admin)Password'
+setting_name="name:[[:space:]]*'([^']+)'"
+if [ -d "$azure_dir" ]; then
+  while IFS= read -r file; do
+    setting=
+    number=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      number=$((number + 1))
+      [[ $line =~ ^[[:space:]]*// ]] && continue
+      if [[ $line =~ $setting_name ]]; then
+        setting=${BASH_REMATCH[1]}
+      fi
+      if [[ $line =~ $demo_value ]] && [[ $setting != Seed__* ]]; then
+        echo "$file:$number: a demo password goes to the setting '$setting': in Azure only Identity's Seed__ settings may get one"
+        status=1
+      fi
+    done <"$file"
+  done < <(find "$azure_dir" -type f -name '*.bicep')
+fi
+
+# 3. services.yml: only member-portal sets it, and it must be "true" there. A commented line is not a setting.
 if [ ! -f "$services" ]; then
   echo "$services: missing"
   exit 2

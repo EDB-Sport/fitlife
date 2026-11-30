@@ -22,4 +22,25 @@ public interface IBookingClient
     /// <returns>Accepted with the position, or rejected with Booking's <c>code</c>.</returns>
     /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
     Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken);
+
+    /// <summary>The logged-in member's upcoming reservations and waitlist entries, with <c>GET api/booking/reservations/mine</c> (#208).</summary>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Both lists, by start.</returns>
+    /// <exception cref="BookingForbiddenException">Booking answered 403: the account has no role Medlem.</exception>
+    /// <exception cref="BookingUnavailableException">Booking answered another error, a body that can't be read, or nothing.</exception>
+    Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Cancels the logged-in member's reservation with <c>DELETE api/booking/class-sessions/{id}/reservations/mine</c> (#208).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Accepted on 204; rejected with <see cref="BookingAnswer.NotFoundCode"/> on 404, or with Booking's <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken);
+
+    /// <summary>Takes the logged-in member off the waitlist with <c>DELETE api/booking/class-sessions/{id}/waitlist/mine</c> (#208).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Accepted on 204; rejected with <see cref="BookingAnswer.NotFoundCode"/> on 404, or with Booking's <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken);
 }

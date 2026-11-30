@@ -82,6 +82,8 @@
 }
 
 @media (min-width: 641px) {
+    /* The menu is always open here: the toggle and its label leave the tab order (#795) */
+    .nav-toggle,
     .navbar-toggler {
         display: none;
     }

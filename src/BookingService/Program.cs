@@ -64,10 +64,11 @@ try
     builder.Services.AddScoped<ReserveSeatCommandHandler>();
     builder.Services.AddScoped<CancelReservationCommandHandler>();
     builder.Services.AddScoped<JoinWaitlistCommandHandler>(); // Medlem with an active membership (#263)
+    builder.Services.AddScoped<LeaveWaitlistCommandHandler>(); // Medlem; an inactive membership may still leave (#264)
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
-    // Reserving, cancelling and joining the waitlist need the role Medlem, scheduling and cancelling a class session Træner or
-    // Admin (#238, #239); reading the class schedule and /health stay open
+    // Reserving, cancelling, joining and leaving the waitlist need the role Medlem, scheduling and cancelling a class session
+    // Træner or Admin (#238, #239); reading the class schedule and /health stay open
     builder.Services.AddFitLifeJwtAuthentication();
     builder.Services.AddFitLifeAuthorization();
 

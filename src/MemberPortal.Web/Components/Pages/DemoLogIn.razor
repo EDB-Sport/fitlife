@@ -1,0 +1,30 @@
+@using MemberPortal.Web.DevTools
+
+<section id="demo-log-ind" class="mb-4">
+    <h2 class="h4">Demo-log-ind</h2>
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (LoggedIn is not null)
+    {
+        <dl class="row">
+            <dt class="col-sm-4">Roller</dt>
+            <dd class="col-sm-8 token-roles">@string.Join(", ", LoggedIn.Roles)</dd>
+            <dt class="col-sm-4">Konto-id</dt>
+            <dd class="col-sm-8 token-account-id">@LoggedIn.AccountId</dd>
+        </dl>
+    }
+
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (DemoAccount account in DemoAccount.All)
+        {
+            <form method="post" data-role="@account.Role" @formname="@($"demo-log-ind-{account.Role}")" @onsubmit="() => LogInAsync(account)">
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-outline-primary">Log ind som demo-@(account.Role)</button>
+            </form>
+        }
+    </div>
+</section>

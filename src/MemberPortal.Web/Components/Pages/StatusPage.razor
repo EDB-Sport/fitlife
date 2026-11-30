@@ -7,7 +7,7 @@
     <h1>Systemstatus</h1>
     <p class="lead text-muted">Status for FitLife Digital i det lokale compose-miljø.</p>
 
-    <table class="table">
+    <table class="table" id="services">
         <thead>
             <tr>
                 <th scope="col">Service</th>
@@ -28,4 +28,34 @@
             }
         </tbody>
     </table>
+
+    <section id="rabbitmq-queues">
+        <h2>RabbitMQ-køer</h2>
+        @if (Queues is null)
+        {
+            <p class="text-muted">ikke tilgængelig</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Kø</th>
+                        <th scope="col">Beskeder</th>
+                        <th scope="col">Forbrugere</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (QueueStatus queue in Queues)
+                    {
+                        <tr>
+                            <th scope="row">@queue.Name</th>
+                            <td>@queue.Messages</td>
+                            <td>@queue.Consumers</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
 </div>

@@ -500,5 +500,8 @@ StrykerOutput/
 src/BuildCheck*/
 tests/BuildCheck*/
 
+# The status page's generated feature status (tools/dev/feature-status.sh, #723): never committed
+status/
+
 # Newman reports from tools/ci/api-tests.sh
 newman-reports/

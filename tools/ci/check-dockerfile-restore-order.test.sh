@@ -147,6 +147,13 @@ COPY src/Svc/ src/Svc/
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore src/Svc/Svc.csproj --locked-mode
 EOF
 
+# The whole analyzers folder, copied for a restore that is excused (#374): a change in its test project then
+# invalidates the layers all the same (#709). Only tools/Analyzers/Team.Analyzers/ is part of an image.
+wide_analyzers="$work/wide-analyzers.Dockerfile"
+sed 's|^COPY libs/ libs/|COPY tools/Analyzers/ tools/Analyzers/\n&|' "$late_mount" > "$wide_analyzers"
+narrow_analyzers="$work/narrow-analyzers.Dockerfile"
+sed 's|^COPY libs/ libs/|COPY tools/Analyzers/Team.Analyzers/ tools/Analyzers/Team.Analyzers/\n&|' "$late_mount" > "$narrow_analyzers"
+
 # expect_message <case name> <pattern> <Dockerfile>: fails, and the output matches the pattern
 expect_message() {
   local out
@@ -175,6 +182,10 @@ expect_message "a restore with a cache mount that comes first, a lib not copied 
 REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes after the source: excused, its references aren't checked (#374)" "$late_mount"
 expect_message "a source file copied before a restore with a cache mount, the project's folder not copied whole: fails, naming the file (#673)" \
   'stray-source\.Dockerfile:7 copies src/Svc/Program\.cs before dotnet restore' "$stray_source"
+
+expect_message "the whole tools/Analyzers/ folder copied, also with an excused restore: fails, naming the line and the fix (#709)" \
+  'wide-analyzers\.Dockerfile:4 copies tools/Analyzers/.*COPY tools/Analyzers/Team\.Analyzers/ tools/Analyzers/Team\.Analyzers/' "$wide_analyzers"
+REPO_ROOT="$repo" expect 0 "only the analyzer project's folder copied: passes (#709)" "$narrow_analyzers"
 
 expect 0 "restore inputs first, then source: passes" "$good"
 expect 1 "source directory copied before the restore: fails" "$source_first"

@@ -1,3 +1,4 @@
+using FitLife.Authentication;
 using Bunit;
 using MemberPortal.Web.Components.Layout;
 using Microsoft.AspNetCore.Components.Forms;
@@ -123,6 +124,46 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+    }
+
+    [Test]
+    public void NavMenu_ForAnAdmin_ShowsKonti()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("admin@fitlife.test").SetRoles(FitLifeRoles.Admin).SetPolicies(FitLifePolicies.Admin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"admin/konti\"]").TextContent.Trim(), Is.EqualTo("Konti"));
+    }
+
+    [TestCase(FitLifeRoles.Traener)]
+    [TestCase(FitLifeRoles.Medlem)]
+    public void NavMenu_ForAnyOtherRole_HasNoKonti(string role)
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("konto@fitlife.test").SetRoles(role);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=\"admin/konti\"]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoKonti()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=\"admin/konti\"]"), Is.Empty);
     }
 
     [Test]

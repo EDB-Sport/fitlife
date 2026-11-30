@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,6 +34,73 @@ public sealed class PortalAuthenticationTests
         Assert.That(authentication.Principal?.Identity?.Name, Is.EqualTo("medlem@fitlife.test"));
         Assert.That(authentication.Properties?.ExpiresUtc, Is.EqualTo(ExpiresAt));
         Assert.That(authentication.Properties?.GetTokenValue(PortalAuthentication.AccessTokenName), Is.EqualTo("header.payload.signature"));
+    }
+
+    [Test]
+    public async Task SignInAsync_PutsEachRoleOfTheTokenInTheCookie()
+    {
+        // Arrange
+        var authentication = new RecordingAuthentication();
+        HttpContext context = Context(authentication);
+
+        // Act
+        await PortalAuthentication.SignInAsync(context, "traener@fitlife.test", new TokenResponse(TestTokens.WithRoles("Medlem", "Træner"), ExpiresAt)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(authentication.Principal?.IsInRole("Medlem"), Is.True);
+        Assert.That(authentication.Principal?.IsInRole("Træner"), Is.True);
+        Assert.That(authentication.Principal?.IsInRole("Admin"), Is.False);
+    }
+
+    [Test]
+    public async Task SignInAsync_WithOneRole_PutsItInTheCookie()
+    {
+        // Arrange
+        var authentication = new RecordingAuthentication();
+        HttpContext context = Context(authentication);
+
+        // Act
+        await PortalAuthentication.SignInAsync(context, "admin@fitlife.test", new TokenResponse(TestTokens.WithRoles("Admin"), ExpiresAt)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(authentication.Principal?.IsInRole("Admin"), Is.True);
+    }
+
+    [Test]
+    public async Task SignInAsync_WithATokenThatIsNoJwt_SignsInWithoutRoles()
+    {
+        // Arrange
+        var authentication = new RecordingAuthentication();
+        HttpContext context = Context(authentication);
+
+        // Act
+        await PortalAuthentication.SignInAsync(context, "medlem@fitlife.test", new TokenResponse("header.payload.signature", ExpiresAt)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(authentication.Principal?.Identity?.Name, Is.EqualTo("medlem@fitlife.test"));
+        Assert.That(authentication.Principal?.Claims.Where(claim => claim.Type == ClaimTypes.Role), Is.Empty);
+    }
+
+    [TestCase("Admin", true)]
+    [TestCase("Træner", false)]
+    [TestCase("Medlem", false)]
+    public async Task AdminPolicy_NeedsTheRoleAdmin(string role, bool allowed)
+    {
+        // Arrange
+        using ServiceProvider services = new ServiceCollection().AddLogging().AddPortalAuthentication().BuildServiceProvider();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "konto@fitlife.test"), new Claim(ClaimTypes.Role, role)], CookieAuthenticationDefaults.AuthenticationScheme));
+
+        // Act
+        AuthorizationResult result = await services.GetRequiredService<IAuthorizationService>().AuthorizeAsync(user, FitLifePolicies.Admin).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Succeeded, Is.EqualTo(allowed));
+    }
+
+    private static DefaultHttpContext Context(RecordingAuthentication authentication)
+    {
+        ServiceProvider services = new ServiceCollection().AddSingleton<IAuthenticationService>(authentication).BuildServiceProvider();
+        return new DefaultHttpContext { RequestServices = services };
     }
 
     /// <summary>The authentication service: remembers the sign-in.</summary>

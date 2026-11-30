@@ -14,7 +14,4 @@ public enum CancelReservationOutcome
 
     /// <summary>Membership gave no usable answer, so Booking can't tell who the member is.</summary>
     MembershipUnavailable,
-
-    /// <summary>Another request saved the class session first. Nothing was saved.</summary>
-    ChangedMeanwhile,
 }

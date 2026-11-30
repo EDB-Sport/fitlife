@@ -97,7 +97,7 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="403">The token has neither the role Træner nor Admin.</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
-    /// <response code="409">The class session is already cancelled (code ClassSessionAlreadyCancelled), has started (code ClassSessionStarted), or another request changed it at the same time (code ChangedMeanwhile).</response>
+    /// <response code="409">The class session is already cancelled (code ClassSessionAlreadyCancelled), has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPost("{id:guid}/cancellation")]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -119,8 +119,6 @@ public sealed class ClassScheduleController : ControllerBase
                 return CancellationProblem(StatusCodes.Status409Conflict, "The class session is already cancelled.", outcome);
             case CancelClassSessionOutcome.ClassSessionStarted:
                 return CancellationProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome);
-            case CancelClassSessionOutcome.ChangedMeanwhile:
-                return CancellationProblem(StatusCodes.Status409Conflict, "The class session changed at the same time. Try again.", outcome);
             default:
                 throw new UnreachableException($"CancelClassSessionOutcome.{outcome} has no status code.");
         }
@@ -136,7 +134,7 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="403">The token has neither the role Træner nor Admin.</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
-    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ChangedMeanwhile).</response>
+    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/start")]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
@@ -166,8 +164,6 @@ public sealed class ClassScheduleController : ControllerBase
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
             case ChangeClassSessionStartOutcome.StartNotInTheFuture:
                 return CodedProblem(StatusCodes.Status409Conflict, "The new start time must be after now.", outcome.ToString());
-            case ChangeClassSessionStartOutcome.ChangedMeanwhile:
-                return CodedProblem(StatusCodes.Status409Conflict, "The class session changed at the same time. Try again.", outcome.ToString());
             default:
                 throw new UnreachableException($"ChangeClassSessionStartOutcome.{outcome} has no status code.");
         }

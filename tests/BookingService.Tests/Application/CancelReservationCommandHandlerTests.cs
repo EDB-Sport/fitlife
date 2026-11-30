@@ -23,7 +23,7 @@ public sealed class CancelReservationCommandHandlerTests
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
     }
 
     [Test]
@@ -128,19 +128,19 @@ public sealed class CancelReservationCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenAnotherRequestSavedFirst_SaysItChangedMeanwhile()
+    public void Handle_WhenAnotherRequestSavedFirst_LetsTheConflictThrough()
     {
         // Arrange
         var memberId = Guid.NewGuid();
         MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
         ClassSession classSession = Stored(reservedBy: memberId);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        CancelReservationOutcome outcome = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        Task Act() => Handler().Handle(Command(classSession.Id), CancellationToken.None);
 
-        // Assert
-        Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.ChangedMeanwhile));
+        // Assert: the shared mapping answers 409 ConcurrentChange (#245)
+        Assert.ThrowsAsync<ConcurrencyConflictException>(Act);
     }
 
     [Test]
@@ -171,10 +171,10 @@ public sealed class CancelReservationCommandHandlerTests
         MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
         ClassSession classSession = Stored(reservedBy: memberId);
         classSession.JoinWaitlist(Guid.NewGuid(), _clock);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        Assert.ThrowsAsync<ConcurrencyConflictException>(() => Handler().Handle(Command(classSession.Id), CancellationToken.None));
 
         // Assert: nothing was stored, so no seat may be announced
         Assert.That(_events.Published, Is.Empty);

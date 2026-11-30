@@ -21,19 +21,28 @@ public interface IIdentityClient
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>The accounts, ordered by e-mail address as Identity orders them.</returns>
     /// <exception cref="IdentityUnavailableException">Identity answered an error, an answer that can't be read, or nothing.</exception>
-    Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("This client lists no accounts.");
+    }
 
     /// <summary>Gives the account the role Træner with <c>PUT api/identity/accounts/{id}/roles/traener</c>. It applies from the account's next log-in.</summary>
     /// <param name="accountId">The account.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>A task that completes when Identity answers 204.</returns>
     /// <exception cref="IdentityUnavailableException">Identity answered an error (404 for an unknown account), or nothing.</exception>
-    Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken);
+    Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("This client gives no role.");
+    }
 
     /// <summary>Takes the role Træner from the account with <c>DELETE api/identity/accounts/{id}/roles/traener</c>. It applies from the account's next log-in.</summary>
     /// <param name="accountId">The account.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>Taken (204), or the account's only role (409).</returns>
     /// <exception cref="IdentityUnavailableException">Identity answered another error, or nothing.</exception>
-    Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken);
+    Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("This client takes no role.");
+    }
 }

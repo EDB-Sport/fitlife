@@ -28,9 +28,8 @@ public static class PortalAuthentication
     public const string FrontPagePath = "/";
 
     /// <summary>
-    /// Adds cookie authentication with <see cref="LogInPath"/> as the log-in path, authorization with the policy
-    /// <see cref="FitLifePolicies.Admin"/>, the authentication state for the components, and the <see cref="BearerTokenHandler"/>.
-    /// A logged-in person without a page's role gets 403. There is no fallback policy: a page without <c>[Authorize]</c> is open.
+    /// Adds cookie authentication with <see cref="LogInPath"/> as the log-in path, authorization with the policies of
+    /// <see cref="FitLifePolicies"/>, the authentication state for the components, and the <see cref="BearerTokenHandler"/>.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection.</returns>
@@ -47,15 +46,19 @@ public static class PortalAuthentication
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 // The ticket ends when the token does (ExpiresUtc at sign-in), and sliding mustn't move it past that
                 options.SlidingExpiration = false;
-                // 403, not a redirect to an access-denied page the portal doesn't have (#741)
+                // A logged-in person without the page's role (a Medlem on a staff page, #739) gets 403, not a redirect
+                // to the default /Account/AccessDenied, which the portal doesn't have
                 options.Events.OnRedirectToAccessDenied = context =>
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return Task.CompletedTask;
                 };
             });
-        // The UI's check only hides what a role may not use; Identity checks the role again on every call (ADR 009, PS1)
+        // The services' policies with the same roles (#774), but not their fallback policy: the portal has pages for
+        // everyone. Hiding a page is for the person; each service still checks the token's role (ADR 009, PS1)
         services.AddAuthorizationBuilder()
+            .AddPolicy(FitLifePolicies.Medlem, policy => policy.RequireRole(FitLifeRoles.Medlem))
+            .AddPolicy(FitLifePolicies.TraenerOrAdmin, policy => policy.RequireRole(FitLifeRoles.Traener, FitLifeRoles.Admin))
             .AddPolicy(FitLifePolicies.Admin, policy => policy.RequireRole(FitLifeRoles.Admin));
         services.AddCascadingAuthenticationState();
         services.AddHttpContextAccessor();
@@ -64,9 +67,8 @@ public static class PortalAuthentication
     }
 
     /// <summary>
-    /// Signs the person in with the cookie: their e-mail address as the name, each <c>role</c> of the token as a role
-    /// claim, the token in the cookie's properties, and the token's expiry as the ticket's. The roles are those at log-in,
-    /// so a role change applies from the next log-in (ADR 009).
+    /// Signs the person in with the cookie: their e-mail address as the name, the token's roles as roles (#774), the token
+    /// in the cookie's properties, and the token's expiry as the ticket's.
     /// </summary>
     /// <param name="context">The request that logs in.</param>
     /// <param name="email">The e-mail address the person logged in with.</param>
@@ -75,34 +77,31 @@ public static class PortalAuthentication
     public static Task SignInAsync(HttpContext context, string email, TokenResponse token)
     {
         ArgumentNullException.ThrowIfNull(token);
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email)], CookieAuthenticationDefaults.AuthenticationScheme);
-        identity.AddClaims(Roles(token.AccessToken).Select(role => new Claim(ClaimTypes.Role, role)));
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email), .. RoleClaims(token.AccessToken)], CookieAuthenticationDefaults.AuthenticationScheme);
         var properties = new AuthenticationProperties { ExpiresUtc = token.ExpiresAt };
         properties.StoreTokens([new AuthenticationToken { Name = AccessTokenName, Value = token.AccessToken }]);
         return context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
     }
 
-    // The token's roles. The portal got the token from Identity itself, so it reads it without checking the signature;
-    // the services check it on every call. A token that is no JWT has none
-    private static IEnumerable<string> Roles(string accessToken)
+    // The token came from Identity on this request, so its claims are read, not validated; a service validates it on each call.
+    // A role change shows from the next log-in, as the token's does (ADR 009). A token that is no JWT gives no roles
+    private static List<Claim> RoleClaims(string accessToken)
     {
-        var handler = new JsonWebTokenHandler();
-        if (!handler.CanReadToken(accessToken))
-        {
-            return [];
-        }
-
-        JsonWebToken jwt;
+        JsonWebToken token;
         try
         {
-            jwt = handler.ReadJsonWebToken(accessToken);
+            token = new JsonWebToken(accessToken);
         }
         catch (ArgumentException)
         {
+            // The services refuse such a token on the first call, so the person simply has no staff pages
             return [];
         }
 
-        return jwt.Claims.Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal)).Select(claim => claim.Value);
+        return token.Claims
+            .Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal))
+            .Select(claim => new Claim(ClaimTypes.Role, claim.Value))
+            .ToList();
     }
 
     /// <summary>Maps <c>POST</c> <see cref="LogOutPath"/>: needs the antiforgery token, removes the cookie and redirects to the front page.</summary>

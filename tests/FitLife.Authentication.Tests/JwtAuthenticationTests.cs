@@ -18,6 +18,10 @@ public sealed class JwtAuthenticationTests
     // HS512 needs a key of at least 64 bytes, so the HS512 test uses this one on both sides
     private const string LongKey = "a-test-signing-key-long-enough-for-hmac-sha512-as-well-as-hs256-0123456789";
 
+    // HMAC-SHA256 needs a key of 256 bits: 32 bytes. The test states the number itself, not
+    // FitLifeJwt.MinimumSigningKeyBytes, which would move with the code and could not catch a change.
+    private const int MinimumKeyBytes = 32;
+
     [Test]
     public async Task Validate_TokenFromIdentity_IsValid()
     {
@@ -157,6 +161,34 @@ public sealed class JwtAuthenticationTests
         Assert.That(act, Throws.InvalidOperationException
             .With.Message.Contains("Jwt:SigningKey")
             .And.Message.Not.Contains(shortKey));
+    }
+
+    [Test]
+    public void Configure_WithAKeyOfTheMinimumLength_IsAccepted()
+    {
+        // Arrange
+        string minimumKey = new string('k', MinimumKeyBytes);
+        using ServiceProvider provider = BuildProvider(minimumKey);
+
+        // Act
+        Action act = () => _ = Options(provider);
+
+        // Assert
+        Assert.That(act, Throws.Nothing);
+    }
+
+    [Test]
+    public void Configure_WithAKeyOneByteBelowTheMinimum_IsRejected()
+    {
+        // Arrange
+        string shortKey = new string('k', MinimumKeyBytes - 1);
+        using ServiceProvider provider = BuildProvider(shortKey);
+
+        // Act
+        Action act = () => _ = Options(provider);
+
+        // Assert
+        Assert.That(act, Throws.InvalidOperationException.With.Message.Contains("Jwt:SigningKey"));
     }
 
     private static ServiceProvider BuildProvider(string? signingKey)

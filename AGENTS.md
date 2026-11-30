@@ -2,6 +2,14 @@
 
 This repo is built by a group where everyone uses their own agent setup. The shared rules are in `docs/METHODOLOGY.md`: read it before you start. These are the rules agents most often skip.
 
+## Issues
+
+- **`## Start when`**: an issue that waits on another lists each blocking issue as `#n` in a
+  `## Start when` section (`- #262 is merged to develop`), and only when the work uses that
+  issue's code, not for an ordering preference. `tools/dev/pr-gates.sh` counts those sections
+  transitively and prints, for each open PR, how many open issues it gates, so a reviewer starts
+  with the PR that unblocks the most. A `#n` anywhere else in the body is not a dependency.
+
 ## Pull requests
 
 Follow `docs/PR_RULES.md`. CI fails a PR whose description doesn't follow the template.
@@ -29,3 +37,4 @@ Follow `docs/PR_RULES.md`. CI fails a PR whose description doesn't follow the te
 - **Names come from `GLOSSARY.md`.** In a service, its `CONTEXT.md` "Language in this context" table comes first; open `GLOSSARY.md` only for a term missing there, or when adding one. Never use a name from the glossary's **Avoid** column. A new domain term goes into the glossary in the same PR.
 - **Build only what the issue asks for.** Extras go in a new issue (`docs/METHODOLOGY.md` section 5).
 - **`docs/legacy/` is history: never follow or cite it.** What is built and why is in `docs/TECHNICAL_REFERENCE.md`.
+- **A conflict in `contracts/openapi/` or `contracts/events/` after a rebase:** don't merge the JSON by hand. Take either side, regenerate, stage: `git checkout --ours -- contracts/ && dotnet build -c Release --no-incremental && git add contracts/`. Use the solution build with `--no-incremental`: an incremental build (plain or per-service) skips the OpenAPI generator, so it leaves a stale `openapi` file (events are regenerated either way).

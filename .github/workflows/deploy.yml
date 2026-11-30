@@ -1,16 +1,19 @@
 # Deploys production to Azure Container Instances with Bicep (docs/TECHNICAL_REFERENCE.md section 9a, issue #10).
 #
-# release.yml calls it (workflow_call) as its last job, after the tags job, with the image versions that
-# release tagged. It runs in release.yml's push context on main: a workflow_run trigger would run it on the
-# default branch (develop), which the production environment rejects (#319).
-# It can also be started by hand with explicit versions: that is the rollback, too
-# (run it again with the previous release's versions).
+# Only on request (#651): Actions -> deploy -> Run workflow from main, or `gh workflow run deploy.yml --ref main`
+# (an agent can start it too). Nothing starts it on its own: no push, no schedule, and release.yml no longer calls it
+# (owner's answer to #653). An empty version means the newest release of that image; a typed-in version is the
+# rollback (run it again with the previous release's versions).
+#
+# A deploy never stays up: the job's last step stops the container group 30 minutes after the deploy started, also
+# when an earlier step failed. The stop is a step, not a job of its own, because every job on the `production`
+# environment waits for an approval. azure-sweep.yml stops anything left running every 12 hours.
 #
 # Every run waits for one approval on the GitHub environment `production`.
+# tools/ci/deploy-workflow.test.sh checks how it starts and how it ends.
 name: deploy
 
 on:
-  workflow_call:
   workflow_dispatch:
     # An empty version means the newest <prefix>/v* release of that image (tools/ci/deploy-versions.sh).
     inputs:
@@ -40,17 +43,17 @@ permissions:
 
 env:
   RESOURCE_GROUP: rg-fitlife-prod
+  CONTAINER_GROUP: fitlife
 
 jobs:
   deploy:
-    # A failed release deploys nothing: release.yml calls this only after its tags job succeeded.
     runs-on: ubuntu-latest
-    # One deploy at a time. A second one waits instead of cancelling a deploy halfway. On the job, not the
-    # workflow, so it holds the same way when release.yml calls it.
+    # One deploy at a time. A second one waits instead of cancelling a deploy halfway.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
-    timeout-minutes: 20
+    # The deploy itself (about 15 minutes at most) plus the 30 minutes the group is up before the last step stops it.
+    timeout-minutes: 50
     environment:
       name: production # required reviewers: the job waits here for one group member's approval
       url: ${{ steps.deploy.outputs.public_url }}
@@ -58,10 +61,14 @@ jobs:
       contents: read
       id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
     steps:
+      # The 30 minutes count from here, once the approval has come (#651).
+      - name: Note when the deploy starts
+        id: started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The released commit (release.yml's merge commit), not whatever main points at by the time
-          # the approval comes.
+          # The commit the run was started on, not whatever main points at by the time the approval comes.
           ref: ${{ github.sha }}
           fetch-depth: 0 # the release tags are needed below
 
@@ -173,3 +180,21 @@ jobs:
           name: newman-smoke
           path: newman/
           if-no-files-found: ignore
+
+      # The last step (#651): the group stops 30 minutes after the deploy started, without a person, also when the
+      # deploy, the wait or the smoke test failed. The wait is tools/ci/azure-stop-plan.sh, tested on its own.
+      - name: Stop the container group 30 minutes after the deploy started
+        if: always()
+        env:
+          STARTED: ${{ steps.started.outputs.at }}
+        run: |
+          set -euo pipefail
+          wait="$(tools/ci/azure-stop-plan.sh wait "$STARTED" "$(date +%s)")"
+          echo "The container group $CONTAINER_GROUP stops in $wait seconds, 30 minutes after the deploy started."
+          sleep "$wait"
+          if az container show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP" --output none 2>/dev/null; then
+            az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"
+            echo "::notice title=Container group stopped::$RESOURCE_GROUP/$CONTAINER_GROUP stopped at $(date -u +%Y-%m-%dT%H:%M:%SZ), 30 minutes after the deploy started."
+          else
+            echo "::notice title=Nothing to stop::$RESOURCE_GROUP/$CONTAINER_GROUP doesn't exist or can't be read at $(date -u +%Y-%m-%dT%H:%M:%SZ), so nothing was stopped."
+          fi

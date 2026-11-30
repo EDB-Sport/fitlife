@@ -152,6 +152,15 @@ var serviceSettings = {
       name: 'Seed__Enabled'
       value: 'true'
     }
+    {
+      // Publishes ReservationMade after the save (#192); a failed publish is only logged
+      name: 'RabbitMq__HostName'
+      value: '127.0.0.1'
+    }
+    {
+      name: 'RabbitMq__Port'
+      value: string(rabbitmqPort)
+    }
   ]
   membership: [
     {
@@ -373,6 +382,11 @@ var containerDefinitions = [
           name: 'ASPNETCORE_HTTP_PORTS'
           value: string(uiPort)
         }
+        {
+          // Where the portal's clients reach the services' APIs: Nginx in the group (compose: http://gateway:80)
+          name: 'Gateway__BaseUrl'
+          value: 'http://127.0.0.1:${gatewayPort}'
+        }
       ]
       livenessProbe: healthProbe(uiHealthPath, uiPort, 30)
       readinessProbe: healthProbe(uiHealthPath, uiPort, 10)
@@ -427,9 +441,9 @@ var containerDefinitions = [
           secureValue: vaultRootToken
         }
       ]
-      // /health is unhealthy until it consumes (#258), so liveness waits for RabbitMQ's start-up, as
-      // compose's start_period does.
-      livenessProbe: healthProbe('/health', servicePorts.notification, 60)
+      // It reads from RabbitMQ: /health is unhealthy until it consumes (#258) and during a RabbitMQ outage, so only
+      // readiness asks it. Liveness asks /health/live, which runs no dependency check (#303).
+      livenessProbe: healthProbe('/health/live', servicePorts.notification, 60)
       readinessProbe: healthProbe('/health', servicePorts.notification, 10)
     }
   }

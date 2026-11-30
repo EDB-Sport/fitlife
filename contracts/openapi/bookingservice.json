@@ -255,6 +255,112 @@
         ]
       }
     },
+    "/class-sessions/{id}/start": {
+      "put": {
+        "tags": [
+          "ClassSchedule"
+        ],
+        "summary": "Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a\nreservation can cancel free. The members are not told yet (#242, #222).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class session.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Stops the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStartRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token has neither the role Træner nor Admin.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such class session (code ClassSessionNotFound).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ChangedMeanwhile).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/class-sessions/{id}/reservations": {
       "post": {
         "tags": [
@@ -362,27 +468,17 @@
         ]
       }
     },
-    "/class-sessions/{id}/reservations/{memberId}": {
+    "/class-sessions/{id}/reservations/mine": {
       "delete": {
         "tags": [
           "ClassSessions"
         ],
-        "summary": "Cancels the member's reservation. When someone is on the waitlist, the first waitlist entry gets the seat.",
+        "summary": "Cancels the reservation of the member behind the token (#262). The route has no member id, so nobody can cancel another\nmember's reservation. When someone is on the waitlist, the first waitlist entry gets the seat.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "description": "The class session.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "memberId",
-            "in": "path",
-            "description": "The member who gives up the seat.",
             "required": true,
             "schema": {
               "type": "string",
@@ -394,8 +490,48 @@
           "204": {
             "description": "No Content"
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No such class session, or the member has no seat on it.",
+            "description": "No such class session (code ClassSessionNotFound), or the member has no seat on it (code NoReservation).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -405,7 +541,17 @@
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "Another request changed the class session at the same time (code ChangedMeanwhile).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -508,6 +654,20 @@
   },
   "components": {
     "schemas": {
+      "ChangeStartRequest": {
+        "required": [
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "description": "The class session's new start time; after now.",
+            "format": "date-time"
+          }
+        },
+        "description": "The body of `PUT /class-sessions/{id}/start` (#241)."
+      },
       "ClassSessionResponse": {
         "required": [
           "id",

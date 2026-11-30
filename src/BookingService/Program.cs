@@ -9,6 +9,7 @@ using BookingService.Seed;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Messaging;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
@@ -39,7 +40,13 @@ try
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
+    // ReservationMade to RabbitMQ after the save (#192). RabbitMq:Username and RabbitMq:Password come from Vault; nothing
+    // connects until the first publish
+    builder.Services.AddRabbitMq(builder.Configuration);
+    builder.Services.AddEventPublisher();
+    builder.Services.AddScoped<BookingEventPublisher>();
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
+    builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
 
     if (builder.Configuration.GetValue<bool>("Seed:Enabled"))
@@ -53,6 +60,7 @@ try
     // Who the member behind an account is, from Membership (#256). The reservation endpoints use it (#260)
     builder.Services.AddMembershipClient();
     builder.Services.AddScoped<ReserveSeatCommandHandler>();
+    builder.Services.AddScoped<CancelReservationCommandHandler>();
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
     // Reserving, cancelling and joining the waitlist need the role Medlem, scheduling and cancelling a class session Træner or

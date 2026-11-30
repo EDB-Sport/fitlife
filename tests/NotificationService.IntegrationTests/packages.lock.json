@@ -681,13 +681,19 @@
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },
+      "fitlife.mongodb.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Testcontainers.MongoDb": "[4.17.0, )"
+        }
+      },
       "notificationservice": {
         "type": "Project",
         "dependencies": {
           "FitLife.Authentication": "[0.3.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
-          "FitLife.Messaging": "[0.1.0, )",
+          "FitLife.Messaging": "[0.2.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "MongoDB.Driver": "[3.14.1, )",
           "NLog.Targets.Loki": "[2.7.1, )",

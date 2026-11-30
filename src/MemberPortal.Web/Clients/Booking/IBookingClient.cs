@@ -23,6 +23,28 @@ public interface IBookingClient
     /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
     Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken);
 
+    /// <summary>Schedules a class session with <c>POST api/booking/class-sessions</c> (#238, #739). Træner or Admin only.</summary>
+    /// <param name="request">Where, what, with whom, when, how long and how many seats.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Accepted on 201; rejected on 400 or 404, which carry no <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Moves a class session to a new start with <c>PUT api/booking/class-sessions/{id}/start</c> (#241, #739). Træner or Admin only.</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="startsAt">The new start time.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Accepted on 204; rejected on 404 or 409 with Booking's <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken);
+
+    /// <summary>Cancels a class session with <c>POST api/booking/class-sessions/{id}/cancellation</c> (#239, #739). Træner or Admin only.</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Accepted on 204; rejected on 404 or 409 with Booking's <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken);
+
     /// <summary>The logged-in member's upcoming reservations and waitlist entries, with <c>GET api/booking/reservations/mine</c> (#208).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>Both lists, by start.</returns>

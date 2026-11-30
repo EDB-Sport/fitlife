@@ -265,5 +265,20 @@ public sealed class MyReservationsTests : IDisposable
         {
             throw new NotSupportedException("Only /mine-bookinger is under test.");
         }
+
+        public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member schedules no class session.");
+        }
+
+        public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member moves no class session.");
+        }
+
+        public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member cancels no class session.");
+        }
     }
 }

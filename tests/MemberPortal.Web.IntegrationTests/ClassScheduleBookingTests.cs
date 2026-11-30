@@ -236,6 +236,21 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             return Task.FromResult(BookingAnswer.Accepted(position: 1));
         }
 
+        public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member schedules no class session.");
+        }
+
+        public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member moves no class session.");
+        }
+
+        public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member cancels no class session.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /hold is under test.");

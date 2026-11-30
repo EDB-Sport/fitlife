@@ -72,10 +72,11 @@ public sealed class ConcurrentChangeApiTests
         var memberId = Guid.NewGuid();
         classSession.Reserve(memberId, factory.Clock);
         await factory.AddAsync(classSession).ConfigureAwait(false);
+        factory.Membership.Answer = MemberLookup.Found(memberId, isActive: true);
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/{memberId}", UriKind.Relative)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
         Assert.That(await AnswerOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", "ConcurrentChange")));

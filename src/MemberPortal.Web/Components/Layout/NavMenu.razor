@@ -1,4 +1,6 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@using FitLife.Authentication
+
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">FitLife Digital</a>
     </div>
@@ -12,6 +14,11 @@
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Forside</NavLink>
         </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="hold">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Hold
+            </NavLink>
+        </div>
         <AuthorizeView>
             <Authorized>
                 <div class="nav-item px-3">
@@ -20,6 +27,13 @@
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="mit-medlemskab">Mit medlemskab</NavLink>
                 </div>
+                <AuthorizeView Policy="@FitLifePolicies.TraenerOrAdmin" Context="staff">
+                    <Authorized>
+                        <div class="nav-item px-3">
+                            <NavLink class="nav-link" href="personale/beskeder">Notifikationslog</NavLink>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
                 <div class="nav-item px-3 text-light small">
                     <span class="logged-in-email">@context.User.Identity?.Name</span>
                 </div>

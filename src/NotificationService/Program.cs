@@ -3,6 +3,7 @@ using System.Reflection;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Health;
 using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -71,7 +72,7 @@ try
     app.UseAuthorization();
 
     // The readiness probe: all checks, so a RabbitMQ outage keeps traffic away (#258, #302)
-    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
 
     // The liveness probe: no dependency checks, so a RabbitMQ outage never restarts the container (#303)
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();

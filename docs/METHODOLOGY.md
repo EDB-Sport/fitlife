@@ -111,18 +111,28 @@ No PR merges without at least one signoff: a group member other than the author,
 An agent review starts from the shared prompt in `docs/REVIEW_PROMPT.md`, so every review checks the same things (#118).
 
 Rules for reviewers:
-- **Required checks first.** A PR is not ready for review while a required check (`gh pr checks <n> --required`) isn't green on its head, it conflicts with its base, its base branch has no open PR (a broken stack), or a workflow changed on `develop` since its merge base (stale CI). Run `tools/dev/review-ready.sh <n>`: if it says "not ready", that is the review. Give its lines as the reasons and don't read the diff. Making it ready is the author's job. "Behind the base" alone is not a reason, because the ruleset doesn't require an up-to-date branch. A draft PR can still be reviewed (#470).
+- **Required checks first.** A PR is not ready for review while a required check (`gh pr checks <n> --required`) isn't green on its head, it conflicts with its base, its base branch has no open PR (a broken stack), or a workflow that produces a required check changed on `develop` after the `develop` commit its CI ran on (stale CI). Run `tools/dev/review-ready.sh <n>`: if it says "not ready", that is the review. Give its lines as the reasons and don't read the diff. Making it ready is the author's job. "Behind the base" alone is not a reason, because the ruleset doesn't require an up-to-date branch. A draft PR can still be reviewed (#470).
 - **Changes to existing tests get extra scrutiny.** A weakened or deleted test is the usual way generated code fakes success. The PR has to explain the change.
 - **Don't re-run what CI already proved.** Read the diff and the CI result.
 - **A re-review reads only the commits since the last review.** When re-reviewing a PR after the author has pushed new commits, review `git diff <reviewed-sha>..<new-head>` plus the earlier review reasons, and say which reasons are resolved; do not re-read the entire PR from the beginning.
 - **A review comment records the head sha it reviewed.** Include a line ``Reviewed at `<sha>` `` in the review comment.
 - **Domain changes:** when a PR touches a domain model, go through the DDD checklist in section 11.3.
 - **Verdict:** approve, or request changes with at most three concrete reasons. Post one review per round, with the verdict and the notes together. Notes never block: at most two.
-- **One reviewer per PR.** The review is requested from `@EDB-Sport/edb-team`; any member takes it first come first served. Once one member has reviewed, nobody else does, unless the author asks for a second review. A re-review goes to the member who reviewed first (#464).
+- **One reviewer per PR.** The review is requested from `@EDB-Sport/edb-team`; any member takes it first come first served. Once one member has reviewed, nobody else does, unless the author asks for a second review or the PR is up for a re-review (next rule) (#464).
+- **Any member may re-review.** After the author has pushed fixes to a PR with requested changes, any member of `@EDB-Sport/edb-team` other than the author may do the re-review, first come first served. Nobody waits for the original reviewer. When someone else re-reviews, they say in the review which earlier reasons are resolved. Their approval counts as the signoff, but GitHub keeps the PR blocked until the original reviewer approves or the original review is dismissed. So the re-reviewer does this (#786):
+  1. Approve the PR. If a reason is still open, request changes instead and dismiss nothing.
+  2. Only after approving, dismiss each earlier "changes requested" review, with the message `re-reviewed by @<login>, reasons resolved` (your own login), so the history shows who confirmed it. On the PR page: **Conversation** tab, expand the review summary (chevron), the **...** menu next to the review, **Dismiss review**, type the message, **Dismiss review**. Or find the review's id and dismiss it with `gh`:
+
+     ```bash
+     gh api repos/EDB-Sport/fitlife/pulls/<n>/reviews --paginate --jq '.[] | select(.state=="CHANGES_REQUESTED") | "\(.id) \(.user.login)"'
+     gh api -X PUT repos/EDB-Sport/fitlife/pulls/<n>/reviews/<id>/dismissals -f message="re-reviewed by @<login>, reasons resolved" -f event=DISMISS
+     ```
+
+     Every group member can do this: the `develop` ruleset doesn't restrict who may dismiss (`dismissal_restriction` is off). The author never dismisses a review of their own PR.
 
 **After approval.** Once a PR is approved and green, merge it right away. The author doesn't push again, because every push dismisses the approval. A note that doesn't block becomes a new issue if it matters, or is dropped.
 
-If a merge-in (section 2.1) is still needed after the approval and it is clean (it changes none of the PR's own lines), a group member re-approves with one click, without starting an agent review. That is the member who reviewed first, or another member if that one pushed the merge-in: whoever pushed last can't approve (`require_last_push_approval`).
+If a merge-in (section 2.1) is still needed after the approval and it is clean (it changes none of the PR's own lines), a group member re-approves with one click, without starting an agent review. Any member may do it, except the one who pushed the merge-in: whoever pushed last can't approve (`require_last_push_approval`).
 
 ## 4. Testing
 

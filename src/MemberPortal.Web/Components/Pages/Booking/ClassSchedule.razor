@@ -1,0 +1,79 @@
+@page "/hold"
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>Hold - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <h1 class="mb-4">Hold</h1>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <div class="alert alert-success" role="status">@ConfirmationSentence</div>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <div class="alert alert-danger" role="alert">@ErrorSentence</div>
+    }
+    else
+    {
+        @if (BookingSentence is not null)
+        {
+            <div class="alert alert-danger" role="alert">@BookingSentence</div>
+        }
+
+        <form method="get" action="hold" class="row g-2 align-items-end mb-4">
+            <div class="col-auto">
+                <label for="centerId" class="form-label">Center</label>
+                <select id="centerId" name="centerId" class="form-select">
+                    <option value="">Alle centre</option>
+                    @foreach (ScheduleCenter center in Centers)
+                    {
+                        <option value="@center.Id" selected="@IsChosen(center)">@center.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Vis</button>
+            </div>
+        </form>
+
+        @if (!IsLoggedIn)
+        {
+            <p><a class="log-in-to-book" href="/log-ind">Log ind for at booke</a></p>
+        }
+
+        @if (Days.Count == 0)
+        {
+            <p class="empty-schedule">@EmptySentence</p>
+        }
+
+        @foreach (ScheduleDay day in Days)
+        {
+            <section class="mb-4">
+                <h2 class="h4">@day.Date</h2>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Tid</th>
+                            <th>Hold</th>
+                            <th>Center</th>
+                            <th>Instruktør</th>
+                            <th>Ledige pladser</th>
+                            @if (IsLoggedIn)
+                            {
+                                <th></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (ClassSessionResponse session in day.ClassSessions)
+                        {
+                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" />
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+    }
+</div>

@@ -13,8 +13,8 @@ failures=0
 # A developer who exports API_TESTS_BUILD must not change the cases that run without it.
 unset API_TESTS_BUILD
 
-# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing*,
-# `docker compose up` fails when STUB_UP_FAILS=1.
+# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
+# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1.
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
@@ -25,6 +25,7 @@ EOF
 cat > "$work/bin/newman" <<'EOF'
 #!/usr/bin/env bash
 echo "newman $*" >> "$CALLS"
+[[ "$*" == *slow* ]] && sleep 1
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
@@ -46,10 +47,12 @@ fixture() {
 # add <repo> <folder> <name>: a collection in tests/postman/<folder>/
 add() { echo '{}' > "$1/tests/postman/$2/$3.postman_collection.json"; }
 
-# run <repo>: runs the script, sets $status, $out and $calls
+# run <repo>: runs the script, sets $status, $out and $calls; the step summary page goes to $summary
+summary="$work/summary.md"
 run() {
   : > "$work/calls"
-  out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" "$script" 2>&1)
+  : > "$summary"
+  out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
 }
@@ -81,7 +84,7 @@ check "passes when every collection passes" [ "$status" -eq 0 ]
 check "starts the stack with up -d --wait in deploy/compose" has_call '^docker compose up -d --wait \(in compose\)$'
 check "stops the stack with down -v" has_call '^docker compose down -v \(in compose\)$'
 check "stops the stack last" bash -c '[[ "$(tail -1 <<<"$1")" == "docker compose down -v"* ]]' _ "$calls"
-check "uses .env.example as .env" cmp -s "$repo/deploy/compose/.env.example" "$repo/deploy/compose/.env"
+check "uses .env.example as .env, changing only the CI log-in burst (#556)" bash -c 'diff <(grep -v "^LOGIN_RATE_BURST=\|^$" "$1") <(grep -v "^LOGIN_RATE_BURST=\|^$" "$2") >/dev/null' _ "$repo/deploy/compose/.env.example" "$repo/deploy/compose/.env"
 
 # 2. The collections, with the ci environment and the three reporters
 check "runs services/" has_call '^newman run tests/postman/services/booking\.postman_collection\.json '
@@ -123,6 +126,31 @@ add "$repo" services booking
 API_TESTS_BUILD=0 run "$repo"
 check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose up -d --wait \(in compose\)$'
 
+# 6. Every collection logs in, and the gateway's log-in burst (.env.example: 10) must cover all of them
+#    in one run, or the collection after the limit gets 429 (#556). 11 log-ins here, one more than .env.example allows.
+repo=$(fixture)
+printf 'LOGIN_RATE_BURST=10\n' >> "$repo/deploy/compose/.env.example"
+logins=$(for _ in $(seq 11); do printf '{"request":{"method":"POST","url":{"raw":"{{baseUrl}}/api/identity/tokens"}}},'; done)
+echo "{\"item\":[${logins%,}]}" > "$repo/tests/postman/services/logins.postman_collection.json"
+run "$repo"
+burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
+logins_in_run=$(grep -ho 'identity/tokens' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
+check "the CI stack's log-in burst covers every log-in of one run" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$logins_in_run"
+check "the run with 11 log-ins still passes" [ "$status" -eq 0 ]
+
+# 6b. The repo's own collections: the burst the CI stack gets covers the log-ins they make in one run (#556)
+repo=$(fixture)
+for collection in "$here"/../../tests/postman/*/*.postman_collection.json; do
+  mkdir -p "$repo/tests/postman/$(basename "$(dirname "$collection")")"
+  cp "$collection" "$repo/tests/postman/$(basename "$(dirname "$collection")")/"
+done
+run "$repo"
+burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
+repo_logins=$(grep -ho 'identity/tokens' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
+check "the CI burst covers the log-ins of this repo's collections in one run ($repo_logins)" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$repo_logins"
+check "this repo's collections pass with the CI burst" [ "$status" -eq 0 ]
+
+
 # 7. The mock tests run against the local mock in compose (environments/ci) and once more against the public Postman Mock
 #    Server (environments/local), whose report is the evidence the project needs. A failure there only warns (#279).
 repo=$(fixture)
@@ -147,15 +175,35 @@ cp "$work/newman.default" "$work/bin/newman"
 check "a failure against the public Postman Mock Server doesn't fail the job" [ "$status" -eq 0 ]
 check "a failure against the public Postman Mock Server is a warning" grep -qF "::warning" <<<"$out"
 
-# 6. The repo's own collections assert status codes and bodies, never response times: a timing
+# 8. The repo's own collections assert status codes and bodies, never response times: a timing
 #    assertion against a mock server on the internet depends on the network, not on the code (#135)
 timed=$(grep -rlE 'responseTime' "$here/../../tests/postman" --include='*.postman_collection.json' || true)
 check "no collection asserts a response time" [ -z "$timed" ]
 
-# 7. The collections use the glossary's names: sign-up creates an Account (Konto), and "User" is in its
+# 9. The collections use the glossary's names: sign-up creates an Account (Konto), and "User" is in its
 #    Avoid column (GLOSSARY.md, #128). A technical name such as the User-Agent header is fine.
 #    The local mock server's mappings are generated from the collections (#279), so they follow.
 avoided=$(grep -rniE 'user' "$here/../../tests/postman" "$here/../../deploy/compose/mock-server" | grep -viE 'user-agent' || true)
 check "no collection, mapping or README uses \"user\" for an account" [ -z "$avoided" ]
+
+# 10. Timing (#703): the summary lists every collection with its seconds and the total against the budget,
+#     the run's summary page gets the same table, and a run over the budget fails with a line naming the
+#     budget and the total. The stub newman sleeps a second for a collection named *slow*.
+repo=$(fixture)
+add "$repo" services slow
+add "$repo" services quick
+run "$repo"
+check "the timing summary lists a slow collection with its seconds" grep -qE '^  services-slow: [1-9][0-9]*s$' <<<"$out"
+check "the timing summary lists a quick collection with 0s" grep -qE '^  services-quick: [0-9]+s$' <<<"$out"
+check "the timing summary lists the public mock run too" grep -qE '^  mocks-public-account-registration\.mock-tests: [0-9]+s$' <<<"$out"
+check "the timing summary lists the total against the default 360s budget" grep -qE '^  total: [1-9][0-9]*s of the 360s budget$' <<<"$out"
+check "the run's summary page lists each collection with its seconds" grep -qE '^\| services-slow \| [1-9][0-9]* \|$' "$summary"
+check "the run's summary page lists the total" grep -qE '^\| \*\*Total\*\* \| \*\*[1-9][0-9]*\*\* \|$' "$summary"
+
+repo=$(fixture)
+add "$repo" services slow
+API_TESTS_BUDGET_SECONDS=0 run "$repo"
+check "a run over the time budget fails" [ "$status" -ne 0 ]
+check "a run over the time budget names the budget and the total" grep -qE 'the run took [1-9][0-9]*s in total, over the 0s budget' <<<"$out"
 
 exit "$failures"

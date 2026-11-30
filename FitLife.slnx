@@ -2,6 +2,7 @@
   <Folder Name="/libs/">
     <Project Path="libs/FitLife.Configuration/FitLife.Configuration.csproj" />
     <Project Path="libs/FitLife.Correlation/FitLife.Correlation.csproj" />
+    <Project Path="libs/FitLife.Health/FitLife.Health.csproj" />
     <Project Path="libs/FitLife.Messaging/FitLife.Messaging.csproj" />
     <Project Path="libs/FitLife.Authentication/FitLife.Authentication.csproj" />
   </Folder>
@@ -16,6 +17,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/FitLife.Configuration.Tests/FitLife.Configuration.Tests.csproj" />
     <Project Path="tests/FitLife.Correlation.Tests/FitLife.Correlation.Tests.csproj" />
+    <Project Path="tests/FitLife.Health.Tests/FitLife.Health.Tests.csproj" />
     <Project Path="tests/FitLife.Contracts.Testing/FitLife.Contracts.Testing.csproj" />
     <Project Path="tests/FitLife.Contracts.Tests/FitLife.Contracts.Tests.csproj" />
     <Project Path="tests/FitLife.Messaging.Tests/FitLife.Messaging.Tests.csproj" />

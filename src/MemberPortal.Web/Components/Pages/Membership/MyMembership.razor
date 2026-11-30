@@ -7,12 +7,12 @@
 
     @if (ConfirmationSentence is not null)
     {
-        <div class="alert alert-success" role="status">@ConfirmationSentence</div>
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
     }
 
     @if (ErrorSentence is not null)
     {
-        <div class="alert alert-danger" role="alert">@ErrorSentence</div>
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
     @if (Membership is not null)
@@ -91,6 +91,7 @@
     }
     else if (IsNotAMember)
     {
-        <p class="not-a-member">@NotAMemberSentence <a href="/bliv-medlem">Bliv medlem</a></p>
+        <EmptyState Text="@NotAMemberSentence" />
+        <p><a href="/bliv-medlem">Bliv medlem</a></p>
     }
 </div>

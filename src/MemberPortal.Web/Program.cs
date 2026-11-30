@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using FitLife.Correlation;
+using FitLife.Health;
 using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
@@ -25,10 +26,11 @@ try
 
     builder.Services.AddHealthChecks();
 
-    // The status page reads every service's /health (#714), so only where that page runs
+    // The status page reads every service's /health (#714) and RabbitMQ's queues (#715), so only where that page runs
     if (devToolsEnabled)
     {
         builder.Services.AddServiceStatusReader();
+        builder.Services.AddQueueStatusReader();
     }
 
     // Log-in with a token from Identity, kept in the authentication cookie (#206, ADR 003)
@@ -37,6 +39,12 @@ try
 
     // Becoming a member joins in Membership with the token (#209)
     builder.Services.AddMembershipClient();
+
+    // Staff read a member's Notification delivery log (#740)
+    builder.Services.AddNotificationClient();
+
+    // The class schedule at /hold reads Booking without a log-in (#205)
+    builder.Services.AddBookingClient();
 
     WebApplication app = builder.Build();
 
@@ -76,7 +84,7 @@ try
     app.UseAuthorization();
     app.UseAntiforgery();
 
-    app.MapHealthChecks("/health");
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly);
 
     app.MapLogOut();
 

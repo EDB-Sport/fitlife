@@ -20,7 +20,7 @@ expect() { # expect <pass|fail> <description>
 expect pass "a clean checkout has up-to-date contracts"
 
 # An endpoint change, without committing the regenerated contract
-perl -0pi -e 's/(app\.MapHealthChecks\("\/health"\);)/$1\napp.MapGet("\/contract-check", () => "x");/' src/BookingService/Program.cs
+perl -0pi -e 's/(app\.MapFitLifeHealthChecks\(typeof\(Program\)\.Assembly\)\.AllowAnonymous\(\);)/$1\napp.MapGet("\/contract-check", () => "x");/' src/BookingService/Program.cs
 expect fail "an endpoint change without the regenerated contract fails"
 
 # The same change with the regenerated contract committed (staged)

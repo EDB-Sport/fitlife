@@ -1,4 +1,5 @@
 using Bunit;
+using FitLife.Authentication;
 using MemberPortal.Web.Components.Layout;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +56,32 @@ public sealed class NavMenuTests : BunitContext
         Assert.That(cut.Find("form[action=log-ud] button[type=submit]").TextContent, Is.EqualTo("Log ud"));
         Assert.That(cut.FindAll("a[href=log-ind]"), Is.Empty);
         Assert.That(cut.FindAll("a[href=bliv-medlem]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_ShowsHold()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Hold"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ShowsHold()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Hold"));
     }
 
     [Test]
@@ -123,6 +150,45 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+    }
+
+    [Test]
+    public void NavMenu_AsStaff_ShowsTheNotificationLog()
+    {
+        // Arrange: the staff policy (#740)
+        AddAuthorization().SetAuthorized("traener@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href='personale/beskeder']").TextContent.Trim(), Is.EqualTo("Notifikationslog"));
+    }
+
+    [Test]
+    public void NavMenu_AsAMember_HasNoNotificationLog()
+    {
+        // Arrange: a member without the staff policy
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href='personale/beskeder']"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoNotificationLog()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href='personale/beskeder']"), Is.Empty);
     }
 
     [Test]

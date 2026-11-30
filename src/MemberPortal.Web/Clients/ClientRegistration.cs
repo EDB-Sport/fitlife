@@ -1,6 +1,8 @@
 using FitLife.Correlation;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 
 namespace MemberPortal.Web.Clients;
 
@@ -36,6 +38,45 @@ public static class ClientRegistration
         services.AddTransient<CorrelationIdHandler>();
         services.AddTransient<BearerTokenHandler>();
         services.AddHttpClient<IMembershipClient, MembershipClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="BookingClient"/> as the <see cref="IBookingClient"/>: a typed client with the gateway's address from
+    /// <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>:
+    /// reserving and the waitlist need the member's token (#207). The class schedule needs no log-in (#205), and without the
+    /// cookie the handler sends no header.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The service collection.</returns>
+    public static IServiceCollection AddBookingClient(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddTransient<CorrelationIdHandler>();
+        services.AddHttpContextAccessor();
+        services.AddTransient<BearerTokenHandler>();
+        services.AddHttpClient<IBookingClient, BookingClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="NotificationClient"/> as the <see cref="INotificationClient"/>: a typed client with the gateway's
+    /// address from <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The service collection.</returns>
+    public static IServiceCollection AddNotificationClient(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddTransient<CorrelationIdHandler>();
+        services.AddTransient<BearerTokenHandler>();
+        services.AddHttpClient<INotificationClient, NotificationClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
 

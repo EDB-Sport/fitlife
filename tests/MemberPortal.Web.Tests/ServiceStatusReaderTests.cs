@@ -127,6 +127,50 @@ public sealed class ServiceStatusReaderTests
     }
 
     [Test]
+    public async Task ReadAllAsync_ReadsTheVersionFromTheHealthAnswer()
+    {
+        // Arrange
+        using var handler = new StubServices((_, _) => Answer(HttpStatusCode.OK, """{"status":"Healthy","version":"0.4.2"}"""));
+        using ServiceProvider services = Services(handler, ("Booking", Booking));
+
+        // Act
+        IReadOnlyList<ServiceStatus> statuses = await ReadAll(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(statuses.Single().Version, Is.EqualTo("0.4.2"));
+    }
+
+    [Test]
+    public async Task ReadAllAsync_AnUnhealthyAnswer_CarriesItsVersion()
+    {
+        // Arrange: a 503 from the service still names the version that is running
+        using var handler = new StubServices((_, _) => Answer(HttpStatusCode.ServiceUnavailable, """{"status":"Unhealthy","version":"0.4.2"}"""));
+        using ServiceProvider services = Services(handler, ("Notification", Booking));
+
+        // Act
+        IReadOnlyList<ServiceStatus> statuses = await ReadAll(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(statuses.Single().IsUp, Is.False);
+        Assert.That(statuses.Single().Version, Is.EqualTo("0.4.2"));
+    }
+
+    [Test]
+    public async Task ReadAllAsync_AnAnswerThatIsNotJson_IsUpWithoutAVersion()
+    {
+        // Arrange: the gateway answers "ok", without a version
+        using var handler = new StubServices((_, _) => Answer(HttpStatusCode.OK, "ok"));
+        using ServiceProvider services = Services(handler, ("Gateway", Booking));
+
+        // Act
+        IReadOnlyList<ServiceStatus> statuses = await ReadAll(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(statuses.Single().IsUp, Is.True);
+        Assert.That(statuses.Single().Version, Is.Null);
+    }
+
+    [Test]
     public async Task ReadAllAsync_ReadsAllServicesAtTheSameTime()
     {
         // Arrange: no service answers before both are asked, so reading one after the other would time out
@@ -182,9 +226,15 @@ public sealed class ServiceStatusReaderTests
         Assert.That(http.Timeout, Is.EqualTo(TimeSpan.FromSeconds(2)));
     }
 
-    private static Task<HttpResponseMessage> Answer(HttpStatusCode status)
+    private static Task<HttpResponseMessage> Answer(HttpStatusCode status, string? body = null)
     {
-        return Task.FromResult(new HttpResponseMessage(status));
+        var response = new HttpResponseMessage(status);
+        if (body is not null)
+        {
+            response.Content = new StringContent(body);
+        }
+
+        return Task.FromResult(response);
     }
 
     // A service that never answers: the task ends only when the request is canceled

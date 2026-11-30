@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 
 namespace BookingService.IntegrationTests;
 
@@ -12,7 +13,8 @@ public sealed class HealthEndpointTests
     public async Task GetHealth_ReturnsOkAndHealthyWithTheServiceVersion()
     {
         // Arrange
-        using var factory = new WebApplicationFactory<Program>();
+        using var app = new WebApplicationFactory<Program>();
+        using WebApplicationFactory<Program> factory = app.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.WithoutRabbitMqHealthChecks()));
         using HttpClient client = factory.CreateClient();
 
         // Act
@@ -23,6 +25,21 @@ public sealed class HealthEndpointTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(body.RootElement.GetProperty("status").GetString(), Is.EqualTo("Healthy"));
         Assert.That(body.RootElement.GetProperty("version").GetString(), Is.EqualTo(InformationalVersion()));
+    }
+
+    [Test]
+    public async Task GetHealth_RabbitMqNotReachable_ReturnsServiceUnavailable()
+    {
+        // Arrange: nothing listens on port 1, so the MembershipPaused consumer never binds its queue (#243, #258)
+        using var app = new WebApplicationFactory<Program>();
+        using WebApplicationFactory<Program> factory = app.WithWebHostBuilder(host => host.UseSetting("RabbitMq:Port", "1"));
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/health", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
     }
 
     private static string? InformationalVersion()

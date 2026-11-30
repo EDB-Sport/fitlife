@@ -12,6 +12,7 @@ using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
 using FitLife.Messaging.Events;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
@@ -88,6 +89,9 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+
+    // The liveness probe: no dependency checks, so a RabbitMQ outage never restarts the container (#303, #243)
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)

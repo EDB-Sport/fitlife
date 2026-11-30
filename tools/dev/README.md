@@ -26,6 +26,8 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 | `tools/dev/board.sh` | Moves an issue's card on the FitLife board (project 7) to `To Do`, `In Progress` or `Review`, adding the issue to the board first if it isn't there. `Done` is left to the board's automation. | `tools/dev/board.sh <issue> "In Progress"` |
 | `tools/dev/board.test.sh` | The tests for `board.sh`, with a stub `gh`. | `tools/dev/board.test.sh` |
 | `tools/dev/readme.test.sh` | Fails when a `tools/dev/*.sh` has no line in this README. | `tools/dev/readme.test.sh` |
+| `tools/dev/docker-clean.sh` | Removes the Testcontainers containers a killed or timed-out `dotnet test` left behind: every container labelled `org.testcontainers.session-id` older than the given minutes, and never a younger one. | `tools/dev/docker-clean.sh [minutes]` |
+| `tools/dev/docker-clean.test.sh` | The tests for `docker-clean.sh`, with a fake `DOCKER`. | `tools/dev/docker-clean.test.sh` |
 
 ## Prerequisites
 

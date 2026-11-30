@@ -6,6 +6,15 @@
 <div class="container py-4">
     <h1 class="mb-4">Mine bookinger</h1>
 
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then. So there is one form per
+       action, always rendered, and each button posts its class session's id; a reservation that is gone still gets its 404 sentence *@
+    <form id="@CancelFormName" class="cancel-reservation" method="post" @formname="@CancelFormName" @onsubmit="CancelAsync">
+        <AntiforgeryToken />
+    </form>
+    <form id="@LeaveFormName" class="leave-waitlist" method="post" @formname="@LeaveFormName" @onsubmit="LeaveWaitlistAsync">
+        <AntiforgeryToken />
+    </form>
+
     @if (ConfirmationSentence is not null)
     {
         <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
@@ -33,10 +42,7 @@
                             <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName<br />
                             <span class="text-muted">@When(reservation.StartsAt)</span>
                         </span>
-                        <form class="cancel-reservation" method="post" @formname="@($"afmeld-{reservation.ClassSessionId}")" @onsubmit="() => CancelAsync(reservation.ClassSessionId)">
-                            <AntiforgeryToken />
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Afmeld</button>
-                        </form>
+                        <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-danger">Afmeld</button>
                     </li>
                 }
             </ul>
@@ -57,10 +63,7 @@
                             <strong>@entry.ClassTypeName</strong>, @entry.CenterName<br />
                             <span class="text-muted">@When(entry.StartsAt) · Nummer @entry.Position på ventelisten</span>
                         </span>
-                        <form class="leave-waitlist" method="post" @formname="@($"forlad-{entry.ClassSessionId}")" @onsubmit="() => LeaveWaitlistAsync(entry.ClassSessionId)">
-                            <AntiforgeryToken />
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">Forlad ventelisten</button>
-                        </form>
+                        <button type="submit" form="@LeaveFormName" name="@nameof(LeaveClassSessionId)" value="@entry.ClassSessionId" class="btn btn-sm btn-outline-secondary">Forlad ventelisten</button>
                     </li>
                 }
             </ul>

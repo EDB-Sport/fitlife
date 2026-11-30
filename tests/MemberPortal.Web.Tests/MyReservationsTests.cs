@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
-/// The member's reservations and waitlist entries at <c>/mine-bookinger</c> (#208): "Afmeld" cancels a reservation and
-/// "Forlad ventelisten" leaves a waitlist. Booking decides; the page shows its answer as a sentence.
+/// The member's reservations and waitlist entries at <c>/mine-bookinger</c> (#208): "Afmeld" and "Forlad ventelisten" are
+/// buttons of two always-rendered forms; their posts are tested through the real pipeline in the integration tests.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class MyReservationsTests : BunitContext
@@ -71,89 +71,6 @@ public sealed class MyReservationsTests : BunitContext
     }
 
     [Test]
-    public void MyReservations_WhenAfmeldSucceeds_ShowsTheConfirmation()
-    {
-        // Arrange
-        _booking.MyReservations = new MyReservationsResponse([new MyReservationResponse(Yoga, "Yoga", "Odense", Start)], []);
-        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
-
-        // Act
-        cut.Find("form.cancel-reservation").Submit();
-
-        // Assert: cancelled, and the list fetched again
-        Assert.Multiple(() =>
-        {
-            Assert.That(_booking.Cancelled, Is.EqualTo(new[] { Yoga }));
-            Assert.That(cut.Find(".alert-success").TextContent, Is.EqualTo(MyReservations.CancelledSentence));
-            Assert.That(_booking.MyReservationsCalls, Is.EqualTo(2));
-        });
-    }
-
-    [Test]
-    public void MyReservations_WhenAfmeldFindsNoReservation_ShowsTheSentence()
-    {
-        // Arrange
-        _booking.MyReservations = new MyReservationsResponse([new MyReservationResponse(Yoga, "Yoga", "Odense", Start)], []);
-        _booking.CancelAnswer = BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
-        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
-
-        // Act
-        cut.Find("form.cancel-reservation").Submit();
-
-        // Assert
-        Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(MyReservations.NoReservationSentence));
-    }
-
-    [Test]
-    public void MyReservations_WhenForladVentelistenSucceeds_ShowsTheConfirmation()
-    {
-        // Arrange
-        _booking.MyReservations = new MyReservationsResponse([], [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)]);
-        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
-
-        // Act
-        cut.Find("form.leave-waitlist").Submit();
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(_booking.Left, Is.EqualTo(new[] { Spinning }));
-            Assert.That(cut.Find(".alert-success").TextContent, Is.EqualTo(MyReservations.LeftWaitlistSentence));
-            Assert.That(_booking.MyReservationsCalls, Is.EqualTo(2));
-        });
-    }
-
-    [Test]
-    public void MyReservations_WhenForladVentelistenFindsNoEntry_ShowsTheSentence()
-    {
-        // Arrange
-        _booking.MyReservations = new MyReservationsResponse([], [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)]);
-        _booking.LeaveAnswer = BookingAnswer.Rejected(BookingAnswer.NotFoundCode);
-        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
-
-        // Act
-        cut.Find("form.leave-waitlist").Submit();
-
-        // Assert
-        Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(MyReservations.NoWaitlistEntrySentence));
-    }
-
-    [Test]
-    public void MyReservations_WhenAfmeldIsRejectedWithACode_ShowsTheCodesSentence()
-    {
-        // Arrange
-        _booking.MyReservations = new MyReservationsResponse([new MyReservationResponse(Yoga, "Yoga", "Odense", Start)], []);
-        _booking.CancelAnswer = BookingAnswer.Rejected("MembershipUnavailable");
-        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
-
-        // Act
-        cut.Find("form.cancel-reservation").Submit();
-
-        // Assert
-        Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(ErrorSentences.ForCode("MembershipUnavailable")));
-    }
-
-    [Test]
     public void MyReservations_WhenTheCallFails_ShowsTheSentence()
     {
         // Arrange
@@ -177,5 +94,43 @@ public sealed class MyReservationsTests : BunitContext
 
         // Assert
         Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(MyReservations.NotAMemberSentence));
+    }
+
+    [Test]
+    public void MyReservations_EachButton_PostsItsClassSessionIdToTheAlwaysRenderedForm()
+    {
+        // Arrange: the forms are on every page, so a POST for an item that is gone still finds its form (#208)
+        _booking.MyReservations = new MyReservationsResponse(
+            [new MyReservationResponse(Yoga, "Yoga", "Odense", Start)],
+            [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        AngleSharp.Dom.IElement afmeld = cut.Find(".reservations button");
+        AngleSharp.Dom.IElement forlad = cut.Find(".waitlist-entries button");
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("form.cancel-reservation").Id, Is.EqualTo(MyReservations.CancelFormName));
+            Assert.That(cut.Find("form.leave-waitlist").Id, Is.EqualTo(MyReservations.LeaveFormName));
+            Assert.That(afmeld.GetAttribute("form"), Is.EqualTo(MyReservations.CancelFormName));
+            Assert.That(afmeld.GetAttribute("value"), Is.EqualTo(Yoga.ToString()));
+            Assert.That(forlad.GetAttribute("form"), Is.EqualTo(MyReservations.LeaveFormName));
+            Assert.That(forlad.GetAttribute("value"), Is.EqualTo(Spinning.ToString()));
+        });
+    }
+
+    [Test]
+    public void MyReservations_WhenTheListFails_StillHasBothForms()
+    {
+        // Arrange
+        _booking.MyReservationsFailure = new BookingUnavailableException("Booking can't be reached.");
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.FindAll("form.cancel-reservation, form.leave-waitlist"), Has.Count.EqualTo(2));
     }
 }

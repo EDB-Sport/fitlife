@@ -1,14 +1,16 @@
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
 /// The page <c>/mine-bookinger</c> (#208): the logged-in member's upcoming reservations and waitlist entries. "Afmeld"
 /// cancels a reservation and "Forlad ventelisten" leaves a waitlist; who gets a freed seat is Booking's. It renders
-/// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>:
-/// each button is a form that posts, with its own form name.
+/// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>.
+/// There is one form per action, always rendered, and each button posts its class session's id: the form must be on the
+/// page of the POST that submits it, even when the reservation is gone by then.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
 [Authorize]
@@ -37,6 +39,20 @@ public partial class MyReservations(IBookingClient bookingClient)
 
     /// <summary>Shown when "Forlad ventelisten" found no waitlist entry (404).</summary>
     public const string NoWaitlistEntrySentence = "Du står ikke på ventelisten til det hold.";
+
+    /// <summary>The form "Afmeld" posts.</summary>
+    public const string CancelFormName = "afmeld";
+
+    /// <summary>The form "Forlad ventelisten" posts.</summary>
+    public const string LeaveFormName = "forlad-venteliste";
+
+    // The class session whose "Afmeld" was pressed: the button's value
+    [SupplyParameterFromForm(FormName = CancelFormName)]
+    private Guid? CancelClassSessionId { get; set; }
+
+    // The class session whose "Forlad ventelisten" was pressed: the button's value
+    [SupplyParameterFromForm(FormName = LeaveFormName)]
+    private Guid? LeaveClassSessionId { get; set; }
 
     private MyReservationsResponse? Bookings { get; set; }
 
@@ -75,8 +91,14 @@ public partial class MyReservations(IBookingClient bookingClient)
     }
 
     // "Afmeld": the confirmation and the list again; or the sentence for Booking's no
-    private async Task CancelAsync(Guid classSessionId)
+    private async Task CancelAsync()
     {
+        if (CancelClassSessionId is not Guid classSessionId)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+            return;
+        }
+
         BookingAnswer? answer = await AnswerOfAsync(client => client.CancelReservationAsync(classSessionId, CancellationToken.None), NoReservationSentence).ConfigureAwait(false);
         if (answer is not null)
         {
@@ -86,8 +108,14 @@ public partial class MyReservations(IBookingClient bookingClient)
     }
 
     // "Forlad ventelisten": the confirmation and the list again; or the sentence for Booking's no
-    private async Task LeaveWaitlistAsync(Guid classSessionId)
+    private async Task LeaveWaitlistAsync()
     {
+        if (LeaveClassSessionId is not Guid classSessionId)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+            return;
+        }
+
         BookingAnswer? answer = await AnswerOfAsync(client => client.LeaveWaitlistAsync(classSessionId, CancellationToken.None), NoWaitlistEntrySentence).ConfigureAwait(false);
         if (answer is not null)
         {

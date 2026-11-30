@@ -4,7 +4,7 @@ Repo-wide rules: root `AGENTS.md`, `docs/METHODOLOGY.md` and `docs/PR_RULES.md`.
 
 ## What it owns
 
-Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` directly over the compose network (`DevTools/`).
+Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network (`DevTools/`).
 
 ## Commands
 

@@ -1,5 +1,5 @@
-using System.Globalization;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
 
 namespace MemberPortal.Web.Components.Pages.Membership;
@@ -46,7 +46,7 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     private static string StartDate(MyMembershipResponse membership)
     {
-        return membership.StartDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+        return DanishDateTimeFormat.FormatDate(membership.StartDate);
     }
 
     private static string Status(MyMembershipResponse membership)

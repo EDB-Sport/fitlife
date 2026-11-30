@@ -40,9 +40,13 @@ public sealed class DanishDateTimeTests : BunitContext
     [Test]
     public void Format_DoesNotDependOnTheMachinesCulture()
     {
-        // Arrange: a culture that writes the date and time in another order and with other separators
+        // Arrange: da-DK, the culture this portal is most likely to run under, writing the time with "." as its
+        // separator (`dd-MM-yyyy HH.mm`), so a dropped InvariantCulture changes the text. ICU (Linux) has "."
+        // for da-DK already; Windows NLS has ":", so the separator is pinned here.
         CultureInfo before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = new CultureInfo("en-US");
+        var danish = (CultureInfo)new CultureInfo("da-DK").Clone();
+        danish.DateTimeFormat.TimeSeparator = ".";
+        CultureInfo.CurrentCulture = danish;
         var value = new DateTime(2026, 12, 1, 9, 5, 0, DateTimeKind.Unspecified);
 
         try

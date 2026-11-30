@@ -1,0 +1,59 @@
+using System.Globalization;
+using MemberPortal.Web.DevTools;
+
+namespace MemberPortal.Web.Components.Pages;
+
+/// <summary>
+/// The local status page (#713): one row per service, up or down, with the response time (#714), and one row per
+/// RabbitMQ queue with its message and consumer counts (#715). It renders statically, so the portal reads the
+/// services and RabbitMQ, and the browser calls nothing.
+/// </summary>
+/// <param name="statusReader">Reads every service's <c>/health</c>.</param>
+/// <param name="queueStatusReader">Reads RabbitMQ's queues.</param>
+public partial class StatusPage(IServiceStatusReader statusReader, IQueueStatusReader queueStatusReader)
+{
+    private IReadOnlyList<ServiceStatus> Services { get; set; } = [];
+
+    private IReadOnlyList<QueueStatus>? Queues { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        // Both at the same time: one slow read must not wait for the other
+        Task<IReadOnlyList<ServiceStatus>> services = statusReader.ReadAllAsync(CancellationToken.None);
+        Task<IReadOnlyList<QueueStatus>?> queues = queueStatusReader.ReadAllAsync(CancellationToken.None);
+
+        Services = await services.ConfigureAwait(false);
+        Queues = await queues.ConfigureAwait(false);
+    }
+
+    private static string UpOrDown(ServiceStatus service)
+    {
+        if (service.IsUp)
+        {
+            return "oppe";
+        }
+
+        return "nede";
+    }
+
+    private static string BadgeClass(ServiceStatus service)
+    {
+        if (service.IsUp)
+        {
+            return "text-bg-success";
+        }
+
+        return "text-bg-danger";
+    }
+
+    private static string ResponseTime(ServiceStatus service)
+    {
+        if (service.ResponseTime is not { } responseTime)
+        {
+            return "–";
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{responseTime.TotalMilliseconds:F0} ms");
+    }
+}

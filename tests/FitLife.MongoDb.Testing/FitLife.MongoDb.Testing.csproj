@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test helper, not a test project: starts a MongoDB test container and replaces it once when it exits during start
+    (#643, #687). Every integration-test project that starts MongoDB references it. It is not part of
+    FitLife.Contracts.Testing, because unit-test projects reference that one and must not get Testcontainers (FITLIFE002).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.MongoDb" />
+  </ItemGroup>
+
+</Project>

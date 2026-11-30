@@ -1,10 +1,10 @@
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
 
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// Identity in front of the portal's pages: answers one token, no token (401), or throws, answers one
-/// <see cref="Clients.CreateAccountAnswer"/>, and remembers the requests.
+/// <see cref="CreateAccountAnswer"/>, and remembers the requests.
 /// </summary>
 internal sealed class FakeIdentityClient : IIdentityClient
 {

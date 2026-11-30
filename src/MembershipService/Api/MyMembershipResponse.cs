@@ -2,11 +2,17 @@ using MembershipService.Domain;
 
 namespace MembershipService.Api;
 
-/// <summary>The signed-in member's own membership, for the page "Mit medlemskab" (#210).</summary>
+/// <summary>
+/// The signed-in member's own membership, for the page "Mit medlemskab" (#210): the body of <c>GET /members/me</c>, and of
+/// <c>POST /members/me/payment</c> and <c>PUT</c> and <c>DELETE /members/me/pause</c> (#675).
+/// </summary>
 /// <param name="MemberId">The member id.</param>
 /// <param name="MembershipType">The kind of membership.</param>
 /// <param name="MembershipStatus">Where the membership is in its life.</param>
 /// <param name="IsActive">Whether the member may book and enter.</param>
 /// <param name="StartDate">The day the membership started.</param>
+/// <param name="PausedFrom">The first day of the pause period while it is running or still to come, else null (#676).</param>
+/// <param name="PausedTo">The last day of the pause period while it is running or still to come, else null.</param>
+/// <param name="LastTrainingDay">The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.</param>
 public sealed record MyMembershipResponse(
-    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate);
+    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo, DateOnly? LastTrainingDay);

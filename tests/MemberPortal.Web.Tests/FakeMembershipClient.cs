@@ -1,4 +1,4 @@
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Membership;
 
 namespace MemberPortal.Web.Tests;
 
@@ -9,7 +9,21 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public MyMembershipResponse? MyMembership { get; set; }
 
+    public PaymentAnswer PaymentAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+
+    public int PayCalls { get; private set; }
+
     public Exception? Failure { get; set; }
+
+    public Exception? PaymentFailure { get; set; }
+
+    public PauseAnswer PauseAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+
+    public PauseRequest? PauseRequest { get; private set; }
+
+    public PauseAnswer EndPauseAnswer { get; set; } = new(Membership: null, RejectionCode: null);
+
+    public int EndPauseCalls { get; private set; }
 
     public int Calls { get; private set; }
 
@@ -36,5 +50,28 @@ internal sealed class FakeMembershipClient : IMembershipClient
         }
 
         return Task.FromResult(MyMembership);
+    }
+
+    public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+    {
+        PayCalls++;
+        if (PaymentFailure is not null)
+        {
+            return Task.FromException<PaymentAnswer>(PaymentFailure);
+        }
+
+        return Task.FromResult(PaymentAnswer);
+    }
+
+    public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+    {
+        PauseRequest = request;
+        return Task.FromResult(PauseAnswer);
+    }
+
+    public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+    {
+        EndPauseCalls++;
+        return Task.FromResult(EndPauseAnswer);
     }
 }

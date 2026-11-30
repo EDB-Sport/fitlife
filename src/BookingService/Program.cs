@@ -36,6 +36,7 @@ try
     builder.Services.AddHealthChecks();
     builder.Services.AddControllers();
     builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<ConcurrentChangeExceptionHandler>(); // a refused save is 409 (#245)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
@@ -60,6 +61,7 @@ try
     // Who the member behind an account is, from Membership (#256). The reservation endpoints use it (#260)
     builder.Services.AddMembershipClient();
     builder.Services.AddScoped<ReserveSeatCommandHandler>();
+    builder.Services.AddScoped<CancelReservationCommandHandler>();
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
     // Reserving, cancelling and joining the waitlist need the role Medlem, scheduling and cancelling a class session Træner or

@@ -45,10 +45,7 @@ public sealed class ChangeClassSessionStartCommandHandler
                 break;
         }
 
-        if (!await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false))
-        {
-            return ChangeClassSessionStartOutcome.ChangedMeanwhile;
-        }
+        await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false); // a refused save throws ConcurrencyConflictException: 409 ConcurrentChange (#245)
 
         return ChangeClassSessionStartOutcome.Changed;
     }

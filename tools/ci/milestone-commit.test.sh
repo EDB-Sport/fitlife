@@ -14,6 +14,8 @@ failures=0
 origin="$work/origin"
 git init -q -b develop "$origin"
 commit() { git -C "$origin" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m "$1" && git -C "$origin" rev-parse HEAD; }
+before=$(commit before-the-milestone-run)
+mkdir -p "$origin/tools/ci" && touch "$origin/tools/ci/milestone-collections.sh" && git -C "$origin" add tools
 first=$(commit first)
 git -C "$origin" tag bookingservice/v0.1.0
 tip=$(commit second)
@@ -64,6 +66,8 @@ accepts "a tag on develop" bookingservice/v0.1.0 "$first"
 accepts "main, with a commit develop doesn't have" main "$hotfix"
 refuses "an unmerged branch" feature/1-unmerged "not in develop or main"
 refuses "an unmerged commit" "$unmerged" "not in develop or main"
+# Its checkout would lack the scripts the deploy runs, the stop of #651 among them: the group would stay up.
+refuses "a commit from before the milestone run" "$before" "from before the milestone acceptance run"
 refuses "an unknown name" no-such-branch "no commit"
 refuses "something that looks like an option" "--all" "no commit"
 

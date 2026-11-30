@@ -1,0 +1,136 @@
+using Bunit;
+using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Components.Pages.Booking;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MemberPortal.Web.Tests;
+
+/// <summary>
+/// The member's reservations and waitlist entries at <c>/mine-bookinger</c> (#208): "Afmeld" and "Forlad ventelisten" are
+/// buttons of two always-rendered forms; their posts are tested through the real pipeline in the integration tests.
+/// </summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class MyReservationsTests : BunitContext
+{
+    private static readonly Guid Yoga = new("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90");
+    private static readonly Guid Spinning = new("1c7a6e8f-3a1d-4c9f-8b62-7e3a5d2f8b01");
+    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.Zero);
+
+    private readonly FakeBookingClient _booking = new();
+
+    public MyReservationsTests()
+    {
+        Services.AddSingleton<IBookingClient>(_booking);
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+    }
+
+    [Test]
+    public void MyReservations_WithReservations_ShowsThemWithAfmeld()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse([new MyReservationResponse(Yoga, "Yoga", "Odense", Start)], []);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        string row = cut.Find(".reservations li").TextContent;
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine bookinger"));
+            Assert.That(row, Does.Contain("Yoga").And.Contain("Odense").And.Contain("01-12-2026 17:30"));
+            Assert.That(cut.Find(".reservations button").TextContent.Trim(), Is.EqualTo("Afmeld"));
+        });
+    }
+
+    [Test]
+    public void MyReservations_WithWaitlistEntries_ShowsThePosition()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse([], [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 2)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find(".waitlist-entries li").TextContent, Does.Contain("Spinning").And.Contain("Nummer 2 på ventelisten"));
+            Assert.That(cut.Find(".waitlist-entries button").TextContent.Trim(), Is.EqualTo("Forlad ventelisten"));
+        });
+    }
+
+    [Test]
+    public void MyReservations_WithNothing_ShowsTheEmptySentences()
+    {
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.Markup, Does.Contain(MyReservations.NoReservationsSentence).And.Contain(MyReservations.NoWaitlistEntriesSentence));
+    }
+
+    [Test]
+    public void MyReservations_WhenTheCallFails_ShowsTheSentence()
+    {
+        // Arrange
+        _booking.MyReservationsFailure = new BookingUnavailableException("Booking can't be reached.");
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(MyReservations.UnavailableSentence));
+    }
+
+    [Test]
+    public void MyReservations_WhenBookingAnswers403_ShowsTheNotAMemberSentence()
+    {
+        // Arrange: a staff-only account, without the role Medlem
+        _booking.MyReservationsFailure = new BookingForbiddenException("Booking answered 403.");
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.Find(".alert-danger").TextContent, Is.EqualTo(MyReservations.NotAMemberSentence));
+    }
+
+    [Test]
+    public void MyReservations_EachButton_PostsItsClassSessionIdToTheAlwaysRenderedForm()
+    {
+        // Arrange: the forms are on every page, so a POST for an item that is gone still finds its form (#208)
+        _booking.MyReservations = new MyReservationsResponse(
+            [new MyReservationResponse(Yoga, "Yoga", "Odense", Start)],
+            [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        AngleSharp.Dom.IElement afmeld = cut.Find(".reservations button");
+        AngleSharp.Dom.IElement forlad = cut.Find(".waitlist-entries button");
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("form.cancel-reservation").Id, Is.EqualTo(MyReservations.CancelFormName));
+            Assert.That(cut.Find("form.leave-waitlist").Id, Is.EqualTo(MyReservations.LeaveFormName));
+            Assert.That(afmeld.GetAttribute("form"), Is.EqualTo(MyReservations.CancelFormName));
+            Assert.That(afmeld.GetAttribute("value"), Is.EqualTo(Yoga.ToString()));
+            Assert.That(forlad.GetAttribute("form"), Is.EqualTo(MyReservations.LeaveFormName));
+            Assert.That(forlad.GetAttribute("value"), Is.EqualTo(Spinning.ToString()));
+        });
+    }
+
+    [Test]
+    public void MyReservations_WhenTheListFails_StillHasBothForms()
+    {
+        // Arrange
+        _booking.MyReservationsFailure = new BookingUnavailableException("Booking can't be reached.");
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.FindAll("form.cancel-reservation, form.leave-waitlist"), Has.Count.EqualTo(2));
+    }
+}

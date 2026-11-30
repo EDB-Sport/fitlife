@@ -42,6 +42,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
+    /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
+    public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
+
     /// <summary>The sentence for a service's problem-details <c>code</c>, never its text.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
@@ -55,6 +58,7 @@ public static class ErrorSentences
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
+            "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             _ => Generic,
         };
     }

@@ -143,6 +143,11 @@ public sealed class MyMembershipTests : IDisposable
             throw new NotSupportedException("The tests here end no pause.");
         }
 
+        public Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The tests here cancel nothing.");
+        }
+
         private static MyMembershipResponse Membership(string status)
         {
             return new MyMembershipResponse(Guid.Empty, "Standard", status, IsActive: false, StartDate);

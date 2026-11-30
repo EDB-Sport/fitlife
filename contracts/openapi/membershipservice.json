@@ -151,7 +151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MembershipPauseResponse"
+                  "$ref": "#/components/schemas/MyMembershipResponse"
                 }
               }
             }
@@ -193,7 +193,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MembershipPauseResponse"
+                  "$ref": "#/components/schemas/MyMembershipResponse"
                 }
               }
             }
@@ -219,7 +219,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "Cancels the membership of the account in the token with one month's notice: it gives access until the last day of the next month",
+        "summary": "Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month",
         "operationId": "CancelMyMembership",
         "responses": {
           "200": {
@@ -352,60 +352,7 @@
             "format": "date"
           }
         },
-        "description": "The answer to a cancellation (UC8): the last day the membership gives access."
-      },
-      "MembershipPauseResponse": {
-        "required": [
-          "memberId",
-          "membershipType",
-          "membershipStatus",
-          "isActive",
-          "startDate",
-          "pausedFrom",
-          "pausedTo"
-        ],
-        "type": "object",
-        "properties": {
-          "memberId": {
-            "type": "string",
-            "description": "The member id.",
-            "format": "uuid"
-          },
-          "membershipType": {
-            "description": "The kind of membership.",
-            "$ref": "#/components/schemas/MembershipType"
-          },
-          "membershipStatus": {
-            "description": "Where the membership is today.",
-            "$ref": "#/components/schemas/MembershipStatus"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the member may book and enter today."
-          },
-          "startDate": {
-            "type": "string",
-            "description": "The day the membership started.",
-            "format": "date"
-          },
-          "pausedFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The first day of the pause period, or null.",
-            "format": "date"
-          },
-          "pausedTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day of the pause period, or null.",
-            "format": "date"
-          }
-        },
-        "description": "The signed-in member's membership after a pause was set or ended: the body of `GET /members/me` plus the pause period."
+        "description": "The answer to a cancellation (UC8): the last training day, after which the membership ends."
       },
       "MembershipStatus": {
         "enum": [
@@ -463,7 +410,7 @@
               "null",
               "string"
             ],
-            "description": "The first day of the pause period, or null.",
+            "description": "The first day of the pause period while it is running or still to come, else null (#676).",
             "format": "date"
           },
           "pausedTo": {
@@ -471,7 +418,7 @@
               "null",
               "string"
             ],
-            "description": "The last day of the pause period, or null.",
+            "description": "The last day of the pause period while it is running or still to come, else null.",
             "format": "date"
           },
           "lastTrainingDay": {
@@ -479,11 +426,11 @@
               "null",
               "string"
             ],
-            "description": "The last day the membership gives access after the member cancelled it, or null (UC8).",
+            "description": "The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.",
             "format": "date"
           }
         },
-        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210)."
+        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."
       },
       "PauseRequest": {
         "required": [

@@ -36,7 +36,7 @@ public sealed class Membership
     /// <summary>The last day of the pause period; null without one.</summary>
     public DateOnly? PausedTo { get; private set; }
 
-    /// <summary>The last day the membership gives access, after the member cancelled it (UC8); null when it isn't cancelled.</summary>
+    /// <summary>The last day of the membership after the member cancelled it: it ends the day after (UC8); null when it isn't cancelled.</summary>
     public DateOnly? LastTrainingDay { get; private set; }
 
     /// <summary>Whether the stored status is <see cref="MembershipStatus.Active"/>. A pause period isn't counted: use <see cref="IsActiveOn"/>.</summary>

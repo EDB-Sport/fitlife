@@ -648,12 +648,12 @@ else:
         fail(f"compose's booking-svc doesn't set {seed_setting}, the key Program.cs reads")
 
 # 16. The member portal's clients call the APIs through the gateway (#599): the key is the one
-#     src/MemberPortal.Web/Clients/IdentityClient.cs names, written as an environment variable (: becomes __), and in
+#     src/MemberPortal.Web/Clients/Identity/IdentityClient.cs names, written as an environment variable (: becomes __), and in
 #     the group it is Nginx on localhost, where compose has http://gateway:80.
-with open(os.path.join(root, "src/MemberPortal.Web/Clients/IdentityClient.cs"), encoding="utf-8") as client:
+with open(os.path.join(root, "src/MemberPortal.Web/Clients/Identity/IdentityClient.cs"), encoding="utf-8") as client:
     portal_keys = re.findall(r'BaseUrlConfigurationKey\s*=\s*"([\w:]+)"', client.read())
 if len(portal_keys) != 1:
-    fail(f"expected one BaseUrlConfigurationKey in src/MemberPortal.Web/Clients/IdentityClient.cs, found {portal_keys}")
+    fail(f"expected one BaseUrlConfigurationKey in src/MemberPortal.Web/Clients/Identity/IdentityClient.cs, found {portal_keys}")
 else:
     gateway_setting = portal_keys[0].replace(":", "__")
     want = f"http://127.0.0.1:{scope.variable('gatewayPort')}"

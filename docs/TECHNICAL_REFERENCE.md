@@ -97,6 +97,8 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **One Blazor Web App, `src/MemberPortal.Web/`**, with Danish routes (for example `/log-ind`, `/bliv-medlem`). Static server-side rendering by default ([ADR 003](adr/003-blazor-render-mode.md)): the JWT never reaches browser script, it travels inside the encrypted, HttpOnly authentication cookie.
 - **Typed clients through the Nginx gateway** (`src/MemberPortal.Web/Clients/`), with the portal's own records matching the committed OpenAPI contracts, and no `ProjectReference` to a service. A `BearerTokenHandler` adds the cookie's token.
+- **Folders:** a feature's pages in `Components/Pages/<Feature>/` (`Account` and `Membership` today, `Booking` when its pages land; `Home` and `Error` at the root), a service's client with its records and exception in `Clients/<Service>/` (`Identity` and `Membership`; shared `ClientRegistration` and `BearerTokenHandler` at the root), and a component more than one feature uses in `Components/Shared/`.
+- **Namespaces follow the folders.** A move changes no route, markup or behaviour (METHODOLOGY section 8).
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
 - **Logic in `.razor.cs` code-behind**, not in `@code` blocks, so the analyzers read it and tdd-check sees it.
@@ -116,6 +118,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **OpenAPI generated at build time and committed** to `contracts/openapi/<service>.json` (`Microsoft.Extensions.ApiDescription.Server`). CI's `contract` job regenerates them and fails on a difference (`tools/ci/check-contracts.sh`); `MapOpenApi()` stays development-only.
 - **Breaking-change check:** `tools/ci/oasdiff-breaking.sh` compares each contract with the one at the service's last `<service>/vX.Y.Z` tag.
+- **Event breaking-change check:** `tools/ci/events-breaking.sh` compares each `contracts/events/*.schema.json` with the one at the newest `vX.Y.Z` release tag (the release as a whole, not a service's tag). A required property that is gone or newly required, or a property that no longer has a type or format it had, is breaking; a new schema file or an optional property is not. It needs no image, only git and the shell's own awk and sort, and the release gate (`tools/ci/release-gate.sh`) runs it.
 - **Event schemas** in `contracts/events/` ([README](../contracts/events/README.md)); a PR that changes `contracts/` gets the `contract-change` label (diff-scan, section 10). Not built: the schemas for the other events (#92).
 - **Multi-stage Dockerfiles**, one per service and for the portal, built with the repo root as context (`docker build -f src/<Service>/Dockerfile .`), so restore sees the central package versions and the rule files. Build stage `sdk:10.0.203-alpine3.23`; runtime `aspnet:10.0.15-alpine3.24` (the portal still has the floating `aspnet:10.0-alpine`). Every image runs as a non-root user (`USER $APP_UID`), and `tools/ci/check-service-image.sh` fails an image that runs as root, also under `--build-only` (#666). `check-dockerfile-restore-order.sh` and `check-service-image.sh` check the layout; the root `.dockerignore` keeps `bin/`, `obj/` and tests out.
 - **hadolint** on every Dockerfile and **gitleaks** on every push and PR (`security.yml`). **Trivy** on the images a PR changes (`image-scan.yml`, `tools/ci/image-scan-plan.sh`) and on every release image (`release.yml`).
@@ -129,7 +132,7 @@ The branching rules, merging with merge commits and the release steps are in [ME
 - **On merge to `main`** (`release.yml`, `tools/ci/release-plan.sh`): for each service with an untagged version, the image is built, scanned by Trivy, pushed to Docker Hub as `X.Y.Z`, `X.Y`, `X` and `latest` (`docker/metadata-action`), and the commit is tagged `<service>/vX.Y.Z` plus `vx.y.z`. Then `deploy.yml` runs (section 9a).
 - **Continuous Delivery into Azure:** a human decides by merging the release PR and approving the deploy; the pipeline does the rest.
 - Not planned: **CI setting `AssemblyVersion`/`FileVersion`, and `kzrnm/get-net-sdk-project-versions-action`**. The SDK derives both from `<Version>`, and `release.yml` reads the version with `tools/ci/release-plan.sh`.
-- Not built: **`:develop` images on every push to `develop`** (#340).
+- **On push to `develop`** (`develop-images.yml`, `tools/ci/develop-plan.sh`): each service whose `:develop` image is missing or older than its source is built, scanned by Trivy and pushed to Docker Hub as `:develop` and `:sha-<short>`. `deploy/compose/compose.develop.yml` runs those images instead of building them (#340).
 
 ## 9a. Production on Azure: Bicep + Azure Container Instances
 

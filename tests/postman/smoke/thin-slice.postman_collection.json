@@ -160,6 +160,36 @@
       "response": []
     },
     {
+      "name": "Notification is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notification/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notification",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "The Medlem demo account logs in",
       "event": [
         {

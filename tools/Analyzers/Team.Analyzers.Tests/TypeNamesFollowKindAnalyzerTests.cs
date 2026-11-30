@@ -173,7 +173,7 @@ public sealed class TypeNamesFollowKindAnalyzerTests
         return VerifyAsync(source);
     }
 
-    // Every command on develop when TEAM013 was built (#661)
+    // Every command on develop when TEAM013 was built (#661), and LeaveWaitlistCommand (#264)
     [TestCase("CancelClassSessionCommand")]
     [TestCase("CancelMembershipCommand")]
     [TestCase("CancelReservationCommand")]
@@ -182,6 +182,7 @@ public sealed class TypeNamesFollowKindAnalyzerTests
     [TestCase("EndPauseCommand")]
     [TestCase("GiveRoleCommand")]
     [TestCase("JoinMembershipCommand")]
+    [TestCase("LeaveWaitlistCommand")]
     [TestCase("LogInCommand")]
     [TestCase("PauseMembershipCommand")]
     [TestCase("PayMembershipCommand")]

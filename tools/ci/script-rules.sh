@@ -4,6 +4,7 @@
 #   2. mode 100755, unless the script is a sourced library (the CI runs the scripts directly)
 #   3. a set line with pipefail, unless the script is a sourced library or a #!/bin/sh script (pipefail is bash)
 # Usage: tools/ci/script-rules.sh [repo root]   (default: this repo; exit 0 = clean, 1 = findings, "path:line: reason" each)
+#        tools/ci/script-rules.sh --libraries    prints the sourced libraries below, one per line (tools/dev/check.sh, #682)
 set -uo pipefail
 
 # Sourced libraries: nobody runs them, so they have no executable bit and need no pipefail.
@@ -13,6 +14,11 @@ libraries=(
   "tools/ci/services.sh"     # sourced by release-gate.sh and release-plan.sh
   "tools/ci/test-report.sh"  # sourced by every tools/ci/*.test.sh
 )
+
+if [ "${1-}" = --libraries ]; then
+  printf '%s\n' "${libraries[@]}"
+  exit 0
+fi
 
 is_library() {
   local lib

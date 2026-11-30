@@ -34,6 +34,11 @@
                         </div>
                     </Authorized>
                 </AuthorizeView>
+                <AuthorizeView Policy="@FitLifePolicies.Admin" Context="admin">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/konti">Konti</NavLink>
+                    </div>
+                </AuthorizeView>
                 <div class="nav-item px-3 text-light small">
                     <span class="logged-in-email">@context.User.Identity?.Name</span>
                 </div>

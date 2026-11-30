@@ -48,6 +48,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/mine-bookinger` | MemberPortal.Web | – | yes | log-in only | log-in only | [#208](https://github.com/EDB-Sport/fitlife/issues/208): the portal checks a log-in; Booking needs Medlem, so a staff-only account sees "Du skal være medlem for at se dine bookinger." |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
 | `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740) |
+| `/admin/konti` | MemberPortal.Web | – | – | – | yes | [#741](https://github.com/EDB-Sport/fitlife/issues/741): `FitLifePolicies.Admin`; a Træner or a Medlem gets 403 |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
 | `GET /health/live` | NotificationService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |
 | The OpenAPI document and Scalar, in Development only | BookingService, IdentityService, MembershipService, NotificationService | yes | yes | yes | yes | – |

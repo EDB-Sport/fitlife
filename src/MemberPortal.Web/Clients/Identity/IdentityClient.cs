@@ -4,8 +4,9 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>
-/// Identity's <c>POST accounts</c> and <c>POST tokens</c>, reached through the gateway's route <c>api/identity</c>, over a typed client.
-/// A 401 is no token, and a 400 or a 409 <c>EmailAlreadyTaken</c> is an answer about the account; every other failure becomes an <see cref="IdentityUnavailableException"/>.
+/// Identity's <c>POST accounts</c>, <c>POST tokens</c>, and for the Admin <c>GET accounts</c> and <c>PUT</c>/<c>DELETE accounts/{id}/roles/traener</c>,
+/// reached through the gateway's route <c>api/identity</c>, over a typed client. A 401 on log-in is no token, a 400 or a 409 <c>EmailAlreadyTaken</c>
+/// is an answer about the new account, and a 409 on taking Træner is the account's only role; every other failure becomes an <see cref="IdentityUnavailableException"/>.
 /// </summary>
 /// <param name="http">A client with the gateway's base address, from <c>IHttpClientFactory</c>.</param>
 public sealed class IdentityClient(HttpClient http) : IIdentityClient
@@ -86,5 +87,81 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
         }
 
         return token ?? throw new IdentityUnavailableException("Identity's answer is empty.");
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AccountResponse>? accounts = await CallAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.GetAsync(new Uri(AccountsPath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadFromJsonAsync<List<AccountResponse>>(cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
+        return accounts ?? throw new IdentityUnavailableException("Identity's answer is empty.");
+    }
+
+    /// <inheritdoc />
+    public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return CallAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.PutAsync(TraenerRole(accountId), content: null, cancellationToken).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                return true;
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return CallAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.DeleteAsync(TraenerRole(accountId), cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                {
+                    // Identity's only 409 here, without a code (contracts/openapi/identityservice.json)
+                    return TakeTraenerAnswer.OnlyRole;
+                }
+
+                response.EnsureSuccessStatusCode();
+                return TakeTraenerAnswer.Taken;
+            },
+            cancellationToken);
+    }
+
+    private static Uri TraenerRole(Guid accountId)
+    {
+        return new Uri($"{AccountsPath}/{accountId}/roles/traener", UriKind.Relative);
+    }
+
+    // One call to Identity, its failures as IdentityUnavailableException; the caller's own cancellation passes on untouched
+    private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await call().ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new IdentityUnavailableException("Identity can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new IdentityUnavailableException("Identity didn't answer in time.", exception);
+        }
+        catch (IOException exception)
+        {
+            throw new IdentityUnavailableException("The connection to Identity ended before the answer was read.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new IdentityUnavailableException("Identity's answer can't be read.", exception);
+        }
     }
 }

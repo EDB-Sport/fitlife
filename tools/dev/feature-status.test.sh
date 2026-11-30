@@ -36,7 +36,7 @@ expect() { # expect <label> <condition exit status>
 
 [ -f "$script" ] || { echo "FAIL $script is missing"; exit 1; }
 
-# M1 has two open issues, M2 none, M3 one; #13 has no milestone and must not appear in any milestone.
+# M1 has two open issues, M2 none, M3 one; #13 has no milestone: it belongs to the "Uden milestone" entry only (#821).
 cat >"$tmp/milestones.json" <<'JSON'
 [
   {"title": "M1", "open_issues": 2, "closed_issues": 3},
@@ -101,18 +101,31 @@ run "$tmp/repo/tools/dev/feature-status.sh"
 expect_eq "finds gh on PATH, writes the file and exits 0" 0 "$code"
 expect "the default output is the repo's status/features.json" "$([ -f "$out_file" ] && echo 0 || echo 1)"
 expect_eq "names the file it wrote" "wrote $out_file" "$out"
-expect_eq "one entry per milestone, in gh's order" 3 "$(json '.milestones | length')"
+expect_eq "one entry per milestone, in gh's order, and one for the rest" "M1,M2,M3,Uden milestone" \
+  "$(json '[.milestones[].title] | join(",")')"
 expect_eq "the first milestone's title" "M1" "$(json '.milestones[0].title')"
 expect_eq "its open count" 2 "$(json '.milestones[0].open')"
 expect_eq "its closed count" 3 "$(json '.milestones[0].closed')"
 expect_eq "its open issue numbers, in order" "10,11" "$(json '[.milestones[0].issues[].number] | join(",")')"
 expect_eq "its open issue titles" "Ten,Eleven" "$(json '[.milestones[0].issues[].title] | join(",")')"
 expect_eq "a milestone without open issues has an empty list" 0 "$(json '.milestones[1].issues | length')"
-expect_eq "an open issue without a milestone is left out" "10,11,12" "$(json '[.milestones[].issues[].number] | join(",")')"
+expect_eq "an open issue without a milestone is in no milestone" "10,11,12" \
+  "$(json '[.milestones[:3][].issues[].number] | join(",")')"
+expect_eq "the last entry counts the open issues without a milestone" 1 "$(json '.milestones[-1].open')"
+expect_eq "it counts no closed issues" 0 "$(json '.milestones[-1].closed')"
+expect_eq "it lists their numbers and titles" "13 No milestone" \
+  "$(json '[.milestones[-1].issues[] | "\(.number) \(.title)"] | join(",")')"
 grep -q -- 'api repos/EDB-Sport/fitlife/milestones' "$tmp/log"
 expect "reads the milestones through gh api" $?
 grep -q -- 'issue list -R EDB-Sport/fitlife --state open' "$tmp/log"
 expect "lists the open issues of the repo with their milestone" $?
+
+# Every open issue has a milestone: no "Uden milestone" entry (#821).
+cp "$tmp/issues.json" "$tmp/issues.all.json"
+jq '[.[] | select(.milestone != null)]' "$tmp/issues.all.json" >"$tmp/issues.json"
+run "$tmp/repo/tools/dev/feature-status.sh"
+expect_eq "no open issue without a milestone: only the milestones" "M1,M2,M3" "$(json '[.milestones[].title] | join(",")')"
+cp "$tmp/issues.all.json" "$tmp/issues.json"
 
 # No gh, only gh.exe: the fallback runs and writes the file.
 rm -f "$out_file"

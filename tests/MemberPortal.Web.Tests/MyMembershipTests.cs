@@ -1,6 +1,6 @@
 using Bunit;
-using MemberPortal.Web.Clients;
-using MemberPortal.Web.Components.Pages;
+using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Components.Pages.Membership;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;

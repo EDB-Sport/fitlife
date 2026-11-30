@@ -199,6 +199,27 @@ public sealed class PauseApiTests
     }
 
     [Test]
+    public async Task GetMe_WithAFinishedPause_ReturnsNullForBoth()
+    {
+        // Arrange: a pause that ended yesterday is hidden, as GET /members/by-account does (#676 answer A)
+        string accountId = TestTokens.NewAccountId();
+        await StoreMemberPausedBetween(accountId, Today.AddDays(-10), Today.AddDays(-1)).ConfigureAwait(false);
+        using HttpClient client = ClientFor(TestTokens.For(accountId));
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.RootElement.GetProperty("pausedFrom").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(body.RootElement.GetProperty("pausedTo").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        });
+    }
+
+    [Test]
     public async Task GetMe_WithoutAPausePeriod_ReturnsNullForBoth()
     {
         // Arrange

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using FitLife.Correlation;
+using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Components;
@@ -14,6 +15,9 @@ try
     // Course rule #8: NLog → Loki, with the shared libs/nlog.config
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
+
+    // The local compose stack sets this; Azure never does (#713, tools/ci/devtools-guard.sh). Read once.
+    bool devToolsEnabled = builder.Configuration.GetValue<bool>("DevTools:Enabled");
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
@@ -29,7 +33,26 @@ try
 
     WebApplication app = builder.Build();
 
-    // First, so every log line of the request carries its X-Correlation-ID
+    // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the
+    // endpoint: on, the front page is the status page; off, the status page's own route answers 404, so the
+    // dev page never runs in Azure. Routing is called explicitly to let this run first.
+    app.Use(async (context, next) =>
+    {
+        if (devToolsEnabled && context.Request.Path == PortalRoutes.FrontPage)
+        {
+            context.Request.Path = PortalRoutes.Status;
+        }
+        else if (!devToolsEnabled && context.Request.Path == PortalRoutes.Status)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next(context).ConfigureAwait(false);
+    });
+    app.UseRouting();
+
+    // First after the dev rewrite, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
 
     if (!app.Environment.IsDevelopment())

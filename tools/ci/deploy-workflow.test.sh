@@ -9,6 +9,7 @@ set -uo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
 
 python3 -I - .github/workflows/deploy.yml .github/workflows/release.yml <<'PY'
+import glob
 import sys
 import yaml
 
@@ -29,9 +30,9 @@ def load(path):
 deploy, deploy_on = load(deploy_path)
 release, _ = load(release_path)
 
-check(set(deploy_on) == {"workflow_dispatch"},
-      "deploy.yml is started only by workflow_dispatch (a person or an agent with gh workflow run): no push, "
-      "schedule, workflow_run or workflow_call (#651)")
+check(set(deploy_on) == {"workflow_dispatch", "workflow_call"},
+      "deploy.yml is started only on request: workflow_dispatch (a person or an agent with gh workflow run), or "
+      "called by the milestone acceptance run (#694); no push, schedule or workflow_run (#651)")
 dispatch_inputs = (deploy_on.get("workflow_dispatch") or {}).get("inputs") or {}
 version_inputs = ["booking_tag", "membership_tag", "identity_tag", "ui_tag", "notification_tag", "mcp_tag"]
 check(all(name in dispatch_inputs for name in version_inputs) and "service_tag" not in dispatch_inputs,
@@ -95,6 +96,14 @@ check((deploy.get("env") or {}).get("CONTAINER_GROUP") == "fitlife", "it acts on
 callers = [name for name, job in (release.get("jobs") or {}).items()
            if job.get("uses") == "./.github/workflows/deploy.yml"]
 check(not callers, "release.yml has no job that calls deploy.yml: a release no longer starts a deploy (#653)")
+# A caller must be as much on request as deploy.yml itself, or #651 is lost through the back door (#694).
+automatic = []
+for path in sorted(glob.glob(".github/workflows/*.yml")):
+    workflow, workflow_on = load(path)
+    calls = any(job.get("uses") == "./.github/workflows/deploy.yml" for job in (workflow.get("jobs") or {}).values())
+    if calls and set(workflow_on) != {"workflow_dispatch"}:
+        automatic.append(path)
+check(not automatic, "every workflow that calls deploy.yml is started only by workflow_dispatch: " + ", ".join(automatic))
 
 sys.exit(1 if failures else 0)
 PY

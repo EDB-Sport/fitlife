@@ -1,0 +1,59 @@
+# Milestone acceptance run (issue #694, docs/TECHNICAL_REFERENCE.md section 9a): checks a milestone's "Done when, on
+# the public URL" without a standing deploy. It calls deploy.yml with the commit it is given, which runs the
+# milestone's end-to-end collections after the smoke test and stops the group as every deploy does (#651).
+# The run's link is the evidence: its summary page lists each collection and its result.
+#
+# Only on request: Actions -> milestone-acceptance -> Run workflow from main, or
+# `gh workflow run milestone-acceptance.yml --ref main -f ref=develop -f collections=all`. An agent can start it;
+# the deploy waits for one approval on the GitHub environment `production`, which allows only main. `ref` is the
+# commit that is deployed, which need not be the one the run was started from.
+# tools/ci/milestone-acceptance-workflow.test.sh checks how it starts and what it calls.
+name: milestone-acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, branch or tag to deploy. It must be in develop or main
+        required: false
+        default: develop
+        type: string
+      collections:
+        description: Names in tests/postman/e2e, e.g. "booking-flow waitlist-flow". all runs every collection
+        required: false
+        default: all
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # Before the approval, so the approver sees which commit is deployed, and it can't move afterwards.
+  commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every branch and tag, to find the commit and to see that it is in develop or main
+
+      - name: Find the commit
+        id: commit
+        env:
+          REF: ${{ inputs.ref }}
+        run: tools/ci/milestone-commit.sh
+
+  deploy:
+    needs: commit
+    permissions:
+      contents: read
+      id-token: write # lets azure/login in the called job get an OpenID Connect token
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.commit.outputs.sha }}
+      collections: ${{ inputs.collections || 'all' }}
+    # Without inherit the called job gets its environment's secrets empty (actions/runner#4453, open). deploy.yml
+    # names only the production secrets it uses.
+    secrets: inherit

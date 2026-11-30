@@ -80,6 +80,9 @@ Image versions are pinned, never `latest`.
 
 **Rollback:** run the workflow by hand (Actions → deploy → Run workflow) with the previous release's versions in `booking_tag`, `membership_tag`, `identity_tag`, `ui_tag` and `notification_tag`. An empty one means that image's newest release (for `ui_tag`: or no member portal in the group while it has no release).
 
+**Milestone acceptance run** (#694): Actions → milestone-acceptance → Run workflow from `main`, or `gh workflow run milestone-acceptance.yml --ref main -f ref=develop -f collections=all`; after one approval it does the deploy above with the commit in `ref` and runs the collections in `tests/postman/e2e/` after the smoke test.
+**Evidence:** the run's link. Its summary page lists each collection that ran and its result, and the artifact `newman-e2e` has the reports.
+
 ## From your own machine
 
 The same deploy, e.g. if the subscription doesn't allow app registrations for OIDC (then CI only runs the smoke test; record it as a deviation). Log in with `az login` first.

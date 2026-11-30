@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
+using FitLife.Health;
 using FitLife.Messaging;
 using MembershipService.Api;
 using MembershipService.Application;
@@ -71,7 +72,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
-    app.MapHealthChecks("/health").AllowAnonymous();
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapMemberEndpoints();
 
     // A path with no endpoint answers 404, not 401: the fallback policy of AddFitLifeAuthorization() also covers

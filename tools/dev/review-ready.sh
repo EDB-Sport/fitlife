@@ -9,9 +9,14 @@
 # Reasons: a required check (the base's ruleset: main, else develop) whose newest run on the head
 # isn't SUCCESS or SKIPPED; a conflict with the base; a base branch that is neither develop
 # nor main and has no open PR (a broken stack); a workflow that produces a required check (one of its
-# job ids or names is a required check of the base) and changed on develop after the merge base (CI
-# on the head is stale). A draft PR is not a reason: a draft can
-# be reviewed (#470).
+# job ids or names is a required check of the base) and changed on develop after the commit that its
+# newest required run merged the head into (CI on the head is stale). A draft PR is not a reason: a
+# draft can be reviewed (#470).
+# That commit is read from the job log: "HEAD is now at <sha> Merge <head> into <commit>" (#789).
+# Neither the merge base nor the run's date says it: since GitHub's changelog of 2026-02-19 the test
+# merge a run checks out is only rebuilt on a push to the PR branch, a new merge base or when it is
+# older than 12 hours, so a new run can test an old develop (in this repo, 11 of 13 reopens checked
+# on 2026-11-25 did).
 set -uo pipefail
 
 repo=EDB-Sport/fitlife
@@ -43,6 +48,7 @@ fi
 
 reasons=()
 info=()
+newest="" # one line per required check with a run: name, state and link, tab separated
 
 # The newest run of a check name wins (a re-run replaces the earlier run). The rollup isn't in time
 # order, so pick by startedAt; a run that hasn't started yet (no startedAt, or gh's 0001-01-01) is
@@ -65,6 +71,7 @@ while IFS= read -r check; do
   fi
   state=${entry%%$'\t'*}
   link=${entry#*$'\t'}
+  newest+="$check"$'\t'"$entry"$'\n'
   case "$state" in
     SUCCESS|SKIPPED) ;;
     *) reasons+=("required check $check is $state on the head${link:+: $link}") ;;
@@ -83,9 +90,9 @@ if [ "$base" != develop ] && [ "$base" != main ]; then
     || reasons+=("base $base has no open PR: a broken stack; retarget the PR to develop or reopen its parent")
 fi
 
-# Behind develop is information only, unless a workflow changed on develop since the merge base:
-# then CI on the head is stale. The compare is head...develop, so its files are the develop side
-# and ahead_by counts the develop commits this PR doesn't have.
+# Behind develop is information only, unless CI ran without a workflow change that develop has. The
+# compare is head...develop, so its files are the develop side since the merge base (a change before
+# it is in the head, so every run had it) and ahead_by counts the develop commits this PR doesn't have.
 behind_json=$("$gh_cmd" api "repos/$repo/compare/$head...develop") || {
   echo "error: could not compare the head with develop" >&2
   exit 2
@@ -101,13 +108,69 @@ job_check_names() {
   '
 }
 
-# A workflow produces a required check when one of its job names is a required check of the base.
-produces_required() {
+# The required checks a workflow produces: its job names that are required checks of the base.
+required_of() {
   local name
   while IFS= read -r name; do
-    grep -qxF -- "$name" <<<"$required" && return 0
+    grep -qxF -- "$name" <<<"$required" && echo "$name"
   done < <(job_check_names <<<"$1")
-  return 1
+}
+
+# A job's log holds escape sequences: a newer gh only prints it with the flag, an older gh doesn't know the flag.
+job_log() {
+  local url="repos/$repo/actions/jobs/$1/logs"
+  "$gh_cmd" api "$url" --allow-escape-sequences 2>/dev/null || "$gh_cmd" api "$url"
+}
+
+# judge <workflow> <its required checks>: adds the workflow to stale when the newest run of one of
+# the checks merged the head into a commit without develop's latest change to the workflow, and to
+# unknown when no job log of that run says which commit it was.
+judge() {
+  local wf=$1 name line state link run runs="" not_green="" jobs job log merged unreadable since
+  while IFS= read -r name; do
+    line=$(awk -F '\t' -v n="$name" '$1 == n' <<<"$newest")
+    [ -n "$line" ] || continue # no run on the head: already a reason
+    IFS=$'\t' read -r name state link <<<"$line"
+    run=""
+    [[ $link =~ /actions/runs/([0-9]+)/job/ ]] && run=${BASH_REMATCH[1]}
+    runs+="${run:--}"$'\n'
+    case "$state" in SUCCESS|SKIPPED) ;; *) not_green+="${run:--} " ;; esac
+  done <<<"$2"
+
+  for run in $(sort -u <<<"$runs"); do
+    # Every job of a run checks out the same merge, so any finished job can say it (a skipped one has no log).
+    jobs=$(jq -r --arg run "$run" '(.statusCheckRollup // [])[]
+      | select(.status == "COMPLETED" and .conclusion != "SKIPPED")
+      | (.detailsUrl // "") | capture("/actions/runs/" + $run + "/job/(?<job>[0-9]+)") | .job' <<<"$pr_json")
+    merged="" unreadable=""
+    for job in $jobs; do
+      if ! log=$(job_log "$job"); then
+        unreadable=1
+        continue
+      fi
+      if line=$(grep -a -m1 -oE "HEAD is now at [0-9a-f]+ Merge $head into [0-9a-f]+" <<<"$log"); then
+        merged=${line##* }
+        break
+      fi
+    done
+    if [ -z "$merged" ]; then
+      if [ -n "$unreadable" ]; then
+        echo "error: could not read a job log of run $run" >&2
+        exit 2
+      fi
+      [[ " $not_green" == *" $run "* ]] && continue # already a reason
+      unknown+=("$wf")
+      return
+    fi
+    since=$("$gh_cmd" api "repos/$repo/compare/$merged...develop") || {
+      echo "error: could not compare $merged with develop" >&2
+      exit 2
+    }
+    if jq -r '(.files // [])[] | .filename' <<<"$since" | grep -qxF -- "$wf"; then
+      stale+=("$wf")
+      return
+    fi
+  done
 }
 
 behind=$(jq -r .ahead_by <<<"$behind_json")
@@ -115,17 +178,23 @@ if [ "$behind" -gt 0 ]; then
   info+=("info: $behind commit(s) behind develop (not a reason: the ruleset isn't strict)")
   changed=$(jq -r '[(.files // [])[] | .filename | select(startswith(".github/workflows/"))] | .[]' <<<"$behind_json")
   stale=()
+  unknown=()
   while IFS= read -r wf; do
     [ -n "$wf" ] || continue
     yaml=$("$gh_cmd" api "repos/$repo/contents/$wf?ref=develop" -H 'Accept: application/vnd.github.raw') || {
       echo "error: could not read $wf on develop" >&2
       exit 2
     }
-    produces_required "$yaml" && stale+=("$wf")
+    checks=$(required_of "$yaml")
+    [ -z "$checks" ] || judge "$wf" "$checks"
   done <<<"$changed"
   if [ ${#stale[@]} -gt 0 ]; then
     workflows=$(IFS=', '; echo "${stale[*]}")
-    reasons+=("CI on the head is stale: develop changed $workflows since the merge base; update the branch from develop")
+    reasons+=("CI on the head is stale: develop changed $workflows since the develop that CI ran on; update the branch from develop")
+  fi
+  if [ ${#unknown[@]} -gt 0 ]; then
+    workflows=$(IFS=', '; echo "${unknown[*]}")
+    reasons+=("CI on the head is stale: develop changed $workflows since the merge base, and no job log says which develop CI ran on; update the branch from develop")
   fi
 fi
 

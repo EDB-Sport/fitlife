@@ -1,0 +1,36 @@
+using System.Globalization;
+
+// The namespace is the Components/Shared folder, the convention in docs/TECHNICAL_REFERENCE.md (#729); CA1716 is about the VB keyword.
+#pragma warning disable CA1716 // #729: the namespace is the Components/Shared folder that the convention fixes
+namespace MemberPortal.Web.Components.Shared;
+#pragma warning restore CA1716 // #729: the namespace is the Components/Shared folder that the convention fixes
+
+/// <summary>
+/// The one place the portal writes a date and time as Danes read it (#729): <c>dd-MM-yyyy HH:mm</c>, or <c>dd-MM-yyyy</c>
+/// for a date alone. Always <see cref="CultureInfo.InvariantCulture"/>, so the machine's culture doesn't change the text.
+/// The <c>&lt;DanishDateTime /&gt;</c> component renders <see cref="Format"/>.
+/// </summary>
+public static class DanishDateTimeFormat
+{
+    /// <summary>The pattern for a date and time.</summary>
+    public const string DateTimePattern = "dd-MM-yyyy HH:mm";
+
+    /// <summary>The pattern for a date alone.</summary>
+    public const string DatePattern = "dd-MM-yyyy";
+
+    /// <summary>Formats a date and time as <c>dd-MM-yyyy HH:mm</c>.</summary>
+    /// <param name="value">The date and time to format.</param>
+    /// <returns>The text, for example <c>01-12-2026 09:05</c>.</returns>
+    public static string Format(DateTime value)
+    {
+        return value.ToString(DateTimePattern, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Formats a date alone as <c>dd-MM-yyyy</c>.</summary>
+    /// <param name="value">The date to format.</param>
+    /// <returns>The text, for example <c>01-12-2026</c>.</returns>
+    public static string FormatDate(DateOnly value)
+    {
+        return value.ToString(DatePattern, CultureInfo.InvariantCulture);
+    }
+}

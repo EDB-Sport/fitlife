@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using FitLife.Correlation;
+using FitLife.Health;
 using McpServer.Booking;
 using McpServer.Guardrails;
 using McpServer.Tools;
@@ -34,7 +35,7 @@ try
 
     app.UseRateLimiter();
 
-    app.MapHealthChecks("/health"); // not limited: docker compose up --wait and the Azure probes use it
+    app.MapFitLifeHealthChecks(typeof(Program).Assembly); // not limited: docker compose up --wait and the Azure probes use it
     app.MapMcp("/mcp").RequireRateLimiting(GuardrailRegistration.RateLimitPolicy); // the gateway routes /mcp here (#213)
 
     // The startup line: which service and which release is running (the version is also a Loki label)

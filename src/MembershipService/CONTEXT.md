@@ -47,8 +47,9 @@ Words from other contexts that we do **not** use here: *user* or *login* (that i
 | Query | my membership | `GET /members/me`: the membership of the account in the token (`sub`, never the path): `memberId`, `membershipType`, `membershipStatus`, `isActive`, `startDate`, and `pausedFrom` and `pausedTo` while a pause period is running or still to come (`HasPauseNotOverOn`), else both null (#637, #676), as in `GET /members/by-account/{accountId}`, and `lastTrainingDay` (null unless cancelled). 404 when the account hasn't joined. The member portal's "Mit medlemskab" reads it (#210) |
 | Event published | `MembershipPaused` (`contracts/events/membership-paused.schema.json`) | After a pause is saved: `memberId`, `from`, `to` (#251). Not for a rejected pause or a pause ended early |
 | Event published | `PaymentFailed` (`contracts/events/payment-failed.schema.json`) | After a join is saved with `PaymentMissing` because the first charge didn't go through: `memberId`, `failedAt` (#251). Also after a declined monthly charge is saved (#753). Not for a declined `POST /members/me/payment`, which saves nothing |
+| Event published | `MembershipCancelled` (`contracts/events/membership-cancelled.schema.json`) | After a cancellation is saved: `memberId`, `lastTrainingDay` (#649). Not when the membership is already cancelled or the account hasn't joined |
 
-Both are published after the save, through `Application/MembershipEventPublisher` and `libs/FitLife.Messaging`, without the request's token. A failed publish is logged and the change is kept, so the member's answer is the same; there is no outbox, so that event is lost (#192's safe default). `MembershipCancelled` is not published yet: `POST /members/me/cancellation` saves and answers, and the event follows in #649.
+All three are published after the save, through `Application/MembershipEventPublisher` and `libs/FitLife.Messaging`, without the request's token. A failed publish is logged and the change is kept, so the member's answer is the same; there is no outbox, so that event is lost (#192's safe default).
 
 ## Talks to
 

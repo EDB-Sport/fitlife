@@ -100,7 +100,7 @@ a:hover, .btn-link:hover {
 }
 
 .btn-sm {
-    /* Smaller text, the same height: every button is at least 44 px to tap (#811) */
+    /* Smaller text, the same height: every button is at least 44 px to tap (issue 811) */
     min-height: var(--control-height);
     padding: 0 var(--space-2);
     font-size: var(--text-small);

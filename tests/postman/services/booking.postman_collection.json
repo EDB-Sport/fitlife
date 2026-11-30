@@ -1,0 +1,933 @@
+{
+  "info": {
+    "_postman_id": "b7c2f4a1-9d3e-4c8a-a1f6-2e5d7c9b0a43",
+    "name": "FitLife Booking",
+    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, join the waitlist and cancel the class session, each with an error case. Needs baseUrl, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// One e-mail address and one password per member per run, made once and kept. {{$guid}} is new each time it is used.",
+          "if (!pm.collectionVariables.get(\"member1Email\")) {",
+          "    pm.collectionVariables.set(\"member1Email\", pm.variables.replaceIn(\"{{$guid}}@example.test\"));",
+          "    pm.collectionVariables.set(\"member1Password\", pm.variables.replaceIn(\"pw-{{$guid}}\"));",
+          "    pm.collectionVariables.set(\"member2Email\", pm.variables.replaceIn(\"{{$guid}}@example.test\"));",
+          "    pm.collectionVariables.set(\"member2Password\", pm.variables.replaceIn(\"pw-{{$guid}}\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "member1Email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member1Password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member1AccountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member1Token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member1Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member2Email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member2Password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member2AccountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member2Token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "member2Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "traenerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "centerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "classTypeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "classSessionStartsAt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "classSessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unknownClassSessionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Set up: log in as the Træner demo account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps the Træner token\", function () {",
+              "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"traenerToken\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{traenerEmail}}\",\n  \"password\": \"{{traenerPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: create the account of member M1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Keeps M1's account id\", function () {",
+              "    const account = pm.response.json();",
+              "    pm.expect(account.email).to.eql(pm.collectionVariables.get(\"member1Email\"));",
+              "    pm.collectionVariables.set(\"member1AccountId\", account.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{member1Email}}\",\n  \"password\": \"{{member1Password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: log in member M1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps M1's token\", function () {",
+              "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"member1Token\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{member1Email}}\",\n  \"password\": \"{{member1Password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: member M1 joins Membership",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"The membership is active, and M1's member id is kept\", function () {",
+              "    const member = pm.response.json();",
+              "    pm.expect(member.isActive).to.be.true;",
+              "    pm.collectionVariables.set(\"member1Id\", member.memberId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set up: create the account of member M2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Keeps M2's account id\", function () {",
+              "    const account = pm.response.json();",
+              "    pm.expect(account.email).to.eql(pm.collectionVariables.get(\"member2Email\"));",
+              "    pm.collectionVariables.set(\"member2AccountId\", account.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{member2Email}}\",\n  \"password\": \"{{member2Password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: log in member M2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps M2's token\", function () {",
+              "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"member2Token\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{member2Email}}\",\n  \"password\": \"{{member2Password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: member M2 joins Membership",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"The membership is active, and M2's member id is kept\", function () {",
+              "    const member = pm.response.json();",
+              "    pm.expect(member.isActive).to.be.true;",
+              "    pm.collectionVariables.set(\"member2Id\", member.memberId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member2Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set up: read the first class session of the class schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The schedule has a class session, whose centre and class type are kept\", function () {",
+              "    const schedule = pm.response.json();",
+              "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
+              "    pm.collectionVariables.set(\"centerId\", schedule[0].centerId);",
+              "    pm.collectionVariables.set(\"classTypeId\", schedule[0].classTypeId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A few days ahead: within the 4 weeks a member can reserve ahead, and more than 2 hours before start, so the waitlist is open.",
+              "const startsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();",
+              "pm.collectionVariables.set(\"classSessionStartsAt\", startsAt);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is the new class session, with capacity 1\", function () {",
+              "    const classSession = pm.response.json();",
+              "    pm.expect(classSession.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(classSession.capacity).to.eql(1);",
+              "    pm.collectionVariables.set(\"classSessionId\", classSession.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Class schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The new class session is in the schedule with 1 free seat\", function () {",
+              "    const classSession = pm.response.json().find((item) => item.id === pm.collectionVariables.get(\"classSessionId\"));",
+              "    pm.expect(classSession, \"new class session in the schedule\").to.be.an(\"object\");",
+              "    pm.expect(classSession.freeSeats).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?centerId={{centerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "centerId",
+              "value": "{{centerId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve: unknown class session",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"unknownClassSessionId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Code is ClassSessionNotFound\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionNotFound\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{unknownClassSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{unknownClassSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is M1's reservation on the new class session\", function () {",
+              "    const reservation = pm.response.json();",
+              "    pm.expect(reservation.classSessionId).to.eql(pm.collectionVariables.get(\"classSessionId\"));",
+              "    pm.expect(reservation.memberId).to.eql(pm.collectionVariables.get(\"member1Id\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve: full",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is ClassSessionFull\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionFull\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member2Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"memberId\": \"{{member2Id}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is M2's waitlist entry on the new class session\", function () {",
+              "    const waitlistEntry = pm.response.json();",
+              "    pm.expect(waitlistEntry.classSessionId).to.eql(pm.collectionVariables.get(\"classSessionId\"));",
+              "    pm.expect(waitlistEntry.memberId).to.eql(pm.collectionVariables.get(\"member2Id\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member2Token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"memberId\": \"{{member2Id}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancel the class session: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "cancellation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cancel the class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "cancellation"
+          ]
+        }
+      }
+    }
+  ]
+}

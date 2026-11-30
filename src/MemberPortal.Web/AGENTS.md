@@ -28,7 +28,7 @@ The worked example is [`Components/Pages/Membership/MyMembership.razor`](Compone
 - OpenAPI: none; it serves pages, not an API.
 - Who may open what: the `MemberPortal.Web` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md).
 - Events: none published or consumed.
-- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page after a deploy.
+- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page, `/hold`, `/log-ind` and `/bliv-medlem` after a deploy.
 
 ## Change here also touches
 

@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>Booking answered an error, or didn't answer at all.</summary>
 public sealed class BookingUnavailableException : Exception

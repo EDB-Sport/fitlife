@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>
 /// One class session (Hold) in Booking's class schedule: its <c>ClassSessionResponse</c> (contracts/openapi/bookingservice.json).

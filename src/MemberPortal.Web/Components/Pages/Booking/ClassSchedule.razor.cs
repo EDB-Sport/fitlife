@@ -1,8 +1,8 @@
 using System.Globalization;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Components;
 
-namespace MemberPortal.Web.Components.Pages;
+namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
 /// The page <c>/hold</c> (#205): the upcoming class sessions day by day, for anyone, without logging in. The filter is a

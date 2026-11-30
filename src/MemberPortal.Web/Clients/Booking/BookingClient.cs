@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>
 /// Booking's class schedule (<c>GET class-sessions</c>), reached through the gateway's route <c>api/booking</c>, over a typed client.

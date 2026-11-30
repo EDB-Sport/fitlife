@@ -1,4 +1,4 @@
-namespace MemberPortal.Web.Clients;
+namespace MemberPortal.Web.Clients.Booking;
 
 /// <summary>Booking, reached through the gateway.</summary>
 public interface IBookingClient

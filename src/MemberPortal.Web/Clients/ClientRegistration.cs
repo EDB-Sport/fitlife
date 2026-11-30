@@ -1,4 +1,5 @@
 using FitLife.Correlation;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 

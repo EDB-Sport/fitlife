@@ -11,6 +11,15 @@ public interface IClassSessionRepository
     /// <param name="cancellationToken">Stops the query.</param>
     Task<IReadOnlyList<ClassSession>> ListAsync(Guid? centerId, DateTimeOffset startsAfter, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The class sessions that start after a moment where the member has a reservation or a waitlist entry (#265). Nothing
+    /// else filters them: a member's own list, so no centre.
+    /// </summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="now">Only class sessions that start later than this.</param>
+    /// <param name="cancellationToken">Stops the query.</param>
+    Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>One class session, or null when there is none with that id.</summary>
     /// <param name="id">The class session's id.</param>
     /// <param name="cancellationToken">Stops the query.</param>

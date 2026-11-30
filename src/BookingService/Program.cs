@@ -65,6 +65,7 @@ try
     builder.Services.AddScoped<CancelReservationCommandHandler>();
     builder.Services.AddScoped<JoinWaitlistCommandHandler>(); // Medlem with an active membership (#263)
     builder.Services.AddScoped<LeaveWaitlistCommandHandler>(); // Medlem; an inactive membership may still leave (#264)
+    builder.Services.AddScoped<GetMyReservationsQueryHandler>(); // Medlem: the own reservations and waitlist entries (#265)
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
     // Reserving, cancelling, joining and leaving the waitlist need the role Medlem, scheduling and cancelling a class session

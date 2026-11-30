@@ -6,9 +6,8 @@
 #   - the run: baseUrl (the Bicep output) and medlemPassword (the secret DEMO_MEDLEM_PASSWORD).
 #     (memberPortal, which deploy.yml also sets, is read with pm.variables.get, not as {{memberPortal}}.)
 # The password is never in the environment file, and the file's account is one main.bicepparam's Identity seeds.
-# The services are the ones in main.bicepparam: the collection asks /api/<context>/health of each, except the MCP
-# server, whose one route is /mcp: it asks that for the tool list, which needs no log-in (#555).
-# One request reads data: Booking's class schedule, which needs its database (#519).
+# The services are the ones in main.bicepparam: the collection asks /api/<context>/health of each, and the MCP server's
+# tool list on /mcp (#555). One request reads data: Booking's class schedule, which needs its database (#519).
 # Usage: tools/ci/postman-azure-environment.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail

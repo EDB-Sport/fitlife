@@ -2,6 +2,7 @@ using System.Diagnostics;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +35,17 @@ public sealed class WaitlistController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpPost("{id:guid}/waitlist")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(JoinWaitlistOutcome.MembershipNotActive))]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(JoinWaitlistOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(WaitlistResult.ClassSessionCancelled),
+        nameof(WaitlistResult.ClassSessionNotFull),
+        nameof(WaitlistResult.MemberAlreadyHasReservation),
+        nameof(WaitlistResult.MemberAlreadyOnWaitlist),
+        nameof(WaitlistResult.WaitlistClosed),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(JoinWaitlistOutcome.MembershipUnavailable))]
     [ProducesResponseType<WaitlistEntryResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -78,6 +90,8 @@ public sealed class WaitlistController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpDelete("{id:guid}/waitlist/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(LeaveWaitlistOutcome.NoWaitlistEntry), nameof(LeaveWaitlistOutcome.ClassSessionNotFound))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(LeaveWaitlistOutcome.MembershipUnavailable))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

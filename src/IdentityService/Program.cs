@@ -4,6 +4,7 @@ using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
+using FitLife.OpenApi;
 using IdentityService.Api;
 using IdentityService.Application;
 using IdentityService.Domain;
@@ -29,6 +30,8 @@ try
         // The token requirement in the contract (#364)
         options.AddDocumentTransformer<BearerSecurityTransformer>();
         options.AddOperationTransformer<BearerSecurityTransformer>();
+        // The problem details' code and its values in the contract (#785)
+        options.AddOperationTransformer<ProblemCodesTransformer>();
     });
     builder.Services.AddHealthChecks();
 

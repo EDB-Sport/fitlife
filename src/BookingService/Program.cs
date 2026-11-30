@@ -11,6 +11,7 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
@@ -33,6 +34,8 @@ try
         var bearer = new BearerSecurityTransformer();
         options.AddDocumentTransformer(bearer);
         options.AddOperationTransformer(bearer);
+        // The problem details' code and its values in the contract (#785)
+        options.AddOperationTransformer<ProblemCodesTransformer>();
     });
     builder.Services.AddHealthChecks();
     builder.Services.AddControllers();

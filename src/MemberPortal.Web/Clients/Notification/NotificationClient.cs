@@ -1,0 +1,41 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace MemberPortal.Web.Clients.Notification;
+
+/// <summary>
+/// Notification's <c>GET notifications?memberId={id}</c>, reached through the gateway's route <c>api/notification</c>,
+/// over a typed client. Every failure becomes a <see cref="NotificationUnavailableException"/>.
+/// </summary>
+/// <param name="http">A client with the gateway's base address and the <see cref="BearerTokenHandler"/>, from <c>IHttpClientFactory</c>.</param>
+public sealed class NotificationClient(HttpClient http) : INotificationClient
+{
+    private const string NotificationsPath = "api/notification/notifications";
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, CancellationToken cancellationToken)
+    {
+        string path = $"{NotificationsPath}?memberId={Uri.EscapeDataString(memberId)}";
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            List<NotificationResponse>? notifications =
+                await response.Content.ReadFromJsonAsync<List<NotificationResponse>>(cancellationToken).ConfigureAwait(false);
+            return notifications ?? throw new NotificationUnavailableException("Notification answered no notifications.");
+        }
+        catch (JsonException exception)
+        {
+            throw new NotificationUnavailableException("Notification answered a body that isn't a list of notifications.", exception);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new NotificationUnavailableException("Notification can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new NotificationUnavailableException("Notification didn't answer in time.", exception);
+        }
+    }
+}

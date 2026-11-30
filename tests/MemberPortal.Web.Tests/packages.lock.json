@@ -544,11 +544,15 @@
       "fitlife.correlation": {
         "type": "Project"
       },
+      "fitlife.health": {
+        "type": "Project"
+      },
       "memberportal.web": {
         "type": "Project",
         "dependencies": {
           "FitLife.Authentication": "[0.3.0, )",
           "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Health": "[0.1.0, )",
           "NLog.Targets.Loki": "[2.7.1, )",
           "NLog.Web.AspNetCore": "[6.2.2, )"
         }

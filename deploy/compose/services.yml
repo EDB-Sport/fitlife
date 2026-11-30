@@ -147,6 +147,11 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      # The status page's queues section (#715): RabbitMQ's management API, with the same RABBITMQ_USERNAME and
+      # RABBITMQ_PASSWORD the services use (from .env). Counts only, so the page never asks for messages
+      DevTools__RabbitMqQueuesUrl: http://rabbitmq:15672/api/queues
+      DevTools__RabbitMqUsername: ${RABBITMQ_USERNAME:?set it in deploy/compose/.env}
+      DevTools__RabbitMqPassword: ${RABBITMQ_PASSWORD:?set it in deploy/compose/.env}
       # The feature progress section reads the file tools/dev/feature-status.sh generates (#723)
       DevTools__FeatureStatusPath: /app/status/features.json
     volumes:

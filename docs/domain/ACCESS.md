@@ -38,7 +38,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `GET /notifications?memberId={id}` | NotificationService | – | – | yes | yes | [#221](https://github.com/EDB-Sport/fitlife/issues/221) |
 | `/mcp`, the tool `list_class_sessions` (planned) | McpServer | yes | yes | yes | yes | [#214](https://github.com/EDB-Sport/fitlife/issues/214) |
 | `/mcp`, the five member tools (planned) | McpServer | – | not decided | not decided | not decided | [#215](https://github.com/EDB-Sport/fitlife/issues/215): names no role. The server only passes the member's token to Booking, whose endpoints need the role Medlem ([#260](https://github.com/EDB-Sport/fitlife/issues/260) to [#265](https://github.com/EDB-Sport/fitlife/issues/265)) |
-| `/` (Home) | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8), the status page in the local stack in [#713](https://github.com/EDB-Sport/fitlife/issues/713), up or down per service in [#714](https://github.com/EDB-Sport/fitlife/issues/714) |
+| `/` (Home) | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8), the status page in the local stack in [#713](https://github.com/EDB-Sport/fitlife/issues/713), up or down per service in [#714](https://github.com/EDB-Sport/fitlife/issues/714), RabbitMQ's queues in [#715](https://github.com/EDB-Sport/fitlife/issues/715) |
 | `/Error` | MemberPortal.Web | yes | yes | yes | yes | [#8](https://github.com/EDB-Sport/fitlife/issues/8) |
 | `/status` (DevTools only) | MemberPortal.Web | yes | yes | yes | yes | [#713](https://github.com/EDB-Sport/fitlife/issues/713), feature progress in [#723](https://github.com/EDB-Sport/fitlife/issues/723) |
 | `/hold` | MemberPortal.Web | yes | yes | yes | yes | [#205](https://github.com/EDB-Sport/fitlife/issues/205) |
@@ -47,6 +47,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/bliv-medlem` | MemberPortal.Web | yes | yes | yes | yes | [#209](https://github.com/EDB-Sport/fitlife/issues/209) |
 | `/mine-bookinger` (planned) | MemberPortal.Web | – | not decided | not decided | not decided | [#208](https://github.com/EDB-Sport/fitlife/issues/208) |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
+| `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740) |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
 | `GET /health/live` | NotificationService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |
 | The OpenAPI document and Scalar, in Development only | BookingService, IdentityService, MembershipService, NotificationService | yes | yes | yes | yes | – |

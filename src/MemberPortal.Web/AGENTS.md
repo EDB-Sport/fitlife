@@ -4,7 +4,7 @@ Repo-wide rules: root `AGENTS.md`, `docs/METHODOLOGY.md` and `docs/PR_RULES.md`.
 
 ## What it owns
 
-Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` directly over the compose network and the feature status file at `DevTools:FeatureStatusPath` (`DevTools/`).
+Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network, and the feature status file at `DevTools:FeatureStatusPath` (`DevTools/`).
 
 ## Commands
 
@@ -13,12 +13,22 @@ Nothing: it is a channel, not a bounded context, and it holds no business rule (
 - Run in the stack, from `deploy/compose/`: `docker compose up -d --wait member-portal`; the gateway sends it every path that isn't `/api/`, `/health` or `/grafana/`, so it is http://localhost:8080/.
 - Compose name: `member-portal` (also Loki's `app` label). With `dotnet run` it reaches the stack's APIs through `Gateway:BaseUrl` in `appsettings.Development.json`.
 
+## Pages: the error and loading pattern (#773)
+
+Every page follows one pattern, so a page issue doesn't invent its own:
+
+- A static page uses `EditForm` and a form post, with no spinner: the answer is the page.
+- Interactive Server only with a reason in the PR (ADR 003, "Must do").
+- An interactive part shows `LoadingText`, then the list, `EmptyState` or `Alert`.
+
+The worked example is [`Components/Pages/Membership/MyMembership.razor`](Components/Pages/Membership/MyMembership.razor): a static page that submits with `EditForm` and form posts, shows the confirmation and the failed state in `Alert` and the empty state in `EmptyState`. `MainLayout` wraps `@Body` in an `ErrorBoundary` that shows `ErrorSentences.PageFailed` in place of a page whose component throws.
+
 ## Contracts and access
 
 - OpenAPI: none; it serves pages, not an API.
 - Who may open what: the `MemberPortal.Web` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md).
 - Events: none published or consumed.
-- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page after a deploy.
+- Postman: [`tests/postman/smoke/thin-slice.postman_collection.json`](../../tests/postman/smoke/thin-slice.postman_collection.json) checks the home page, `/hold`, `/log-ind` and `/bliv-medlem` after a deploy.
 
 ## Change here also touches
 

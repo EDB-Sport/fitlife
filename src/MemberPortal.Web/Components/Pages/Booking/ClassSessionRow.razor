@@ -1,0 +1,28 @@
+@using MemberPortal.Web.Clients.Booking
+
+<tr>
+    <td>@Time</td>
+    <td>@Session.ClassTypeName</td>
+    <td>@Session.CenterName</td>
+    <td>@Session.InstructorName</td>
+    <td>@FreeSeats</td>
+    @if (IsLoggedIn)
+    {
+        <td>
+            @if (CanBook)
+            {
+                <form class="book" method="post" @formname="@FormName("book")" @onsubmit="BookAsync">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm btn-primary">Book</button>
+                </form>
+            }
+            else if (CanJoinWaitlist)
+            {
+                <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Skriv på venteliste</button>
+                </form>
+            }
+        </td>
+    }
+</tr>

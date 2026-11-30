@@ -22,7 +22,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 |---|---|
 | `src/<Service>/` | BookingService, IdentityService, MembershipService, NotificationService, McpServer; each with its Dockerfile, and a `CONTEXT.md` for the four bounded contexts |
 | `src/MemberPortal.Web/` | The Blazor member portal (section 6a) |
-| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Messaging` (RabbitMQ), and the shared `nlog.config` |
+| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), and the shared `nlog.config` |
 | `tests/` | Unit, integration and Postman tests: [`tests/README.md`](../tests/README.md), [`tests/postman/README.md`](../tests/postman/README.md) |
 | `contracts/` | `openapi/<service>.json` (generated, committed), `events/*.schema.json`, `mcp/tools.json` |
 | `deploy/compose/`, `deploy/azure/` | Local and CI stack, and production: [`deploy/compose/README.md`](../deploy/compose/README.md), [`deploy/azure/README.md`](../deploy/azure/README.md) |
@@ -110,7 +110,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **One shared [`libs/nlog.config`](../libs/nlog.config):** a Loki target with a `JsonLayout` (`includeEventProperties="true"`), `throwConfigExceptions="true"`, and the labels `app`, `server` and `version` only. Everything else, ids included, goes in the JSON body.
 - **Correlation ID:** Nginx sets `X-Correlation-ID` when the request has none; `libs/FitLife.Correlation` has the middleware (into the logging scope), the `DelegatingHandler` for outgoing calls, and the RabbitMQ publisher and consumer carry it in the message header.
 - **Grafana as code** in `deploy/compose/grafana/provisioning/`: the Loki datasource, the dashboards and an error-rate alert rule, reached at `/grafana/` through Nginx ([`deploy/compose/README.md`](../deploy/compose/README.md)).
-- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
+- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). The answer is JSON with the overall `status` and the service's `AssemblyInformationalVersion` as `version`, which the status page shows (`libs/FitLife.Health`, #716); the status code is the health checks' own. A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
 - **Pinned image versions** in compose and Bicep (`grafana/loki:3.6.22`, `grafana/grafana:13.3.1`, `mongo:8.0.38`, `rabbitmq:4.4.1-management`, `nginx:1.30.7-alpine`, `hashicorp/vault:2.2.2`). `deploy-check` fails on `:latest` or a missing tag, and `tools/ci/image-versions.sh` on two versions of one image ([ADR 004](adr/004-pinned-image-versions.md)).
 - Not built: **Loki and Grafana in Azure** (#277), and **semantic monitoring**, a nightly booking flow against Azure in `monitor.yml` (#24).
 

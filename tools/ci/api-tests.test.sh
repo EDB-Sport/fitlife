@@ -14,11 +14,13 @@ failures=0
 unset API_TESTS_BUILD
 
 # Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
-# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1.
+# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1,
+# and `docker compose <command>` takes 2 seconds when STUB_SLOW_COMPOSE=<command> (#809).
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $* (in ${PWD##*/})" >> "$CALLS"
+if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then sleep 2; fi
 if [ "${STUB_UP_FAILS:-0}" = 1 ] && [[ " $* " == *" up "* ]]; then exit 1; fi
 exit 0
 EOF
@@ -205,5 +207,20 @@ add "$repo" services slow
 API_TESTS_BUDGET_SECONDS=0 run "$repo"
 check "a run over the time budget fails" [ "$status" -ne 0 ]
 check "a run over the time budget names the budget and the total" grep -qE 'the run took [1-9][0-9]*s in total, over the 0s budget' <<<"$out"
+
+# 11. The budget covers the whole run (#809): a slow stack start counts, with every collection fast, and so
+#     does stopping the stack. A budget of 1s, which the quick collections alone stay within.
+repo=$(fixture)
+add "$repo" services quick
+STUB_SLOW_COMPOSE=up API_TESTS_BUDGET_SECONDS=1 run "$repo"
+check "a slow stack start alone puts the run over the budget" [ "$status" -ne 0 ]
+check "the timing summary lists the stack start with its seconds" grep -qE '^  stack start: [2-9]s$' <<<"$out"
+check "the run's summary page lists the stack start with its seconds" grep -qE '^\| stack start \| [2-9] \|$' "$summary"
+check "the total includes the stack start" grep -qE '^  total: [2-9]s of the 1s budget$' <<<"$out"
+repo=$(fixture)
+add "$repo" services quick
+STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
+check "a slow stack stop alone puts the run over the budget" [ "$status" -ne 0 ]
+check "the stack is stopped once" call_count '^docker compose down' 1
 
 exit "$failures"

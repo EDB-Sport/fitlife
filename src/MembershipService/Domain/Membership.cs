@@ -3,6 +3,9 @@ namespace MembershipService.Domain;
 /// <summary>Medlemskab: a member's agreement with FitLife. Refers to its <see cref="Member"/> by id only.</summary>
 public sealed class Membership
 {
+    /// <summary>How many days after payment went missing the payment deadline passes (#754, option 1).</summary>
+    public const int PaymentDeadlineDays = 7;
+
     private Membership(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
     {
         Id = id;
@@ -42,6 +45,12 @@ public sealed class Membership
     /// <summary>The last day of the membership after the member cancelled it: it ends the day after (UC8); null when it isn't cancelled.</summary>
     public DateOnly? LastTrainingDay { get; private set; }
 
+    /// <summary>The day the membership became Betaling mangler; null when it isn't (#863).</summary>
+    public DateOnly? PaymentMissingSince { get; private set; }
+
+    /// <summary>Whether the passed payment deadline of this Betaling mangler was announced; false again once it is paid (#863).</summary>
+    public bool PaymentDeadlineAnnounced { get; private set; }
+
     /// <summary>Whether the stored status is <see cref="MembershipStatus.Active"/>. A pause period isn't counted: use <see cref="IsActiveOn"/>.</summary>
     public bool IsActive => Status == MembershipStatus.Active;
 
@@ -54,13 +63,18 @@ public sealed class Membership
     /// <returns>The new membership.</returns>
     public static Membership Start(Guid memberId, DateOnly startDate)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Standard, MembershipStatus.PaymentMissing, startDate);
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Standard, MembershipStatus.PaymentMissing, startDate)
+        {
+            PaymentMissingSince = startDate,
+        };
     }
 
     /// <summary>The membership fee was paid: the membership gives access and the right to book.</summary>
     public void MarkPaid()
     {
         Status = MembershipStatus.Active;
+        PaymentMissingSince = null;
+        PaymentDeadlineAnnounced = false;
     }
 
     /// <summary>
@@ -126,15 +140,58 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// The monthly charge didn't go through: Aktiv becomes Betaling mangler (TO-BE-kontekst §8, UC18). Any other stored
-    /// status stays.
+    /// The monthly charge didn't go through: Aktiv becomes Betaling mangler from <paramref name="today"/> (TO-BE-kontekst §8,
+    /// UC18). Any other stored status stays.
     /// </summary>
-    public void RegisterDeclinedCharge()
+    /// <param name="today">Today: the day payment went missing.</param>
+    public void RegisterDeclinedCharge(DateOnly today)
     {
         if (Status == MembershipStatus.Active)
         {
             Status = MembershipStatus.PaymentMissing;
+            PaymentMissingSince = today;
         }
+    }
+
+    /// <summary>
+    /// Whether the payment deadline has passed on a day (#863): the membership is Betaling mangler, and the day is at least
+    /// <see cref="PaymentDeadlineDays"/> days after payment went missing.
+    /// </summary>
+    /// <param name="day">The day, usually today.</param>
+    /// <returns>True from day 7 on.</returns>
+    public bool PaymentDeadlinePassed(DateOnly day)
+    {
+        return Status == MembershipStatus.PaymentMissing
+            && PaymentMissingSince is { } since
+            && day >= since.AddDays(PaymentDeadlineDays);
+    }
+
+    /// <summary>
+    /// Records once that the passed payment deadline is announced (#863). A Betaling mangler stored before the day was kept gets
+    /// <paramref name="today"/> as that day instead, so nobody is announced at once. Save the membership before announcing it.
+    /// </summary>
+    /// <param name="today">Today.</param>
+    /// <returns>What to save and announce.</returns>
+    public PaymentDeadlineCheck CheckPaymentDeadline(DateOnly today)
+    {
+        if (Status != MembershipStatus.PaymentMissing || PaymentDeadlineAnnounced)
+        {
+            return PaymentDeadlineCheck.Nothing;
+        }
+
+        if (PaymentMissingSince is null)
+        {
+            PaymentMissingSince = today;
+            return PaymentDeadlineCheck.DayRecorded;
+        }
+
+        if (!PaymentDeadlinePassed(today))
+        {
+            return PaymentDeadlineCheck.Nothing;
+        }
+
+        PaymentDeadlineAnnounced = true;
+        return PaymentDeadlineCheck.Passed;
     }
 
     /// <summary>
@@ -249,6 +306,15 @@ public sealed class Membership
     internal void RestoreLastCharge(MembershipCharge? lastCharge)
     {
         LastCharge = lastCharge;
+    }
+
+    /// <summary>Gives a restored membership back its stored payment deadline state (#863). Only the repository calls it.</summary>
+    /// <param name="paymentMissingSince">The stored day payment went missing, or null.</param>
+    /// <param name="paymentDeadlineAnnounced">Whether the passed deadline was announced.</param>
+    internal void RestorePaymentDeadline(DateOnly? paymentMissingSince, bool paymentDeadlineAnnounced)
+    {
+        PaymentMissingSince = paymentMissingSince;
+        PaymentDeadlineAnnounced = paymentDeadlineAnnounced;
     }
 
     /// <summary>

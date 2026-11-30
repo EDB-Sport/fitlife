@@ -123,6 +123,7 @@ services:
       RabbitMq__HostName: rabbitmq
       RabbitMq__Port: "5672"
       MonthlyCharge__Enabled: "true" # charges the monthly fee on the first day of a month (#753)
+      PaymentDeadline__Enabled: "true" # announces a membership Betaling mangler for 7 days (#863)
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

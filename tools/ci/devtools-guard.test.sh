@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for tools/ci/devtools-guard.sh (#713): DevTools:Enabled never reaches Azure, and compose sets it on
-# member-portal only. Fixtures stand in for deploy/azure and services.yml; the last case runs it on this repo.
+# member-portal only; in Azure a demo password reaches Identity's seed settings only (#718). Fixtures stand in for
+# deploy/azure and services.yml; the last case runs it on this repo.
 # Usage: tools/ci/devtools-guard.test.sh   (exit 0 = every case passes)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -72,6 +73,19 @@ fixture comment
 printf 'services:\n  member-portal:\n    environment:\n      DevTools__Enabled: "true"\n  booking-svc:\n    environment:\n      # DevTools__Enabled: "true" is only for the portal\n      Gateway__BaseUrl: http://gateway:80\n' \
   >"$work/comment/deploy/compose/services.yml"
 expect "a commented mention on another service does not count" 0 "devtools-guard: ok" comment
+
+# The demo log-in's passwords stay local (#718): in Azure only Identity's Seed__ settings get a demo password
+fixture azure-seed "$(printf "name: 'Seed__AdminPassword'\nsecureValue: demoAdminPassword")"
+expect "Identity's seed getting a demo password passes" 0 "devtools-guard: ok" azure-seed
+
+fixture azure-portal-password "$(printf "name: 'Seed__AdminPassword'\nsecureValue: demoAdminPassword\nname: 'Demo__Password'\nsecureValue: demoAdminPassword")"
+expect "another setting getting a demo password fails" 1 "main.bicep:4: .*'Demo__Password'" azure-portal-password
+
+fixture azure-plain-value "$(printf "name: 'Gateway__BaseUrl'\nvalue: demoMedlemPassword")"
+expect "a demo password as a plain value fails too" 1 "main.bicep:2: .*'Gateway__BaseUrl'" azure-plain-value
+
+fixture azure-commented-password "$(printf "name: 'Gateway__BaseUrl'\n// value: demoTraenerPassword")"
+expect "a commented demo password does not count" 0 "devtools-guard: ok" azure-commented-password
 
 out=$("$script" 2>&1)
 code=$?

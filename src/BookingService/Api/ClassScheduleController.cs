@@ -90,7 +90,7 @@ public sealed class ClassScheduleController : ControllerBase
 
     /// <summary>
     /// Cancels a class session (#239): its reservations and waitlist entries are removed, the class schedule shows it as cancelled
-    /// and nobody can reserve a seat on it. The members are not told yet (#242, #222).
+    /// and nobody can reserve a seat on it. The members who had a reservation or a waitlist entry are told through ClassSessionCancelled (#242).
     /// </summary>
     /// <param name="id">The class session.</param>
     /// <param name="cancelClassSession">Cancels and saves the class session.</param>
@@ -126,7 +126,7 @@ public sealed class ClassScheduleController : ControllerBase
 
     /// <summary>
     /// Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a
-    /// reservation can cancel free. The members are not told yet (#242, #222).
+    /// reservation can cancel free; they are told through ClassSessionChanged (#242).
     /// </summary>
     /// <param name="id">The class session.</param>
     /// <param name="request">The new start time.</param>

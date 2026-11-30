@@ -170,7 +170,7 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Cancels a class session (#239): its reservations and waitlist entries are removed, the class schedule shows it as cancelled\nand nobody can reserve a seat on it. The members are not told yet (#242, #222).",
+        "summary": "Cancels a class session (#239): its reservations and waitlist entries are removed, the class schedule shows it as cancelled\nand nobody can reserve a seat on it. The members who had a reservation or a waitlist entry are told through ClassSessionCancelled (#242).",
         "parameters": [
           {
             "name": "id",
@@ -260,7 +260,7 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a\nreservation can cancel free. The members are not told yet (#242, #222).",
+        "summary": "Moves a class session to a new start time (#241). Its reservations and waitlist entries are kept, and the members who had a\nreservation can cancel free; they are told through ClassSessionChanged (#242).",
         "parameters": [
           {
             "name": "id",

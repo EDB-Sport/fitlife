@@ -1,0 +1,38 @@
+# When a push to develop turns it red, everyone sees it (#787): tools/ci/develop-red.sh opens the issue "develop is
+# red" on a failed required check and closes it on the next green push. It runs after each push workflow with required
+# checks finishes. workflow_run takes this file and the script from the default branch, develop.
+name: develop-red
+
+on:
+  workflow_run:
+    workflows: [CI, api-tests, deploy-check, security]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# One at a time, so two finishing workflows can't open two issues. A waiting run is replaced only by a newer one.
+concurrency:
+  group: develop-red
+  cancel-in-progress: false
+
+jobs:
+  develop-red:
+    # A pull request from a branch named develop is not a push to develop.
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open or close the "develop is red" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: tools/ci/develop-red.sh

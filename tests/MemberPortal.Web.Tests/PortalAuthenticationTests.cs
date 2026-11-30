@@ -72,6 +72,23 @@ public sealed class PortalAuthenticationTests
         Assert.That(result.Succeeded, Is.EqualTo(passes));
     }
 
+    [TestCase(FitLifeRoles.Admin, true)]
+    [TestCase(FitLifeRoles.Traener, false)]
+    [TestCase(FitLifeRoles.Medlem, false)]
+    public async Task Admin_ForACookieWithTheRole_PassesOnlyForAdmin(string role, bool passes)
+    {
+        // Arrange: the policy of /admin/konti (#741)
+        ServiceProvider services = new ServiceCollection().AddLogging().AddPortalAuthentication().BuildServiceProvider();
+        IAuthorizationService authorization = services.GetRequiredService<IAuthorizationService>();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], CookieAuthenticationDefaults.AuthenticationScheme));
+
+        // Act
+        AuthorizationResult result = await authorization.AuthorizeAsync(user, FitLifePolicies.Admin).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Succeeded, Is.EqualTo(passes));
+    }
+
     // An unsigned token: the portal reads the claims of the token Identity just gave it, and never checks the signature
     private static string TokenWithRoles(params string[] roles)
     {

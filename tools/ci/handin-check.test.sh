@@ -183,6 +183,9 @@ readme "**Running:** [the PoC on Azure]($url) (production)"
 web "$url/health" 200
 run "$work/README.md"
 check "a URL in a Markdown link on the Running line is read without the bracket and the parenthesis" exit_is 0
+readme "**Running:** $url (see also https://decoy.example/docs)"
+run "$work/README.md"
+check "a Running line with two URLs: the first one is asked" exit_is 0
 
 # 6. A Running line with no URL: nothing is asked, and the other URLs of the README are not tried instead.
 readme '**Running:** not deployed yet'

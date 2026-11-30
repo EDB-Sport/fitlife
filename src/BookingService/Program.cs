@@ -27,13 +27,8 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi(options =>
-    {
-        // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369)
-        var bearer = new BearerSecurityTransformer();
-        options.AddDocumentTransformer(bearer);
-        options.AddOperationTransformer(bearer);
-    });
+    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369, #668)
+    builder.Services.AddOpenApi(options => options.AddFitLifeBearerSecurity());
     builder.Services.AddHealthChecks();
     builder.Services.AddControllers();
     builder.Services.AddProblemDetails();

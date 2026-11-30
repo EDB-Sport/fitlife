@@ -24,12 +24,8 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi(options =>
-    {
-        // The token requirement in the contract (#364)
-        options.AddDocumentTransformer<BearerSecurityTransformer>();
-        options.AddOperationTransformer<BearerSecurityTransformer>();
-    });
+    // The token requirement in the contract (#364, #668)
+    builder.Services.AddOpenApi(options => options.AddFitLifeBearerSecurity());
     builder.Services.AddHealthChecks();
 
     // The token Identity issues, checked the same way as in every service (#183), and closed by default (#364):

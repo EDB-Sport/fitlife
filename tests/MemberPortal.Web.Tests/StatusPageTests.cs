@@ -145,6 +145,27 @@ public sealed class StatusPageTests : BunitContext
             Is.EqualTo(MilestoneLines)));
     }
 
+    [Test]
+    public void StatusPage_WithIssuesWithoutAMilestone_ShowsThemLikeAMilestone()
+    {
+        // Arrange: the script's last entry for the open issues without a milestone (#821)
+        File.WriteAllText(_featuresPath, """
+            {
+              "milestones": [
+                {"title": "Uden milestone", "open": 2, "closed": 0, "issues": [{"number": 13, "title": "Loose"}]}
+              ]
+            }
+            """);
+
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.That(
+            cut.Find(".feature-status li").TextContent.Trim(),
+            Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede")));
+    }
+
     private static string[] Rows(IRenderedComponent<StatusPage> cut)
     {
         return [.. cut.FindAll("tbody tr").Select(Row)];

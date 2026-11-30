@@ -1,0 +1,63 @@
+namespace MemberPortal.Web.Components.Pages.Staff;
+
+/// <summary>
+/// The Danish sentences of the staff page <c>/personale/hold</c> (Personale, #739). The page shows a sentence, never Booking's
+/// text, status code or <c>code</c>.
+/// </summary>
+public static class StaffTexts
+{
+    /// <summary>The page's heading and the schedule form's button.</summary>
+    public const string Heading = "Planlæg hold";
+
+    /// <summary>Shown when the class schedule can't be read.</summary>
+    public const string Unavailable = "Vi kan ikke hente holdene lige nu. Prøv igen om lidt.";
+
+    /// <summary>Shown when there is no upcoming class session.</summary>
+    public const string NoClassSessions = "Der er ingen kommende hold.";
+
+    /// <summary>Booking's 201 on scheduling.</summary>
+    public const string Scheduled = "Holdet er planlagt.";
+
+    /// <summary>Booking's 400 or 404 on scheduling, which carry no code.</summary>
+    public const string ScheduleRejected = "Holdet kunne ikke planlægges. Starttiden skal være efter nu, og varighed og pladser skal være mindst 1.";
+
+    /// <summary>Booking's 204 on moving the start.</summary>
+    public const string Moved = "Holdets starttid er flyttet.";
+
+    /// <summary>Booking's 204 on cancelling.</summary>
+    public const string Cancelled = "Holdet er aflyst.";
+
+    /// <summary>Shown in the list for a cancelled class session (Hold aflyst).</summary>
+    public const string CancelledText = "Aflyst";
+
+    /// <summary>Booking's <c>ClassSessionAlreadyCancelled</c> and <c>ClassSessionCancelled</c>.</summary>
+    public const string AlreadyCancelled = "Holdet er allerede aflyst.";
+
+    /// <summary>Booking's <c>ClassSessionStarted</c>.</summary>
+    public const string Started = "Holdet er gået i gang og kan ikke ændres.";
+
+    /// <summary>Booking's <c>ClassSessionNotFound</c>.</summary>
+    public const string NotFound = "Holdet findes ikke længere.";
+
+    /// <summary>Booking's <c>StartNotInTheFuture</c> on moving.</summary>
+    public const string StartNotInTheFuture = "Den nye starttid skal være efter nu.";
+
+    /// <summary>Booking's <c>ChangedMeanwhile</c>.</summary>
+    public const string ChangedMeanwhile = "Holdet blev ændret samtidig. Prøv igen.";
+
+    /// <summary>The sentence for Booking's <c>code</c> on moving or cancelling, never its text.</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="ErrorSentences.Generic"/> for a code the page has no sentence for.</returns>
+    public static string ForCode(string? code)
+    {
+        return code switch
+        {
+            "ClassSessionAlreadyCancelled" or "ClassSessionCancelled" => AlreadyCancelled,
+            "ClassSessionStarted" => Started,
+            "ClassSessionNotFound" => NotFound,
+            "StartNotInTheFuture" => StartNotInTheFuture,
+            "ChangedMeanwhile" => ChangedMeanwhile,
+            _ => ErrorSentences.Generic,
+        };
+    }
+}

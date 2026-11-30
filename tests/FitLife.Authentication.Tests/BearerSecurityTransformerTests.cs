@@ -90,6 +90,6 @@ public sealed class BearerSecurityTransformerTests
             ApplicationServices = services,
             Document = new OpenApiDocument(),
         };
-        await new BearerSecurityTransformer().TransformAsync(operation, context, CancellationToken.None);
+        await new BearerSecurityTransformer().TransformAsync(operation, context, CancellationToken.None).ConfigureAwait(false);
     }
 }

@@ -15,7 +15,7 @@ public sealed class MembershipChargeTests
         var membership = Membership.Restore(Guid.NewGuid(), Guid.NewGuid(), MembershipType.Standard, status, Joined);
 
         // Act
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(Joined);
 
         // Assert
         Assert.That(membership.Status, Is.EqualTo(status));

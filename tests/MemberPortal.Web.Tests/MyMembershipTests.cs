@@ -249,6 +249,20 @@ public sealed class MyMembershipTests : BunitContext
     }
 
     [Test]
+    public void MyMembership_WhenMembershipSendsAPausePeriod_ShowsItWithoutPausingFirst()
+    {
+        // Arrange: GET /members/me sends the period of a pause still to come (#637), e.g. after a reload
+        _membership.MyMembership = PauseMembership("Active", new DateOnly(2027, 1, 4), new DateOnly(2027, 1, 17));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, ".pause-period"), Is.EqualTo("Pause fra 04-01-2027 til 17-01-2027"));
+        Assert.That(Text(cut, "form.end-pause button[type=submit]"), Is.EqualTo("Afslut pause"));
+    }
+
+    [Test]
     public void MyMembership_WhenPaused_ShowsAfslutPause()
     {
         // Arrange: GET /members/me has no pause period yet (#637), but the status says Pause

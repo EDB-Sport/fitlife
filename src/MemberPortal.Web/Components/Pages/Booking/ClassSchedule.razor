@@ -6,12 +6,22 @@
 <div class="container py-4">
     <h1 class="mb-4">Hold</h1>
 
+    @if (ConfirmationSentence is not null)
+    {
+        <div class="alert alert-success" role="status">@ConfirmationSentence</div>
+    }
+
     @if (ErrorSentence is not null)
     {
         <div class="alert alert-danger" role="alert">@ErrorSentence</div>
     }
     else
     {
+        @if (BookingSentence is not null)
+        {
+            <div class="alert alert-danger" role="alert">@BookingSentence</div>
+        }
+
         <form method="get" action="hold" class="row g-2 align-items-end mb-4">
             <div class="col-auto">
                 <label for="centerId" class="form-label">Center</label>
@@ -27,6 +37,11 @@
                 <button type="submit" class="btn btn-primary">Vis</button>
             </div>
         </form>
+
+        @if (!IsLoggedIn)
+        {
+            <p><a class="log-in-to-book" href="/log-ind">Log ind for at booke</a></p>
+        }
 
         @if (Days.Count == 0)
         {
@@ -45,18 +60,16 @@
                             <th>Center</th>
                             <th>Instruktør</th>
                             <th>Ledige pladser</th>
+                            @if (IsLoggedIn)
+                            {
+                                <th></th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (ClassSessionResponse session in day.ClassSessions)
                         {
-                            <tr>
-                                <td>@Time(session)</td>
-                                <td>@session.ClassTypeName</td>
-                                <td>@session.CenterName</td>
-                                <td>@session.InstructorName</td>
-                                <td>@FreeSeats(session)</td>
-                            </tr>
+                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" />
                         }
                     </tbody>
                 </table>

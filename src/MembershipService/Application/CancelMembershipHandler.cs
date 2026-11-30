@@ -1,12 +1,21 @@
+using FitLife.Messaging.Events;
 using MembershipService.Domain;
 
 namespace MembershipService.Application;
 
-/// <summary>Cancels the membership of the account in the token (UC8). Saves only when the root cancels it.</summary>
+/// <summary>
+/// Cancels the membership of the account in the token (UC8). Saves only when the root cancels it, and then publishes
+/// <see cref="MembershipCancelled"/> so Booking can free the member's seats after the last training day (#649).
+/// </summary>
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
 /// <param name="clock">Today's date, in UTC.</param>
-public sealed class CancelMembershipHandler(IMemberRepository members, IMembershipRepository memberships, TimeProvider clock)
+/// <param name="events">Publishes the integration event once the cancellation is saved.</param>
+public sealed class CancelMembershipHandler(
+    IMemberRepository members,
+    IMembershipRepository memberships,
+    TimeProvider clock,
+    MembershipEventPublisher events)
 {
     /// <summary>Cancels the membership, unless it is already cancelled.</summary>
     /// <param name="command">The account.</param>
@@ -25,6 +34,9 @@ public sealed class CancelMembershipHandler(IMemberRepository members, IMembersh
         if (result == CancelResult.Cancelled)
         {
             await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);
+            DateOnly lastTrainingDay = membership.LastTrainingDay
+                ?? throw new InvalidOperationException("A cancelled membership has a last training day.");
+            await events.PublishAsync(new MembershipCancelled(membership.MemberId.ToString(), lastTrainingDay)).ConfigureAwait(false);
         }
 
         return MembershipCommandResult.Answered(membership, result);

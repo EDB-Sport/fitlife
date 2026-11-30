@@ -282,6 +282,9 @@
       "fitlife.correlation": {
         "type": "Project"
       },
+      "fitlife.health": {
+        "type": "Project"
+      },
       "fitlife.messaging": {
         "type": "Project",
         "dependencies": {

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace MemberPortal.Web.DevTools;
 
 /// <summary>
@@ -32,11 +34,12 @@ public sealed class ServiceStatusReader(HttpClient http, IConfiguration configur
         long start = time.GetTimestamp();
         try
         {
-            // Only the status counts, so the body is not read
+            // The status is the answer's code; the version is in its JSON body when the service maps /health with FitLife.Health (#716)
             using HttpResponseMessage response = await http
                 .GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
-            return new ServiceStatus(name, response.IsSuccessStatusCode, time.GetElapsedTime(start));
+            string? version = await ReadVersionAsync(response, cancellationToken).ConfigureAwait(false);
+            return new ServiceStatus(name, response.IsSuccessStatusCode, time.GetElapsedTime(start), version);
         }
         catch (HttpRequestException)
         {
@@ -46,6 +49,27 @@ public sealed class ServiceStatusReader(HttpClient http, IConfiguration configur
         {
             return NoAnswer(name); // the client's timeout
         }
+    }
+
+    private static async Task<string?> ReadVersionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("version", out JsonElement version)
+                && version.ValueKind == JsonValueKind.String)
+            {
+                return version.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON, like the gateway's "ok": the service answered, but it shows no version
+        }
+
+        return null;
     }
 
     private static bool IsWebAddress(Uri address)

@@ -13,8 +13,8 @@ failures=0
 # A developer who exports API_TESTS_BUILD must not change the cases that run without it.
 unset API_TESTS_BUILD
 
-# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing*,
-# `docker compose up` fails when STUB_UP_FAILS=1.
+# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
+# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1.
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
@@ -25,6 +25,7 @@ EOF
 cat > "$work/bin/newman" <<'EOF'
 #!/usr/bin/env bash
 echo "newman $*" >> "$CALLS"
+[[ "$*" == *slow* ]] && sleep 1
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
@@ -46,10 +47,12 @@ fixture() {
 # add <repo> <folder> <name>: a collection in tests/postman/<folder>/
 add() { echo '{}' > "$1/tests/postman/$2/$3.postman_collection.json"; }
 
-# run <repo>: runs the script, sets $status, $out and $calls
+# run <repo>: runs the script, sets $status, $out and $calls; the step summary page goes to $summary
+summary="$work/summary.md"
 run() {
   : > "$work/calls"
-  out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" "$script" 2>&1)
+  : > "$summary"
+  out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
 }
@@ -182,5 +185,25 @@ check "no collection asserts a response time" [ -z "$timed" ]
 #    The local mock server's mappings are generated from the collections (#279), so they follow.
 avoided=$(grep -rniE 'user' "$here/../../tests/postman" "$here/../../deploy/compose/mock-server" | grep -viE 'user-agent' || true)
 check "no collection, mapping or README uses \"user\" for an account" [ -z "$avoided" ]
+
+# 10. Timing (#703): the summary lists every collection with its seconds and the total against the budget,
+#     the run's summary page gets the same table, and a run over the budget fails with a line naming the
+#     budget and the total. The stub newman sleeps a second for a collection named *slow*.
+repo=$(fixture)
+add "$repo" services slow
+add "$repo" services quick
+run "$repo"
+check "the timing summary lists a slow collection with its seconds" grep -qE '^  services-slow: [1-9][0-9]*s$' <<<"$out"
+check "the timing summary lists a quick collection with 0s" grep -qE '^  services-quick: [0-9]+s$' <<<"$out"
+check "the timing summary lists the public mock run too" grep -qE '^  mocks-public-account-registration\.mock-tests: [0-9]+s$' <<<"$out"
+check "the timing summary lists the total against the default 360s budget" grep -qE '^  total: [1-9][0-9]*s of the 360s budget$' <<<"$out"
+check "the run's summary page lists each collection with its seconds" grep -qE '^\| services-slow \| [1-9][0-9]* \|$' "$summary"
+check "the run's summary page lists the total" grep -qE '^\| \*\*Total\*\* \| \*\*[1-9][0-9]*\*\* \|$' "$summary"
+
+repo=$(fixture)
+add "$repo" services slow
+API_TESTS_BUDGET_SECONDS=0 run "$repo"
+check "a run over the time budget fails" [ "$status" -ne 0 ]
+check "a run over the time budget names the budget and the total" grep -qE 'the run took [1-9][0-9]*s in total, over the 0s budget' <<<"$out"
 
 exit "$failures"

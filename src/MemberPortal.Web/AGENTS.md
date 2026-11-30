@@ -25,7 +25,7 @@ The worked example is [`Components/Pages/Membership/MyMembership.razor`](Compone
 
 ## Language in this context: where text lives (#732)
 
-Danish UI text lives in one `<Feature>Texts` static class per feature folder (`Components/Pages/Account/AccountTexts.cs`, `Components/Pages/Staff/StaffTexts.cs`), with no i18n framework. Sentences that more pages share are in `ErrorSentences`, and status words in `MembershipStatusText`. A page's short labels and headings may stay in its markup. `UiTextAvoidTermsTests` fails when a `.razor` file's visible text or a `*Texts.cs` string uses a term from `GLOSSARY.md`'s Avoid column, and it names the file, the line and the term.
+Danish UI text lives in one `<Feature>Texts` static class per feature folder (`Components/Pages/Account/AccountTexts.cs`, `Components/Pages/Membership/MembershipTexts.cs`, `Components/Pages/Staff/StaffTexts.cs`), with no i18n framework. Sentences that more pages share are in `ErrorSentences`, and status words in `MembershipStatusText`. A page's short labels and headings may stay in its markup. `UiTextAvoidTermsTests` fails when a `.razor` file's visible text or a `*Texts.cs` string uses a term from `GLOSSARY.md`'s Avoid column, and it names the file, the line and the term.
 
 ## Contracts and access
 

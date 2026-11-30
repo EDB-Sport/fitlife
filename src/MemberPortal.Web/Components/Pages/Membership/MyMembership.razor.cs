@@ -41,11 +41,6 @@ public partial class MyMembership(IMembershipClient membershipClient)
     // Membership answered 404: the account has not joined
     private bool IsNotAMember { get; set; }
 
-    // The pause period, from an answer to pausing: GET /members/me doesn't send it yet (#637)
-    private DateOnly? PausedFrom { get; set; }
-
-    private DateOnly? PausedTo { get; set; }
-
     // Set from the posted form; null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause")]
     private PauseForm? PauseFormValues { get; set; }
@@ -115,10 +110,10 @@ public partial class MyMembership(IMembershipClient membershipClient)
         return day.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
     }
 
-    // A period from Membership's answer, or the status Pause when the page has no period (#637)
-    private bool CanEndPause(MyMembershipResponse membership)
+    // A pause period from Membership (GET /members/me sends it since #637), or the status Pause
+    private static bool CanEndPause(MyMembershipResponse membership)
     {
-        return PausedFrom is not null || string.Equals(membership.MembershipStatus, Paused, StringComparison.Ordinal);
+        return membership.PausedFrom is not null || string.Equals(membership.MembershipStatus, Paused, StringComparison.Ordinal);
     }
 
     // "Sæt på pause": the form's validation has checked that both days are filled in, and nothing else
@@ -154,8 +149,6 @@ public partial class MyMembership(IMembershipClient membershipClient)
         }
 
         Membership = membership;
-        PausedFrom = membership.PausedFrom;
-        PausedTo = membership.PausedTo;
         ConfirmationSentence = confirmation;
     }
 

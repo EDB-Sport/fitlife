@@ -26,7 +26,7 @@
             <dd class="col-sm-8" id="membership-status">@Status(Membership)</dd>
         </dl>
 
-        @if (PausedFrom is DateOnly from && PausedTo is DateOnly to)
+        @if (Membership.PausedFrom is DateOnly from && Membership.PausedTo is DateOnly to)
         {
             <p class="pause-period">Pause fra @Day(from) til @Day(to)</p>
         }

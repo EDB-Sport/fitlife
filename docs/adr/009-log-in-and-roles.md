@@ -20,6 +20,7 @@ Our own `IdentityService` issues the token, and every service checks it itself.
 
 - **The token.** `POST /tokens` gives a JWT signed with HMAC-SHA256 and one key shared by all services, `Jwt:SigningKey`, which Vault delivers. The account id is in `sub` and each role is its own `role` claim (`FitLifeJwt`, `libs/FitLife.Authentication`).
 - **The check.** Every service calls `AddFitLifeJwtAuthentication()` and `AddFitLifeAuthorization()`. The policies are `Medlem`, `TraenerOrAdmin` and `Admin` (`FitLifePolicies`), and a fallback policy needs a valid token, so an endpoint is closed until it is opened on purpose with `AllowAnonymous()`. A request without a token gets 401, and a token without the role gets 403. The roles are checked in the backend, never in a UI (PS1).
+- **Staff.** Staff is Træner or Admin, not a fourth role: Admin may do everything Træner may, and a new staff action uses `TraenerOrAdmin`, never Træner alone. That is already true in the code: every staff action allows both roles (`FitLifePolicies.TraenerOrAdmin`, `ClassScheduleController`, `NotificationEndpoints`). Træner stays its own role, because removing it would delete #365 and give every trainer Admin's power, against least privilege (PS1). Owner decision 2026-11-28 (#736).
 - **The lifetime.** The token lasts 60 minutes. There is no refresh token (#235).
 - **The member portal.** The portal keeps the token in its authentication cookie, which is HttpOnly, and adds it to its calls to the services (ADR 003).
 

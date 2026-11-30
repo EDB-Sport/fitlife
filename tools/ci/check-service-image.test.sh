@@ -33,7 +33,10 @@ if [ "$1" = build ]; then
   echo "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 fi
 case "$1" in
-  run) echo "stub-container" ;;
+  run)
+    # docker run --rm --entrypoint id <image> -u reads the image's user (#666); STUB_UID is what id prints.
+    if [[ " $* " == *" --entrypoint id "* ]]; then echo "${STUB_UID:-1654}"; else echo "stub-container"; fi
+    ;;
   port) echo "127.0.0.1:49999" ;;
 esac
 exit 0
@@ -105,11 +108,24 @@ check "an argument without = fails" test "$status" -ne 0
 check "it says how to call the script" grep -q 'Usage' <<<"$out"
 check "nothing is built" no_call '^docker build'
 
-# 6. --build-only: the image scan's one build (#280). Same tag, no container, and the tag on an image= line
+# 6. --build-only: the image scan's one build (#280). Same tag, no service container, and the tag on an image= line
 run "" --build-only BookingService
 check "--build-only passes when the image builds" test "$status" -eq 0
 check "--build-only builds with the usual tag" has_call '^docker build .* -t fitlife-check/bookingservice:local '
-check "--build-only starts no container" no_call '^docker run'
+check "--build-only starts no service container" no_call '^docker run -d'
+check "--build-only checks the image's user" has_call '^docker run --rm --entrypoint id fitlife-check/bookingservice:local -u$'
 check "--build-only prints the tag as image=<tag>" grep -qx 'image=fitlife-check/bookingservice:local' <<<"$out"
+
+# 7. A root image fails (#666): the image must run as a non-root user, also in --build-only, so image-scan fails it
+STUB_UID=0 run "" MemberPortal.Web
+check "an image that runs as root fails" test "$status" -eq 1
+check "it says the image runs as root" grep -qx 'FAIL  the image runs as root' <<<"$out"
+check "a root image starts no service container" no_call '^docker run -d'
+STUB_UID=0 run "" --build-only MemberPortal.Web
+check "--build-only fails a root image too" test "$status" -eq 1
+check "--build-only prints no image= tag for a root image" bash -c '! grep -q "^image=" <<<"$1"' _ "$out"
+run "" MemberPortal.Web
+check "a non-root image passes the user check" grep -qx 'PASS  the image runs as a non-root user (uid 1654)' <<<"$out"
+check "the user is read with id -u in a container from the image" has_call '^docker run --rm --entrypoint id fitlife-check/memberportal.web:local -u$'
 
 exit "$failures"

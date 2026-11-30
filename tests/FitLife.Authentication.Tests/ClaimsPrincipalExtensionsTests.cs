@@ -19,6 +19,19 @@ public sealed class ClaimsPrincipalExtensionsTests
     }
 
     [Test]
+    public void GetAccountId_WithAnEmptyClaim_Throws()
+    {
+        // Arrange: an empty account id is no account id
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(FitLifeJwt.AccountIdClaim, string.Empty)], "Bearer"));
+
+        // Act
+        Func<string> act = () => user.GetAccountId();
+
+        // Assert
+        Assert.That(act, Throws.InvalidOperationException.With.Message.Contains(FitLifeJwt.AccountIdClaim));
+    }
+
+    [Test]
     public void GetAccountId_WithoutTheClaim_Throws()
     {
         // Arrange

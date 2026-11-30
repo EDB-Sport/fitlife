@@ -1,6 +1,7 @@
 using System.Net;
 using MemberPortal.Web;
-using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -186,6 +187,21 @@ public sealed class BecomeMemberTests : IDisposable
         {
             calls.Add("GET api/membership/members/me");
             return Task.FromResult<MyMembershipResponse?>(null);
+        }
+
+        public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member pays nothing.");
+        }
+
+        public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member pauses nothing.");
+        }
+
+        public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member ends no pause.");
         }
     }
 

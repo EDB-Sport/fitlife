@@ -26,6 +26,7 @@ public sealed class MainLayoutTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("main#main"), Is.Not.Empty);
+        Assert.That(cut.Find("main#main").GetAttribute("tabindex"), Is.EqualTo("-1"));
         Assert.That(cut.Find("a[href='#main']").TextContent.Trim(), Is.EqualTo("Spring til indhold"));
     }
 

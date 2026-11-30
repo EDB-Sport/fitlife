@@ -70,6 +70,11 @@
 }
 
 @media (min-width: 641px) {
+    /* No toggler on a wide screen, so the checkbox must leave the tab order with it */
+    .nav-toggle {
+        display: none;
+    }
+
     .navbar-toggler {
         display: none;
     }

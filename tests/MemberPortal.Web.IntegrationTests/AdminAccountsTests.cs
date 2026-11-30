@@ -96,6 +96,30 @@ public sealed class AdminAccountsTests : IDisposable
     }
 
     [Test]
+    public async Task GiveTraener_PostedTwice_GivesAgainAndNeverTakes()
+    {
+        // Arrange: the same "Giv træner" form posted twice (a double click, the back button, a second tab or another Admin)
+        using HttpResponseMessage logIn = await LogInAsync("admin@fitlife.test").ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/admin/konti", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        using var first = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage firstResponse = await _client.PostAsync(new Uri("/admin/konti", UriKind.Relative), first).ConfigureAwait(false);
+
+        // Act: the account is Træner by now
+        using var second = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/admin/konti", UriKind.Relative), second).ConfigureAwait(false);
+
+        // Assert: the button does what its label says; Identity's PUT is idempotent, and the fake throws if the role is taken
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Identity.GivenTraener, Is.EqualTo((Guid[])[MedlemId, MedlemId]));
+            Assert.That(answer, Does.Contain("medlem@fitlife.test er nu træner."));
+        });
+    }
+
+    [Test]
     public async Task GiveTraener_WithoutTheAntiforgeryToken_IsRefused()
     {
         // Arrange

@@ -39,10 +39,28 @@
                         <td>@account.Email</td>
                         <td>@RolesText(account)</td>
                         <td>
-                            <form method="post" @formname="@FormName(account)" @onsubmit="() => ChangeTraenerAsync(account)">
-                                <AntiforgeryToken />
-                                <button type="submit" class="btn btn-outline-primary btn-sm">@ButtonText(account)</button>
-                            </form>
+                            @* Both forms are always rendered, and each does one thing: a "Giv træner" posted again after the role was
+                               given still gives (Identity's PUT is idempotent), and never takes. Only the label's form has a button *@
+                            @if (IsTraener(account))
+                            {
+                                <form method="post" @formname="@FormName(TakeAction, account)" @onsubmit="() => TakeTraenerAsync(account)">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">@TakeText</button>
+                                </form>
+                                <form method="post" @formname="@FormName(GiveAction, account)" @onsubmit="() => GiveTraenerAsync(account)" hidden>
+                                    <AntiforgeryToken />
+                                </form>
+                            }
+                            else
+                            {
+                                <form method="post" @formname="@FormName(GiveAction, account)" @onsubmit="() => GiveTraenerAsync(account)">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">@GiveText</button>
+                                </form>
+                                <form method="post" @formname="@FormName(TakeAction, account)" @onsubmit="() => TakeTraenerAsync(account)" hidden>
+                                    <AntiforgeryToken />
+                                </form>
+                            }
                         </td>
                     </tr>
                 }

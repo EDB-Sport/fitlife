@@ -85,5 +85,10 @@ public sealed class ListClassSessionsToolTests
         {
             return Task.FromResult(answer(centerId));
         }
+
+        public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
     }
 }

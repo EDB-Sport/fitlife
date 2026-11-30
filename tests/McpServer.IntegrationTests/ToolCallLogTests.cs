@@ -70,6 +70,11 @@ public sealed class ToolCallLogTests
         {
             return Task.FromResult<IReadOnlyList<ClassSession>>([]);
         }
+
+        public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
     }
 
     // Records each log line with its values and the CorrelationId of the scope it is written in

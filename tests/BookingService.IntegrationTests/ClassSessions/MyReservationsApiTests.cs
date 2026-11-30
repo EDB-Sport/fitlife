@@ -51,8 +51,10 @@ public sealed class MyReservationsApiTests
     {
         // Arrange: each member has a seat on one class session; the first also waits on the second's full one
         using BookingApiFactory factory = Factory();
-        var (firstAccount, firstMember) = (Guid.NewGuid(), Guid.NewGuid());
-        var (secondAccount, secondMember) = (Guid.NewGuid(), Guid.NewGuid());
+        var firstAccount = Guid.NewGuid();
+        var firstMember = Guid.NewGuid();
+        var secondAccount = Guid.NewGuid();
+        var secondMember = Guid.NewGuid();
         factory.Membership.AnswerByAccount[firstAccount] = MemberLookup.Found(firstMember, isActive: true);
         factory.Membership.AnswerByAccount[secondAccount] = MemberLookup.Found(secondMember, isActive: true);
         ClassSession firstsSeat = At(Now.AddDays(1));

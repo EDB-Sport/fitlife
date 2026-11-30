@@ -215,6 +215,21 @@ public sealed class ClassSession
         return CancellationResult.Cancelled;
     }
 
+    /// <summary>Stub (#243).</summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="clock">Tells the time now.</param>
+    /// <returns>Nothing yet.</returns>
+    public CancellationResult CancelForMembership(Guid memberId, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (memberId == Id)
+        {
+            return CancellationResult.Cancelled;
+        }
+
+        return CancellationResult.NoReservation;
+    }
+
     /// <summary>
     /// Closes the waitlist 2 hours before start: every remaining waitlist entry is removed without a seat, and each member gets a
     /// <see cref="WaitlistEntryExpired"/> event.

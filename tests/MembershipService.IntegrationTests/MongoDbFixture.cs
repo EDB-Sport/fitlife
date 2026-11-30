@@ -13,7 +13,8 @@ public sealed class MongoDbFixture : IAsyncDisposable
     /// <summary>The password of the test database user.</summary>
     public const string ServicePassword = "membership-test-password";
 
-    private readonly MongoDbContainer _container;
+    private readonly Func<int, MongoDbContainer> _build;
+    private MongoDbContainer _container;
 
     /// <summary>A MongoDB with compose's image, unless the environment variable MONGO_IMAGE names another.</summary>
     public MongoDbFixture()
@@ -27,9 +28,20 @@ public sealed class MongoDbFixture : IAsyncDisposable
     /// </summary>
     /// <param name="environment">Where MONGO_IMAGE is read from.</param>
     public MongoDbFixture(IConfiguration environment)
+        : this(environment, (builder, _) => builder)
+    {
+    }
+
+    /// <summary>A MongoDB as above, whose builder <paramref name="forAttempt"/> changes for each start attempt (1, 2).</summary>
+    /// <param name="environment">Where MONGO_IMAGE is read from.</param>
+    /// <param name="forAttempt">Changes the builder for the given start attempt.</param>
+    internal MongoDbFixture(IConfiguration environment, Func<MongoDbBuilder, int, MongoDbBuilder> forAttempt)
     {
         ArgumentNullException.ThrowIfNull(environment);
-        _container = new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build();
+        ArgumentNullException.ThrowIfNull(forAttempt);
+        string image = environment["MONGO_IMAGE"] ?? "mongo:8.0.38";
+        _build = attempt => forAttempt(new MongoDbBuilder(image), attempt).Build();
+        _container = _build(1);
     }
 
     /// <summary>The image the container runs, e.g. <c>mongo:8.0.38</c>.</summary>
@@ -41,10 +53,24 @@ public sealed class MongoDbFixture : IAsyncDisposable
     /// <summary>The port MongoDB is published on.</summary>
     public int Port => _container.GetMappedPublicPort(MongoDbBuilder.MongoDbPort);
 
-    /// <summary>Starts the container and creates the service's user.</summary>
+    /// <summary>
+    /// Starts the container and creates the service's user. A container that exits while it starts is replaced by a new one
+    /// once: the image's entrypoint restarts mongod after its init phase, and the new mongod sometimes finds the port still
+    /// held and exits with code 48, "address in use" (#643).
+    /// </summary>
     public async Task StartAsync()
     {
-        await _container.StartAsync().ConfigureAwait(false);
+        try
+        {
+            await _container.StartAsync().ConfigureAwait(false);
+        }
+        catch (ContainerNotRunningException)
+        {
+            await _container.DisposeAsync().ConfigureAwait(false);
+            _container = _build(2);
+            await _container.StartAsync().ConfigureAwait(false);
+        }
+
         ExecResult result = await _container.ExecScriptAsync(
             $"db.getSiblingDB('membership').createUser({{ user: 'membership-svc', pwd: '{ServicePassword}', roles: [{{ role: 'readWrite', db: 'membership' }}] }})")
             .ConfigureAwait(false);

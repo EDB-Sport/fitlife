@@ -39,9 +39,15 @@ public static class ErrorSentences
     /// <summary>Booking's <c>ClassSessionNotFound</c>, or its 404 without a code (#207).</summary>
     public const string ClassSessionNotFound = "Holdet findes ikke længere.";
 
-    /// <summary>The sentence for a service's problem-details <c>code</c>. The codes are compared exactly, as the services send them.</summary>
-    /// <param name="code">The <c>code</c>, or <see langword="null"/>.</param>
-    /// <returns>The code's sentence, or <see cref="Generic"/>.</returns>
+    /// <summary>Membership's <c>ChargeDeclined</c>: the payment provider did not accept the charge (#535).</summary>
+    public const string ChargeDeclined = "Betalingen blev afvist. Prøv igen senere.";
+
+    /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
+    public const string NothingIsOwed = "Du skylder ikke noget.";
+
+    /// <summary>The sentence for a service's problem-details <c>code</c>, never its text. The codes are compared exactly, as the services send them.</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
     public static string ForCode(string? code)
     {
         return code switch
@@ -51,6 +57,8 @@ public static class ErrorSentences
             "MembershipNotActive" => MembershipNotActive,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
+            "ChargeDeclined" => ChargeDeclined,
+            "NothingIsOwed" => NothingIsOwed,
             _ => Generic,
         };
     }

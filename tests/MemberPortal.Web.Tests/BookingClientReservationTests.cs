@@ -2,6 +2,8 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;

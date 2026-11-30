@@ -1,6 +1,5 @@
 namespace BookingService.Api;
 
-/// <summary>A member's place on the waitlist of a class session.</summary>
-/// <param name="ClassSessionId">The class session.</param>
-/// <param name="MemberId">The member who is waiting.</param>
-public sealed record WaitlistEntryResponse(Guid ClassSessionId, Guid MemberId);
+/// <summary>The member's new waitlist entry (#263).</summary>
+/// <param name="Position">The entry's place on the waitlist, 1 for the first; the order the class session keeps.</param>
+public sealed record WaitlistEntryResponse(int Position);

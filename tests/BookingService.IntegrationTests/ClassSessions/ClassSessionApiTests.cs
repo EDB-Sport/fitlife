@@ -233,7 +233,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -289,7 +289,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -306,7 +306,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));
@@ -375,7 +375,7 @@ public sealed class ClassSessionApiTests
         using HttpClient client = factory.CreateClient();
 
         // Act
-        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null)).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.PostAsync(WaitlistOf(classSession), content: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(await ProblemOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", (int?)409)));

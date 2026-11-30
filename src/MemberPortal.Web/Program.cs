@@ -25,10 +25,12 @@ try
 
     builder.Services.AddHealthChecks();
 
-    // The status page reads every service's /health (#714), so only where that page runs
+    // The status page reads every service's /health (#714) and the feature status file (#723), so only where
+    // that page runs
     if (devToolsEnabled)
     {
         builder.Services.AddServiceStatusReader();
+        builder.Services.AddFeatureStatusReader();
     }
 
     // Log-in with a token from Identity, kept in the authentication cookie (#206, ADR 003)

@@ -26,4 +26,19 @@
             }
         </tbody>
     </table>
+
+    <h2 class="h4 mt-5">Funktionsfremdrift</h2>
+    @if (Features is null)
+    {
+        <p class="feature-status-empty text-muted">ikke genereret</p>
+    }
+    else
+    {
+        <ul class="feature-status list-unstyled">
+            @foreach (FeatureMilestone milestone in Features.Milestones)
+            {
+                <li>@milestone.Title: @milestone.Open åbne, @milestone.Closed lukkede</li>
+            }
+        </ul>
+    }
 </div>

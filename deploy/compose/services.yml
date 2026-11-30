@@ -147,6 +147,11 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      # The feature progress section reads the file tools/dev/feature-status.sh generates (#723)
+      DevTools__FeatureStatusPath: /app/status/features.json
+    volumes:
+      # The generated feature status file (#723), read-only: the script on the host writes it, never the container
+      - ../../status:/app/status:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

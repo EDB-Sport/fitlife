@@ -2,7 +2,7 @@
 # One quick check of whether a PR is ready for review (issue #462). Not ready means no review:
 # reviewers spend a full review turn on what this sees in seconds.
 # Usage: tools/dev/review-ready.sh <pr>
-#   exit 0  ready; the info lines (behind develop) are not reasons
+#   exit 0  ready; the info lines (behind develop, develop is red) are not reasons
 #   exit 1  not ready: one "not ready: <reason>" line per reason
 #   exit 2  could not check (gh failed)
 # GH names the GitHub CLI (default gh; on WSL set GH=gh.exe).
@@ -197,6 +197,11 @@ if [ "$behind" -gt 0 ]; then
     reasons+=("CI on the head is stale: develop changed $workflows since the merge base, and no job log says which develop CI ran on; update the branch from develop")
   fi
 fi
+
+# While develop is red (#787, tools/ci/develop-red.sh) its issue is open. Information only; a failed read says nothing.
+red=$("$gh_cmd" issue list -R "$repo" --label develop-red --state open --json number --jq '.[0].number // empty' 2>/dev/null |
+  tr -d '\r') || red=""
+[ -z "$red" ] || info+=("info: develop is red (#$red): merging develop in now brings the break into this PR")
 
 for line in ${info[@]+"${info[@]}"}; do echo "$line"; done
 if [ ${#reasons[@]} -eq 0 ]; then

@@ -39,6 +39,7 @@ case "$*" in
     esac
     p=${2%/logs}; src="log-${p##*/}.txt" ;;
   "api repos/EDB-Sport/fitlife/rules/branches/"*) src=ruleset.json ;;
+  "issue list "*) src=red-issue.json ;;
   "api repos/EDB-Sport/fitlife/contents/"*) p=${2%%\?*}; src="workflow-$(basename "$p")" ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 9 ;;
 esac
@@ -311,6 +312,18 @@ else
   echo "FAIL  cannot read the PR: expected exit 2, got $code"
   sed 's/^/      /' <<<"$out"
   failures=$((failures + 1))
+fi
+
+# develop is red (#787): an open develop-red issue is an info line, never a reason.
+new_case; echo '[{"number":42}]' > "$fx/red-issue.json"
+expect "develop is red: still ready, with an info line naming the issue" 0 \
+  "info: develop is red (#42): merging develop in now brings the break into this PR"
+new_case; echo '[]' > "$fx/red-issue.json"
+expect "develop is green: ready" 0 "ready for review"
+if GH="$fake" FAKE_GH_DIR="$fx" "$check" 1 2>&1 | grep -qF "develop is red"; then
+  echo "FAIL  develop is green: no line about it"; failures=$((failures + 1))
+else
+  echo "PASS  develop is green: no line about it"
 fi
 
 exit $((failures > 0))

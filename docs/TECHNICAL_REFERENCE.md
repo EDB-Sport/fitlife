@@ -155,6 +155,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
 | `release.yml`, `deploy.yml` | | Sections 9 and 9a |
 | `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |
+| `develop-red.yml` | `develop-red` | After a push workflow on `develop`: opens the issue "develop is red" on a failed required check, closes it on the next green push (`tools/ci/develop-red.sh`, #787) |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |

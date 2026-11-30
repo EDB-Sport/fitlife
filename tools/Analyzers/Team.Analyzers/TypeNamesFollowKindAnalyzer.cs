@@ -112,8 +112,8 @@ public sealed class TypeNamesFollowKindAnalyzer : DiagnosticAnalyzer
         Report(
             context,
             type,
-            $"the event '{type.Name}', whose last word '{last}' isn't in the past tense",
-            "name it <Noun><PastTenseVerb>, for example ReservationMade or MembershipCancelled");
+            $"the event '{type.Name}', whose last word '{last}' neither ends in 'ed' nor is one of TEAM013's irregular past forms",
+            "name it <Noun><PastTenseVerb>, for example ReservationMade, or add an irregular past form to IrregularPastForms in tools/Analyzers/Team.Analyzers/TypeNamesFollowKindAnalyzer.cs");
     }
 
     private static void Report(SymbolAnalysisContext context, INamedTypeSymbol type, string found, string fix)

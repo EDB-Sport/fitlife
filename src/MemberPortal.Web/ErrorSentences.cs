@@ -78,6 +78,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
+    /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
+    public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -105,6 +108,7 @@ public static class ErrorSentences
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
+            "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             _ => Generic,
         };
     }

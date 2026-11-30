@@ -9,8 +9,9 @@ namespace MemberPortal.Web.Components.Pages.Membership;
 
 /// <summary>
 /// The page <c>/mit-medlemskab</c> (#624): the logged-in member's membership type, start date and status, "Betal nu"
-/// (#535), and pausing and ending the pause (#211). Every rule about the dates is Membership's. It renders
-/// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <see cref="HttpContext"/>.
+/// (#535), pausing and ending the pause (#211), and cancelling with a confirmation (#210). Every rule about the dates
+/// is Membership's. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
+/// the request's <see cref="HttpContext"/>.
 /// </summary>
 /// <param name="membershipClient">Membership, through the gateway, with the cookie's token.</param>
 [Authorize]
@@ -41,6 +42,11 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     // Membership answered 404: the account has not joined
     private bool IsNotAMember { get; set; }
+
+    // "Opsig medlemskab" opened the confirmation, and the member has not confirmed yet (#210). It only shows or hides
+    // the two forms: both must be in the render tree on the POST that submits one, because static SSR builds a new
+    // component instance for every request.
+    private bool IsConfirmingCancellation { get; set; }
 
     // Set from the posted form; null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause")]
@@ -151,6 +157,43 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
         Membership = membership;
         ConfirmationSentence = confirmation;
+    }
+
+    // "Opsig medlemskab": only opens the confirmation, so one click never cancels the membership
+    private void OpenCancellation()
+    {
+        IsConfirmingCancellation = true;
+    }
+
+    // "Bekræft opsigelse": the answer names the last training day, or the code's sentence and the membership as it was
+    private async Task CancelAsync()
+    {
+        CancellationAnswer answer;
+        try
+        {
+            answer = await membershipClient.CancelAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (MembershipUnavailableException)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+            return;
+        }
+
+        if (answer.LastTrainingDay is not DateOnly lastTrainingDay || Membership is not MyMembershipResponse membership)
+        {
+            ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
+            return;
+        }
+
+        // The last training day also hides the cancellation button: the membership is cancelled now
+        Membership = membership with { LastTrainingDay = lastTrainingDay };
+        ConfirmationSentence = CancelledSentence(lastTrainingDay);
+        IsConfirmingCancellation = false;
+    }
+
+    private static string CancelledSentence(DateOnly lastTrainingDay)
+    {
+        return $"Dit medlemskab er opsagt. Sidste træningsdag er {Day(lastTrainingDay)}.";
     }
 
     /// <summary>The fields of the pause form: both days must be filled in.</summary>

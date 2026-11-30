@@ -138,6 +138,50 @@ public sealed class AccessTableTests
         Assert.That(differences, Is.Empty);
     }
 
+    [TestCase("`GET /things` (planned)", Service, "–", TestName = "RowForTraenerWithoutAdmin_IsReported(own planned row)")]
+    [TestCase("`/staff-page`", "MemberPortal.Web", "not decided", TestName = "RowForTraenerWithoutAdmin_IsReported(page of another service)")]
+    public async Task RowForTraenerWithoutAdmin_IsReported(string endpoint, string service, string adminCell)
+    {
+        // Arrange: Admin may do everything Træner may (#738)
+        await using WebApplication app = App(_ => { });
+        string table = Table($"| {endpoint} | {service} | – | – | yes | {adminCell} | #1 |");
+
+        // Act
+        IReadOnlyList<string> differences = await CompareAsync(table, app).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(differences, Has.Count.EqualTo(1).And.One.Contains(endpoint).And.One.Contains("Admin"));
+    }
+
+    [Test]
+    public async Task RowForTraenerAndAdmin_IsNotReported()
+    {
+        // Arrange
+        await using WebApplication app = App(_ => { });
+        string table = Table("| `/staff-page` | MemberPortal.Web | – | – | yes | yes | #1 |");
+
+        // Act
+        IReadOnlyList<string> differences = await CompareAsync(table, app).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(differences, Is.Empty);
+    }
+
+    [Test]
+    public async Task EndpointForTraenerWithoutAdmin_IsReported_EvenWhenItsRowMatches()
+    {
+        // Arrange
+        await using WebApplication app = App(endpoints =>
+            endpoints.MapPost("/things", Ok).RequireAuthorization(new AuthorizeAttribute { Roles = FitLifeRoles.Traener }));
+        string table = Table("| `POST /things` | TestService | – | – | yes | – | #1 |");
+
+        // Act
+        IReadOnlyList<string> differences = await CompareAsync(table, app).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(differences, Has.One.Contains("POST /things"));
+    }
+
     /// <summary>An app with the FitLife policies and closed by default, as Identity and Membership are.</summary>
     private static WebApplication App(Action<WebApplication> mapEndpoints)
     {

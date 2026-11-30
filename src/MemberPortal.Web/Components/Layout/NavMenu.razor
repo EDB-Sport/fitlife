@@ -4,17 +4,19 @@
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-controls="nav-menu" />
+<label for="nav-toggle" class="navbar-toggler" aria-label="Vis navigation">☰</label>
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+<div class="nav-scrollable" id="nav-menu">
     <nav class="nav flex-column">
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Forside
-            </NavLink>
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Forside</NavLink>
         </div>
         <AuthorizeView>
             <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mine-bookinger">Mine bookinger</NavLink>
+                </div>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="mit-medlemskab">Mit medlemskab</NavLink>
                 </div>

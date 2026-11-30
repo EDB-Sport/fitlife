@@ -67,9 +67,7 @@ The root `.globalconfig` switches off, each with its reason in the file: CA2007 
 
 `Team.Analyzers` (`netstandard2.0`) and its NUnit tests, wired into every project by `Directory.Build.props`. The rules version with the repo, need no package feed, are code-owned, and are built test-first. Each message is an instruction: "Found X. Do Y in Z."
 
-Built: TEAM001 to TEAM010, and TEAM012. The rule table, with what each one allows, is in [`tools/Analyzers/README.md`](../tools/Analyzers/README.md). In short: MongoDB only in `*.Repositories` (TEAM001), NLog API only in `Program.cs` (TEAM002), no secrets in log calls (TEAM003), every suppression names an issue (TEAM004), readability limits (TEAM005), every test asserts (TEAM006), no waiting in tests (TEAM007), `*.Models` types are in the glossary (TEAM008), controller actions have a verb and a typed result (TEAM009), no hard-coded URLs in `src/` (TEAM010), no conditional expression as a return value (TEAM012, #60).
-
-Not built: TEAM011 (no public setters in `*.Domain`, #582). METHODOLOGY section 11.2 names it; today review checks that rule.
+Built: TEAM001 to TEAM012. The rule table, with what each one allows, is in [`tools/Analyzers/README.md`](../tools/Analyzers/README.md). In short: MongoDB only in `*.Repositories` (TEAM001), NLog API only in `Program.cs` (TEAM002), no secrets in log calls (TEAM003), every suppression names an issue (TEAM004), readability limits (TEAM005), every test asserts (TEAM006), no waiting in tests (TEAM007), `*.Models` types are in the glossary (TEAM008), controller actions have a verb and a typed result (TEAM009), no hard-coded URLs in `src/` (TEAM010), no public setters on properties of `*.Domain` types (TEAM011, #582), no conditional expression as a return value (TEAM012, #60).
 
 ## 5. Formatting, and tools agents call directly
 
@@ -87,7 +85,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Unit tests stay unit tests:** `tests/Directory.Build.targets` fails the build (`FITLIFE002`) when a `*.Tests` project references Testcontainers, `Microsoft.AspNetCore.Mvc.Testing` or `MongoDB.Driver`.
 - **`FakeTimeProvider`** (`Microsoft.Extensions.TimeProvider.Testing`) in place of the banned clock.
 - **`WebApplicationFactory`** for in-process API tests. `ApiDocumentationTests` in Booking, Identity, Membership and Notification check that `/scalar/v1` and `/openapi/v1.json` answer 404 in `Production` (course rule #7).
-- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ.
+- **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ. A MongoDB container starts through `ReplaceableMongoDbContainer` (`tests/FitLife.MongoDb.Testing`), which replaces it once when it exits during start (#643, #687).
 - **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`). Only `reservation-made` has a schema so far.
 - **Postman collections run by Newman:** `services/` (identity, notification), `mocks/` (user registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments.
 - **NLog config tests** (`LoggingConfigurationTests`) load `libs/nlog.config` with `throwConfigExceptions` and check the Loki target and its labels.
@@ -99,6 +97,8 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **One Blazor Web App, `src/MemberPortal.Web/`**, with Danish routes (for example `/log-ind`, `/bliv-medlem`). Static server-side rendering by default ([ADR 003](adr/003-blazor-render-mode.md)): the JWT never reaches browser script, it travels inside the encrypted, HttpOnly authentication cookie.
 - **Typed clients through the Nginx gateway** (`src/MemberPortal.Web/Clients/`), with the portal's own records matching the committed OpenAPI contracts, and no `ProjectReference` to a service. A `BearerTokenHandler` adds the cookie's token.
+- **Folders:** a feature's pages in `Components/Pages/<Feature>/` (`Account` and `Membership` today, `Booking` when its pages land; `Home` and `Error` at the root), a service's client with its records and exception in `Clients/<Service>/` (`Identity` and `Membership`; shared `ClientRegistration` and `BearerTokenHandler` at the root), and a component more than one feature uses in `Components/Shared/`.
+- **Namespaces follow the folders.** A move changes no route, markup or behaviour (METHODOLOGY section 8).
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
 - **Logic in `.razor.cs` code-behind**, not in `@code` blocks, so the analyzers read it and tdd-check sees it.
@@ -110,7 +110,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **One shared [`libs/nlog.config`](../libs/nlog.config):** a Loki target with a `JsonLayout` (`includeEventProperties="true"`), `throwConfigExceptions="true"`, and the labels `app`, `server` and `version` only. Everything else, ids included, goes in the JSON body.
 - **Correlation ID:** Nginx sets `X-Correlation-ID` when the request has none; `libs/FitLife.Correlation` has the middleware (into the logging scope), the `DelegatingHandler` for outgoing calls, and the RabbitMQ publisher and consumer carry it in the message header.
 - **Grafana as code** in `deploy/compose/grafana/provisioning/`: the Loki datasource, the dashboards and an error-rate alert rule, reached at `/grafana/` through Nginx ([`deploy/compose/README.md`](../deploy/compose/README.md)).
-- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes. A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
+- **Health endpoints:** every service and the portal map `/health`; compose uses them as health checks and Azure as probes, except that a service that reads from RabbitMQ also maps `/health/live` for Azure's liveness probe (`deploy/azure/README.md`). A RabbitMQ consumer has its own health check (`libs/FitLife.Messaging/RabbitMqConsumerHealthCheck.cs`).
 - **Pinned image versions** in compose and Bicep (`grafana/loki:3.6.22`, `grafana/grafana:13.3.1`, `mongo:8.0.38`, `rabbitmq:4.4.1-management`, `nginx:1.30.7-alpine`, `hashicorp/vault:2.2.2`). `deploy-check` fails on `:latest` or a missing tag, and `tools/ci/image-versions.sh` on two versions of one image ([ADR 004](adr/004-pinned-image-versions.md)).
 - Not built: **Loki and Grafana in Azure** (#277), and **semantic monitoring**, a nightly booking flow against Azure in `monitor.yml` (#24).
 
@@ -118,6 +118,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 
 - **OpenAPI generated at build time and committed** to `contracts/openapi/<service>.json` (`Microsoft.Extensions.ApiDescription.Server`). CI's `contract` job regenerates them and fails on a difference (`tools/ci/check-contracts.sh`); `MapOpenApi()` stays development-only.
 - **Breaking-change check:** `tools/ci/oasdiff-breaking.sh` compares each contract with the one at the service's last `<service>/vX.Y.Z` tag.
+- **Event breaking-change check:** `tools/ci/events-breaking.sh` compares each `contracts/events/*.schema.json` with the one at the newest `vX.Y.Z` release tag (the release as a whole, not a service's tag). A required property that is gone or newly required, or a property that no longer has a type or format it had, is breaking; a new schema file or an optional property is not. It needs no image, only git and the shell's own awk and sort, and the release gate (`tools/ci/release-gate.sh`) runs it.
 - **Event schemas** in `contracts/events/` ([README](../contracts/events/README.md)); a PR that changes `contracts/` gets the `contract-change` label (diff-scan, section 10). Not built: the schemas for the other events (#92).
 - **Multi-stage Dockerfiles**, one per service and for the portal, built with the repo root as context (`docker build -f src/<Service>/Dockerfile .`), so restore sees the central package versions and the rule files. Build stage `sdk:10.0.203-alpine3.23`; runtime `aspnet:10.0.15-alpine3.24` (the portal still has the floating `aspnet:10.0-alpine`). Every image runs as a non-root user (`USER $APP_UID`), and `tools/ci/check-service-image.sh` fails an image that runs as root, also under `--build-only` (#666). `check-dockerfile-restore-order.sh` and `check-service-image.sh` check the layout; the root `.dockerignore` keeps `bin/`, `obj/` and tests out.
 - **hadolint** on every Dockerfile and **gitleaks** on every push and PR (`security.yml`). **Trivy** on the images a PR changes (`image-scan.yml`, `tools/ci/image-scan-plan.sh`) and on every release image (`release.yml`).
@@ -131,13 +132,13 @@ The branching rules, merging with merge commits and the release steps are in [ME
 - **On merge to `main`** (`release.yml`, `tools/ci/release-plan.sh`): for each service with an untagged version, the image is built, scanned by Trivy, pushed to Docker Hub as `X.Y.Z`, `X.Y`, `X` and `latest` (`docker/metadata-action`), and the commit is tagged `<service>/vX.Y.Z` plus `vx.y.z`. Then `deploy.yml` runs (section 9a).
 - **Continuous Delivery into Azure:** a human decides by merging the release PR and approving the deploy; the pipeline does the rest.
 - Not planned: **CI setting `AssemblyVersion`/`FileVersion`, and `kzrnm/get-net-sdk-project-versions-action`**. The SDK derives both from `<Version>`, and `release.yml` reads the version with `tools/ci/release-plan.sh`.
-- Not built: **`:develop` images on every push to `develop`** (#340).
+- **On push to `develop`** (`develop-images.yml`, `tools/ci/develop-plan.sh`): each service whose `:develop` image is missing or older than its source is built, scanned by Trivy and pushed to Docker Hub as `:develop` and `:sha-<short>`. `deploy/compose/compose.develop.yml` runs those images instead of building them (#340).
 
 ## 9a. Production on Azure: Bicep + Azure Container Instances
 
 One container group on ACI in `switzerlandnorth`, described in Bicep (`deploy/azure/main.bicep`, `modules/storage.bicep`, `modules/containers.bicep`, `main.bicepparam`, `budget.bicep`), with Caddy in front for HTTPS (Let's Encrypt), then the same Nginx template as compose, the released services, the portal, MongoDB, RabbitMQ and Vault. Why ACI and one group: [ADR 002](adr/002-azure-container-instances.md). The containers, ports, probes, secrets, CPU and memory, and how to deploy: [`deploy/azure/README.md`](../deploy/azure/README.md).
 
-`deploy.yml` runs after `release.yml` on `main`, or by hand: it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS and runs the Newman smoke test (`tests/postman/smoke/`). `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
+`deploy.yml` runs only when someone starts it (#651; a release no longer starts it, #653): it waits for one approval on the `production` environment, logs in with OpenID Connect, prints `az deployment group what-if`, deploys, waits for HTTPS, runs the Newman smoke test (`tests/postman/smoke/`) and stops the container group 30 minutes after it started. `azure-sweep.yml` stops anything left running every 12 hours (`tools/ci/azure-stop-plan.sh`). `deploy/azure/topology.test.sh` and `deploy-versions.test.sh` check the Bicep in CI.
 
 ## 10. CI pipeline
 
@@ -145,7 +146,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 
 | Workflow | Jobs | What runs |
 |---|---|---|
-| `ci.yml` | `restore`, `build`, `format`, `test`, `contract`, `ci-scripts`, `build-rules`, `stack-check`, `mutation`, `diff-scan` | Locked restore; the build with every analyzer and build rule; `dotnet format`; `dotnet test` with coverage (ReportGenerator, uploaded as an artifact); the contracts and oasdiff; static checks (actionlint, shellcheck) and every `tools/ci/*.test.sh` and `tools/dev/*.test.sh`; `check-build-rules.sh` (each build rule still fails a build); `stack-check.sh` (no commits of another open PR); mutation (disabled, section 6); diff-scan |
+| `ci.yml` | `plan`, `restore`, `build`, `format`, `test`, `contract`, `ci-scripts`, `build-rules`, `stack-check`, `mutation`, `diff-scan` | `plan` (PRs only, not a required check: `tools/ci/dotnet-plan.sh`) skips the .NET jobs `restore`, `build`, `format`, `test`, `contract` and `build-rules` when a PR changes only Markdown the build doesn't read, and fails open (#568); locked restore; the build with every analyzer and build rule; `dotnet format`; `dotnet test` with coverage (ReportGenerator, uploaded as an artifact); the contracts and oasdiff; static checks (actionlint, shellcheck) and every `tools/ci/*.test.sh` and `tools/dev/*.test.sh`; `check-build-rules.sh` (each build rule still fails a build); `stack-check.sh` (no commits of another open PR); mutation (disabled, section 6); diff-scan |
 | `tdd-check.yml` | `tdd-check` | Section 6 |
 | `pr-description.yml` | `pr-description` | `tools/ci/check-pr-body.sh`: the issue link, "What changed and why", the answer about existing tests ([`docs/PR_RULES.md`](PR_RULES.md)) |
 | `security.yml` | `security` | gitleaks, hadolint |
@@ -153,6 +154,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
 | `release.yml`, `deploy.yml` | | Sections 9 and 9a |
+| `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |
 

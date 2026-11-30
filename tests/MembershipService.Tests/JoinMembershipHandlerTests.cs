@@ -328,6 +328,11 @@ public sealed class JoinMembershipHandlerTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Joining never lists the memberships.");
+        }
+
         public Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
         {
             return Task.FromResult(Stored.Find(membership => membership.MemberId == memberId));

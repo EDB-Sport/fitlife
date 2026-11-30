@@ -1,0 +1,63 @@
+# Stops the production container group if it is left running (issue #651), so nothing in Azure stays up by accident.
+# Every 12 hours, and by hand (Actions -> azure-sweep -> Run workflow, or `gh workflow run azure-sweep.yml`).
+# It does nothing while a deploy that finished less than 30 minutes ago is up: that deploy's own last step stops it.
+# The decision is tools/ci/azure-stop-plan.sh (tested by azure-stop-plan.test.sh); this workflow only reads and stops.
+#
+# It runs on the GitHub environment `azure-sweep`, not `production`: production waits for an approval on every job,
+# and a schedule runs on the default branch (develop), which production doesn't allow. The environment and its Azure
+# identity are set up by a person (deploy/azure/README.md, "Cost"). Until then a run fails at the log-in and stops
+# nothing, so this workflow can't do harm before it is set up.
+#
+# It never runs on a PR: tools/ci/azure-sweep-workflow.test.sh and actionlint (tools/ci/static-check.sh) are its proof.
+name: azure-sweep
+
+on:
+  schedule:
+    - cron: "17 */12 * * *" # 00:17 and 12:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RESOURCE_GROUP: rg-fitlife-prod
+  CONTAINER_GROUP: fitlife
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    environment:
+      name: azure-sweep # no required reviewers: the sweep stops the group without a person
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The state is "Missing" when the group doesn't exist. The last deploy is the newest fitlife-<run> deployment
+      # (deploy.yml names them so); its timestamp is when it finished.
+      - name: Stop the container group if it is left running
+        run: |
+          set -euo pipefail
+          state="$(az container show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP" \
+            --query instanceView.state --output tsv 2>/dev/null || echo Missing)"
+          finished="$(az deployment group list --resource-group "$RESOURCE_GROUP" \
+            --query "max_by([?starts_with(name, 'fitlife-')], &properties.timestamp).properties.timestamp" --output tsv)"
+          finished_at=""
+          if [ -n "$finished" ]; then
+            finished_at="$(date -d "$finished" +%s)"
+          fi
+          decision="$(tools/ci/azure-stop-plan.sh sweep "$state" "$finished_at" "$(date +%s)")"
+          echo "::notice title=azure-sweep::$decision"
+          if [[ $decision == stop:* ]]; then
+            az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"
+            echo "::notice title=Container group stopped::$RESOURCE_GROUP/$CONTAINER_GROUP stopped at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+          fi

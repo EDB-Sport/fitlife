@@ -9,20 +9,23 @@
     @if (IsLoggedIn)
     {
         <td>
-            @if (CanBook)
-            {
-                <form class="book" method="post" @formname="@FormName("book")" @onsubmit="BookAsync">
-                    <AntiforgeryToken />
+            @* Static SSR: a POST re-renders the page first, and the posted form must still be on it. So both forms are always
+               rendered and only the button that applies is shown; a class session that has filled up or freed a seat since the
+               page was shown still gets Booking's answer (#845) *@
+            <form class="book" method="post" @formname="@FormName("book")" @onsubmit="BookAsync">
+                <AntiforgeryToken />
+                @if (CanBook)
+                {
                     <button type="submit" class="btn btn-sm btn-primary">Book</button>
-                </form>
-            }
-            else if (CanJoinWaitlist)
-            {
-                <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
-                    <AntiforgeryToken />
+                }
+            </form>
+            <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
+                <AntiforgeryToken />
+                @if (CanJoinWaitlist)
+                {
                     <button type="submit" class="btn btn-sm btn-outline-primary">Skriv på venteliste</button>
-                </form>
-            }
+                }
+            </form>
         </td>
     }
 </tr>

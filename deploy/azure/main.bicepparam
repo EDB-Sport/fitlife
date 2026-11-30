@@ -23,6 +23,8 @@ param jwtSigningKey = readEnvironmentVariable('JWT_SIGNING_KEY')
 param demoMedlemPassword = readEnvironmentVariable('DEMO_MEDLEM_PASSWORD')
 param demoTraenerPassword = readEnvironmentVariable('DEMO_TRAENER_PASSWORD')
 param demoAdminPassword = readEnvironmentVariable('DEMO_ADMIN_PASSWORD')
+// Grafana's admin password (#277): a GitHub secret of the environment production, not the value of .env.example.
+param grafanaAdminPassword = readEnvironmentVariable('GRAFANA_ADMIN_PASSWORD')
 
 // The services in the group. One image tag per service, never latest: deploy.yml sets each from the newest
 // <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry.

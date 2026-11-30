@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace MemberPortal.Web.Authentication;
 
@@ -26,8 +28,8 @@ public static class PortalAuthentication
     public const string FrontPagePath = "/";
 
     /// <summary>
-    /// Adds cookie authentication with <see cref="LogInPath"/> as the log-in path, authorization, the authentication state
-    /// for the components, and the <see cref="BearerTokenHandler"/>.
+    /// Adds cookie authentication with <see cref="LogInPath"/> as the log-in path, authorization with the policies of
+    /// <see cref="FitLifePolicies"/>, the authentication state for the components, and the <see cref="BearerTokenHandler"/>.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection.</returns>
@@ -45,7 +47,12 @@ public static class PortalAuthentication
                 // The ticket ends when the token does (ExpiresUtc at sign-in), and sliding mustn't move it past that
                 options.SlidingExpiration = false;
             });
-        services.AddAuthorization();
+        // The services' policies with the same roles (#774), but not their fallback policy: the portal has pages for
+        // everyone. Hiding a page is for the person; each service still checks the token's role (ADR 009, PS1)
+        services.AddAuthorizationBuilder()
+            .AddPolicy(FitLifePolicies.Medlem, policy => policy.RequireRole(FitLifeRoles.Medlem))
+            .AddPolicy(FitLifePolicies.TraenerOrAdmin, policy => policy.RequireRole(FitLifeRoles.Traener, FitLifeRoles.Admin))
+            .AddPolicy(FitLifePolicies.Admin, policy => policy.RequireRole(FitLifeRoles.Admin));
         services.AddCascadingAuthenticationState();
         services.AddHttpContextAccessor();
         services.AddTransient<BearerTokenHandler>();
@@ -53,8 +60,8 @@ public static class PortalAuthentication
     }
 
     /// <summary>
-    /// Signs the person in with the cookie: their e-mail address as the name, the token in the cookie's properties, and
-    /// the token's expiry as the ticket's.
+    /// Signs the person in with the cookie: their e-mail address as the name, the token's roles as roles (#774), the token
+    /// in the cookie's properties, and the token's expiry as the ticket's.
     /// </summary>
     /// <param name="context">The request that logs in.</param>
     /// <param name="email">The e-mail address the person logged in with.</param>
@@ -63,10 +70,31 @@ public static class PortalAuthentication
     public static Task SignInAsync(HttpContext context, string email, TokenResponse token)
     {
         ArgumentNullException.ThrowIfNull(token);
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email)], CookieAuthenticationDefaults.AuthenticationScheme);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email), .. RoleClaims(token.AccessToken)], CookieAuthenticationDefaults.AuthenticationScheme);
         var properties = new AuthenticationProperties { ExpiresUtc = token.ExpiresAt };
         properties.StoreTokens([new AuthenticationToken { Name = AccessTokenName, Value = token.AccessToken }]);
         return context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
+    }
+
+    // The token came from Identity on this request, so its claims are read, not validated; a service validates it on each call.
+    // A role change shows from the next log-in, as the token's does (ADR 009). A token that is no JWT gives no roles
+    private static List<Claim> RoleClaims(string accessToken)
+    {
+        JsonWebToken token;
+        try
+        {
+            token = new JsonWebToken(accessToken);
+        }
+        catch (ArgumentException)
+        {
+            // The services refuse such a token on the first call, so the person simply has no staff pages
+            return [];
+        }
+
+        return token.Claims
+            .Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal))
+            .Select(claim => new Claim(ClaimTypes.Role, claim.Value))
+            .ToList();
     }
 
     /// <summary>Maps <c>POST</c> <see cref="LogOutPath"/>: needs the antiforgery token, removes the cookie and redirects to the front page.</summary>

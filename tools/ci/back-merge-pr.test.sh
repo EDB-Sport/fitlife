@@ -23,6 +23,7 @@ pass_or_fail() { # pass_or_fail <description> <exit code of the check>
   fi
 }
 has() { grep -qF -- "$2" <<<"$1"; }
+empty() { [ -z "$1" ]; }
 
 # A fake gh: logs each call to $work/gh.log, copies a --body-file to $work/body.md,
 # and for "pr list" prints $FAKE_OPEN_PR (the number of an open back-merge PR, or nothing)
@@ -68,7 +69,7 @@ pass_or_fail "the title names the release ref" "$(has "$out" "Back-merge release
 pass_or_fail "the body refers to the release PR on its first line" "$(sed -n 2p <<<"$out" | grep -qx 'Refs #313'; echo $?)"
 pass_or_fail "the body lists the release tags" "$(has "$out" '`bookingservice/v1.1.0`, `v0.1.0`'; echo $?)"
 pass_or_fail "the body says how to resolve a merge conflict on a branch" "$(has "$out" "merge conflict"; echo $?)"
-pass_or_fail "--print calls no gh" "$([ -z "$calls" ]; echo $?)"
+pass_or_fail "--print calls no gh" "$(empty "$calls"; echo $?)"
 
 body=$(sed 1d <<<"$out")
 check_out=$(PR_BODY="$body" HEAD_REF=main PR_AUTHOR="fitlife-release-bot[bot]" bash "$here/check-pr-body.sh" 2>&1)

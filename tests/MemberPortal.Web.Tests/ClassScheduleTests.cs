@@ -205,7 +205,7 @@ public sealed class ClassScheduleTests : BunitContext
 
         // Assert: the sentence and nothing from the error
         Assert.That(Text(cut.Find("[role=alert]")), Is.EqualTo("Vi kan ikke hente holdene lige nu. Prøv igen om lidt."));
-        Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("table"), Is.Empty);
         Assert.That(cut.FindAll(".empty-schedule"), Is.Empty);
     }

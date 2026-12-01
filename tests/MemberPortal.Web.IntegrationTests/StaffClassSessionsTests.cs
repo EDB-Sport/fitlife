@@ -4,6 +4,7 @@ using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Components.Pages;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -54,7 +55,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
     }
 
     [Test]
-    public async Task StaffClassSessions_AsAMember_RedirectsOrForbids()
+    public async Task StaffClassSessions_AsAMember_RedirectsToIngenAdgang()
     {
         // Arrange
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
@@ -62,9 +63,33 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        // Assert: the cookie sends a member to the portal's own page (#896), and Booking is never asked
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.AccessDenied));
         Assert.That(_factory.Booking.Calls, Is.Zero);
+    }
+
+    [Test]
+    public async Task StaffClassSessions_AsAMember_EndsOnAPageWithTheLayoutAndOneSentence()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
+        using HttpResponseMessage refused = await _client.GetAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
+
+        // Act: follow the redirect, as the browser does
+        using HttpResponseMessage response = await _client.GetAsync(refused.Headers.Location).ConfigureAwait(false);
+
+        // Assert: the layout's nav, one h1, the sentence and a way back (#896)
+        string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(page, Does.Contain("FitLife Digital</a>"));
+            Assert.That(Regex.Count(page, "<h1[ >]"), Is.EqualTo(1));
+            Assert.That(page, Does.Contain($">{AccessDeniedTexts.Heading}</h1>"));
+            Assert.That(page, Does.Contain(AccessDeniedTexts.Sentence));
+            Assert.That(page, Does.Contain($"href=\"{PortalRoutes.Dashboard}\""));
+        });
     }
 
     [Test]
@@ -130,6 +155,35 @@ public sealed partial class StaffClassSessionsTests : IDisposable
     }
 
     [Test]
+    public async Task StaffClassSessions_PlanlaegHold_WithTheFieldsTheBrowserSends_SchedulesTheClassSession()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+
+        // Act: the inputs' names as the page renders them, which is what a browser posts
+        fields["_handler"] = "planlaeg-hold";
+        fields["Fields.CenterId"] = First.CenterId.ToString();
+        fields["Fields.ClassTypeId"] = First.ClassTypeId.ToString();
+        fields["Fields.InstructorName"] = "Louise";
+        fields["Fields.StartsAt"] = "2026-12-04T09:15";
+        fields["Fields.DurationMinutes"] = "45";
+        fields["Fields.Capacity"] = "12";
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(Page, UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(page, Does.Contain("name=\"Fields.CenterId\""));
+            Assert.That(_factory.Booking.Scheduled.Select(request => (request.CenterId, request.InstructorName)), Is.EqualTo(new[] { (First.CenterId, "Louise") }));
+            Assert.That(answer, Does.Contain("Holdet er planlagt."));
+        });
+    }
+
+    [Test]
     public async Task StaffClassSessions_Aflys_WithoutTheAntiforgeryToken_IsRefused()
     {
         // Arrange
@@ -154,8 +208,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         _factory.Identity.Role = role;
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = "personale@fitlife.test";
-        fields["Form.Password"] = "hemmelig-adgangskode";
+        fields["Fields.Email"] = "personale@fitlife.test";
+        fields["Fields.Password"] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -232,6 +286,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public List<Guid> Cancelled { get; } = [];
 
+        public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
+
         public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
         {
             Calls++;
@@ -250,6 +306,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
         {
+            Scheduled.Add(request);
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 

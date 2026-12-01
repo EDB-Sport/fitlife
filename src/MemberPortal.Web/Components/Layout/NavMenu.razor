@@ -21,6 +21,10 @@
         </div>
         <AuthorizeView>
             <Authorized>
+                @* Its own link: in compose "/" is the status page, so Forside doesn't lead to the dashboard (#899) *@
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="overblik">Mit overblik</NavLink>
+                </div>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="mine-bookinger">Mine bookinger</NavLink>
                 </div>

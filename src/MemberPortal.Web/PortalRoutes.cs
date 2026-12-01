@@ -20,4 +20,9 @@ public static class PortalRoutes
 
     /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
     public const string AdminAccounts = "/admin/konti";
+
+    /// <summary>
+    /// Where the cookie sends a logged-in person who lacks the page's role, such as a Medlem on a staff page (#896).
+    /// </summary>
+    public const string AccessDenied = "/ingen-adgang";
 }

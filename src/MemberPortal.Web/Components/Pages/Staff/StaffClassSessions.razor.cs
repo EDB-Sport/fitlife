@@ -20,8 +20,8 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
 {
     private const string ScheduleFormName = "planlaeg-hold";
 
-    // Set from the posted schedule form; null otherwise, and then Fields makes an empty one
-    [SupplyParameterFromForm(FormName = ScheduleFormName)]
+    // Set from the posted schedule form, whose inputs are named after Fields (#892); null otherwise, and then Fields makes an empty one
+    [SupplyParameterFromForm(FormName = ScheduleFormName, Name = nameof(Fields))]
     private ScheduleForm? Form { get; set; }
 
     // The new start from a posted "Flyt" form; every row's input has this name

@@ -17,8 +17,8 @@ public partial class NotificationLog(INotificationClient notificationClient)
     /// <summary>Shown when the member has got no notifications.</summary>
     public const string NoEntriesSentence = "Medlemmet har ikke fået nogen notifikationer.";
 
-    // Set from the posted form; null on a GET, and then SearchFields makes an empty one
-    [SupplyParameterFromForm(FormName = "vis-notifikationer")]
+    // Set from the posted form, whose inputs are named after SearchFields (#892); null on a GET, and then SearchFields makes an empty one
+    [SupplyParameterFromForm(FormName = "vis-notifikationer", Name = nameof(SearchFields))]
     private SearchForm? SearchFormValues { get; set; }
 
     private SearchForm SearchFields => SearchFormValues ??= new SearchForm();

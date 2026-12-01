@@ -66,6 +66,58 @@ public sealed class MembershipMayBookTests
         });
     }
 
+    [Test]
+    public void MayBookOn_AfterCancellingWithPaymentMissing_IsFalseUntilPaid()
+    {
+        // Arrange: joined without paying, then gave notice; the missing fee is still owed (#920), so no right to book
+        var membership = Membership.Start(Guid.NewGuid(), Today);
+        membership.Cancel(Today);
+
+        // Act
+        bool beforePaying = membership.MayBookOn(Today);
+        membership.RegisterPayment();
+        bool afterPaying = membership.MayBookOn(Today);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(beforePaying, Is.False);
+            Assert.That(afterPaying, Is.True);
+        });
+    }
+
+    [Test]
+    public void MayBookOn_AfterADeclinedChargeWhileCancelled_IsFalse()
+    {
+        // Arrange: Opsagt, then December's fee is declined; it is owed (#920)
+        Membership membership = ActiveMembership();
+        membership.Cancel(Today);
+        membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
+
+        // Act
+        bool mayBook = membership.MayBookOn(new DateOnly(2026, 12, 2));
+
+        // Assert
+        Assert.That(mayBook, Is.False);
+    }
+
+    [Test]
+    public void MayBookOn_AfterPausingThenCancelling_IsFalseInsideThePause()
+    {
+        // Arrange: a pause from 1 to 7 December, then notice; the last training day is 31 December
+        Membership membership = ActiveMembership();
+        membership.Pause(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7), Today);
+        membership.Cancel(Today);
+
+        // Act & Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(membership.MayBookOn(new DateOnly(2026, 12, 1)), Is.False);
+            Assert.That(membership.MayBookOn(new DateOnly(2026, 12, 7)), Is.False);
+            Assert.That(membership.MayBookOn(new DateOnly(2026, 12, 8)), Is.True);
+        });
+    }
+
     private static Membership ActiveMembership()
     {
         var membership = Membership.Start(Guid.NewGuid(), Today);

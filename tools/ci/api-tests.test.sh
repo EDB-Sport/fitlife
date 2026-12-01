@@ -21,7 +21,7 @@ unset API_TESTS_BUILD
 # 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes. It also answers the
 # log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_STOPPED while rabbitmq is stopped), and
 # the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
-# STUB_NOTIFIED=0 never delivers it).
+# STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200).
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
@@ -40,7 +40,7 @@ method=GET
 if [ "$method" = POST ]; then echo "curl POST $url" >> "$CALLS"; else echo "curl $url" >> "$CALLS"; fi
 code=200 body=''
 case $url in
-  */api/identity/tokens) body='{"accessToken":"stub-token"}' ;;
+  */api/identity/tokens) body='{"accessToken":"stub-token"}'; code=${STUB_LOGIN:-200} ;;
   */api/membership/members) code=201 ;;
   */api/booking/class-sessions) body='[{"id":"cs-1","isCancelled":false,"freeSeats":3}]' ;;
   */reservations)
@@ -328,5 +328,10 @@ STUB_RESERVE_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a reservation that fails while rabbitmq is stopped fails the run" [ "$status" -ne 0 ]
 check "it names the reservation" grep -qF "::error::api-tests: reserving with rabbitmq stopped answered 503" <<<"$out"
 check "rabbitmq is started again after that failure" has_call '^docker compose start rabbitmq'
+
+repo=$(fixture)
+STUB_LOGIN=401 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a log-in that fails fails the run" [ "$status" -ne 0 ]
+check "it names the log-in" grep -qF "::error::api-tests: the log-in of medlemEmail answered 401" <<<"$out"
 
 exit "$failures"

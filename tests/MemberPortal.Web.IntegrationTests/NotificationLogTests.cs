@@ -43,8 +43,9 @@ public sealed class NotificationLogTests : IDisposable
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: the pipeline refuses the page with 403 (#741: the portal has no /Account/AccessDenied), and Notification is never asked
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        // Assert: the pipeline sends a member to the portal's own page (#896), and Notification is never asked
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.AccessDenied));
         Assert.That(_factory.Notifications.Calls, Is.Zero);
     }
 

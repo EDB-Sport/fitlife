@@ -12,6 +12,8 @@
 #   3. the gateway's MEMBER_PORTAL_URL points at that service
 #   4. appsettings.Development.json has Gateway:BaseUrl for `dotnet run` next to the stack
 #   5. deploy/compose/README.md says the portal runs in the stack and where to open it
+#   6. the gateway passes the Host header with its port ($http_host, not $host), so the portal's redirects
+#      (after log-in, to /log-ind) go back to http://localhost:8080/ and not to port 80 (#893)
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -80,6 +82,10 @@ if grep -qiE 'member portal.*http://localhost:8080/' "$COMPOSE_DIR/README.md"; t
 else
   fail "deploy/compose/README.md doesn't say that the member portal runs in the stack at http://localhost:8080/"
 fi
+
+# 6. The Host header keeps the port: $host drops it, and every redirect the portal makes then goes to port 80.
+host_header=$(sed -e 's/#.*$//' "$COMPOSE_DIR/nginx/default.conf.template" | awk '$1 == "proxy_set_header" && $2 == "Host" { print $3 }')
+expect "the gateway passes the Host header with its port" "$host_header" '$http_host;'
 
 echo
 if [[ $failures -gt 0 ]]; then

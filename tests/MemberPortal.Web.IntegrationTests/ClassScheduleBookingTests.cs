@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Hosting;
@@ -213,40 +214,40 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             return Task.FromResult(Sessions);
         }
 
-        public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Asked.Add(classSessionId);
             if (Sessions.Single(session => session.Id == classSessionId).FreeSeats <= 0)
             {
-                return Task.FromResult(BookingAnswer.Rejected("ClassSessionFull"));
+                return Task.FromResult(ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionFull"));
             }
 
             Reserved.Add(classSessionId);
-            return Task.FromResult(BookingAnswer.Accepted());
+            return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
-        public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Asked.Add(classSessionId);
             if (Sessions.Single(session => session.Id == classSessionId).FreeSeats > 0)
             {
-                return Task.FromResult(BookingAnswer.Rejected("ClassSessionNotFull"));
+                return Task.FromResult(ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionNotFull"));
             }
 
-            return Task.FromResult(BookingAnswer.Accepted(position: 1));
+            return Task.FromResult(ClientResult.Ok<int?>(1));
         }
 
-        public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("A member schedules no class session.");
         }
 
-        public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("A member moves no class session.");
         }
 
-        public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("A member cancels no class session.");
         }
@@ -256,12 +257,12 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             throw new NotSupportedException("Only /hold is under test.");
         }
 
-        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /hold is under test.");
         }
 
-        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /hold is under test.");
         }

@@ -75,6 +75,26 @@ public sealed class ToolCallLogTests
         {
             throw new NotSupportedException("Only the class schedule is under test.");
         }
+
+        public Task<BookingAnswer<Reservation>> ReserveSeatAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<Done>> CancelReservationAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<WaitlistEntry>> JoinWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<Done>> LeaveWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
     }
 
     // Records each log line with its values and the CorrelationId of the scope it is written in

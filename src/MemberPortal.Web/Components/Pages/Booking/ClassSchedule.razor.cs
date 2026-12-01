@@ -1,4 +1,5 @@
 using System.Globalization;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -91,8 +92,8 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     // "Book": the seat, then today's schedule again; or the code's sentence
     private async Task BookAsync(Guid classSessionId)
     {
-        BookingAnswer? answer = await AnswerOfAsync(client => client.ReserveAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);
-        if (answer is { IsAccepted: true })
+        ClientResult<int?>? answer = await AnswerOfAsync(client => client.ReserveAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);
+        if (answer is { IsOk: true })
         {
             ConfirmationSentence = ReservedSentence;
             await LoadAsync().ConfigureAwait(false);
@@ -102,18 +103,18 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     // "Skriv på venteliste": the place on the waitlist; or the code's sentence
     private async Task JoinWaitlistAsync(Guid classSessionId)
     {
-        BookingAnswer? answer = await AnswerOfAsync(client => client.JoinWaitlistAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);
-        if (answer is { IsAccepted: true })
+        ClientResult<int?>? answer = await AnswerOfAsync(client => client.JoinWaitlistAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);
+        if (answer is { IsOk: true })
         {
-            ConfirmationSentence = WaitlistSentence(answer.Position);
+            ConfirmationSentence = WaitlistSentence(answer.Value);
             await LoadAsync().ConfigureAwait(false);
         }
     }
 
     // Booking's answer, or null with the sentence set when Booking said no or didn't answer
-    private async Task<BookingAnswer?> AnswerOfAsync(Func<IBookingClient, Task<BookingAnswer>> call)
+    private async Task<ClientResult<int?>?> AnswerOfAsync(Func<IBookingClient, Task<ClientResult<int?>>> call)
     {
-        BookingAnswer answer;
+        ClientResult<int?> answer;
         try
         {
             answer = await call(bookingClient).ConfigureAwait(false);
@@ -124,9 +125,9 @@ public partial class ClassSchedule(IBookingClient bookingClient)
             return null;
         }
 
-        if (!answer.IsAccepted)
+        if (!answer.IsOk)
         {
-            BookingSentence = ErrorSentences.ForCode(answer.RejectionCode);
+            BookingSentence = ErrorSentences.ForCode(answer.Code);
             return null;
         }
 

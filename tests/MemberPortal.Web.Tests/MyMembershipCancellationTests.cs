@@ -1,4 +1,6 @@
+using System.Net;
 using Bunit;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages.Membership;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +62,7 @@ public sealed class MyMembershipCancellationTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Active");
-        _membership.CancellationAnswer = new CancellationAnswer(new DateOnly(2027, 1, 31), RejectionCode: null);
+        _membership.CancellationAnswer = ClientResult.Ok(new DateOnly(2027, 1, 31));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
         OpenCancellation(cut);
 
@@ -79,7 +81,7 @@ public sealed class MyMembershipCancellationTests : BunitContext
     {
         // Arrange: Membership's 409 with code MembershipAlreadyCancelled
         _membership.MyMembership = Membership("Active");
-        _membership.CancellationAnswer = new CancellationAnswer(LastTrainingDay: null, "MembershipAlreadyCancelled");
+        _membership.CancellationAnswer = ClientResult.Problem<DateOnly>(HttpStatusCode.Conflict, "MembershipAlreadyCancelled");
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
         OpenCancellation(cut);
 

@@ -14,7 +14,7 @@ namespace McpServer.Tests.Tools;
 /// </summary>
 public sealed class MyReservationsToolsTests
 {
-    private const string Authorization = "Bearer header.payload.signature";
+    private static readonly string Authorization = MemberToolKit.Authorization;
 
     private static readonly MyReservations FromBooking = new(
         [new MyReservation(Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0011"), "Spinning", "Aarhus", new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.FromHours(1)))],
@@ -60,7 +60,7 @@ public sealed class MyReservationsToolsTests
     [Test]
     public async Task ListMyReservations_WhenBookingAnswers403_SaysTheAccountIsNotAMember()
     {
-        // Arrange: a staff-only account; Booking's role check says no (#369)
+        // Arrange: Booking says no with 403 (#369). A staff-only account's token stops before Booking, with MissingScope (#977)
         CallToolResult result = await CallWith(BookingAnswer.Rejected<MyReservations>(403, "MembershipNotActive")).ConfigureAwait(false);
 
         // Act

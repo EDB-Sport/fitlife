@@ -152,6 +152,11 @@ public sealed class MyMembershipTests : IDisposable
     /// <summary>A member with Betaling mangler (or <see cref="Status"/>), who becomes Aktiv when paying and Pause when pausing.</summary>
     private sealed class FakeMembership : IMembershipClient
     {
+        public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test looks up no member.");
+        }
+
         private static readonly DateOnly CancelledLastTrainingDay = new(2027, 1, 31);
 
         public string Status { get; set; } = "PaymentMissing";

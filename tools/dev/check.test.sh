@@ -334,7 +334,7 @@ run_with_root() {
   : >"$tmp/log"
   echo 1000 >"$tmp/now"
   out=$(DOTNET="$fake_root/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="$tmp/changed" CHECK_CLOCK="$tmp/clock" \
-    STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" tools/dev/check.sh "$@" 2>"$tmp/err")
+    STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" tools/dev/check.sh 2>"$tmp/err")
   code=$?
 }
 # This repo's check.sh, not the fixture repo's above: it reads this repo's global.json

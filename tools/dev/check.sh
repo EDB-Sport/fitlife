@@ -264,7 +264,8 @@ if [ -f global.json ]; then
 fi
 newest=
 if [ -n "$pinned" ] && [ -n "$dotnet_dir" ] && [ -d "$dotnet_dir/sdk/$pinned" ]; then
-  newest=$(ls "$dotnet_dir/sdk" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+  newest=$(for sdk in "$dotnet_dir"/sdk/[0-9]*.[0-9]*.[0-9]*; do [ -d "$sdk" ] && basename "$sdk"; done |
+    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
 fi
 case $skips in *" format "*) newest= ;; esac
 if [ -n "$newest" ] && [ "$newest" != "$pinned" ]; then

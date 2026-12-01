@@ -220,4 +220,30 @@ git -C "$repo" checkout --quiet -b feature/c hotfix/x && commit "$repo" c
 expect "a PR into develop built on a hotfix's own commits fails" fail "merge #10 first" -- \
   "$repo" develop feature/c 11 $'10 hotfix/x main\n11 feature/c develop'
 
+# 19. A child PR's branch merged into its parent's branch with a merge commit instead of being
+#     retargeted to develop (issue #915, METHODOLOGY §2.1; #186 held #189/#193/#194/#195, #187 held
+#     #196). C's tip is in P's head and not on develop, and C's number is higher, so the parent kept
+#     passing. The check fails P and names C's number and branch.
+repo=$(fixture)
+git -C "$repo" checkout --quiet -b feature/p develop && commit "$repo" p
+git -C "$repo" checkout --quiet -b feature/c feature/p && commit "$repo" c
+git -C "$repo" checkout --quiet feature/p && git -C "$repo" merge --quiet --no-ff feature/c -m "Merge pull request #12 from feature/c"
+child_merged=$'10 feature/p develop\n12 feature/c develop'
+expect "a child merged into the parent's branch fails, naming the child" fail "contains the commits of #12 (feature/c)" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
+# 20. The message says what to do: a child is not merged into its parent's branch; retarget it to
+#     develop after the parent merges (issue #915, METHODOLOGY §2.1).
+expect "a child merged into the parent's branch: the rule is named" fail "a child is not merged into its parent's branch" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+expect "a child merged into the parent's branch: retarget the child to develop" fail "Retarget #12 to develop after this PR merges" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
+# 21. The same child after it was merged into develop too: its commits are on develop, so it no
+#     longer counts, and the parent passes after merging develop into itself (issue #915).
+git -C "$repo" checkout --quiet develop && git -C "$repo" merge --quiet --no-ff feature/c -m "Merge #12 into develop"
+git -C "$repo" checkout --quiet feature/p && git -C "$repo" merge --quiet develop -m "Merge develop"
+expect "a child whose commits reached develop no longer counts" pass "" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
 exit "$failures"

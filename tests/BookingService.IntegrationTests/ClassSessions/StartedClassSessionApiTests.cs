@@ -58,6 +58,7 @@ public sealed class StartedClassSessionApiTests
         ProblemDetails? problem = await response.Content.ReadFromJsonAsync<ProblemDetails>().ConfigureAwait(false);
         using IServiceScope scope = factory.Services.CreateScope();
         ClassSession? stored = await scope.ServiceProvider.GetRequiredService<IClassSessionRepository>().GetByIdAsync(classSession.Id, CancellationToken.None).ConfigureAwait(false);
+        await factory.PublishPendingEventsAsync().ConfigureAwait(false); // anything saved would be published now (#980)
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));

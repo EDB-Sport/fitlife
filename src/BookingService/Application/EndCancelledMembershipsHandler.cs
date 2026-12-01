@@ -8,12 +8,11 @@ namespace BookingService.Application;
 /// </summary>
 /// <param name="cancelledMemberships">The cancelled memberships Booking keeps.</param>
 /// <param name="classSessions">Where class sessions are stored.</param>
-/// <param name="events">Publishes what the class session raised, after the save.</param>
 /// <param name="clock">Tells the date today.</param>
 public sealed class EndCancelledMembershipsHandler(
-    ICancelledMembershipRepository cancelledMemberships, IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
+    ICancelledMembershipRepository cancelledMemberships, IClassSessionRepository classSessions, TimeProvider clock)
 {
-    private readonly CancelForMembershipSteps _steps = new(classSessions, events, clock);
+    private readonly CancelForMembershipSteps _steps = new(classSessions, clock);
 
     /// <summary>Frees the seats of every cancelled membership that has ended.</summary>
     /// <param name="cancellationToken">Stops the run.</param>

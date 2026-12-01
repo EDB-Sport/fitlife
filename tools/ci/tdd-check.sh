@@ -9,6 +9,9 @@
 #   3. No test removed          (the test run lists no fewer test cases than on the base: the cases come from
 #                               LIST_CMD, `dotnet test --list-tests` by default, not from counting attributes, so
 #                               merging [TestCase] lines into one [TestCaseSource] keeps the count, #46).
+#                               A short list, or a test project with no cases on one side only, is listed
+#                               once more; a project still empty on one side fails as an incomplete list,
+#                               naming the project, not as removed tests (#923).
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
 #                               A test that no longer compiles on base counts as red. A run that stops before
@@ -123,15 +126,29 @@ code_changed_files() {
 # is really deleted lowers it. dotnet prints each case as a four-space-indented line, interleaved with the
 # test projects' output (other indentations); only the four-space lines are counted, and a run without the
 # "The following Tests are available:" line fails rather than counting 0. On failure the output is kept in
-# $list_error_file for the message.
-list_tests() { # list_tests <dir>
+# $list_error_file for the message. The cases per test project (dotnet's "Test run for <path>/<Project>.dll"
+# line starts each one) go to <counts file> as "<project> <cases>" lines (#923).
+list_tests() { # list_tests <dir> <counts file>
   local out count
   if ! out=$(cd "$1" && $LIST_CMD 2>&1); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
-  count=$(awk '/^The following Tests are available:/ { header = 1 }
-               /^    [^ ]/ { n++ }
-               END { print (header ? n : -1) }' <<<"$out")
+  count=$(awk -v counts="$2" '
+    function project_seen() { if (!(project in cases)) { cases[project] = 0; order[++projects] = project } }
+    BEGIN { project = "(no project)" }
+    /^Test run for / { path = $0; sub(/^Test run for /, "", path); sub(/ \(.*$/, "", path)
+                       project = path; sub(/^.*\//, "", project); sub(/\.dll$/, "", project); project_seen() }
+    /^The following Tests are available:/ { header = 1 }
+    /^    [^ ]/ { n++; project_seen(); cases[project]++ }
+    END { for (i = 1; i <= projects; i++) print order[i], cases[order[i]] > counts
+          print (header ? n : -1) }' <<<"$out")
   if (( count < 0 )); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
   echo "$count"
+}
+
+# Test projects that list no case on one side and cases on the other (#923): a list run that lost them, not
+# a PR that removed them. A project missing from one side's list (deleted or added) is not one of them.
+incomplete_projects() { # incomplete_projects <base counts> <head counts>
+  awk 'NR == FNR { base[$1] = $2; next }
+       ($1 in base) && (base[$1] == 0) != ($2 == 0) { print "  " $1 " listed " base[$1] " cases on base and " $2 " in the PR" }' "$1" "$2"
 }
 
 # Refactoring PR: tests unchanged and green, nothing else.
@@ -175,24 +192,40 @@ fi
 # out: the normal path, a failure, and an interrupt (#479).
 worktree=""
 remove_worktree() { [[ -n "${worktree:-}" ]] && { git worktree remove --force "$worktree" 2>/dev/null; rm -rf "$worktree"; worktree=""; }; }
-trap 'remove_worktree; rm -f "${list_error_file:-}"' EXIT
+trap 'remove_worktree; rm -f "${list_error_file:-}" "${head_counts:-}" "${base_counts:-}"' EXIT
 trap 'remove_worktree; exit 130' INT TERM
 
 # 3. No test removed. The count comes from the test run (#46), not from the attributes, so merging several
 # [TestCase] lines into one [TestCaseSource] with the same cases keeps it. The base's tests are listed in a
 # worktree at the base commit.
 list_error_file=$(mktemp)
-if ! head_tests=$(list_tests .); then
-  fail "the tests could not be listed in the PR ($LIST_CMD failed or printed no test list), so the test count is not proven."
-  head_tests=""
-fi
-base_tests=""
-worktree=$(mktemp -d)
-if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
-  if ! base_tests=$(list_tests "$worktree"); then
+head_counts=$(mktemp)
+base_counts=$(mktemp)
+list_head() {
+  if ! head_tests=$(list_tests . "$head_counts"); then
+    fail "the tests could not be listed in the PR ($LIST_CMD failed or printed no test list), so the test count is not proven."
+    head_tests=""
+  fi
+}
+list_base() {
+  if ! base_tests=$(list_tests "$worktree" "$base_counts"); then
     list_error=$(grep -Eo "$SETUP_ERRORS" "$list_error_file" | head -1 || true)
     fail "the tests could not be listed on the base commit (${list_error:-$LIST_CMD failed or printed no test list}), so the test count is not proven."
     base_tests=""
+  fi
+}
+list_head
+base_tests=""
+worktree=$(mktemp -d)
+if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
+  list_base
+  # A short list in the PR, or a project with no cases on one side, may be a list run that lost part of its
+  # output (#923, PR #921): both sides are listed once more before the count is judged.
+  if [[ -n "$head_tests" && -n "$base_tests" ]] \
+     && { (( head_tests < base_tests )) || [[ -n "$(incomplete_projects "$base_counts" "$head_counts")" ]]; }; then
+    echo "Tests on base: $base_tests, tests in the PR: $head_tests. Listing both once more."
+    list_head
+    [[ -z "$head_tests" ]] || list_base
   fi
 else
   fail "could not create a worktree at the base commit, so the test count is not proven."
@@ -201,10 +234,15 @@ remove_worktree
 rm -f "$list_error_file"
 if [[ -n "$head_tests" && -n "$base_tests" ]]; then
   echo "Tests on base: $base_tests, tests in the PR: $head_tests"
-  if (( head_tests < base_tests )); then
+  incomplete=$(incomplete_projects "$base_counts" "$head_counts")
+  if [[ -n "$incomplete" ]]; then
+    fail "the test list is incomplete, so the test count is not proven: a test project listed no cases on one side, twice. Re-run the job."
+    echo "$incomplete"
+  elif (( head_tests < base_tests )); then
     fail "the PR removes tests ($base_tests on base, $head_tests in the PR)."
   fi
 fi
+rm -f "$head_counts" "$base_counts"
 
 # 4. Green with the change, red without it. Only meaningful when production code changed.
 if [[ -n "$src_changes" ]]; then

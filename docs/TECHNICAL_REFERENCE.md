@@ -164,7 +164,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `reports-pages.yml` | `pages-build`, `pages-deploy` | After a push run of CI or api-tests on `develop`: publishes the newest coverage report and Newman htmlextra reports on GitHub Pages, https://edb-sport.github.io/fitlife/ (`tools/ci/reports-pages.sh`, #771). Not a required check |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
-| `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |
+| `delivery-metrics.yml` | `delivery-metrics` | Weekly metrics in the job summary: delivery (DORA, `tools/ci/delivery-metrics.sh`), then Kanban flow per milestone, which is throughput, cycle time, lead time and work in progress (`tools/ci/flow-metrics.sh`, #983) |
 
 **`tools/ci/diff-scan.sh`** looks only at lines the PR adds and fails on `ExcludeFromCodeCoverage`, a `.editorconfig` or `.globalconfig` outside the repo root, and `continue-on-error: true` or `if: false` in a workflow. It labels the PR `tests-modified` when existing lines under `tests/` change, and `contract-change` when `contracts/` changes.
 

@@ -121,7 +121,7 @@ expect "scripts-and-rules checks the build rules also when a script test fails" 
 run_block() {
   job_block "$1" | awk '
     /^        run: \|$/ { inside = 1; next }
-    inside && /^      - / { exit }
+    inside && !/^          / && !/^$/ { exit }
     inside { sub(/^          /, ""); print }
   '
 }

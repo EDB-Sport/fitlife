@@ -28,6 +28,7 @@ public static class RepositoryServiceCollectionExtensions
             return provider.GetRequiredService<IMongoClient>().GetDatabase(database);
         });
         services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
+        services.AddScoped<IPendingEventRepository, PendingEventRepository>(); // the events saved with each class session (#980)
         services.AddScoped<ICancelledMembershipRepository, CancelledMembershipRepository>(); // until the last training day has passed (#913)
         services.AddSingleton<IReferenceDataRepository, ReferenceDataRepository>();
         services.AddSingleton<IReferenceDataWriter, ReferenceDataWriter>(); // only the demo-data seeder writes (#255)

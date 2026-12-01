@@ -1,12 +1,16 @@
 using BookingService.Application;
 using BookingService.Domain;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 
 namespace BookingService.Repositories;
 
 /// <summary>
-/// Stores <see cref="ClassSession"/> aggregates in the <c>classSessions</c> collection. <see cref="SaveAsync"/> replaces a class
-/// session only when the stored version is the one it was read at, so a save on a stale copy is refused.
+/// Stores <see cref="ClassSession"/> aggregates in the <c>classSessions</c> collection. A save writes a class session only when
+/// the stored version is the one it was read at, so a save on a stale copy is refused. The change's integration events are
+/// appended to the same document in the same write (#980), so both are stored or neither is: MongoDB writes one document
+/// atomically, and no transaction is needed.
 /// </summary>
 public sealed class ClassSessionRepository : IClassSessionRepository
 {
@@ -15,6 +19,10 @@ public sealed class ClassSessionRepository : IClassSessionRepository
 
     /// <summary>The duration of a class session stored before #252, which had none: the seeder's 60 minutes (#396).</summary>
     internal static readonly TimeSpan DurationStoredBeforeInstructors = TimeSpan.FromMinutes(60);
+
+    /// <summary>The element of <see cref="ClassSessionDocument.PendingEvents"/>, which a save appends to and never sets.</summary>
+    private static readonly string PendingEventsElement =
+        BsonClassMap.LookupClassMap(typeof(ClassSessionDocument)).GetMemberMap(nameof(ClassSessionDocument.PendingEvents)).ElementName;
 
     private readonly IMongoCollection<ClassSessionDocument> _collection;
 
@@ -78,16 +86,32 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken)
+    public Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken)
+    {
+        return SaveAsync(classSession, [], cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(ClassSession classSession, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(classSession);
+        ArgumentNullException.ThrowIfNull(pendingEvents);
         int version = classSession.Version;
-        ReplaceOneResult result = await _collection.ReplaceOneAsync(
+
+        // Every field is set, as a replace would, except the pending events: they are appended, so an event the job hasn't
+        // removed yet stays, and one it has removed since this copy was read doesn't come back
+        var fields = Write(classSession, version + 1).ToBsonDocument();
+        fields.Remove("_id");
+        fields.Remove(PendingEventsElement);
+        UpdateDefinition<ClassSessionDocument> update = Builders<ClassSessionDocument>.Update.Combine(
+            new BsonDocumentUpdateDefinition<ClassSessionDocument>(new BsonDocument("$set", fields)),
+            Builders<ClassSessionDocument>.Update.PushEach(document => document.PendingEvents, pendingEvents.Select(PendingEventRepository.Write)));
+        UpdateResult result = await _collection.UpdateOneAsync(
                 candidate => candidate.Id == classSession.Id && candidate.Version == version,
-                Write(classSession, version + 1),
+                update,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
-        if (result.ModifiedCount == 0)
+        if (result.MatchedCount == 0)
         {
             throw new ConcurrencyConflictException($"Class session {classSession.Id} was saved by another request since version {version} was read.");
         }

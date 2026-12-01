@@ -10,18 +10,28 @@ public sealed class RabbitMqEventPublisher(RabbitMqConnection connection) : IEve
     /// <summary>The one durable topic exchange every event goes to.</summary>
     public const string Exchange = "fitlife.events";
 
+    /// <summary>Publisher confirms: a publish completes once RabbitMQ has taken the message, and fails if it didn't (#980).</summary>
+    private static readonly CreateChannelOptions Confirmed = new(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true);
+
     /// <inheritdoc />
-    public async Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken)
+    public Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken)
         where TEvent : IIntegrationEvent
     {
-        IChannel channel = await connection.CreateChannelAsync(cancellationToken).ConfigureAwait(false);
+        return PublishAsync(integrationEvent, Guid.NewGuid(), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task PublishAsync<TEvent>(TEvent integrationEvent, Guid messageId, CancellationToken cancellationToken)
+        where TEvent : IIntegrationEvent
+    {
+        IChannel channel = await connection.CreateChannelAsync(Confirmed, cancellationToken).ConfigureAwait(false);
         await using (channel.ConfigureAwait(false))
         {
-            await PublishAsync(channel, integrationEvent, cancellationToken).ConfigureAwait(false);
+            await PublishAsync(channel, integrationEvent, messageId, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task PublishAsync<TEvent>(IChannel channel, TEvent integrationEvent, CancellationToken cancellationToken)
+    private static async Task PublishAsync<TEvent>(IChannel channel, TEvent integrationEvent, Guid messageId, CancellationToken cancellationToken)
         where TEvent : IIntegrationEvent
     {
         await DeclareExchangeAsync(channel, cancellationToken).ConfigureAwait(false);
@@ -30,7 +40,7 @@ public sealed class RabbitMqEventPublisher(RabbitMqConnection connection) : IEve
         {
             ContentType = "application/json",
             DeliveryMode = DeliveryModes.Persistent,
-            MessageId = Guid.NewGuid().ToString(),
+            MessageId = messageId.ToString(),
             Type = TEvent.RoutingKey,
             // Null by default in RabbitMQ.Client 7
             Headers = new Dictionary<string, object?>(StringComparer.Ordinal),

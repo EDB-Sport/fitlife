@@ -45,11 +45,11 @@ try
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
-    // Booking's events to RabbitMQ after the save (#192, #242). RabbitMq:Username and RabbitMq:Password come from Vault;
-    // nothing connects until the first publish
+    // Booking's events to RabbitMQ (#192, #242): saved with the class session, published by the job, so a RabbitMQ outage
+    // loses none (#980). RabbitMq:Username and RabbitMq:Password come from Vault; nothing connects until the first publish
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
-    builder.Services.AddScoped<BookingEventPublisher>();
+    builder.Services.AddPendingEvents(builder.Configuration);
     // MembershipPaused from Membership frees the member's seats inside the pause period (#243)
     builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
     builder.Services.AddEventConsumer<MembershipPaused>("booking");

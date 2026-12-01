@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
 using Testcontainers.RabbitMq;
 
 namespace FitLife.Messaging.IntegrationTests;
@@ -86,6 +87,33 @@ public sealed class RabbitMqRoundTripTests
         // Assert
         Received received = await handler.First.WaitAsync(Timeout).ConfigureAwait(false);
         Assert.That(received.CorrelationId, Is.Not.Null.And.Not.Empty);
+    }
+
+    [Test]
+    public async Task Publish_WithAMessageId_SendsItAsTheMessagesMessageId()
+    {
+        // Arrange: a queue of the test's own on the exchange, read without the consumer (#980)
+        using IHost host = BuildHost(new RecordingHandler(), new Uri(_rabbitMq.GetConnectionString()), logs: null);
+        var messageId = Guid.NewGuid();
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) };
+        IConnection connection = await factory.CreateConnectionAsync().ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            IChannel channel = await connection.CreateChannelAsync().ConfigureAwait(false);
+            await using (channel.ConfigureAwait(false))
+            {
+                await channel.ExchangeDeclareAsync(RabbitMqEventPublisher.Exchange, ExchangeType.Topic, durable: true, autoDelete: false).ConfigureAwait(false);
+                QueueDeclareOk queue = await channel.QueueDeclareAsync().ConfigureAwait(false);
+                await channel.QueueBindAsync(queue.QueueName, RabbitMqEventPublisher.Exchange, ReservationMade.RoutingKey).ConfigureAwait(false);
+
+                // Act
+                await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, messageId, CancellationToken.None).ConfigureAwait(false);
+
+                // Assert
+                IReadOnlyBasicProperties message = await FirstMessageAsync(channel, queue.QueueName).ConfigureAwait(false);
+                Assert.That(message.MessageId, Is.EqualTo(messageId.ToString()));
+            }
+        }
     }
 
     [Test]
@@ -195,6 +223,20 @@ public sealed class RabbitMqRoundTripTests
     private static RabbitMqEventConsumer<ReservationMade> ConsumerOf(IHost host)
     {
         return host.Services.GetServices<IHostedService>().OfType<RabbitMqEventConsumer<ReservationMade>>().Single();
+    }
+
+    /// <summary>The first message on the queue, from a consumer of the test's own; fails the test after <see cref="Timeout"/>.</summary>
+    private static async Task<IReadOnlyBasicProperties> FirstMessageAsync(IChannel channel, string queue)
+    {
+        var received = new TaskCompletionSource<IReadOnlyBasicProperties>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += (_, delivery) =>
+        {
+            received.TrySetResult(delivery.BasicProperties);
+            return Task.CompletedTask;
+        };
+        await channel.BasicConsumeAsync(queue, autoAck: true, consumer).ConfigureAwait(false);
+        return await received.Task.WaitAsync(Timeout).ConfigureAwait(false);
     }
 
     /// <summary>A message straight on the exchange, bypassing the publisher, as a broken producer would send it.</summary>

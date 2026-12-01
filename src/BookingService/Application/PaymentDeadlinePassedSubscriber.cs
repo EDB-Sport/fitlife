@@ -13,14 +13,13 @@ namespace BookingService.Application;
 /// redelivery finds nothing left to cancel. A failed save throws, so the message is tried again.
 /// </summary>
 /// <param name="classSessions">Where class sessions are stored.</param>
-/// <param name="events">Publishes what the class session raised, after the save.</param>
 /// <param name="clock">Tells the time now.</param>
 /// <param name="logger">Logs an event whose member id isn't one of Membership's.</param>
 public sealed partial class PaymentDeadlinePassedSubscriber(
-    IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock, ILogger<PaymentDeadlinePassedSubscriber> logger)
+    IClassSessionRepository classSessions, TimeProvider clock, ILogger<PaymentDeadlinePassedSubscriber> logger)
     : IEventSubscriber<PaymentDeadlinePassed>
 {
-    private readonly CancelForMembershipSteps _steps = new(classSessions, events, clock);
+    private readonly CancelForMembershipSteps _steps = new(classSessions, clock);
 
     /// <inheritdoc />
     public Task HandleAsync(PaymentDeadlinePassed integrationEvent, CancellationToken cancellationToken)

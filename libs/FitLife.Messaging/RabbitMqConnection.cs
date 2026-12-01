@@ -27,10 +27,19 @@ public sealed class RabbitMqConnection : IAsyncDisposable, IDisposable
     /// <summary>Opens a channel, and the connection first if it isn't open yet.</summary>
     /// <param name="cancellationToken">Cancels the wait for RabbitMQ.</param>
     /// <returns>A new channel. The caller disposes it.</returns>
-    public async Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken)
+    public Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken)
+    {
+        return CreateChannelAsync(options: null, cancellationToken);
+    }
+
+    /// <summary>Opens a channel with options, e.g. publisher confirms, and the connection first if it isn't open yet.</summary>
+    /// <param name="options">The channel's options, or null for RabbitMQ's defaults.</param>
+    /// <param name="cancellationToken">Cancels the wait for RabbitMQ.</param>
+    /// <returns>A new channel. The caller disposes it.</returns>
+    public async Task<IChannel> CreateChannelAsync(CreateChannelOptions? options, CancellationToken cancellationToken)
     {
         IConnection connection = await GetConnectionAsync(cancellationToken).ConfigureAwait(false);
-        return await connection.CreateChannelAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await connection.CreateChannelAsync(options, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

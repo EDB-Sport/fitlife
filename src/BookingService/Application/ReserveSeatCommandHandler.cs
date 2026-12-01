@@ -11,19 +11,16 @@ public sealed class ReserveSeatCommandHandler
 {
     private readonly IMembershipClient _membership;
     private readonly IClassSessionRepository _classSessions;
-    private readonly BookingEventPublisher _events;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="membership">Who the member behind an account is.</param>
     /// <param name="classSessions">Where class sessions are stored.</param>
-    /// <param name="events">Publishes ReservationMade after the save (#192).</param>
     /// <param name="clock">Tells the time now.</param>
-    public ReserveSeatCommandHandler(IMembershipClient membership, IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
+    public ReserveSeatCommandHandler(IMembershipClient membership, IClassSessionRepository classSessions, TimeProvider clock)
     {
         _membership = membership;
         _classSessions = classSessions;
-        _events = events;
         _clock = clock;
     }
 
@@ -82,8 +79,8 @@ public sealed class ReserveSeatCommandHandler
         ReservationResult reservation = classSession.Reserve(memberId, _clock);
         if (reservation == ReservationResult.Made)
         {
-            await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
-            await _events.PublishReservationMadeAsync(classSession, memberId).ConfigureAwait(false);
+            // The seat and its ReservationMade in one write; the job publishes the event (#192, #980)
+            await _classSessions.SaveAsync(classSession, [BookingEvents.ReservationMade(classSession, memberId)], cancellationToken).ConfigureAwait(false);
         }
 
         return new ReserveSeatResult(ReserveSeatOutcome.Answered, reservation, memberId);

@@ -329,6 +329,11 @@ public sealed class WaitlistClosingJobTests
             throw new NotSupportedException("The job adds nothing.");
         }
 
+        public Task SaveAsync(ClassSession classSession, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
+            return SaveAsync(classSession, cancellationToken);
+        }
+
         public Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken)
         {
             Saves++;

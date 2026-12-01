@@ -17,6 +17,13 @@ public sealed class RecordingEventPublisher : IEventPublisher
     public Action? OnPublish { get; set; }
 
     /// <inheritdoc />
+    public Task PublishAsync<TEvent>(TEvent integrationEvent, Guid messageId, CancellationToken cancellationToken)
+        where TEvent : IIntegrationEvent
+    {
+        return PublishAsync(integrationEvent, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken)
         where TEvent : IIntegrationEvent
     {

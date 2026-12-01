@@ -1,9 +1,7 @@
-using System.Text;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Contracts.Testing;
 using FitLife.Messaging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using ClassSessionCancelledEvent = FitLife.Messaging.Events.ClassSessionCancelled;
@@ -13,9 +11,10 @@ using ReservationCancelledEvent = FitLife.Messaging.Events.ReservationCancelled;
 namespace BookingService.Tests.Application;
 
 /// <summary>
-/// A cancelled reservation, a cancelled class session and a changed start are published after they are stored (#242).
+/// A cancelled reservation, a cancelled class session and a changed start save their event with the class session, in the same
+/// write (#242, #980): the job publishes it.
 /// </summary>
-[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh fakes for every test, so nothing published carries over
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh fakes for every test, so nothing saved carries over
 public sealed class CancelAndChangePublishingTests
 {
     private const string BearerToken = "the-members-token";
@@ -24,25 +23,20 @@ public sealed class CancelAndChangePublishingTests
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IMembershipClient> _membership = new();
     private readonly Mock<IClassSessionRepository> _classSessions = new();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _memberId = Guid.NewGuid();
-    private bool _saved;
-    private bool _savedBeforePublish;
 
     [SetUp]
     public void AMemberWhoseSavesSucceed()
     {
         _membership.Setup(client => client.FindMemberAsync(_accountId, BearerToken, It.IsAny<CancellationToken>())).ReturnsAsync(MemberLookup.Found(_memberId, isActive: true));
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()))
-            .Callback(() => _saved = true)
-            .Returns(Task.CompletedTask);
-        _events.OnPublish = () => _savedBeforePublish = _saved;
+        _events.Record(_classSessions);
     }
 
     [TestCase(24, false)]
     [TestCase(1, true)]
-    public async Task Handle_WhenAReservationIsCancelled_PublishesReservationCancelledAfterTheSave(int hoursToStart, bool isLate)
+    public async Task Handle_WhenAReservationIsCancelled_SavesReservationCancelledWithTheClassSession(int hoursToStart, bool isLate)
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddHours(hoursToStart), capacity: 2);
@@ -57,14 +51,14 @@ public sealed class CancelAndChangePublishingTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                _events.Published,
+                _events.Events,
                 Is.EqualTo(new object[] { new ReservationCancelledEvent(reservationId.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime, isLate) }));
-            Assert.That(_savedBeforePublish, Is.True);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
     [Test]
-    public async Task Handle_WhenAClassSessionIsCancelled_PublishesClassSessionCancelledWithEveryMember()
+    public async Task Handle_WhenAClassSessionIsCancelled_SavesClassSessionCancelledWithEveryMember()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -77,17 +71,17 @@ public sealed class CancelAndChangePublishingTests
         await CancelClassSessionAsync(classSession).ConfigureAwait(false);
 
         // Assert
-        var published = (ClassSessionCancelledEvent)_events.Published.Single();
+        var published = (ClassSessionCancelledEvent)_events.Events.Single();
         Assert.Multiple(() =>
         {
             Assert.That((published.ClassSessionId, published.StartTime), Is.EqualTo((classSession.Id.ToString(), classSession.StartTime)));
             Assert.That(published.MemberIds, Is.EqualTo(new[] { reservedMemberId.ToString(), waitingMemberId.ToString() }));
-            Assert.That(_savedBeforePublish, Is.True);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
     [Test]
-    public async Task Handle_WhenAClassSessionWithNoMembersIsCancelled_PublishesClassSessionCancelledWithAnEmptyList()
+    public async Task Handle_WhenAClassSessionWithNoMembersIsCancelled_SavesClassSessionCancelledWithAnEmptyList()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -96,12 +90,12 @@ public sealed class CancelAndChangePublishingTests
         await CancelClassSessionAsync(classSession).ConfigureAwait(false);
 
         // Assert
-        var published = (ClassSessionCancelledEvent)_events.Published.Single();
+        var published = (ClassSessionCancelledEvent)_events.Events.Single();
         Assert.That(published.MemberIds, Is.Empty);
     }
 
     [Test]
-    public async Task Handle_WhenTheStartIsChanged_PublishesClassSessionChangedWithBothStarts()
+    public async Task Handle_WhenTheStartIsChanged_SavesClassSessionChangedWithBothStarts()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -115,19 +109,19 @@ public sealed class CancelAndChangePublishingTests
         await ChangeStartAsync(classSession, newStart).ConfigureAwait(false);
 
         // Assert
-        var published = (ClassSessionChangedEvent)_events.Published.Single();
+        var published = (ClassSessionChangedEvent)_events.Events.Single();
         Assert.Multiple(() =>
         {
             Assert.That(
                 (published.ClassSessionId, published.PreviousStartTime, published.StartTime),
                 Is.EqualTo((classSession.Id.ToString(), previousStart, newStart)));
             Assert.That(published.MemberIds, Is.EqualTo(new[] { reservedMemberId.ToString() }));
-            Assert.That(_savedBeforePublish, Is.True);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
     [Test]
-    public async Task ReservationCancelled_AsPublished_ValidatesAgainstTheSchema()
+    public async Task ReservationCancelled_AsSaved_ValidatesAgainstTheSchema()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -137,11 +131,11 @@ public sealed class CancelAndChangePublishingTests
         await CancelReservationAsync(classSession).ConfigureAwait(false);
 
         // Assert
-        Assert.That(SchemaErrors((ReservationCancelledEvent)_events.Published.Single()), Is.Empty);
+        Assert.That(SchemaErrors<ReservationCancelledEvent>(_events.Pending.Single()), Is.Empty);
     }
 
     [Test]
-    public async Task ClassSessionCancelled_AsPublished_ValidatesAgainstTheSchema()
+    public async Task ClassSessionCancelled_AsSaved_ValidatesAgainstTheSchema()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -151,11 +145,11 @@ public sealed class CancelAndChangePublishingTests
         await CancelClassSessionAsync(classSession).ConfigureAwait(false);
 
         // Assert
-        Assert.That(SchemaErrors((ClassSessionCancelledEvent)_events.Published.Single()), Is.Empty);
+        Assert.That(SchemaErrors<ClassSessionCancelledEvent>(_events.Pending.Single()), Is.Empty);
     }
 
     [Test]
-    public async Task ClassSessionChanged_AsPublished_ValidatesAgainstTheSchema()
+    public async Task ClassSessionChanged_AsSaved_ValidatesAgainstTheSchema()
     {
         // Arrange
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
@@ -165,27 +159,20 @@ public sealed class CancelAndChangePublishingTests
         await ChangeStartAsync(classSession, Now.AddDays(2)).ConfigureAwait(false);
 
         // Assert
-        Assert.That(SchemaErrors((ClassSessionChangedEvent)_events.Published.Single()), Is.Empty);
+        Assert.That(SchemaErrors<ClassSessionChangedEvent>(_events.Pending.Single()), Is.Empty);
     }
 
-    [Test]
-    public async Task Handle_WhenPublishingThrows_TheClassSessionIsStillCancelled()
-    {
-        // Arrange: RabbitMQ is down; there is no outbox, so the event is lost (as in #192)
-        ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
-        _events.Failure = new InvalidOperationException("RabbitMQ is down.");
-
-        // Act
-        CancelClassSessionOutcome outcome = await CancelClassSessionAsync(classSession).ConfigureAwait(false);
-
-        // Assert
-        Assert.That((outcome, classSession.IsCancelled, _saved), Is.EqualTo((CancelClassSessionOutcome.Cancelled, true, true)));
-    }
-
-    private static IReadOnlyList<string> SchemaErrors<TEvent>(TEvent published)
+    /// <summary>The schema errors of a saved event's body, which is what the job sends; a wrong routing key is one too.</summary>
+    private static IReadOnlyList<string> SchemaErrors<TEvent>(PendingEvent saved)
         where TEvent : IIntegrationEvent
     {
-        return EventSchemas.Validate(TEvent.RoutingKey, Encoding.UTF8.GetString(EventJson.Serialize(published)));
+        IReadOnlyList<string> errors = EventSchemas.Validate(TEvent.RoutingKey, saved.Body);
+        if (string.Equals(saved.RoutingKey, TEvent.RoutingKey, StringComparison.Ordinal))
+        {
+            return errors;
+        }
+
+        return [.. errors, $"routing key {saved.RoutingKey}, not {TEvent.RoutingKey}"];
     }
 
     private ClassSession Stored(DateTimeOffset startTime, int capacity)
@@ -195,26 +182,21 @@ public sealed class CancelAndChangePublishingTests
         return classSession;
     }
 
-    private BookingEventPublisher Publisher()
-    {
-        return new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance);
-    }
-
     private Task<CancelReservationOutcome> CancelReservationAsync(ClassSession classSession)
     {
-        var handler = new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, Publisher(), _clock);
+        var handler = new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, _clock);
         return handler.Handle(new CancelReservationCommand(classSession.Id, _accountId, BearerToken), CancellationToken.None);
     }
 
     private Task<CancelClassSessionOutcome> CancelClassSessionAsync(ClassSession classSession)
     {
-        var handler = new CancelClassSessionCommandHandler(_classSessions.Object, Publisher(), _clock);
+        var handler = new CancelClassSessionCommandHandler(_classSessions.Object, _clock);
         return handler.Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None);
     }
 
     private Task<ChangeClassSessionStartOutcome> ChangeStartAsync(ClassSession classSession, DateTimeOffset newStart)
     {
-        var handler = new ChangeClassSessionStartCommandHandler(_classSessions.Object, Publisher(), _clock);
+        var handler = new ChangeClassSessionStartCommandHandler(_classSessions.Object, _clock);
         return handler.Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart), CancellationToken.None);
     }
 }

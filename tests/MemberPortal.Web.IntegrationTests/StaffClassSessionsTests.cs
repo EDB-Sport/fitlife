@@ -206,6 +206,21 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor { Claims = claims });
             return Task.FromResult<TokenResponse?>(new TokenResponse(token, new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
         }
+
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page takes no role.");
+        }
     }
 
     /// <summary>Two class sessions; every staff change is accepted and remembered.</summary>

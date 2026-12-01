@@ -18,18 +18,6 @@ namespace MemberPortal.Web.Components.Pages.Membership;
 [Authorize]
 public partial class MyMembership(IMembershipClient membershipClient)
 {
-    /// <summary>Shown when the account has not joined; the page adds the link to <c>/bliv-medlem</c>.</summary>
-    public const string NotAMemberSentence = "Du er ikke medlem endnu.";
-
-    /// <summary>Shown when the missing fee is paid (#535).</summary>
-    public const string PaymentReceivedSentence = "Din betaling er modtaget.";
-
-    /// <summary>Shown when the pause is set (#211).</summary>
-    public const string PausedSentence = "Dit medlemskab er sat på pause.";
-
-    /// <summary>Shown when the pause is ended (#211).</summary>
-    public const string PauseEndedSentence = "Din pause er afsluttet.";
-
     // MembershipStatus in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
     private const string Active = "Active";
@@ -105,7 +93,7 @@ public partial class MyMembership(IMembershipClient membershipClient)
         }
 
         Membership = membership;
-        ConfirmationSentence = PaymentReceivedSentence;
+        ConfirmationSentence = MembershipTexts.PaymentReceived;
     }
 
     private static bool CanPause(MyMembershipResponse membership)
@@ -128,12 +116,12 @@ public partial class MyMembership(IMembershipClient membershipClient)
     private async Task PauseAsync()
     {
         var request = new PauseRequest(PauseFields.From.GetValueOrDefault(), PauseFields.To.GetValueOrDefault());
-        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), PausedSentence).ConfigureAwait(false);
+        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
     private async Task EndPauseAsync()
     {
-        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), PauseEndedSentence).ConfigureAwait(false);
+        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
     }
 
     // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
@@ -194,16 +182,16 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     private static string CancelledSentence(DateOnly lastTrainingDay)
     {
-        return $"Dit medlemskab er opsagt. Sidste træningsdag er {Day(lastTrainingDay)}.";
+        return MembershipTexts.Cancelled(Day(lastTrainingDay));
     }
 
     /// <summary>The fields of the pause form: both days must be filled in.</summary>
     internal sealed class PauseForm
     {
-        [Required(ErrorMessage = "Vælg den første dag i pausen.")]
+        [Required(ErrorMessage = MembershipTexts.PauseFromRequired)]
         public DateOnly? From { get; set; }
 
-        [Required(ErrorMessage = "Vælg den sidste dag i pausen.")]
+        [Required(ErrorMessage = MembershipTexts.PauseToRequired)]
         public DateOnly? To { get; set; }
     }
 }

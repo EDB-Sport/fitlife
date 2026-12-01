@@ -169,4 +169,20 @@ else
   failures=$((failures + 1))
 fi
 
+# 18. The template has an optional UI block (issue #733): its heading says when it applies, with the five accessibility
+# boxes, and a body passes with the block deleted, left unticked as the template gives it, or ticked
+ui_section=$(awk '/^## / { inside = ($0 == "## UI (only if a page or component changed)") } inside && NF' <<<"$template")
+ui_boxes=$(grep -cE '^- \[ \] ' <<<"$ui_section")
+if [ "$ui_boxes" -eq 5 ] && grep -qiF 'label' <<<"$ui_section" && grep -qF 'h1' <<<"$ui_section" \
+  && grep -qiF 'focus' <<<"$ui_section" && grep -qiF 'contrast' <<<"$ui_section" && grep -qiF 'colour alone' <<<"$ui_section"; then
+  echo "PASS  the template has the optional UI block with the five accessibility boxes"
+else
+  echo "FAIL  the template's UI block is missing or doesn't have the five boxes (labels, one h1, focus, contrast, colour alone): $ui_section"
+  failures=$((failures + 1))
+fi
+expect "body without the UI block passes" pass <<<"Closes #733$rest"
+expect "UI block left unticked as in the template passes" pass <<<"Closes #733$rest"$'\n\n'"$ui_section"
+expect "UI block ticked passes" pass <<<"Closes #733$rest"$'\n\n'"${ui_section//- \[ \]/- [x]}"
+expect "untouched template with the UI block still fails: tests" fail "no answer about existing tests" <<<"$template"
+
 exit "$failures"

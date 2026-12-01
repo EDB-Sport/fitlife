@@ -220,9 +220,74 @@ run_script_tests() {
   return $status
 }
 
+# dotnet format loads the projects with the newest SDK of its dotnet root, not the one global.json pins (#884): with a newer
+# SDK there, the Razor source generator gives the portal no code and the analyzers call its code-behind unused. So when the
+# root has a newer SDK, the format step runs through a temporary root with the same dotnet, host, shared and packs and only
+# the pinned SDK, each folder linked, not copied (a directory junction on Windows). It is removed link by link afterwards,
+# so nothing is deleted through a link. CI installs only the pinned SDK, so there it never happens.
+format_cmd=("$dotnet_cmd")
+format_root=
+on_windows() { [ -n "${WINDIR:-}" ] && command -v cygpath >/dev/null 2>&1; }
+link_dir() { # link_dir <target> <link>
+  if on_windows; then
+    MSYS2_ARG_CONV_EXCL='*' cmd.exe /c mklink /J "$(cygpath -w "$2")" "$(cygpath -w "$1")" >/dev/null
+  else
+    ln -s "$1" "$2"
+  fi
+}
+unlink_dir() { # unlink_dir <link>: removes the link only, never what it points at
+  if on_windows; then
+    MSYS2_ARG_CONV_EXCL='*' cmd.exe /c rmdir "$(cygpath -w "$1")" >/dev/null
+  else
+    rm "$1"
+  fi
+}
+remove_format_root() {
+  [ -n "$format_root" ] || return 0
+  local entry
+  for entry in "$format_root"/* "$format_root/sdk"/*; do
+    if [ -L "$entry" ] || { on_windows && [ -d "$entry" ] && [ "$entry" != "$format_root/sdk" ]; }; then unlink_dir "$entry"; fi
+  done
+  rm -f "$format_root"/dotnet "$format_root"/dotnet.exe
+  rmdir "$format_root/sdk" "$format_root" 2>/dev/null || true
+  format_root=
+}
+trap 'rm -f "$log"; remove_format_root' EXIT
+dotnet_path=$(command -v "$dotnet_cmd" 2>/dev/null || true)
+dotnet_dir=
+if [ -n "$dotnet_path" ]; then
+  dotnet_dir=$(cd "$(dirname "$(readlink -f "$dotnet_path" 2>/dev/null || echo "$dotnet_path")")" 2>/dev/null && pwd) || dotnet_dir=
+fi
+pinned=
+if [ -f global.json ]; then
+  pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
+fi
+newest=
+if [ -n "$pinned" ] && [ -n "$dotnet_dir" ] && [ -d "$dotnet_dir/sdk/$pinned" ]; then
+  newest=$(for sdk in "$dotnet_dir"/sdk/[0-9]*.[0-9]*.[0-9]*; do [ -d "$sdk" ] && basename "$sdk"; done |
+    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+fi
+case $skips in *" format "*) newest= ;; esac
+if [ -n "$newest" ] && [ "$newest" != "$pinned" ]; then
+  format_root=$(mktemp -d)
+  mkdir "$format_root/sdk"
+  for entry in "$dotnet_dir"/*; do
+    name=$(basename "$entry")
+    if [ -d "$entry" ] && [ "$name" != sdk ]; then link_dir "$entry" "$format_root/$name"; fi
+  done
+  link_dir "$dotnet_dir/sdk/$pinned" "$format_root/sdk/$pinned"
+  dotnet_exe=$(basename "$dotnet_path")
+  cp "$dotnet_dir/$dotnet_exe" "$format_root/$dotnet_exe"
+  root_for_dotnet=$format_root
+  if on_windows; then root_for_dotnet=$(cygpath -w "$format_root"); fi
+  format_cmd=(env DOTNET_ROOT="$root_for_dotnet" PATH="$format_root:$PATH" "$format_root/$dotnet_exe")
+  echo "format runs with SDK $pinned only: $newest is newer, and dotnet format would load it (#884)"
+fi
+
 check restore "$dotnet_cmd" restore --locked-mode
 check build "$dotnet_cmd" build -c Release --no-restore -v q -clp:NoSummary -tl:off
-check format "$dotnet_cmd" format --verify-no-changes --no-restore
+check format "${format_cmd[@]}" format --verify-no-changes --no-restore
+remove_format_root
 check contracts "$contracts_cmd"
 if [ "$tests_for_changes" -eq 1 ]; then
   test_projects=$(changed_test_projects)

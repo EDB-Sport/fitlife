@@ -157,13 +157,13 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `deploy-check.yml` | `deploy-check` | `tools/ci/deploy-check.sh`: `docker compose config`, no `:latest`, `nginx -t` on the rendered template, `gcx` lint of the Grafana files, `az bicep build` and `lint`, every `deploy/**/*.test.sh`, `image-versions.sh` |
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts; then NotificationService's health with RabbitMQ stopped (`/health` 503, `/health/live` 200) and started again (#698) |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
-| `load-test.yml` | `load-test` | By hand: k6 against the compose stack, 100 members reserve one class session with 20 seats at once; fails on overbooking, a 5xx or p95 over 2 s ([`tests/load/README.md`](../tests/load/README.md), #981) |
 | `release.yml`, `deploy.yml`, `prepare-release.yml` | | Sections 9 and 9a |
 | `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |
 | `develop-red.yml` | `develop-red` | After a push workflow on `develop`: opens the issue "develop is red" on a failed required check, closes it on the next green push (`tools/ci/develop-red.sh`, #787) |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |
+| `load-test.yml` | `load-test` | By hand: k6 against the compose stack, 100 members reserve one class session with 20 seats at once; fails on overbooking, a 5xx or p95 over 2 s ([`tests/load/README.md`](../tests/load/README.md), #981) |
 
 **`tools/ci/diff-scan.sh`** looks only at lines the PR adds and fails on `ExcludeFromCodeCoverage`, a `.editorconfig` or `.globalconfig` outside the repo root, and `continue-on-error: true` or `if: false` in a workflow. It labels the PR `tests-modified` when existing lines under `tests/` change, and `contract-change` when `contracts/` changes.
 

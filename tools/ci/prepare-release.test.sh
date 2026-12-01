@@ -68,7 +68,7 @@ raised_only() {
 # gate_passes <release>: tools/ci/release-gate.sh passes on the raised versions, committed on release/<release>
 gate_passes() {
   local gate_out
-  git -C "$repo" checkout -q -b "release/$1" && commit "raise the versions for $1"
+  git -C "$repo" checkout -q -B "release/$1" && commit "raise the versions for $1"
   gate_out=$(cd "$repo" && HEAD_REF="release/$1" tools/ci/release-gate.sh 2>&1) || { err="$gate_out"; return 1; }
 }
 
@@ -127,6 +127,7 @@ pass_or_fail "a service's bump can name its tag prefix, and no default bump is n
 
 # 3. A breaking API change: MAJOR, whatever bump was asked for
 fresh develop-3
+echo "// no more reservations" >"$repo/src/BookingService/Reservations.cs"
 contract bookingservice "{\"/classes\":$get_op}"; commit "remove an endpoint"
 run 1.1.0 minor
 pass_or_fail "a breaking API change: it exits 0" "$status"

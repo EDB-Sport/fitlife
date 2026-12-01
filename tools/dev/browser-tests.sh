@@ -10,12 +10,17 @@
 # the default stack starts with the compose project's own name and offset 0, as tools/ci/api-tests.sh starts it.
 # A missing deploy/compose/.env is created from .env.example (made-up passwords), so the demo account's password is
 # the flow's default. FITLIFE_MEDLEM_PASSWORD is the demo password when your .env differs; the flow reads it.
-# Chromium install: playwright.ps1 with pwsh, which is the Playwright .NET docs' route
-# (`pwsh bin/Debug/netX/playwright.ps1 install chromium`); without pwsh, the Microsoft.Playwright.CLI dotnet tool
-# and its `playwright install chromium` (the docs say to install PowerShell instead, and Microsoft marked the tool
-# deprecated on NuGet). The install is checked with `install --list` and skipped when the Chromium revision in the
-# build's browsers.json is already there. DOTNET, DOCKER, GIT, PWSH and PLAYWRIGHT name the commands (default
-# dotnet, docker, git, pwsh, playwright); the tests use them. Tests: tools/dev/browser-tests.test.sh
+# Chromium install: the route must run on the platform of the dotnet in use (it asks `dotnet --info`), because the
+# build's driver and the test host are that platform's. playwright.ps1 with a pwsh on that platform is the Playwright
+# .NET docs' route (`pwsh bin/Debug/netX/playwright.ps1 install chromium`); without one, the Microsoft.Playwright.CLI
+# dotnet tool and its `playwright install chromium` through the same dotnet (the docs say to install PowerShell
+# instead, and Microsoft marked the tool deprecated on NuGet); a Windows build's tool lands as playwright.exe.
+# The install is checked with `install --list` and skipped when the Chromium revision in the build's browsers.json is
+# already there. On WSL a Windows process only gets the variables WSLENV names (Microsoft's docs): the test run shares
+# FITLIFE_BROWSER_TESTS, HEADED, FITLIFE_BASE_URL and FITLIFE_MEDLEM_PASSWORD, and a Windows docker.exe the
+# ports.sh *_PORT exports. DOTNET, DOCKER, GIT, PWSH and PLAYWRIGHT name the commands (default dotnet, docker, git,
+# pwsh, playwright); BROWSER_TESTS_WSL=1|0 overrides the WSL detection for the tests.
+# Tests: tools/dev/browser-tests.test.sh
 set -uo pipefail
 
 git_cmd=${GIT:-git}
@@ -49,6 +54,26 @@ fi
 docker_cmd=${DOCKER:-docker}
 pwsh_cmd=${PWSH-pwsh}
 playwright_cmd=${PLAYWRIGHT:-playwright}
+
+# windows_command <command>: whether it runs as a Windows process through WSL's interop, where only the variables
+# WSLENV names are passed to it. An *.exe name (also what Git Bash resolves `pwsh` and `docker` to) or a /mnt/...
+# path is.
+windows_command() {
+  local path
+  path=$(command -v "$1" 2>/dev/null) || path=
+  case $path in
+    *.exe | *.EXE) return 0 ;;
+    /mnt/*) return 0 ;;
+  esac
+  return 1
+}
+
+# wsl: whether a Windows process started here needs WSLENV (BROWSER_TESTS_WSL overrides the detection for the tests).
+wsl=${BROWSER_TESTS_WSL-}
+if [ -z "$wsl" ]; then
+  wsl=0
+  if [ -r /proc/version ] && grep -qi microsoft /proc/version 2>/dev/null; then wsl=1; fi
+fi
 # A relative path for dotnet, so a Windows dotnet.exe on WSL gets a path it understands; the absolute one for the
 # files the shell reads.
 project_rel=tests/MemberPortal.Browser.Tests
@@ -75,9 +100,13 @@ health() { curl -f --silent --show-error "$base_url/health" >/dev/null 2>&1; }
 
 # start_stack: brings the stack up with the offset the gateway's port implies, in deploy/compose as api-tests.sh does.
 start_stack() {
-  local compose_dir=$root/deploy/compose project_name=
+  local compose_dir=$root/deploy/compose project_name='' share=''
   if [ "$offset" -ne 0 ]; then
     project_name=fitlife-browser-tests
+  fi
+  # A Windows docker.exe on WSL only gets the ports.sh *_PORT exports through WSLENV.
+  if [ "$wsl" = 1 ] && windows_command "$docker_cmd"; then
+    share="GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
   fi
   if [ ! -f "$compose_dir/.env" ]; then
     if ! cp "$compose_dir/.env.example" "$compose_dir/.env"; then
@@ -91,11 +120,19 @@ start_stack() {
     return 1
   fi
   echo "The stack at $base_url does not answer; starting it (PORT_OFFSET=$offset)."
-  if [ -n "$project_name" ]; then
-    (cd "$compose_dir" && PORT_OFFSET=$offset . ./ports.sh && "$docker_cmd" compose -p "$project_name" up -d --wait)
-  else
-    (cd "$compose_dir" && PORT_OFFSET=$offset . ./ports.sh && "$docker_cmd" compose up -d --wait)
-  fi
+  (
+    cd "$compose_dir" || exit 1
+    if [ -n "$share" ]; then
+      WSLENV="${WSLENV:+$WSLENV:}$share"
+      export WSLENV
+    fi
+    PORT_OFFSET=$offset . ./ports.sh || exit 1
+    if [ -n "$project_name" ]; then
+      "$docker_cmd" compose -p "$project_name" up -d --wait
+    else
+      "$docker_cmd" compose up -d --wait
+    fi
+  )
 }
 
 if health; then
@@ -137,6 +174,24 @@ if [ -f "$browsers_json" ]; then
   revision=$(sed -n '/"name": "chromium",/,/}/p' "$browsers_json" | sed -n 's/.*"revision": "\([0-9][0-9]*\)".*/\1/p' | head -n 1)
 fi
 
+# The test host's platform decides which Chromium it uses: ask the dotnet in use (a shim named `dotnet` can hide a
+# Windows dotnet.exe), and fall back to the driver folder the build copied (win32_x64, linux-x64, ...) when it can't
+# say. A seat with both SDKs leaves both folders behind, so the folder alone is not exact.
+rid=$(cd "$root" && "$dotnet_cmd" --info 2>/dev/null | sed -n 's/^ *RID: *//p' | head -n 1)
+windows_driver=0
+case $rid in
+  win-*) windows_driver=1 ;;
+  linux-* | osx-*) ;;
+  *)
+    for dir in "$(dirname "$ps1")"/.playwright/node/*; do
+      if [ -d "$dir" ]; then
+        case ${dir##*/} in win32_*) windows_driver=1 ;; esac
+        break
+      fi
+    done
+    ;;
+esac
+
 # installed <command...>: whether `install --list` names the Chromium revision this project needs.
 installed() {
   local listed
@@ -148,8 +203,21 @@ installed() {
 }
 
 use_pwsh=0
+pwsh_found=0
+pwsh_windows=0
 if [ -n "$pwsh_cmd" ] && command -v "$pwsh_cmd" >/dev/null 2>&1; then
-  use_pwsh=1
+  pwsh_found=1
+  if windows_command "$pwsh_cmd"; then
+    pwsh_windows=1
+  fi
+  # A pwsh on the other platform than the dotnet's installs the other platform's Chromium, so only a matching one runs.
+  if [ "$pwsh_windows" -eq "$windows_driver" ]; then
+    use_pwsh=1
+  fi
+fi
+if [ "$use_pwsh" -eq 0 ] && [ "$windows_driver" -eq 1 ] && [ "$playwright_cmd" = playwright ]; then
+  # A Windows build's tool lands as playwright.exe, which bash only finds with the extension.
+  playwright_cmd=playwright.exe
 fi
 
 already=0
@@ -170,14 +238,14 @@ elif [ "$use_pwsh" -eq 1 ]; then
     exit 1
   fi
 else
-  echo "pwsh not found; installing Chromium with the Microsoft.Playwright.CLI dotnet tool."
+  if [ "$pwsh_found" -eq 1 ]; then
+    echo "pwsh is not on the build's driver platform; installing Chromium with the Microsoft.Playwright.CLI dotnet tool."
+  else
+    echo "pwsh not found; installing Chromium with the Microsoft.Playwright.CLI dotnet tool."
+  fi
   if ! "$dotnet_cmd" tool install --global Microsoft.Playwright.CLI; then
     echo "error: could not install the Microsoft.Playwright.CLI dotnet tool." >&2
     exit 1
-  fi
-  # WSL runs a Windows dotnet.exe's tool as playwright.exe, which bash only finds with its extension.
-  if ! command -v "$playwright_cmd" >/dev/null 2>&1 && [ "$playwright_cmd" = playwright ] && command -v playwright.exe >/dev/null 2>&1; then
-    playwright_cmd=playwright.exe
   fi
   if ! (cd "$project" && "$playwright_cmd" install chromium); then
     echo "error: playwright couldn't install Chromium; add its tools folder to the PATH." >&2
@@ -185,14 +253,18 @@ else
   fi
 fi
 
+# A Windows test host started from WSL only gets the variables WSLENV names (Microsoft's docs): without them the gate
+# never arrives and every flow is skipped, so the run would pass without testing anything.
+run_env=(FITLIFE_BROWSER_TESTS=1)
 if [ "$headed" -eq 1 ]; then
+  run_env=(FITLIFE_BROWSER_TESTS=1 HEADED=1)
   echo "Running the browser tests with FITLIFE_BROWSER_TESTS=1 and HEADED=1."
-  if ! (cd "$root" && FITLIFE_BROWSER_TESTS=1 HEADED=1 "$dotnet_cmd" test "$project_rel" -c Release --no-build); then
-    exit 1
-  fi
 else
   echo "Running the browser tests with FITLIFE_BROWSER_TESTS=1."
-  if ! (cd "$root" && FITLIFE_BROWSER_TESTS=1 "$dotnet_cmd" test "$project_rel" -c Release --no-build); then
-    exit 1
-  fi
+fi
+if [ "$wsl" = 1 ] && [ "$windows_driver" -eq 1 ]; then
+  run_env=(WSLENV="${WSLENV:+$WSLENV:}FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD" "${run_env[@]}")
+fi
+if ! (cd "$root" && env "${run_env[@]}" "$dotnet_cmd" test "$project_rel" -c Release --no-build); then
+  exit 1
 fi

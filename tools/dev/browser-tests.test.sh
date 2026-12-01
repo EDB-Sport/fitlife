@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for tools/dev/browser-tests.sh (issue #763). Fake git, curl, docker, dotnet, pwsh and playwright
 # log their calls and answer from a fixture repository in a temp directory, so no case needs Docker, .NET or a
-# browser: the fake dotnet build writes the playwright.ps1 and browsers.json the real build produces.
+# browser: the fake dotnet build writes the playwright.ps1, browsers.json and driver folder the real build produces,
+# and every fake call logs WSLENV, so a case can prove what a Windows process on WSL would receive.
 # Usage: tools/dev/browser-tests.test.sh   (from anywhere in the repo; VERBOSE=1 for the PASS lines; exit 0 = all cases pass)
 . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"
 set -uo pipefail
@@ -31,11 +32,11 @@ echo "curl $*" >>"$CALLS"
 exit 22
 FAKE
 
-# Fake docker: logs the folder and the gateway port ports.sh exported (the port offset's effect); `compose up`
-# brings the stack up unless FAKE_UP_FAILS=1, and leaves it down when FAKE_UP_NO_HEALTH=1.
+# Fake docker: logs the folder, the gateway port ports.sh exported (the port offset's effect) and WSLENV; `compose
+# up` brings the stack up unless FAKE_UP_FAILS=1, and leaves it down when FAKE_UP_NO_HEALTH=1.
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
-echo "docker $* (in ${PWD##*/}) GATEWAY_PORT=${GATEWAY_PORT:-}" >>"$CALLS"
+echo "docker $* (in ${PWD##*/}) GATEWAY_PORT=${GATEWAY_PORT:-} WSLENV=${WSLENV:-}" >>"$CALLS"
 case " $* " in
   *" up "*)
     [ "${FAKE_UP_FAILS:-0}" = 1 ] && exit 1
@@ -45,18 +46,24 @@ esac
 exit 0
 FAKE
 
-# Fake dotnet: `build` writes the Playwright files the build produces (playwright.ps1 and the driver's browsers.json
-# with Chromium revision 1255); `test` exits FAKE_TEST_EXIT; `tool install` fails when FAKE_TOOL_FAILS=1.
-# Every call logs the gate, headed and base-URL variables the script passes to the test run.
+# Fake dotnet: `--info` prints the host RID FAKE_DOTNET_RID names (win-x64 for a Windows dotnet.exe); `build` writes
+# the Playwright files the build produces (playwright.ps1, the driver's browsers.json with Chromium revision 1255, and
+# the driver's node folder for the platform FAKE_DRIVER_PLATFORM names, win32_x64 for a Windows dotnet.exe); `test`
+# exits FAKE_TEST_EXIT; `tool install` fails when FAKE_TOOL_FAILS=1.
+# Every call logs the gate, headed and base-URL variables the script passes to the test run, and WSLENV.
 cat >"$work/bin/dotnet" <<'FAKE'
 #!/usr/bin/env bash
-echo "dotnet $* (in ${PWD##*/}) FITLIFE_BROWSER_TESTS=${FITLIFE_BROWSER_TESTS:-} HEADED=${HEADED:-} FITLIFE_BASE_URL=${FITLIFE_BASE_URL:-}" >>"$CALLS"
+echo "dotnet $* (in ${PWD##*/}) FITLIFE_BROWSER_TESTS=${FITLIFE_BROWSER_TESTS:-} HEADED=${HEADED:-} FITLIFE_BASE_URL=${FITLIFE_BASE_URL:-} WSLENV=${WSLENV:-}" >>"$CALLS"
 case " $* " in
+  *" --info "*)
+    echo "RID: ${FAKE_DOTNET_RID:-linux-x64}"
+    ;;
   *" build "*)
     [ "${FAKE_BUILD_FAILS:-0}" = 1 ] && exit 1
     out="$FAKE_DIR/repo/tests/MemberPortal.Browser.Tests/bin/Release/net10.0"
-    mkdir -p "$out/.playwright/package"
+    mkdir -p "$out/.playwright/package" "$out/.playwright/node/${FAKE_DRIVER_PLATFORM:-linux-x64}"
     : >"$out/playwright.ps1"
+    : >"$out/.playwright/node/${FAKE_DRIVER_PLATFORM:-linux-x64}/node"
     cat >"$out/.playwright/package/browsers.json" <<'JSON'
 {
   "browsers": [
@@ -99,12 +106,13 @@ FAKE
 done
 chmod +x "$work/bin/git" "$work/bin/curl" "$work/bin/docker" "$work/bin/dotnet" "$work/bin/pwsh" "$work/bin/playwright"
 
-# A second bin folder for the WSL case: a Windows dotnet.exe installs the tool as playwright.exe, and bash finds
-# it only with the extension. It has no `playwright`, and playwright.exe is the same fake.
+# A second bin folder with the same fakes under Windows names: the script treats an *.exe command as a Windows process
+# (dotnet.exe, docker.exe, pwsh.exe), and a Windows dotnet.exe installs the tool as playwright.exe, which bash only
+# finds with its extension. This folder has no `playwright`; playwright.exe is the same fake.
 mkdir -p "$work/exe-bin"
-for tool in git curl docker dotnet; do ln -s "$work/bin/$tool" "$work/exe-bin/$tool"; done
-cp "$work/bin/playwright" "$work/exe-bin/playwright.exe"
-chmod +x "$work/exe-bin/playwright.exe"
+for tool in git curl; do cp "$work/bin/$tool" "$work/exe-bin/$tool"; done
+for tool in docker dotnet pwsh playwright; do cp "$work/bin/$tool" "$work/exe-bin/$tool.exe"; done
+chmod +x "$work/exe-bin/"*
 
 export FAKE_CHROMIUM_INSTALLED=0 FAKE_BUILD_FAILS=0 FAKE_TEST_EXIT=0 FAKE_UP_FAILS=0 FAKE_UP_NO_HEALTH=0 FAKE_TOOL_FAILS=0
 
@@ -116,9 +124,15 @@ new_case() {
   printf 'PORT_OFFSET=${PORT_OFFSET:-0}\nexport GATEWAY_PORT=$((8080 + PORT_OFFSET))\n' >"$fx/repo/deploy/compose/ports.sh"
   : >"$fx/repo/tests/MemberPortal.Browser.Tests/MemberPortal.Browser.Tests.csproj"
   : >"$fx/stack-up"
+  dotnet_cmd="$work/bin/dotnet"
+  docker_cmd="$work/bin/docker"
   pwsh_cmd="$work/bin/pwsh"
   playwright_cmd="$work/bin/playwright"
   bin_path="$work/bin"
+  dotnet_rid=linux-x64
+  driver_platform=linux-x64
+  CASE_WSL=0
+  CASE_WSLENV=
   FAKE_CHROMIUM_INSTALLED=0
   FAKE_BUILD_FAILS=0
   FAKE_TEST_EXIT=0
@@ -127,11 +141,15 @@ new_case() {
   FAKE_TOOL_FAILS=0
 }
 
-# run [args...]: runs the script with the fakes; sets out, status and calls
+# run [args...]: runs the script with the fakes; sets out, status and calls. CASE_WSL is what the script is told
+# about WSL (it would be 1 on a WSL seat), CASE_WSLENV what the shell already shares, dotnet_rid the RID the fake
+# dotnet reports (win-x64 for a Windows dotnet.exe), and driver_platform the driver platform the fake build writes.
 run() {
   : >"$fx/calls"
   out=$(cd "$fx/repo" && PATH="$bin_path:$PATH" FAKE_DIR="$fx" CALLS="$fx/calls" \
-    DOTNET="$work/bin/dotnet" DOCKER="$work/bin/docker" GIT="$work/bin/git" \
+    FAKE_DOTNET_RID="$dotnet_rid" FAKE_DRIVER_PLATFORM="$driver_platform" \
+    WSLENV="$CASE_WSLENV" BROWSER_TESTS_WSL="$CASE_WSL" \
+    DOTNET="$dotnet_cmd" DOCKER="$docker_cmd" GIT="$work/bin/git" \
     PWSH="$pwsh_cmd" PLAYWRIGHT="$playwright_cmd" \
     "$script" "$@" 2>&1)
   status=$?
@@ -171,6 +189,7 @@ check "installs Chromium before the test run" before "install chromium" "dotnet 
 check "runs the test project in Release without a second build" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo)"
 check "the test run has the gate on" has_call "FITLIFE_BROWSER_TESTS=1"
 check "the test run isn't headed" no_call "HEADED=1"
+check "a native dotnet's test host needs no WSLENV" no_call "WSLENV=FITLIFE_BROWSER_TESTS"
 
 # 2. The stack doesn't answer: compose starts it in deploy/compose, then the script goes on.
 new_case
@@ -192,6 +211,20 @@ check "a second stack: exit 0" test "$status" = 0
 check "asks health at the second stack's gateway" has_call "curl -f --silent --show-error http://localhost:8180/health"
 check "starts the second stack with PORT_OFFSET=100 (gateway 8180) under its own project name" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180"
 check "the test run reads the same gateway" has_call "FITLIFE_BASE_URL=http://localhost:8180"
+check "a native docker needs no WSLENV" no_call "WSLENV=GATEWAY_PORT"
+
+# 3b. On WSL a Windows docker.exe gets the ports.sh exports through WSLENV; a Windows process doesn't inherit the
+# Linux environment otherwise.
+new_case
+rm "$fx/stack-up"
+docker_cmd="$work/exe-bin/docker.exe"
+CASE_WSL=1
+FITLIFE_BASE_URL=http://localhost:8180 run
+check "a Windows docker.exe on WSL: exit 0" test "$status" = 0
+check "a Windows docker.exe on WSL gets every port through WSLENV" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180 WSLENV=GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
+rm "$fx/stack-up"
+CASE_WSLENV=KEEP_ME run
+check "the ports' WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
 
 # 4. No pwsh: the Microsoft.Playwright.CLI dotnet tool installs Chromium, and the script says so.
 new_case
@@ -204,15 +237,50 @@ check "no pwsh: runs playwright install chromium from the test project" has_call
 check "no pwsh: prints the route it used" has "Microsoft.Playwright.CLI"
 check "no pwsh: doesn't call pwsh" no_call "pwsh"
 
-# 4b. WSL with a Windows dotnet.exe: the tool lands as playwright.exe, which bash finds only with its extension.
+# 4b. WSL with a Windows dotnet.exe and a Linux pwsh: the build has the Windows driver, which the Linux pwsh can't
+# install, so the CLI tool through dotnet.exe matches it (its tool lands as playwright.exe). The Windows test host
+# gets the gate, HEADED and the stack's address and password through WSLENV, keeping what the shell already had.
 new_case
 project="$fx/repo/tests/MemberPortal.Browser.Tests"
-pwsh_cmd=
-playwright_cmd=
+pwsh_cmd="$work/bin/pwsh"
+playwright_cmd=playwright
+dotnet_cmd="$work/exe-bin/dotnet.exe"
 bin_path="$work/exe-bin"
+dotnet_rid=win-x64
+driver_platform=win32_x64
+CASE_WSL=1
 run
 check "WSL: exit 0" test "$status" = 0
+check "WSL: installs the CLI tool through dotnet.exe, not the Linux pwsh" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
+check "WSL: doesn't use the Linux pwsh for the Windows driver" no_call "pwsh $project/bin/Release/net10.0/playwright.ps1"
 check "WSL: runs playwright.exe install chromium from the test project" has_call "playwright.exe install chromium (in MemberPortal.Browser.Tests)"
+check "WSL: names the test host's variables in WSLENV" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo) FITLIFE_BROWSER_TESTS=1 HEADED= FITLIFE_BASE_URL= WSLENV=FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD"
+CASE_WSLENV=KEEP_ME run
+check "WSL: the test host's WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD"
+
+# 4c. WSL with a Windows dotnet.exe and a Windows pwsh: the pwsh matches the driver, so it installs.
+new_case
+project="$fx/repo/tests/MemberPortal.Browser.Tests"
+pwsh_cmd="$work/exe-bin/pwsh.exe"
+dotnet_cmd="$work/exe-bin/dotnet.exe"
+bin_path="$work/exe-bin"
+dotnet_rid=win-x64
+driver_platform=win32_x64
+CASE_WSL=1
+run
+check "a Windows pwsh with a Windows dotnet: exit 0" test "$status" = 0
+check "a Windows pwsh with a Windows dotnet: installs with playwright.ps1" has_call "pwsh.exe $project/bin/Release/net10.0/playwright.ps1 install chromium"
+check "a Windows pwsh with a Windows dotnet: no CLI tool" no_call "dotnet tool install"
+
+# 4d. A native dotnet with a Windows pwsh: the route follows the dotnet's platform, not the pwsh's name, so it
+# uses the CLI tool through the native dotnet instead.
+new_case
+project="$fx/repo/tests/MemberPortal.Browser.Tests"
+pwsh_cmd="$work/exe-bin/pwsh.exe"
+run
+check "a Windows pwsh with a native dotnet: exit 0" test "$status" = 0
+check "a Windows pwsh with a native dotnet: doesn't use pwsh" no_call "pwsh.exe"
+check "a Windows pwsh with a native dotnet: installs with the CLI tool" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
 
 # 5. Chromium is installed: the install is skipped, the list check proves it.
 new_case

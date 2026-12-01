@@ -26,6 +26,7 @@ pass_or_fail() { # pass_or_fail <description> <exit code of the check>
   fi
 }
 has() { grep -qF -- "$2" <<<"$1"; }
+succeeded() { [ "$status" -eq 0 ]; }
 
 # service <Name> <version> [<ProjectReference Include>]: writes src/<Name>/<Name>.csproj
 service() {
@@ -36,6 +37,7 @@ service() {
     printf '</Project>\n'
   } >"$repo/src/$1/$1.csproj"
 }
+version_is() { [ "$(version_of "$1")" = "$2" ]; } # version_is <Name> <version>: a function, so $? after it is a command (SC2319)
 version_of() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/$1/$1.csproj"; }
 contract() {
   printf '{"openapi":"3.1.1","info":{"title":"t","version":"1.0.0"},"paths":%s}\n' "$2" >"$repo/contracts/openapi/$1.json"
@@ -98,7 +100,7 @@ fresh develop-1
 echo "// change" >"$repo/src/BookingService/Reservations.cs"; commit "booking change"
 run 1.1.0 minor
 pass_or_fail "one changed service: it exits 0" "$status"
-pass_or_fail "one changed service: its MINOR is raised" "$([ "$(version_of BookingService)" = 1.1.0 ]; echo $?)"
+pass_or_fail "one changed service: its MINOR is raised" "$(version_is BookingService 1.1.0; echo $?)"
 pass_or_fail "one changed service: only its .csproj changed" "$(raised_only src/BookingService/BookingService.csproj; echo $?)"
 pass_or_fail "the body lists service, old and new version" "$(has "$out" '| BookingService | 1.0.0 | 1.1.0 |'; echo $?)"
 pass_or_fail "the body names the oasdiff result of a service with a contract" "$(has "$out" 'no breaking change since bookingservice/v1.0.0'; echo $?)"
@@ -112,8 +114,8 @@ fresh develop-2
 echo "// change" >"$repo/libs/FitLife.Shared/Shared.cs"; commit "shared lib change"
 run 1.1.0 patch MembershipService=minor
 pass_or_fail "a libs/ change: it exits 0" "$status"
-pass_or_fail "a libs/ change: the first service gets the default bump" "$([ "$(version_of BookingService)" = 1.0.1 ]; echo $?)"
-pass_or_fail "a libs/ change: the second service gets its own bump" "$([ "$(version_of MembershipService)" = 1.1.0 ]; echo $?)"
+pass_or_fail "a libs/ change: the first service gets the default bump" "$(version_is BookingService 1.0.1; echo $?)"
+pass_or_fail "a libs/ change: the second service gets its own bump" "$(version_is MembershipService 1.1.0; echo $?)"
 pass_or_fail "a libs/ change: only the two services' .csproj changed" \
   "$(raised_only src/BookingService/BookingService.csproj src/MembershipService/MembershipService.csproj; echo $?)"
 pass_or_fail "a libs/ change: the body says which shared code changed" "$(has "$out" 'libs/FitLife.Shared'; echo $?)"
@@ -123,7 +125,7 @@ fresh develop-2b
 echo "// change" >"$repo/libs/FitLife.Shared/Shared.cs"; commit "shared lib change"
 run 1.1.0 membershipservice=minor bookingservice=patch
 pass_or_fail "a service's bump can name its tag prefix, and no default bump is needed when each changed service has one" \
-  "$([ "$status" -eq 0 ] && [ "$(version_of BookingService)" = 1.0.1 ] && [ "$(version_of MembershipService)" = 1.1.0 ]; echo $?)"
+  "$(succeeded && version_is BookingService 1.0.1 && version_is MembershipService 1.1.0; echo $?)"
 
 # 3. A breaking API change: MAJOR, whatever bump was asked for
 fresh develop-3
@@ -131,7 +133,7 @@ echo "// no more reservations" >"$repo/src/BookingService/Reservations.cs"
 contract bookingservice "{\"/classes\":$get_op}"; commit "remove an endpoint"
 run 1.1.0 minor
 pass_or_fail "a breaking API change: it exits 0" "$status"
-pass_or_fail "a breaking API change forces MAJOR" "$([ "$(version_of BookingService)" = 2.0.0 ]; echo $?)"
+pass_or_fail "a breaking API change forces MAJOR" "$(version_is BookingService 2.0.0; echo $?)"
 pass_or_fail "a breaking API change: the body says MAJOR was forced" "$(has "$out" 'breaking change since bookingservice/v1.0.0: MAJOR'; echo $?)"
 pass_or_fail "a breaking API change: the body shows what oasdiff found" "$(has "$out" '/reservations'; echo $?)"
 pass_or_fail "a breaking API change: tools/ci/release-gate.sh passes" "$(gate_passes 1.1.0; echo $?)"

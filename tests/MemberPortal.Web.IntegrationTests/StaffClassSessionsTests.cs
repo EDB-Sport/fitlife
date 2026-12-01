@@ -84,7 +84,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(page, Does.Contain("FitLife Digital</a>"));
+            Assert.That(page, Does.Contain("fitlife</a>"));
             Assert.That(Regex.Count(page, "<h1[ >]"), Is.EqualTo(1));
             Assert.That(page, Does.Contain($">{AccessDeniedTexts.Heading}</h1>"));
             Assert.That(page, Does.Contain(AccessDeniedTexts.Sentence));

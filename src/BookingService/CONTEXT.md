@@ -28,7 +28,6 @@ The rows are in `GLOSSARY.md`; this is the part Booking uses.
 | Ventelisteplads udløbet | The waitlist closed and a member's waitlist entry was removed without a seat | `WaitlistEntryExpired` |
 | Hold aflyst | A class session will not take place | `ClassSessionCancelled` |
 | Hold ændret | A class session got a new start time. Its reservations and waitlist entries are kept | `ClassSessionChanged` |
-| Medlemskab opsagt | Booking's copy: the member and the last training day, kept until that day has passed (#913) | `Application/CancelledMembership` |
 
 ## Aggregates
 

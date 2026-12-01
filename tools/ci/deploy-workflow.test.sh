@@ -87,6 +87,17 @@ for step_name in ["What-if", "Deploy"]:
     check(step_env.get("GRAFANA_ADMIN_PASSWORD") == "${{ secrets.GRAFANA_ADMIN_PASSWORD }}",
           f"the {step_name} step gets GRAFANA_ADMIN_PASSWORD from the production secrets (#277)")
 
+# The payment provider mock's address (#762) is a repository variable, not a file: what-if and deploy both need it.
+for step_name in ["What-if", "Deploy"]:
+    step_env = (steps.get(step_name) or {}).get("env") or {}
+    check(step_env.get("PAYMENT_PROVIDER_MOCK_URL") == "${{ vars.PAYMENT_PROVIDER_MOCK_URL }}",
+          f"the {step_name} step gets PAYMENT_PROVIDER_MOCK_URL from the repository variable (#762)")
+# Without it the deploy goes on with no monthly charge, so the run log says so.
+warning = steps.get("Warn when there is no payment provider mock") or {}
+check(str(warning.get("if", "")).strip() == "vars.PAYMENT_PROVIDER_MOCK_URL == ''"
+      and "::warning" in (warning.get("run") or "") and "PAYMENT_PROVIDER_MOCK_URL" in (warning.get("run") or ""),
+      "a deploy without PAYMENT_PROVIDER_MOCK_URL says in its run log that Membership can't charge (#762)")
+
 # The smoke test logs in as the Medlem demo account. The password is written to a globals file at run time:
 # on the command line it would show in the runner's process list.
 smoke = steps.get("Smoke test (Newman)") or {}

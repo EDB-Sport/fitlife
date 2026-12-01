@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using MemberPortal.Web.Clients;
 using Microsoft.AspNetCore.Authentication;
@@ -25,6 +26,19 @@ public sealed class BearerTokenHandlerTests
 
         // Assert
         Assert.That(sent.Headers.Authorization?.ToString(), Is.EqualTo("Bearer header.payload.signature"));
+    }
+
+    [Test]
+    public async Task BearerTokenHandler_WhenTheCallerSetAToken_KeepsIt()
+    {
+        // Arrange: the status page reads Notification as the demo Træner while the cookie holds the Medlem (#722)
+        DefaultHttpContext context = Context(new FakeCookieAuthentication("header.payload.signature"));
+
+        // Act
+        HttpRequestMessage sent = await Send(context, new AuthenticationHeaderValue("Bearer", "the.callers.token")).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(sent.Headers.Authorization?.ToString(), Is.EqualTo("Bearer the.callers.token"));
     }
 
     [Test]
@@ -55,12 +69,13 @@ public sealed class BearerTokenHandlerTests
         return authentication.Context();
     }
 
-    private static async Task<HttpRequestMessage> Send(HttpContext? context)
+    private static async Task<HttpRequestMessage> Send(HttpContext? context, AuthenticationHeaderValue? authorization = null)
     {
         using var service = new RecordingService();
         using var handler = new BearerTokenHandler(new HttpContextAccessor { HttpContext = context }) { InnerHandler = service };
         using var invoker = new HttpMessageInvoker(handler);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("https://gateway.test/api/booking/class-sessions"));
+        request.Headers.Authorization = authorization;
 
         using HttpResponseMessage response = await invoker.SendAsync(request, CancellationToken.None).ConfigureAwait(false);
 

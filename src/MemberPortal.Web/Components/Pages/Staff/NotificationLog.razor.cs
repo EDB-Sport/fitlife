@@ -69,7 +69,7 @@ public partial class NotificationLog(IIdentityClient identityClient, IMembership
                 return;
             }
 
-            Entries = await notificationClient.GetForMemberAsync(memberId.Value.ToString(), CancellationToken.None).ConfigureAwait(false);
+            Entries = await notificationClient.GetForMemberAsync(memberId.Value.ToString(), accessToken: null, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is MembershipUnavailableException or NotificationUnavailableException)
         {

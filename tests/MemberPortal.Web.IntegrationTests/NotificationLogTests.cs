@@ -134,7 +134,7 @@ public sealed class NotificationLogTests : IDisposable
 
         public string? MemberId { get; private set; }
 
-        public Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
         {
             Calls++;
             MemberId = memberId;

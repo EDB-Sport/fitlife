@@ -192,8 +192,20 @@ out=$(COMPOSE_AZURE_LOCAL_ONLY="" "$script" "$work/services.yml" "$work/named.bi
 status=$?
 check "a key that mcp-server's Azure container lacks fails, named" has "FAIL mcp-server: Only__InCompose is in compose but not in Azure's mcp-server container"
 
+# A service's list can be built with concat(), so a setting can depend on a parameter (#762): membership's payment
+# provider settings.
+sed "s/^  membership: \[\]$/  membership: concat([], empty(url) ? [] : [\n    {\n      name: 'PaymentProvider__BaseUrl'\n    }\n  ])/" \
+  "$work/containers.bicep" >"$work/concat.bicep"
+membership_keys="Vault__Address Vault__Token PaymentProvider__BaseUrl"
+compose Vault__Address Vault__Token
+out=$(COMPOSE_AZURE_LOCAL_ONLY="" "$script" "$work/services.yml" "$work/concat.bicep" "$work/main.bicepparam" 2>&1)
+status=$?
+check "a setting in a list built with concat() is in the service's container" test "$status" = 0
+
 out=$("$script" 2>&1)
 status=$?
 check "the repo's compose and Azure files pass with the local-only list in the script" test "$status" = 0
+check "the monthly charge is not local only: Azure's Membership gets it (#762)" lacks "local only: membership-svc MonthlyCharge__Enabled"
+check "the payment provider address is not local only (#762)" lacks "local only: membership-svc PaymentProvider__BaseUrl"
 
 exit "$failures"

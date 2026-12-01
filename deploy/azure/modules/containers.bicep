@@ -199,11 +199,16 @@ var serviceSettings = {
         value: string(rabbitmqPort)
       }
     ],
-    // The payment provider (#762). Both or neither: a monthly charge with no provider to charge would only fail.
+    // The payment provider (#762). All or none: a monthly charge with no provider to charge would only fail.
     empty(paymentProviderBaseUrl) ? [] : [
       {
         name: 'PaymentProvider__BaseUrl' // the mock that stands in for the provider, outside the group
         value: paymentProviderBaseUrl
+      }
+      {
+        // The saved example the mock answers with: without the header the Postman Mock Server answers provider-error
+        name: 'PaymentProvider__MockResponseName'
+        value: 'charge-approved'
       }
       {
         name: 'MonthlyCharge__Enabled' // charges the monthly fee on the first day of a month (#753)

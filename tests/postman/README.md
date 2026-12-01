@@ -56,11 +56,13 @@ The payment provider is outside FitLife Digital (CONTEXT-MAP section 2), so a Po
 
 In compose, Membership charges through the local mock server (`PaymentProvider__BaseUrl`, #279), which serves these examples; without a header it answers `charge-approved`. Azure's Membership charges through the Postman Mock Server (#762).
 
-**Not created yet.** It must live in the group's shared Postman workspace (#174), so a person creates it once:
+**The mock server exists**, public, in Jesper's Postman workspace "FitLife Digital". Its URL is not committed: no collection calls this mock, so no file in `environments/` needs it. Without the `x-mock-response-name` header it answers `provider-error` (503), so Azure's Membership sends `charge-approved` by default (`PaymentProvider__MockResponseName`).
+
+The steps below are for a person. Steps 1 and 2 are only needed if the mock is ever recreated:
 
 1. Follow steps 1 and 2 under "Mock server: account registration", with `mocks/payment-provider.mock.postman_collection.json` and the name `FitLife payment provider`.
-2. Check that a request without the header is approved, as Azure's Membership sends none: `curl -i -X POST https://<id>.mock.pstmn.io/v1/charges` answers 201 with `"outcome": "approved"`.
-3. Set the GitHub **repository variable** `PAYMENT_PROVIDER_MOCK_URL` to the mock URL, without a path (Settings → Secrets and variables → Actions → Variables), and deploy. The URL is not committed: no collection calls this mock, so no file in `environments/` needs it.
+2. Check the example Membership asks for: `curl -i -X POST -H 'x-mock-response-name: charge-approved' https://<id>.mock.pstmn.io/v1/charges` answers 201 with `"outcome": "approved"`.
+3. Set the GitHub **repository variable** `PAYMENT_PROVIDER_MOCK_URL` to the mock URL, without a path (Settings → Secrets and variables → Actions → Variables), and deploy.
 
 Until the variable is set, Azure's Membership gets no address and the monthly charge is off, so a join there fails (`deploy/azure/README.md`).
 

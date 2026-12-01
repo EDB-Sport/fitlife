@@ -176,7 +176,7 @@ Which mock each environment uses:
 | compose (`membership-svc`) | `http://mock-server:8080` (`PaymentProvider__BaseUrl`) | – (no service calls it yet) |
 | `environments/ci` (`api-tests`) | `http://localhost:8090` (`paymentProviderMockUrl`) | `http://localhost:8090` (`accountRegistrationMockUrl`) |
 | `environments/local`, `environments/azure` | – (no collection calls it there) | the public Postman Mock Server |
-| Azure (`membership-svc`) | the Postman Mock Server in the repository variable `PAYMENT_PROVIDER_MOCK_URL`, not created yet (`tests/postman/README.md`) | – (no service calls it yet) |
+| Azure (`membership-svc`) | the Postman Mock Server in the repository variable `PAYMENT_PROVIDER_MOCK_URL` (`tests/postman/README.md`) | – (no service calls it yet) |
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.
 

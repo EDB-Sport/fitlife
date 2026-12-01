@@ -7,12 +7,13 @@
 
 main {
     flex: 1;
+    min-width: 0;
 }
 
-/* A light sidebar with a thin line, so the content is what you see first (#811) */
+/* Design v3: a fixed sidebar on the left, on the same off-white as the page, with a thin line */
 .sidebar {
-    background-color: var(--fitlife-surface);
-    border-bottom: 1px solid var(--fitlife-border);
+    background-color: var(--fitlife-background);
+    border-bottom: 1px solid var(--fitlife-line);
 }
 
 @media (min-width: 641px) {
@@ -21,19 +22,20 @@ main {
     }
 
     .sidebar {
-        width: 240px;
+        width: var(--sidebar-width);
+        flex-shrink: 0;
         height: 100vh;
         position: sticky;
         top: 0;
         border-bottom: none;
-        border-right: 1px solid var(--fitlife-border);
+        border-right: 1px solid var(--fitlife-line);
     }
 }
 
 #blazor-error-ui {
     color-scheme: light only;
     background: var(--fitlife-error);
-    color: var(--fitlife-background);
+    color: var(--fitlife-surface);
     bottom: 0;
     box-sizing: border-box;
     display: none;
@@ -45,7 +47,7 @@ main {
 }
 
     #blazor-error-ui a {
-        color: var(--fitlife-background);
+        color: var(--fitlife-surface);
     }
 
     #blazor-error-ui .dismiss {

@@ -7,70 +7,114 @@
 }
 
 .nav-toggle:focus + .navbar-toggler {
-    outline: 2px solid var(--fitlife-primary);
+    outline: 2px solid var(--fitlife-text);
 }
 
 .navbar-toggler {
     position: absolute;
     top: var(--space-2);
     right: var(--space-2);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--fitlife-text);
     font-size: var(--text-body);
     cursor: pointer;
 }
 
 .top-row {
-    min-height: 64px;
-    padding-top: var(--space-2);
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
 }
 
-.navbar-brand {
-    color: var(--fitlife-text) !important;
-    font-size: var(--text-body);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-}
-
-.nav-item {
-    font-size: var(--text-body);
-}
-
-    .nav-item:last-of-type {
-        padding-bottom: var(--space-3);
-    }
-
-    .nav-item ::deep .nav-link {
-        color: var(--fitlife-text);
-        background: none;
-        border: none;
-        border-radius: var(--radius);
-        min-height: var(--control-height);
-        display: flex;
-        align-items: center;
-        padding: 0 var(--space-2);
-        width: 100%;
-    }
-
-.nav-item ::deep a.active {
-    background-color: var(--fitlife-background);
-    color: var(--fitlife-primary);
-    font-weight: 600;
-}
-
-.nav-item ::deep .nav-link:hover {
-    background-color: var(--fitlife-background);
+/* The logo: the cobalt mark is the member's own colour */
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--fitlife-text);
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     text-decoration: none;
 }
 
-/* The markup says text-light, made for the old dark sidebar */
-.nav-item.text-light {
-    color: var(--fitlife-muted) !important;
-    padding-top: var(--space-2);
+.brand-mark {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background-color: var(--fitlife-accent);
 }
 
-.nav-item ::deep .logged-in-email {
+.nav {
+    gap: 4px;
+    padding: 0 var(--space-2);
+}
+
+.nav-item ::deep .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--control-height);
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: var(--fitlife-muted);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.nav-item ::deep .nav-link svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-item ::deep .nav-link:hover {
+    color: var(--fitlife-text);
+}
+
+/* The chosen item: white with an edge, not a black area */
+.nav-item ::deep a.active {
+    background-color: var(--fitlife-surface);
+    border-color: var(--fitlife-line);
+    color: var(--fitlife-text);
+}
+
+/* The name and Log ud, at the bottom of the sidebar */
+.account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    margin: var(--space-3) var(--space-2) var(--space-2);
+    padding: 14px;
+    border-radius: var(--radius-card);
+    background-color: var(--fitlife-surface);
+}
+
+.logged-in-email {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-small);
+    font-weight: 600;
+}
+
+.account .btn-link {
     font-size: var(--text-small);
     color: var(--fitlife-muted);
+    text-decoration: none;
 }
 
 .nav-scrollable {
@@ -88,12 +132,15 @@
         display: none;
     }
 
+    /* Never collapse the sidebar on a wide screen; the name and Log ud sit at its bottom */
     .nav-scrollable {
-        /* Never collapse the sidebar for wide screens */
-        display: block;
-
-        /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 64px);
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 76px);
         overflow-y: auto;
+    }
+
+    .account {
+        margin-top: auto;
     }
 }

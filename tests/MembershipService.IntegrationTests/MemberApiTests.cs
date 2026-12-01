@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using FitLife.Authentication;
 
 namespace MembershipService.IntegrationTests;
 
@@ -195,6 +196,31 @@ public sealed class MemberApiTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase(FitLifeRoles.Traener)]
+    [TestCase(FitLifeRoles.Admin)]
+    public async Task GetByAccount_AsStaffForAMembersAccount_ReturnsTheMemberId(string role)
+    {
+        // Arrange: staff map a chosen account to its member id for the notification log (#894)
+        string memberAccountId = TestTokens.NewAccountId();
+        Guid memberId;
+        using (HttpClient member = ClientFor(TestTokens.For(memberAccountId)))
+        {
+            using HttpResponseMessage joined = await Join(member).ConfigureAwait(false);
+            using JsonDocument body = await Body(joined).ConfigureAwait(false);
+            memberId = body.RootElement.GetProperty("memberId").GetGuid();
+        }
+
+        using HttpClient staff = ClientFor(TestTokens.ForStaff(TestTokens.NewAccountId(), role));
+
+        // Act
+        using HttpResponseMessage response = await staff.GetAsync(new Uri($"/members/by-account/{memberAccountId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument answer = await Body(response).ConfigureAwait(false);
+        Assert.That(answer.RootElement.GetProperty("memberId").GetGuid(), Is.EqualTo(memberId));
     }
 
     [Test]

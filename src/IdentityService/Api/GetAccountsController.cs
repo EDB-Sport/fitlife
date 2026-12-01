@@ -20,13 +20,13 @@ public sealed class GetAccountsController : ControllerBase
         _handler = handler;
     }
 
-    /// <summary>Lists every account with its id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Admin.</summary>
+    /// <summary>Lists every account with its id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Træner or Admin: Admin gives roles, and staff choose a member in the notification log (#894).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="200">Every account. Never a password or its hash.</response>
     /// <response code="401">No valid token.</response>
-    /// <response code="403">The token doesn't have the role Admin.</response>
+    /// <response code="403">The token has neither the role Træner nor Admin.</response>
     [HttpGet]
-    [Authorize(Policy = FitLifePolicies.Admin)]
+    [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
     [ProducesErrorResponseType(typeof(void))] // 401 and 403 come from the authorization middleware, with no body
     [ProducesResponseType<IReadOnlyList<AccountResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

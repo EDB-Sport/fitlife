@@ -17,7 +17,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 |---|---|---|---|---|---|---|
 | `POST /accounts` | IdentityService | yes | yes | yes | yes | [#234](https://github.com/EDB-Sport/fitlife/issues/234) |
 | `POST /tokens` | IdentityService | yes | yes | yes | yes | [#235](https://github.com/EDB-Sport/fitlife/issues/235) |
-| `GET /accounts` | IdentityService | – | – | – | yes | [#364](https://github.com/EDB-Sport/fitlife/issues/364) |
+| `GET /accounts` | IdentityService | – | – | yes | yes | [#364](https://github.com/EDB-Sport/fitlife/issues/364); Træner too in [#894](https://github.com/EDB-Sport/fitlife/issues/894): staff choose a member by e-mail address in the notification log |
 | `PUT /accounts/{id}/roles/traener` | IdentityService | – | – | – | yes | [#365](https://github.com/EDB-Sport/fitlife/issues/365) |
 | `DELETE /accounts/{id}/roles/traener` | IdentityService | – | – | – | yes | [#365](https://github.com/EDB-Sport/fitlife/issues/365) |
 | `GET /class-sessions` | BookingService | yes | yes | yes | yes | [#254](https://github.com/EDB-Sport/fitlife/issues/254), stays open in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
@@ -29,7 +29,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238) |
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
 | `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241) |
-| `POST /members` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
+| `POST /members` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368). A Medlem gets only their own account (another answers 404); Træner and Admin get any account ([#894](https://github.com/EDB-Sport/fitlife/issues/894)) |
 | `GET /members/me` | MembershipService | – | yes | yes | yes | [#247](https://github.com/EDB-Sport/fitlife/issues/247), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `GET /members/by-account/{accountId}` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `PUT /members/me/pause` | MembershipService | – | yes | yes | yes | [#248](https://github.com/EDB-Sport/fitlife/issues/248), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
@@ -50,7 +50,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/overblik` | MemberPortal.Web | – | yes | yes | yes | [#735](https://github.com/EDB-Sport/fitlife/issues/735): the dashboard that `/` shows a logged-in person, on its own route for the local stack, where the status page owns `/`. A staff-only account sees "Du skal være medlem." (Booking answers 403) |
 | `/mit-medlemskab` | MemberPortal.Web | – | yes | yes | yes | [#624](https://github.com/EDB-Sport/fitlife/issues/624) (status), [#210](https://github.com/EDB-Sport/fitlife/issues/210), [#211](https://github.com/EDB-Sport/fitlife/issues/211), [#535](https://github.com/EDB-Sport/fitlife/issues/535) |
 | `/personale/hold` | MemberPortal.Web | – | – | yes | yes | [#739](https://github.com/EDB-Sport/fitlife/issues/739): schedules, moves and cancels a class session with the three staff endpoints above; the nav link only for Træner and Admin ([#774](https://github.com/EDB-Sport/fitlife/issues/774)) |
-| `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740) |
+| `/personale/beskeder` | MemberPortal.Web | – | – | yes | yes | [#740](https://github.com/EDB-Sport/fitlife/issues/740); staff choose the member from the accounts with the role Medlem, by e-mail address, and the portal maps the account to the member id ([#894](https://github.com/EDB-Sport/fitlife/issues/894)) |
 | `/admin/konti` | MemberPortal.Web | – | – | – | yes | [#741](https://github.com/EDB-Sport/fitlife/issues/741): `FitLifePolicies.Admin`; a Træner or a Medlem gets 403 |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
 | `GET /health/live` | NotificationService, BookingService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |

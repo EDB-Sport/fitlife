@@ -48,7 +48,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             await JoinIfNeededAsync().ConfigureAwait(false);
 
             // Act: reserve the first free seat at /hold
-            await NavLink("Hold").ClickAsync().ConfigureAwait(false);
+            await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
             ILocator book = Page.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true }).First;
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);
 

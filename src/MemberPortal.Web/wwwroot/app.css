@@ -1,21 +1,28 @@
-/* FitLife's look, in one place (#731, #811): every rule below and every scoped stylesheet uses these variables only. */
+/* FitLife's look, in one place (#731, #811): every rule below and every scoped stylesheet uses these variables only.
+   Design v3 "Studio, rolig", chosen by the group on 2026-12-01: off-white, black and grey, one cobalt accent. */
 :root {
-    /* Colours: white, light grey, text, one accent, red for errors */
-    --fitlife-primary: #14532d;
-    --fitlife-primary-hover: #0f3f22;
-    --fitlife-text: #1d1d1f;
-    --fitlife-muted: #6e6e73;
-    --fitlife-background: #ffffff;
-    --fitlife-surface: #f5f5f7;
-    --fitlife-border: #d2d2d7;
+    /* Colours: cobalt is only for what is the member's own (the logo, new messages, Booket) */
+    --fitlife-background: #F3F2EE;
+    --fitlife-surface: #FFFFFF;
+    --fitlife-line: #E2E0DA;
+    --fitlife-text: #151517;
+    --fitlife-muted: #66655F;
+    --fitlife-quiet: #E9E7E1;
+    --fitlife-accent: #2B4BF2;
+    --fitlife-accent-light: #E3E8FD;
+    --fitlife-edge: #8F8D86;
     --fitlife-error: #b91c1c;
-    --fitlife-success: #15803d;
 
-    /* Type: the system font, three sizes */
-    --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Type: Bricolage Grotesque for headings and big numbers, Instrument Sans for text and buttons,
+       Azeret Mono for times and labels. All three are OFL and bundled in wwwroot/fonts */
+    --font-heading: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-body: "Instrument Sans", system-ui, sans-serif;
+    --font-mono: "Azeret Mono", ui-monospace, monospace;
+    --text-label: 12px;
     --text-small: 14px;
-    --text-body: 17px;
-    --text-title: 32px;
+    --text-body: 16px;
+    --text-heading: 22px;
+    --text-title: 52px;
 
     /* Space: four steps, nothing in between */
     --space-1: 8px;
@@ -24,14 +31,48 @@
     --space-4: 48px;
 
     /* Shape */
-    --content-width: 720px;
+    --content-width: 1080px;
+    --sidebar-width: 248px;
     --radius: 12px;
+    --radius-card: 24px;
+    --radius-pill: 999px;
     --control-height: 44px;
+}
+
+/* Below 900 px, where the sidebar is a top bar, the page title is smaller so it fits a phone */
+@media (max-width: 899px) {
+    :root {
+        --text-title: 36px;
+    }
+}
+
+@font-face {
+    font-family: "Bricolage Grotesque";
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Azeret Mono";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("fonts/azeret-mono-latin-500-normal.woff2") format("woff2");
 }
 
 /* Base */
 html, body {
-    font-family: var(--font-family);
+    font-family: var(--font-body);
     font-size: var(--text-body);
     line-height: 1.5;
     color: var(--fitlife-text);
@@ -40,15 +81,19 @@ html, body {
 }
 
 h1, .h1 {
+    font-family: var(--font-heading);
     font-size: var(--text-title);
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
     margin-bottom: var(--space-3) !important;
 }
 
-h2, .h2, h3, .h3, h4, .h4 {
-    font-size: var(--text-body);
-    font-weight: 600;
+h2, .h2, h3, .h3, h4, .h4, h5, .h5 {
+    font-family: var(--font-heading);
+    font-size: var(--text-heading);
+    font-weight: 700;
+    letter-spacing: -0.01em;
     margin-top: var(--space-4);
     margin-bottom: var(--space-2);
 }
@@ -67,18 +112,33 @@ small, .small, .text-muted {
 }
 
 a, .btn-link {
-    color: var(--fitlife-primary);
-    text-decoration: none;
+    color: var(--fitlife-text);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 a:hover, .btn-link:hover {
-    text-decoration: underline;
+    color: var(--fitlife-text);
+    text-decoration-thickness: 2px;
 }
 
-/* The content column: one centred column with room around it */
+/* Times and labels: the mono font. Its zero has no slash, so 0 doesn't look like Ø */
+.mono, time, .label {
+    font-family: var(--font-mono);
+    font-weight: 500;
+}
+
+.label {
+    font-size: var(--text-label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fitlife-muted);
+}
+
+/* The content area, beside the sidebar */
 .content {
     max-width: var(--content-width);
-    margin: 0 auto;
     padding: var(--space-4) var(--space-3) !important;
 }
 
@@ -87,16 +147,22 @@ a:hover, .btn-link:hover {
     padding: 0 !important;
 }
 
-/* Buttons: big enough to hit, one look */
+/* Buttons: round, big enough to hit. Black for the page's main action, a black edge for a second choice,
+   a grey edge for an undo (Afmeld, Forlad ventelisten, Opsig) */
 .btn {
     min-height: var(--control-height);
     padding: 0 var(--space-3);
-    border-radius: var(--radius);
+    border: 1px solid var(--fitlife-text);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-body);
     font-size: var(--text-body);
-    font-weight: 500;
+    font-weight: 600;
+    text-decoration: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: var(--space-1);
+    white-space: nowrap;
 }
 
 .btn-sm {
@@ -107,59 +173,104 @@ a:hover, .btn-link:hover {
 }
 
 .btn-primary {
-    color: var(--fitlife-background);
-    background-color: var(--fitlife-primary);
-    border-color: var(--fitlife-primary);
+    color: var(--fitlife-surface);
+    background-color: var(--fitlife-text);
+    border-color: var(--fitlife-text);
 }
 
-.btn-primary:hover, .btn-primary:active {
-    background-color: var(--fitlife-primary-hover) !important;
-    border-color: var(--fitlife-primary-hover) !important;
+.btn-primary:hover, .btn-primary:active, .btn-primary:focus {
+    color: var(--fitlife-surface) !important;
+    background-color: var(--fitlife-muted) !important;
+    border-color: var(--fitlife-muted) !important;
 }
 
-.btn-secondary, .btn-outline-secondary, .btn-outline-primary {
+.btn-secondary, .btn-outline-primary {
     color: var(--fitlife-text);
     background-color: var(--fitlife-surface);
-    border-color: var(--fitlife-surface);
+    border-color: var(--fitlife-text);
 }
 
-.btn-secondary:hover, .btn-outline-secondary:hover, .btn-outline-primary:hover {
+.btn-outline-secondary, .btn-danger, .btn-outline-danger {
     color: var(--fitlife-text);
-    background-color: var(--fitlife-border);
-    border-color: var(--fitlife-border);
+    background-color: var(--fitlife-surface);
+    border-color: var(--fitlife-edge);
 }
 
-.btn-danger, .btn-outline-danger {
-    color: var(--fitlife-error);
-    background-color: var(--fitlife-background);
-    border-color: var(--fitlife-border);
-}
-
-.btn-danger:hover, .btn-outline-danger:hover {
-    color: var(--fitlife-background);
-    background-color: var(--fitlife-error);
-    border-color: var(--fitlife-error);
+.btn-secondary:hover, .btn-outline-primary:hover, .btn-outline-secondary:hover, .btn-danger:hover, .btn-outline-danger:hover,
+.btn-secondary:active, .btn-outline-primary:active, .btn-outline-secondary:active, .btn-danger:active, .btn-outline-danger:active {
+    color: var(--fitlife-text) !important;
+    background-color: var(--fitlife-quiet) !important;
+    border-color: var(--fitlife-text) !important;
 }
 
 .btn-link {
     padding: 0;
+    border: none;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-select:focus, .form-check-input:focus {
-    box-shadow: 0 0 0 0.1rem var(--fitlife-background), 0 0 0 0.25rem var(--fitlife-primary);
+.btn:focus-visible, .btn-link:focus-visible, a:focus-visible, .form-control:focus, .form-select:focus, .form-check-input:focus {
+    outline: 2px solid var(--fitlife-text);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* Status chips: a word, never a colour alone. Booket light cobalt, waitlist and full class with an edge,
+   pause light grey, cancelled black */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    padding: 4px 11px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fitlife-text);
+    background-color: var(--fitlife-surface);
+}
+
+.chip-booked {
+    background-color: var(--fitlife-accent-light);
+}
+
+.chip-waitlist {
+    background-color: transparent;
+    border-color: var(--fitlife-edge);
+}
+
+.chip-full {
+    border-color: var(--fitlife-edge);
+}
+
+.chip-pause {
+    background-color: var(--fitlife-quiet);
+}
+
+.chip-cancelled {
+    color: var(--fitlife-surface);
+    background-color: var(--fitlife-text);
 }
 
 /* Forms: label above, one field per row, space between */
 .form-label {
-    font-size: var(--text-small);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
     font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fitlife-muted);
     margin-bottom: var(--space-1);
 }
 
 .form-control, .form-select {
     min-height: var(--control-height);
     border-radius: var(--radius);
-    border-color: var(--fitlife-border);
+    border-color: var(--fitlife-line);
+    background-color: var(--fitlife-surface);
+    color: var(--fitlife-text);
     font-size: var(--text-body);
     padding: 0 var(--space-2);
 }
@@ -169,7 +280,7 @@ a:hover, .btn-link:hover {
 }
 
 .valid.modified:not([type=checkbox]) {
-    outline: 1px solid var(--fitlife-success);
+    outline: 1px solid var(--fitlife-edge);
 }
 
 .invalid {
@@ -191,46 +302,53 @@ a:hover, .btn-link:hover {
     text-align: start;
 }
 
-/* Tables and lists: thin lines, no boxes */
+/* Tables and lists: thin lines, no boxes; the column names are labels */
 .table {
     --bs-table-bg: transparent;
     --bs-table-striped-bg: transparent;
+    --bs-table-color: var(--fitlife-text);
     font-size: var(--text-body);
 }
 
 .table th {
-    font-size: var(--text-small);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
     font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--fitlife-muted);
-    border-bottom-color: var(--fitlife-border);
+    border-bottom-color: var(--fitlife-line);
 }
 
 .table td, .table th {
     padding: var(--space-2) var(--space-1);
     vertical-align: middle;
-    border-color: var(--fitlife-surface);
+    border-color: var(--fitlife-line);
 }
 
 .list-group-item {
-    border-color: var(--fitlife-surface);
+    background-color: transparent;
+    border: none;
+    border-top: 1px solid var(--fitlife-line);
     padding: var(--space-2) 0;
 }
 
-/* Cards: a soft grey surface, no shadow */
+/* Cards: white on the off-white background, no shadow */
 .card {
     background-color: var(--fitlife-surface);
     border: none;
-    border-radius: var(--radius);
+    border-radius: var(--radius-card);
+    box-shadow: none !important;
 }
 
 .card-body {
     padding: var(--space-3);
 }
 
-/* Alerts: calm, with a coloured line at the side */
+/* Alerts: white, with a line at the side; red only for errors */
 .alert {
     border: none;
-    border-left: 4px solid var(--fitlife-border);
+    border-left: 4px solid var(--fitlife-edge);
     border-radius: var(--radius);
     background-color: var(--fitlife-surface);
     color: var(--fitlife-text);
@@ -243,7 +361,7 @@ a:hover, .btn-link:hover {
 }
 
 .alert-success {
-    border-left-color: var(--fitlife-success);
+    border-left-color: var(--fitlife-text);
 }
 
 /* Definition lists, as on Mit medlemskab: label left, value right */
@@ -255,15 +373,18 @@ dl.row dt {
 dl.row dt, dl.row dd {
     padding: var(--space-1) 0;
     margin: 0;
-    border-bottom: 1px solid var(--fitlife-surface);
+    border-bottom: 1px solid var(--fitlife-line);
 }
 
 /* A small quiet label above a heading, as on the home page */
 .badge-quiet {
     display: inline-block;
-    font-size: var(--text-small);
-    font-weight: 600;
-    color: var(--fitlife-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fitlife-muted);
 }
 
 /* Skip link, for keyboard users */
@@ -273,8 +394,8 @@ dl.row dt, dl.row dd {
     left: 0;
     z-index: 1001;
     padding: var(--space-1) var(--space-2);
-    background-color: var(--fitlife-background);
-    color: var(--fitlife-primary);
+    background-color: var(--fitlife-surface);
+    color: var(--fitlife-text);
 }
 
 .skip-link:focus {

@@ -181,6 +181,11 @@ public sealed class BecomeMemberTests : IDisposable
 
     private sealed class FakeMembership(List<string> calls) : IMembershipClient
     {
+        public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test looks up no member.");
+        }
+
         public Exception? Failure { get; set; }
 
         public JoinMembershipAnswer Answer { get; set; } = JoinMembershipAnswer.Joined;

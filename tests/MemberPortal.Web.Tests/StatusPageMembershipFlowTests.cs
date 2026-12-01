@@ -6,6 +6,7 @@ using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages;
+using MemberPortal.Web.Components.Pages.Account;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -14,9 +15,9 @@ using Microsoft.IdentityModel.Tokens;
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
-/// The status page's Membership flow buttons (#720): join, pause, end the pause and cancel, as the logged-in demo account.
-/// Each line shows Membership's HTTP status, its <c>code</c> and the sentence. That the status page shows the buttons is in
-/// <see cref="StatusPageTests"/>.
+/// The status page's Membership flow buttons (#720, #721): join, pay the missing fee, pause, end the pause and cancel, as
+/// the logged-in demo account. Each line shows Membership's HTTP status, its <c>code</c> and the sentence. That the status
+/// page shows the buttons is in <see cref="StatusPageTests"/>.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageMembershipFlowTests : BunitContext
@@ -51,6 +52,53 @@ public sealed class StatusPageMembershipFlowTests : BunitContext
             Assert.That(FlowResult(cut), Is.EqualTo(line));
             Assert.That(_membership.Calls, Is.EqualTo(1));
             Assert.That(_membership.AccessToken, Is.Null, "the cookie's token goes through the BearerTokenHandler");
+        });
+    }
+
+    [Test]
+    public void StatusPage_PayMissingFee_ShowsTheStatusCodeTheCodeAndTheSentence()
+    {
+        // Arrange: Membership accepted the payment and answered the membership, now Aktiv
+        _membership.PaymentAnswer = ClientResult.Ok(Membership("Active"));
+        IRenderedComponent<MembershipFlow> cut = RenderLoggedIn();
+
+        // Act
+        Press(cut, "pay");
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(_membership.PayCalls, Is.EqualTo(1));
+            Assert.That(FlowResult(cut), Is.EqualTo("200 · Status: Aktiv"));
+        });
+    }
+
+    [Test]
+    public void StatusPage_PayMissingFee_WhenNothingIsOwed_ShowsTheStatusCodeTheCodeAndTheSentence()
+    {
+        // Arrange: Membership's 409 NothingIsOwed (contracts/openapi/membershipservice.json, #535)
+        _membership.PaymentAnswer = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, "NothingIsOwed");
+        IRenderedComponent<MembershipFlow> cut = RenderLoggedIn();
+
+        // Act
+        Press(cut, "pay");
+
+        // Assert
+        Assert.That(FlowResult(cut), Is.EqualTo($"409 · NothingIsOwed · {ErrorSentences.NothingIsOwed}"));
+    }
+
+    [Test]
+    public void StatusPage_MembershipFlow_SaysHowToGetAMemberInPaymentMissing()
+    {
+        // Act
+        IRenderedComponent<MembershipFlow> cut = RenderRequest();
+
+        // Assert: the sentence names /bliv-medlem and the payment mock's failing example (#901)
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#membership-flow .payment-missing-hint").TextContent.Trim(), Is.EqualTo(MembershipFlow.PaymentMissingHint));
+            Assert.That(MembershipFlow.PaymentMissingHint, Does.Contain("/bliv-medlem"));
+            Assert.That(MembershipFlow.PaymentMissingHint, Does.Contain(AccountTexts.DeclineFirstPayment));
         });
     }
 
@@ -151,6 +199,7 @@ public sealed class StatusPageMembershipFlowTests : BunitContext
     }
 
     [TestCase("join")]
+    [TestCase("pay")]
     [TestCase("pause")]
     [TestCase("end-pause")]
     [TestCase("cancel")]
@@ -166,7 +215,7 @@ public sealed class StatusPageMembershipFlowTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(FlowResult(cut), Is.EqualTo(MembershipFlow.LogInFirst));
-            Assert.That(_membership.Calls + _membership.EndPauseCalls + _membership.CancelCalls, Is.Zero);
+            Assert.That(_membership.Calls + _membership.PayCalls + _membership.EndPauseCalls + _membership.CancelCalls, Is.Zero);
             Assert.That(_membership.PauseRequest, Is.Null);
         });
     }

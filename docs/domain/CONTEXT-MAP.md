@@ -131,6 +131,7 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 | `MembershipPaused` | MedlemskabPauset | Membership | Booking, Notification | Booking cancels reservations and waitlist entries in the period, not as late cancellations | `contracts/events/membership-paused.schema.json` |
 | `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking keeps the member's seats, and once the last training day has passed (Afsluttet) cancels the reservations and waitlist entries after it (#913) | `contracts/events/membership-cancelled.schema.json` |
 | `PaymentFailed` | BetalingFejlet | Membership | Notification | Tells the member | `contracts/events/payment-failed.schema.json` |
+| `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1) | `contracts/events/payment-deadline-passed.schema.json` |
 
 `SeatReleased` (PladsFrigivet) stays inside Booking: moving the first member off the waitlist is Booking's own rule, so it is not a contract between contexts. Training's events are added when Training is modelled (its tactical model, METHODOLOGY section 11).
 

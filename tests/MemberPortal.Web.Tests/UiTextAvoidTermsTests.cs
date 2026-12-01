@@ -90,6 +90,20 @@ public sealed class UiTextAvoidTermsTests
         Assert.That(findings, Is.Empty);
     }
 
+    [Test]
+    public void AvoidTermCheck_OnACodeSample_FindsNothing()
+    {
+        // Arrange: a command shown as code is not UI text, and its names can't be renamed (#717): the Newman
+        // collection's file name is account-registration, and Registration is an Avoid term for Indmeldelse
+        const string razor = "<h1>Velkommen</h1>\n<pre><code>npx newman run tests/postman/mocks/account-registration.mock-tests.postman_collection.json</code></pre>\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["Registration"]);
+
+        // Assert
+        Assert.That(findings, Is.Empty);
+    }
+
     [TestCase("@\"Velkommen, kunde.\"")]
     [TestCase("$@\"Velkommen, {Name}, kunde.\"")]
     [TestCase("@$\"Velkommen, {Name}, kunde.\"")]

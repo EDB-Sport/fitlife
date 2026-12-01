@@ -21,6 +21,10 @@
 # Commits on the other PR's own base branch aren't that PR's commits (issue #316): a hotfix PR into main
 # shares main's release merge with a back-merge into develop, which doesn't make it the back-merge's parent.
 # A PR from a fork has no branch here, so it can be checked but never be a parent.
+# It also fails a PR whose head contains an open PR's branch merged into it with a merge commit, instead
+# of the child being retargeted to develop after this PR merges (issue #915, METHODOLOGY §2.1): that PR's
+# tip is in this head and not on develop, and isn't on this head's first-parent chain (a parent this
+# branch was built on is), so a merge brought it in.
 set -uo pipefail
 
 develop_ref=${DEVELOP_REF:-origin/develop}
@@ -66,10 +70,22 @@ sibling_source() {
 }
 
 failed=0
+first_parent_chain=$(git rev-list --first-parent "$HEAD_SHA" 2>/dev/null)
 while read -r number branch pr_base; do
   [ -n "${number:-}" ] && [ -n "${branch:-}" ] || continue
   [ "$branch" = "${HEAD_BRANCH:-}" ] && continue
   tip=$(git rev-parse --verify --quiet "${prefix}${branch}^{commit}") || continue
+  # The open PR's branch was merged into this one (issue #915, METHODOLOGY §2.1): its tip is in this
+  # head and not on develop, and it isn't on this head's first-parent chain, so this branch wasn't
+  # built on it. A parent from a stack is on that chain and gets the base advice below.
+  if git merge-base --is-ancestor "$tip" "$HEAD_SHA" 2>/dev/null \
+    && ! git merge-base --is-ancestor "$tip" "$develop_ref" \
+    && ! grep -q -x -F -- "$tip" <<<"$first_parent_chain"; then
+    failed=1
+    echo "::error::This PR targets develop but contains the commits of #$number ($branch), an open PR: a child is not merged into its parent's branch."
+    echo "Retarget #$number to develop after this PR merges, then merge develop into it (docs/METHODOLOGY.md §2.1)."
+    continue
+  fi
   [ "$number" -lt "${PR_NUMBER:?}" ] || continue # only a lower-numbered PR is a parent
   # This PR is beneath that one (numbers reversed) when its own commits are all in the other tip. Merge
   # commits don't count: develop merged into this PR is a merge commit the other PR can't have (issue #140).

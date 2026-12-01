@@ -65,6 +65,7 @@ public sealed class MyMembershipCancellationTests : BunitContext
         _membership.CancellationAnswer = ClientResult.Ok(new DateOnly(2027, 1, 31));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
         OpenCancellation(cut);
+        _membership.MyMembership = CancelledMembership(new DateOnly(2027, 1, 31));
 
         // Act
         cut.Find("form.confirm-cancellation").Submit();
@@ -74,6 +75,51 @@ public sealed class MyMembershipCancellationTests : BunitContext
         Assert.That(Text(cut, "[role=status]"), Is.EqualTo("Dit medlemskab er opsagt. Sidste træningsdag er 31-01-2027."));
         Assert.That(Text(cut, ".last-training-day"), Is.EqualTo("Sidste træningsdag: 31-01-2027"));
         Assert.That(cut.FindAll("form.cancel-membership"), Is.Empty);
+    }
+
+    [Test]
+    public void MyMembership_WhenCancellationIsConfirmed_ShowsOpsagtAndOnlyItsActions()
+    {
+        // Arrange: after the cancellation, GET /members/me answers Cancelled (#895)
+        _membership.MyMembership = Membership("Active");
+        _membership.CancellationAnswer = ClientResult.Ok(new DateOnly(2027, 1, 31));
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+        OpenCancellation(cut);
+        _membership.MyMembership = CancelledMembership(new DateOnly(2027, 1, 31));
+
+        // Act
+        cut.Find("form.confirm-cancellation").Submit();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(Text(cut, "#membership-status"), Is.EqualTo("Opsagt"));
+            Assert.That(cut.FindAll("form.pause"), Is.Empty);
+            Assert.That(cut.FindAll("form.cancel-membership"), Is.Empty);
+            Assert.That(cut.FindAll("form.confirm-cancellation"), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void MyMembership_WhenTheMembershipCannotBeReadAfterTheCancellation_ShowsOnlyTheConfirmation()
+    {
+        // Arrange: the cancellation succeeds, and then Membership can't be reached
+        _membership.MyMembership = Membership("Active");
+        _membership.CancellationAnswer = ClientResult.Ok(new DateOnly(2027, 1, 31));
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+        OpenCancellation(cut);
+        _membership.Failure = new MembershipUnavailableException("Membership can't be reached.");
+
+        // Act
+        cut.Find("form.confirm-cancellation").Submit();
+
+        // Assert: no old status, and nothing that says the cancellation failed
+        Assert.Multiple(() =>
+        {
+            Assert.That(Text(cut, "[role=status]"), Is.EqualTo("Dit medlemskab er opsagt. Sidste træningsdag er 31-01-2027."));
+            Assert.That(cut.FindAll("#membership-status"), Is.Empty);
+            Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
+        });
     }
 
     [Test]

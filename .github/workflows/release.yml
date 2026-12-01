@@ -6,9 +6,12 @@
 # plan, images, tags: on the merge to main, every service whose version has no tag yet is built, scanned by Trivy,
 #   pushed to Docker Hub as X.Y.Z, X.Y, X and latest, and only then tagged. Logic: tools/ci/release-plan.sh.
 #   A release starts no deploy (owner's answer to #653, #651): deploy.yml runs only when someone starts it.
+# back-merge: then the back-merge PR main → develop opens, or the open one is updated (issue #341), with a token of the
+#   GitHub App fitlife-release-bot (#347) so its checks run. Logic: tools/ci/back-merge-pr.sh.
 #
 # Needs from the owner: the repository variable DOCKERHUB_NAMESPACE and the secrets DOCKERHUB_USERNAME and
 # DOCKERHUB_TOKEN (a Docker Hub access token with push rights). They are used only in this workflow.
+# back-merge needs the repository variable RELEASE_BOT_CLIENT_ID and the secret RELEASE_BOT_PRIVATE_KEY (#347).
 name: release
 
 on:
@@ -129,4 +132,33 @@ jobs:
           done
           git push origin "${release_tags[@]}"
         env:
+          TAGS: ${{ needs.plan.outputs.tags }}
+
+  # After tags, so the PR lists the tags this release pushed; it also runs when no new version was tagged (tags
+  # skipped), as main still has to go back into develop. Not after a deploy: a release starts none (#653).
+  back-merge:
+    needs: [plan, images, tags]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.plan.result == 'success'
+      && (needs.images.result == 'success' || needs.images.result == 'skipped')
+      && (needs.tags.result == 'success' || needs.tags.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # origin/develop, to see whether develop already has main
+      # A GitHub App token (#347), not GITHUB_TOKEN, so the required checks run on the PR it opens.
+      # The PR's head is main itself, so nothing is pushed and pull-requests write is all it needs.
+      - name: Release bot token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Open or update the back-merge PR main → develop
+        run: tools/ci/back-merge-pr.sh
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAGS: ${{ needs.plan.outputs.tags }}

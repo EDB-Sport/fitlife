@@ -1,0 +1,12 @@
+@using MemberPortal.Web.DevTools
+@inject IConfiguration Configuration
+
+@* The status page's smoke collection line (#724): the command, and the report's link once Newman has written it *@
+<div id="smoke-run">
+    <p>Kør smoke-samlingen mod det lokale miljø; rapporten kommer i <code>status/newman/</code>:</p>
+    <pre><code>cd deploy/compose &amp;&amp; docker compose run --rm newman</code></pre>
+    @if (NewmanReport.Exists(Configuration))
+    {
+        <p><a href="@PortalRoutes.NewmanReport">Rapport fra smoke-samlingen</a></p>
+    }
+</div>

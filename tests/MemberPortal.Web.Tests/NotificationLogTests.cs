@@ -1,6 +1,8 @@
 using AngleSharp.Dom;
 using Bunit;
 using FitLife.Authentication;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Components.Pages.Staff;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,11 +16,24 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NotificationLogTests : BunitContext
 {
+    private static readonly Guid AnnaAccount = new("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    private static readonly Guid BoAccount = new("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    private static readonly string[] MemberEmails = ["anna@fitlife.test"];
+    private static readonly Guid AnnaMember = new("11111111-1111-4111-8111-111111111111");
+
     private readonly FakeNotificationClient _notifications = new();
+    private readonly FakeIdentityClient _identity = new(token: null);
+    private readonly FakeMembershipClient _membership = new();
 
     public NotificationLogTests()
     {
+        // Staff choose a member by e-mail address (#894): Identity lists the accounts, Membership maps one to its member id
+        _identity.Accounts.Add(new AccountResponse(AnnaAccount, "anna@fitlife.test", [FitLifeRoles.Medlem]));
+        _identity.Accounts.Add(new AccountResponse(BoAccount, "bo@fitlife.test", [FitLifeRoles.Traener]));
+        _membership.MemberIds[AnnaAccount] = AnnaMember;
         Services.AddSingleton<INotificationClient>(_notifications);
+        Services.AddSingleton<IIdentityClient>(_identity);
+        Services.AddSingleton<IMembershipClient>(_membership);
     }
 
     [Test]
@@ -37,7 +52,7 @@ public sealed class NotificationLogTests : BunitContext
     }
 
     [Test]
-    public void NotificationLog_AsStaff_ShowsTheEntriesForAMemberId()
+    public void NotificationLog_AsStaff_ShowsTheEntriesForTheChosenMember()
     {
         // Arrange: Admin is staff too, and Notification sends the newest first
         AddAuthorization().SetAuthorized("admin@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
@@ -51,17 +66,17 @@ public sealed class NotificationLogTests : BunitContext
         IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
 
         // Act
-        cut.Find("#member-id").Change("member-1");
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
         cut.Find("form.notification-log-form").Submit();
 
         // Assert
-        Assert.That(_notifications.MemberId, Is.EqualTo("member-1"));
+        Assert.That(_notifications.MemberId, Is.EqualTo(AnnaMember.ToString()));
+        Assert.That(_notifications.AccessToken, Is.Null, "staff read with the cookie's own token");
         IElement[] rows = [.. cut.FindAll("table.notification-log tbody tr")];
         Assert.That(rows.Count, Is.EqualTo(2));
-        Assert.That(rows[0].QuerySelector(".notification-kind")?.TextContent, Is.EqualTo("ReservationMade"));
+        Assert.That(cut.FindAll(".notification-kind"), Is.Empty, "the event's English type is left out (#894)");
         Assert.That(rows[0].QuerySelector(".notification-time")?.TextContent, Is.EqualTo("30-11-2026 09:05"));
         Assert.That(rows[0].QuerySelector(".notification-text")?.TextContent, Is.EqualTo("Du har fået en plads på Hold."));
-        Assert.That(rows[1].QuerySelector(".notification-kind")?.TextContent, Is.EqualTo("MembershipPaused"));
         Assert.That(rows[1].QuerySelector(".notification-time")?.TextContent, Is.EqualTo("29-11-2026 14:30"));
     }
 
@@ -74,7 +89,7 @@ public sealed class NotificationLogTests : BunitContext
         IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
 
         // Act
-        cut.Find("#member-id").Change("member-1");
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
         cut.Find("form.notification-log-form").Submit();
 
         // Assert
@@ -91,12 +106,61 @@ public sealed class NotificationLogTests : BunitContext
         IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
 
         // Act
-        cut.Find("#member-id").Change("member-1");
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
         cut.Find("form.notification-log-form").Submit();
 
         // Assert: the sentence and nothing from the error
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
         Assert.That(cut.FindAll("table.notification-log"), Is.Empty);
         Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+    }
+
+    [Test]
+    public void NotificationLog_AsStaff_ListsTheMembersByEmailAddress()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("traener@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
+
+        // Assert: a labelled list of the accounts with the role Medlem, by e-mail address, valued by account id
+        IElement select = cut.Find("select#account-id");
+        Assert.That(cut.Find("label[for=account-id]").TextContent.Trim(), Is.EqualTo(StaffTexts.MemberLabel));
+        string[] emails = [.. select.QuerySelectorAll("option[value]:not([value=''])").Select(option => option.TextContent.Trim())];
+        Assert.That(emails, Is.EqualTo(MemberEmails));
+        Assert.That(select.QuerySelector($"option[value='{AnnaAccount}']"), Is.Not.Null);
+    }
+
+    [Test]
+    public void NotificationLog_ForAnAccountThatHasNotJoined_ShowsTheSentence()
+    {
+        // Arrange: Membership answers 404 for the account
+        AddAuthorization().SetAuthorized("traener@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
+        _membership.MemberIds.Clear();
+        IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
+
+        // Act
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
+        cut.Find("form.notification-log-form").Submit();
+
+        // Assert
+        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(StaffTexts.NotAMember));
+        Assert.That(_notifications.Calls, Is.Zero);
+    }
+
+    [Test]
+    public void NotificationLog_WhenIdentityIsUnreachable_ShowsTheSentence()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("traener@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
+        _identity.AccountsFailure = new IdentityUnavailableException("Identity answered 500.");
+
+        // Act
+        IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
+
+        // Assert
+        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(cut.Markup, Does.Not.Contain("500"));
     }
 }

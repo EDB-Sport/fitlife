@@ -5,6 +5,7 @@ using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Components.Pages;
 using MemberPortal.Web.DevTools;
 using Microsoft.AspNetCore.Authentication;
@@ -21,7 +22,8 @@ namespace MemberPortal.Web.Tests;
 /// <summary>
 /// The status page: one row per service, with its version, up or down, and the response time (#714, #716),
 /// RabbitMQ's queues with their message and consumer counts (#715), the feature progress from the generated
-/// file (#723), the log-in as a demo account (#718), and the Booking flow buttons (#719; what they do: StatusPageBookingFlowTests).
+/// file (#723), the log-in as a demo account (#718), the Booking flow buttons (#719; what they do: StatusPageBookingFlowTests),
+/// the Membership flow buttons (#720) and the delivery log's button (#722; what it does: StatusPageDeliveryLogTests).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageTests : BunitContext
@@ -32,8 +34,30 @@ public sealed class StatusPageTests : BunitContext
     private static readonly string[] QueueRowsWithCounts = ["booking.reservation-made | 3 | 1", "notification.reservation-made | 0 | 2"];
     private static readonly string[] MilestoneLines = ["M1: 2 åbne, 3 lukkede", "M2: 0 åbne, 1 lukkede"];
     private static readonly string[] FlowButtons = ["List hold", "Reserve", "Join waitlist", "Cancel"];
-    private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Pause", "Afslut pause", "Opsig"];
+    private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Betal nu", "Pause", "Afslut pause", "Opsig"];
     private static readonly string[] DemoButtons = ["Log ind som demo-Medlem", "Log ind som demo-Træner", "Log ind som demo-Admin"];
+
+    // The commands as deploy/compose/README.md and tests/postman/README.md show them
+    private static readonly string[] HowToRunCommands =
+    [
+        "cd deploy/compose && cp .env.example .env && docker compose up -d --wait",
+        "npx newman run tests/postman/mocks/account-registration.mock-tests.postman_collection.json \\ " +
+            "-e tests/postman/environments/local.postman_environment.json",
+        "cd deploy/compose && docker compose run --rm newman",
+    ];
+
+    // The two links that are not on the gateway: the ports a stack with PORT_OFFSET=100 has (#585), so the
+    // test proves the page reads them from configuration and doesn't hard-code them
+    private static readonly string[] HowToRunLinks =
+    [
+        "Grafana | /grafana/",
+        "RabbitMQ management | http://localhost:15772",
+        "Scalar for Booking | /api/booking/scalar/v1",
+        "Scalar for Identity | /api/identity/scalar/v1",
+        "Scalar for Membership | /api/membership/scalar/v1",
+        "Scalar for Notification | /api/notification/scalar/v1",
+        "Vault | http://localhost:8300",
+    ];
     private const string AccountId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
     private readonly FakeServiceStatusReader _reader = new();
@@ -51,6 +75,9 @@ public sealed class StatusPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 [FeatureStatusReader.FeatureStatusPathConfigurationKey] = _featuresPath,
+                // The status page's two host links (#717): a stack with PORT_OFFSET=100 is on these ports (#585)
+                ["DevTools:Links:RabbitMqManagementUrl"] = "http://localhost:15772",
+                ["DevTools:Links:VaultUrl"] = "http://localhost:8300",
                 ["DevTools:DemoMedlemPassword"] = "the-medlem-setting",
                 ["DevTools:DemoTraenerPassword"] = "the-traener-setting",
                 ["DevTools:DemoAdminPassword"] = "the-admin-setting",
@@ -61,6 +88,7 @@ public sealed class StatusPageTests : BunitContext
         Services.AddSingleton<IIdentityClient>(_ => _identity);
         Services.AddSingleton<IBookingClient>(new FakeBookingClient());
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton<INotificationClient>(new FakeNotificationClient());
         Services.AddSingleton(TimeProvider.System);
     }
 
@@ -228,6 +256,28 @@ public sealed class StatusPageTests : BunitContext
     }
 
     [Test]
+    public void StatusPage_HasTheDeliveryLogWithAnOpdaterButton()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        Assert.That(cut.Find("#delivery-log button[type=submit]").TextContent.Trim(), Is.EqualTo("Opdater"));
+    }
+
+    [Test]
+    public void StatusPage_ShowsTheHowToRunBoxAndTheLinks()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert: the commands as the READMEs show them, and the links a teammate needs
+        IElement box = cut.Find("#how-to-run");
+        Assert.That(box.QuerySelectorAll("pre code").Select(code => SingleLine(code.TextContent)), Is.EqualTo(HowToRunCommands));
+        Assert.That(box.QuerySelectorAll("a").Select(LinkAndAddress), Is.EqualTo(HowToRunLinks));
+    }
+
+    [Test]
     public void StatusPage_LoginAsDemoMember_ShowsTheRolesFromTheToken()
     {
         // Arrange & Act
@@ -362,5 +412,16 @@ public sealed class StatusPageTests : BunitContext
     private static string Row(IElement row)
     {
         return string.Join(" | ", row.Children.Select(cell => cell.TextContent.Trim()));
+    }
+
+    // A command in a <pre> block, with its line break and indentation collapsed to single spaces
+    private static string SingleLine(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string LinkAndAddress(IElement link)
+    {
+        return $"{link.TextContent.Trim()} | {link.GetAttribute("href")}";
     }
 }

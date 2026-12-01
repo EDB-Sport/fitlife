@@ -18,7 +18,13 @@ Production runs on **Azure Container Instances**, provisioned with **Bicep** in 
 
 OIDC from GitHub Actions needs a federated credential, usually on an app registration in Microsoft Entra ID. An Azure for Students subscription in a school tenant may not allow members to create app registrations (`docs/TECHNICAL_REFERENCE.md` section 9a).
 
-**Result: not yet checked.** Issue #1's agent has no access to the Azure portal or the Azure CLI. A member with the subscription runs the check and writes the result here:
+**Result (checked 2026-11-24, [issue #1](https://github.com/EDB-Sport/fitlife/issues/1#issuecomment-7128552842)): not allowed, managed identity works.** A member with the subscription ran the steps below:
+
+1. `az ad app create --display-name fitlife-oidc-check` was **refused** ("Insufficient privileges to complete the operation"). Nothing was created.
+2. The tenant setting `allowedToCreateApps` is **`false`**.
+3. A **user-assigned managed identity** with a federated credential **works**. It is the identity `fitlife-github-deploy`, with a federated credential for the repo's `production` environment and **Contributor** on `rg-fitlife-prod` (`deploy/azure/README.md`, "One-time setup"). Deploy run [45605293186](https://github.com/EDB-Sport/fitlife/actions/runs/45605293186) logged in to Azure with OIDC this way, with no secret stored.
+
+The steps, kept for the record:
 
 1. In the tenant of the Azure for Students subscription: `az login`, then `az ad app create --display-name fitlife-oidc-check`. If it succeeds, delete it again with `az ad app delete --id <appId>`.
 2. If step 1 is refused, check the tenant setting: `az rest --method get --url https://graph.microsoft.com/v1.0/policies/authorizationPolicy --query defaultUserRolePermissions.allowedToCreateApps`.
@@ -27,7 +33,7 @@ OIDC from GitHub Actions needs a federated credential, usually on an app registr
 | Outcome | What `deploy.yml` does |
 |---|---|
 | App registration allowed | OIDC with an app registration, as planned |
-| Not allowed, managed identity works | OIDC with the user-assigned managed identity; no secret stored |
+| **Not allowed, managed identity works (the result)** | OIDC with the user-assigned managed identity; no secret stored |
 | Neither works | One member runs the same `az deployment group create` from their machine, and CI only runs the smoke test. Recorded here as a deviation |
 
 ## Alternatives considered
@@ -40,4 +46,4 @@ OIDC from GitHub Actions needs a federated credential, usually on an app registr
 
 - Easier: the whole environment is rebuilt from the repo with one command, reviewed like code, and removed with `az group delete` after the exam. ACI bills per second while the containers run, and there is no gateway cost.
 - Harder: one container group means no autoscaling and one failure domain. A group has CPU and memory limits per region, so the .NET containers get small requests, and a second group is needed if the total doesn't fit. Containers share `localhost`, so every .NET container needs its own port (`ASPNETCORE_HTTP_PORTS`), unlike compose. ACI gives no certificate, so the Caddy sidecar is needed for HTTPS.
-- Must do: run the app registration check above before `deploy.yml` is built, and write the result here. Set a budget alert on the subscription, keep the group running from hand-in (18 Dec) through the exam, and delete the resource group after the exam.
+- Must do: set a budget alert on the subscription, keep the group running from hand-in (18 Dec) through the exam, and delete the resource group after the exam.

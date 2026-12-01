@@ -38,7 +38,7 @@ public static class MemberEndpoints
             .WithSummary("The membership of the account in the token: type, status and start date");
         members.MapPost("/me/payment", Pay)
             .WithName("PayMembership")
-            .WithSummary("The account in the token pays the missing fee of a membership with Betaling mangler, which becomes Aktiv")
+            .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined)));
         members.MapPut("/me/pause", Pause)
@@ -216,7 +216,8 @@ public static class MemberEndpoints
             membership.StartDate,
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null,
-            membership.LastTrainingDay);
+            membership.LastTrainingDay,
+            membership.OwesFee);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
@@ -241,8 +242,10 @@ public static class MemberEndpoints
         string accountId, ClaimsPrincipal user, [AsParameters] MembershipReaders readers, CancellationToken cancellationToken)
     {
         // A member looks up only their own account. Another account answers as if it were unknown, so the lookup doesn't tell
-        // which accounts are members (review on #199).
-        if (!string.Equals(user.GetAccountId(), accountId, StringComparison.Ordinal))
+        // which accounts are members (review on #199). Staff look up any account: the notification log maps the member they
+        // choose to the member id Notification knows (#894)
+        bool staff = user.IsInRole(FitLifeRoles.Traener) || user.IsInRole(FitLifeRoles.Admin);
+        if (!staff && !string.Equals(user.GetAccountId(), accountId, StringComparison.Ordinal))
         {
             return TypedResults.NotFound();
         }

@@ -47,6 +47,24 @@ public sealed class GetAccountsHandlerTests
     }
 
     [Test]
+    public async Task Handle_MembersOnly_ReturnsTheAccountsWithTheRoleMedlem()
+    {
+        // Arrange: a member who also is a Træner is still a member
+        var anna = Account.Create("anna@fitlife.example", Hash);
+        anna.GiveRole(Role.Traener);
+        var bo = Account.Create("bo@fitlife.example", Hash, Role.Traener);
+        var repository = new Mock<IAccountRepository>();
+        repository.Setup(accounts => accounts.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<Account>)[bo, anna]);
+        var handler = new GetAccountsHandler(repository.Object);
+
+        // Act
+        IReadOnlyList<Account> accounts = await handler.HandleAsync(new GetAccountsQuery(MembersOnly: true), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(accounts.Select(account => account.Id), Is.EqualTo(new[] { anna.Id }));
+    }
+
+    [Test]
     public void Handle_WithoutAQuery_Throws()
     {
         // Arrange

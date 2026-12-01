@@ -274,10 +274,10 @@
         "tags": [
           "GetAccounts"
         ],
-        "summary": "Lists every account with its id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Træner or Admin: Admin gives roles, and staff choose a member in the notification log (#894).",
+        "summary": "Lists accounts with their id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Træner or Admin: an Admin gets every account, a Træner only the accounts with the role Medlem, to choose a member in the notification log (#894).",
         "responses": {
           "200": {
-            "description": "Every account. Never a password or its hash.",
+            "description": "Every account for an Admin, the accounts with the role Medlem for a Træner. Never a password or its hash.",
             "content": {
               "text/plain": {
                 "schema": {

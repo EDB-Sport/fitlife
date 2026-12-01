@@ -20,9 +20,9 @@ public sealed class GetAccountsController : ControllerBase
         _handler = handler;
     }
 
-    /// <summary>Lists every account with its id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Træner or Admin: Admin gives roles, and staff choose a member in the notification log (#894).</summary>
+    /// <summary>Lists accounts with their id, e-mail address and roles, ordered by e-mail address. Needs a token with the role Træner or Admin: an Admin gets every account, a Træner only the accounts with the role Medlem, to choose a member in the notification log (#894).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="200">Every account. Never a password or its hash.</response>
+    /// <response code="200">Every account for an Admin, the accounts with the role Medlem for a Træner. Never a password or its hash.</response>
     /// <response code="401">No valid token.</response>
     /// <response code="403">The token has neither the role Træner nor Admin.</response>
     [HttpGet]
@@ -33,7 +33,7 @@ public sealed class GetAccountsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<AccountResponse>>> GetAccounts(CancellationToken cancellationToken)
     {
-        IReadOnlyList<Account> accounts = await _handler.HandleAsync(new GetAccountsQuery(), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Account> accounts = await _handler.HandleAsync(new GetAccountsQuery(MembersOnly: !User.IsInRole(FitLifeRoles.Admin)), cancellationToken).ConfigureAwait(false);
         return Ok(accounts.Select(AccountResponse.From).ToList());
     }
 }

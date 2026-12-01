@@ -4,6 +4,7 @@ Run by Newman (`docs/METHODOLOGY.md` section 7). Layout from `docs/TECHNICAL_REF
 
 ```
 services/<service>.postman_collection.json         API tests, one per service: happy path + at least one error case per endpoint
+services/mcp-server.postman_collection.json       the MCP server over /mcp: the tool list is exactly contracts/mcp/tools.json, the class schedule, reserve_seat without confirm changes nothing (list_my_reservations after it), an unknown tool, and no text/event-stream
 integration/<a>-<b>.postman_collection.json         two or more services working together
 mocks/<system>.mock.postman_collection.json         saved examples that back a Postman Mock Server
 mocks/<system>.mock-tests.postman_collection.json   API tests against that mock server

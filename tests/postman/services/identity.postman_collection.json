@@ -608,8 +608,16 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
+              "pm.test(\"Status is 200: staff choose a member in the notification log (#894)\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"A Træner gets only accounts with the role Medlem\", function () {",
+              "    pm.response.json().forEach((a) => pm.expect(a.roles).to.include(\"Medlem\"));",
+              "});",
+              "pm.test(\"The list has no password or hash\", function () {",
+              "    pm.response.json().forEach((a) => {",
+              "        Object.keys(a).forEach((key) => pm.expect(key).to.not.match(/password|hash/i));",
+              "    });",
               "});"
             ]
           }

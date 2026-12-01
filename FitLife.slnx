@@ -36,6 +36,7 @@
     <Project Path="tests/IdentityService.Tests/IdentityService.Tests.csproj" />
     <Project Path="tests/McpServer.IntegrationTests/McpServer.IntegrationTests.csproj" />
     <Project Path="tests/McpServer.Tests/McpServer.Tests.csproj" />
+    <Project Path="tests/MemberPortal.Browser.Tests/MemberPortal.Browser.Tests.csproj" />
     <Project Path="tests/MemberPortal.Web.IntegrationTests/MemberPortal.Web.IntegrationTests.csproj" />
     <Project Path="tests/MemberPortal.Web.Tests/MemberPortal.Web.Tests.csproj" />
   </Folder>

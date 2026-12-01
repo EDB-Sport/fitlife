@@ -54,6 +54,11 @@
     <PackageVersion Include="bunit" Version="2.15.2" />
   </ItemGroup>
 
+  <!-- Browser tests: one portal flow through the gateway (tests/MemberPortal.Browser.Tests, #695) -->
+  <ItemGroup Label="Browser tests">
+    <PackageVersion Include="Microsoft.Playwright.NUnit" Version="1.65.1" />
+  </ItemGroup>
+
   <!-- Referenced by a test project when it needs them (tests/README.md). -->
   <ItemGroup Label="Unit tests">
     <!-- Never 4.20.0, the SponsorLink release (docs/TECHNICAL_REFERENCE.md section 6). -->

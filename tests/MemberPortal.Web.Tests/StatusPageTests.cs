@@ -32,7 +32,7 @@ public sealed class StatusPageTests : BunitContext
     private static readonly string[] QueueRowsWithCounts = ["booking.reservation-made | 3 | 1", "notification.reservation-made | 0 | 2"];
     private static readonly string[] MilestoneLines = ["M1: 2 åbne, 3 lukkede", "M2: 0 åbne, 1 lukkede"];
     private static readonly string[] FlowButtons = ["List hold", "Reserve", "Join waitlist", "Cancel"];
-    private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Pause", "Afslut pause", "Opsig"];
+    private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Betal nu", "Pause", "Afslut pause", "Opsig"];
     private static readonly string[] DemoButtons = ["Log ind som demo-Medlem", "Log ind som demo-Træner", "Log ind som demo-Admin"];
     private const string AccountId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 

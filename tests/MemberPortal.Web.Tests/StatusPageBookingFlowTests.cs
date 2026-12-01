@@ -2,6 +2,7 @@ using System.Net;
 using Bunit;
 using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Components.Pages;
@@ -49,7 +50,7 @@ public sealed class StatusPageBookingFlowTests : BunitContext
     {
         // Arrange
         _booking.ClassSessions = [ClassSession(FirstClassSession)];
-        _booking.ReserveAnswer = BookingAnswer.Rejected("ClassSessionFull") with { Status = HttpStatusCode.Conflict };
+        _booking.ReserveAnswer = ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionFull");
         IRenderedComponent<BookingFlow> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act
@@ -68,7 +69,7 @@ public sealed class StatusPageBookingFlowTests : BunitContext
     {
         // Arrange
         _booking.ClassSessions = [ClassSession(FirstClassSession)];
-        _booking.ReserveAnswer = BookingAnswer.Accepted() with { Status = HttpStatusCode.Created };
+        _booking.ReserveAnswer = ClientResult.Ok<int?>(null, HttpStatusCode.Created);
         IRenderedComponent<BookingFlow> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act
@@ -83,7 +84,7 @@ public sealed class StatusPageBookingFlowTests : BunitContext
     {
         // Arrange
         _booking.ClassSessions = [ClassSession(FirstClassSession)];
-        _booking.JoinAnswer = BookingAnswer.Rejected("ClassSessionNotFull") with { Status = HttpStatusCode.Conflict };
+        _booking.JoinAnswer = ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionNotFull");
         IRenderedComponent<BookingFlow> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act
@@ -102,7 +103,7 @@ public sealed class StatusPageBookingFlowTests : BunitContext
     {
         // Arrange
         _booking.ClassSessions = [ClassSession(FirstClassSession)];
-        _booking.CancelAnswer = BookingAnswer.Accepted() with { Status = HttpStatusCode.NoContent };
+        _booking.CancelAnswer = ClientResult.Ok<int?>(null, HttpStatusCode.NoContent);
         IRenderedComponent<BookingFlow> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act

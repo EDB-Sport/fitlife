@@ -10,6 +10,8 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Mine bookinger", "Mit medlemskab"];
+
     public NavMenuTests()
     {
         Services.AddSingleton<AntiforgeryStateProvider>(new FakeAntiforgery());
@@ -59,7 +61,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenNotLoggedIn_ShowsHold()
+    public void NavMenu_WhenNotLoggedIn_ShowsHoldplan()
     {
         // Arrange
         AddAuthorization();
@@ -68,11 +70,11 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Hold"));
+        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Holdplan"));
     }
 
     [Test]
-    public void NavMenu_WhenLoggedIn_ShowsHold()
+    public void NavMenu_WhenLoggedIn_ShowsHoldplan()
     {
         // Arrange
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -81,7 +83,7 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Hold"));
+        Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Holdplan"));
     }
 
     [Test]
@@ -98,7 +100,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedIn_ShowsMitOverblik()
+    public void NavMenu_WhenLoggedIn_ShowsOverblik()
     {
         // Arrange: in compose "/" is the status page, so the dashboard needs its own link (#899)
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -107,11 +109,11 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=overblik]").TextContent.Trim(), Is.EqualTo("Mit overblik"));
+        Assert.That(cut.Find("a[href=overblik]").TextContent.Trim(), Is.EqualTo("Overblik"));
     }
 
     [Test]
-    public void NavMenu_WhenNotLoggedIn_HasNoMitOverblik()
+    public void NavMenu_WhenNotLoggedIn_HasNoOverblik()
     {
         // Arrange
         AddAuthorization();
@@ -296,6 +298,33 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("a[href=\"personale/hold\"]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ListsTheMemberPagesInTheV3Order()
+    {
+        // Arrange: design v3's sidebar (2026-12-01); Beskeder waits for a messages page for the member
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("nav a").Select(link => link.TextContent.Trim()), Is.EqualTo(MemberPages));
+    }
+
+    [Test]
+    public void NavMenu_TheLogo_LeadsToTheFrontPage()
+    {
+        // Arrange: the logo takes the place of the Forside link
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a.brand").GetAttribute("href"), Is.EqualTo(string.Empty));
+        Assert.That(cut.Find("a.brand").TextContent.Trim(), Is.EqualTo("fitlife"));
     }
 
     private sealed class FakeAntiforgery : AntiforgeryStateProvider

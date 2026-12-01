@@ -212,7 +212,7 @@ public static class MemberEndpoints
             membership.MemberId,
             membership.Type,
             membership.StatusOn(today),
-            membership.IsActiveOn(today),
+            membership.MayBookOn(today), // Opsagt may still book (#913)
             membership.StartDate,
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null,
@@ -273,7 +273,7 @@ public static class MemberEndpoints
         return new MemberResponse(
             member.Id,
             membership.StatusOn(today),
-            membership.IsActiveOn(today),
+            membership.MayBookOn(today), // Opsagt may still book (#913)
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null);
     }

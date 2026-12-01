@@ -1,10 +1,10 @@
 @page "/hold"
 @using MemberPortal.Web.Clients.Booking
 
-<PageTitle>Hold - FitLife Digital</PageTitle>
+<PageTitle>Holdplan - FitLife Digital</PageTitle>
 
 <div class="container py-4">
-    <h1 class="mb-4">Hold</h1>
+    <PageHeading Text="Holdplan" />
 
     @if (ConfirmationSentence is not null)
     {
@@ -50,9 +50,9 @@
 
         @foreach (ScheduleDay day in Days)
         {
-            <section class="mb-4">
+            <section class="schedule-day">
                 <h2 class="h4">@day.Date</h2>
-                <table class="table">
+                <table class="table schedule">
                     <thead>
                         <tr>
                             <th>Tid</th>

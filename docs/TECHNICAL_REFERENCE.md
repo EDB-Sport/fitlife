@@ -163,6 +163,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |
 | `pr-labeler.yml` | `label` | Sets a PR's category label from its title prefix, with the table in `tools/ci/pr-label.sh` (#652). It runs on `pull_request_target` and never checks out or runs the PR's code |
 | `develop-red.yml` | `develop-red` | After a push workflow on `develop`: opens the issue "develop is red" on a failed required check, closes it on the next green push (`tools/ci/develop-red.sh`, #787) |
+| `reports-pages.yml` | `pages-build`, `pages-deploy` | After a push run of CI or api-tests on `develop`: publishes the newest coverage report and Newman htmlextra reports on GitHub Pages, https://edb-sport.github.io/fitlife/ (`tools/ci/reports-pages.sh`, #771). Not a required check |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly delivery metrics in the job summary (`tools/ci/delivery-metrics.sh`) |

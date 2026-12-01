@@ -18,6 +18,9 @@ public static class DanishDateTimeFormat
     /// <summary>The pattern for a date alone.</summary>
     public const string DatePattern = "dd-MM-yyyy";
 
+    /// <summary>The pattern for a time alone, under a day's heading (#972).</summary>
+    public const string TimePattern = "HH:mm";
+
     /// <summary>Formats a date and time as <c>dd-MM-yyyy HH:mm</c>.</summary>
     /// <param name="value">The date and time to format.</param>
     /// <returns>The text, for example <c>01-12-2026 09:05</c>.</returns>
@@ -32,5 +35,13 @@ public static class DanishDateTimeFormat
     public static string FormatDate(DateOnly value)
     {
         return value.ToString(DatePattern, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Formats the time of a date and time as <c>HH:mm</c>, for a row under its day's heading (#972).</summary>
+    /// <param name="value">The date and time whose time to format.</param>
+    /// <returns>The text, for example <c>09:05</c>.</returns>
+    public static string FormatTime(DateTime value)
+    {
+        return value.ToString(TimePattern, CultureInfo.InvariantCulture);
     }
 }

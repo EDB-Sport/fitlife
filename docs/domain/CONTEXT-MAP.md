@@ -129,7 +129,7 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 | `ClassSessionCancelled` | HoldAflyst | Booking | Notification | Tells everyone reserved or waitlisted | `contracts/events/class-session-cancelled.schema.json` |
 | `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved; cancelling is free | `contracts/events/class-session-changed.schema.json` |
 | `MembershipPaused` | MedlemskabPauset | Membership | Booking, Notification | Booking cancels reservations and waitlist entries in the period, not as late cancellations | `contracts/events/membership-paused.schema.json` |
-| `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking cancels reservations after the last training day | `contracts/events/membership-cancelled.schema.json` |
+| `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking keeps the member's seats, and once the last training day has passed (Afsluttet) cancels the reservations and waitlist entries after it (#913) | `contracts/events/membership-cancelled.schema.json` |
 | `PaymentFailed` | BetalingFejlet | Membership | Notification | Tells the member | `contracts/events/payment-failed.schema.json` |
 | `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1) | `contracts/events/payment-deadline-passed.schema.json` |
 

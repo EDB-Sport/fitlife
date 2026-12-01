@@ -150,6 +150,11 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      # The status page's two links that are not on the gateway's own address (#717). A browser on the host
+      # reaches them on the ports .env gives them, which ports.sh shifts, like every other published port (#585).
+      # The page's other links are relative to the gateway, so they follow its port without configuration.
+      DevTools__Links__RabbitMqManagementUrl: http://localhost:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}
+      DevTools__Links__VaultUrl: http://localhost:${VAULT_HOST_PORT:-8200}
       # The status page's queues section (#715): RabbitMQ's management API, with the same RABBITMQ_USERNAME and
       # RABBITMQ_PASSWORD the services use (from .env). Counts only, so the page never asks for messages
       DevTools__RabbitMqQueuesUrl: http://rabbitmq:15672/api/queues

@@ -47,6 +47,25 @@ public sealed class MembershipChargeRepositoryTests
     }
 
     [Test]
+    public async Task Save_ACancelledMembershipWithADeclinedCharge_ReadsTheOwedFeeBack()
+    {
+        // Arrange
+        IMembershipRepository memberships = _factory.Services.GetRequiredService<IMembershipRepository>();
+        var membership = Membership.Start(Guid.NewGuid(), new DateOnly(2026, 11, 24));
+        membership.MarkPaid();
+        await memberships.AddAsync(membership, CancellationToken.None).ConfigureAwait(false);
+        membership.Cancel(new DateOnly(2026, 11, 28));
+        membership.RegisterDeclinedCharge();
+
+        // Act
+        await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Membership? found = await memberships.FindByMemberIdAsync(membership.MemberId, CancellationToken.None).ConfigureAwait(false);
+        Assert.That(found?.OwedFees, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Find_AMembershipThatWasNeverCharged_HasNoCharge()
     {
         // Arrange: as every membership stored before the monthly charge

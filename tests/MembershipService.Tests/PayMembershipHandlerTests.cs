@@ -213,6 +213,7 @@ public sealed class PayMembershipHandlerTests
         {
             var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
             copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            copy.RestoreOwedFees(membership.OwedFees);
             return copy;
         }
 

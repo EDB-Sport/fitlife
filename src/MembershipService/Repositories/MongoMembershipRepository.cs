@@ -68,6 +68,8 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
         /// <summary>The month of <see cref="Membership.LastCharge"/>.</summary>
         public DateOnly? ChargedMonth { get; init; }
 
+        public int OwedFees { get; init; }
+
         public DateOnly? PausedFrom { get; init; }
 
         public DateOnly? PausedTo { get; init; }
@@ -84,6 +86,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 Status = membership.Status,
                 StartDate = membership.StartDate,
                 ChargedMonth = membership.LastCharge?.Month,
+                OwedFees = membership.OwedFees,
                 PausedFrom = membership.PausedFrom,
                 PausedTo = membership.PausedTo,
                 LastTrainingDay = membership.LastTrainingDay,
@@ -98,6 +101,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 membership.RestoreLastCharge(new MembershipCharge(month));
             }
 
+            membership.RestoreOwedFees(OwedFees);
             membership.RestorePausePeriod(PausedFrom, PausedTo);
             membership.RestoreLastTrainingDay(LastTrainingDay);
             return membership;

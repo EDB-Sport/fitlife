@@ -38,7 +38,7 @@ public static class MemberEndpoints
             .WithSummary("The membership of the account in the token: type, status and start date");
         members.MapPost("/me/payment", Pay)
             .WithName("PayMembership")
-            .WithSummary("The account in the token pays the missing fee of a membership with Betaling mangler, which becomes Aktiv")
+            .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined)));
         members.MapPut("/me/pause", Pause)
@@ -216,7 +216,8 @@ public static class MemberEndpoints
             membership.StartDate,
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null,
-            membership.LastTrainingDay);
+            membership.LastTrainingDay,
+            membership.OwesFee);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)

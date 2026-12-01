@@ -124,7 +124,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "The account in the token pays the missing fee of a membership with Betaling mangler, which becomes Aktiv",
+        "summary": "The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled",
         "operationId": "PayMembership",
         "responses": {
           "401": {
@@ -483,7 +483,8 @@
           "startDate",
           "pausedFrom",
           "pausedTo",
-          "lastTrainingDay"
+          "lastTrainingDay",
+          "owesFee"
         ],
         "type": "object",
         "properties": {
@@ -532,6 +533,10 @@
             ],
             "description": "The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.",
             "format": "date"
+          },
+          "owesFee": {
+            "type": "boolean",
+            "description": "Whether a fee can be paid with `POST /members/me/payment`: Betaling mangler, or a declined charge of a cancelled membership (#920)."
           }
         },
         "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."

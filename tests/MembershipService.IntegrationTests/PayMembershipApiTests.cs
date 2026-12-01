@@ -63,6 +63,29 @@ public sealed class PayMembershipApiTests
     }
 
     [Test]
+    public async Task Pay_ForACancelledMembershipThatOwesAFee_ReturnsItStillCancelledAndOwingNothing()
+    {
+        // Arrange: the first fee was declined, and then the member gave notice (#920)
+        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId()));
+        await JoinWithPaymentMissing(client).ConfigureAwait(false);
+        using HttpResponseMessage cancellation = await client.PostAsync(new Uri("/members/me/cancellation", UriKind.Relative), content: null).ConfigureAwait(false);
+        using HttpResponseMessage before = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+        using JsonDocument owing = await Body(before).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await Pay(client).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument paid = await Body(response).ConfigureAwait(false);
+        Assert.That(owing.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Cancelled"));
+        Assert.That(owing.RootElement.GetProperty("owesFee").GetBoolean(), Is.True);
+        Assert.That(paid.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Cancelled"));
+        Assert.That(paid.RootElement.GetProperty("owesFee").GetBoolean(), Is.False);
+        Assert.That(paid.RootElement.GetProperty("lastTrainingDay").GetString(), Is.EqualTo(owing.RootElement.GetProperty("lastTrainingDay").GetString()));
+    }
+
+    [Test]
     public async Task Pay_WhenNothingIsOwed_ReturnsConflictWithTheCode()
     {
         // Arrange: the first fee was paid when joining

@@ -63,7 +63,6 @@ public sealed class StatusPageTests : BunitContext
     private readonly FakeCookie _cookie = new();
     private FakeIdentityClient _identity = new(token: null);
     private readonly string _featuresPath = Path.Combine(Path.GetTempPath(), $"fitlife-features-{Guid.NewGuid():N}.json");
-    private readonly string _reportPath = Path.Combine(Path.GetTempPath(), $"fitlife-newman-{Guid.NewGuid():N}.html");
 
     public StatusPageTests()
     {
@@ -74,8 +73,6 @@ public sealed class StatusPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 [FeatureStatusReader.FeatureStatusPathConfigurationKey] = _featuresPath,
-                // The smoke collection's report (#724): the tests write (or don't write) the file Newman writes
-                [NewmanReport.PathConfigurationKey] = _reportPath,
                 // The status page's two host links (#717): a stack with PORT_OFFSET=100 is on these ports (#585)
                 ["DevTools:Links:RabbitMqManagementUrl"] = "http://localhost:15772",
                 ["DevTools:Links:VaultUrl"] = "http://localhost:8300",
@@ -96,7 +93,6 @@ public sealed class StatusPageTests : BunitContext
     public void RemoveTheFeatureStatusFile()
     {
         File.Delete(_featuresPath);
-        File.Delete(_reportPath);
     }
 
     [Test]
@@ -266,33 +262,6 @@ public sealed class StatusPageTests : BunitContext
         IElement box = cut.Find("#how-to-run");
         Assert.That(box.QuerySelectorAll("pre code").Select(code => SingleLine(code.TextContent)), Is.EqualTo(HowToRunCommands));
         Assert.That(box.QuerySelectorAll("a").Select(LinkAndAddress), Is.EqualTo(HowToRunLinks));
-    }
-
-    [Test]
-    public void StatusPage_WithAReport_LinksIt()
-    {
-        // Arrange: `docker compose run --rm newman` has written the smoke collection's report (#724)
-        File.WriteAllText(_reportPath, "<html></html>");
-
-        // Act
-        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
-
-        // Assert
-        IElement smoke = cut.Find("#how-to-run #smoke-run");
-        Assert.That(SingleLine(smoke.QuerySelector("pre code")!.TextContent), Is.EqualTo("cd deploy/compose && docker compose run --rm newman"));
-        Assert.That(smoke.QuerySelectorAll("a").Select(LinkAndAddress), Is.EqualTo(new[] { "Rapport fra smoke-samlingen | /status/newman-rapport" }));
-    }
-
-    [Test]
-    public void StatusPage_WithoutAReport_ShowsOnlyTheCommand()
-    {
-        // Act: no report file, as before the first run
-        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
-
-        // Assert
-        IElement smoke = cut.Find("#how-to-run #smoke-run");
-        Assert.That(SingleLine(smoke.QuerySelector("pre code")!.TextContent), Is.EqualTo("cd deploy/compose && docker compose run --rm newman"));
-        Assert.That(smoke.QuerySelectorAll("a"), Is.Empty);
     }
 
     [Test]

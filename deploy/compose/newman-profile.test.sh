@@ -9,9 +9,10 @@
 #   1. compose.yaml has a `newman` service under the profile `newman`, so `docker compose up` doesn't start it
 #   2. it mounts tests/postman read-only and runs the smoke collection with the local environment
 #   3. it reaches the stack through the gateway on the compose network, not localhost
-#   4. it writes the HTML report to newman-reports/ on the host, under the name tools/ci/api-tests.sh gives it
+#   4. it writes the HTML report to status/newman/ on the host, under the name tools/ci/api-tests.sh gives it, and not
+#      to newman-reports/, which api-tests.sh writes (a folder compose creates is root's on Linux)
 #   5. its image is pinned, and Newman and htmlextra are the versions CI installs (.github/workflows/api-tests.yml)
-#   6. member-portal mounts newman-reports/ read-only and is told the report's path
+#   6. member-portal mounts status/ read-only and is told the report's path
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -57,7 +58,8 @@ has "with the local environment" "$newman" "/etc/postman/environments/local.post
 has "baseUrl is the gateway on the compose network" "$newman" "baseUrl=http://gateway:80"
 
 # 4. The report on the host, named like CI's (smoke-thin-slice.html)
-has "newman-reports/ is mounted out" "$newman" "../../newman-reports:/reports"
+has "status/newman/ is mounted out" "$newman" "../../status/newman:/reports"
+if grep -qF "newman-reports" <<<"$(grep -v '^ *#' <<<"$newman")"; then fail "the newman service mounts newman-reports/, which api-tests.sh writes"; else ok "newman-reports/ is left to api-tests.sh"; fi
 has "the HTML report goes to /reports/smoke-thin-slice.html" "$newman" "--reporter-htmlextra-export /reports/smoke-thin-slice.html"
 
 # 5. Pinned, and the same Newman as CI
@@ -77,8 +79,8 @@ done
 
 # 6. The status page links the report
 portal=$(service "$COMPOSE_DIR/services.yml" member-portal)
-has "member-portal mounts newman-reports/ read-only" "$portal" "../../newman-reports:/app/newman-reports:ro"
-has "member-portal is told the report's path" "$portal" "DevTools__NewmanReportPath: /app/newman-reports/smoke-thin-slice.html"
+has "member-portal mounts status/ read-only" "$portal" "../../status:/app/status:ro"
+has "member-portal is told the report's path" "$portal" "DevTools__NewmanReportPath: /app/status/newman/smoke-thin-slice.html"
 
 if (( failures > 0 )); then
   printf '%d check(s) failed\n' "$failures" >&2

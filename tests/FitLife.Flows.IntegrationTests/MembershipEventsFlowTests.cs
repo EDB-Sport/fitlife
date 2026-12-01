@@ -11,6 +11,7 @@ using FitLife.Contracts.Testing;
 using FitLife.Messaging.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ReservationCancelled = FitLife.Messaging.Events.ReservationCancelled;
 
 namespace FitLife.Flows.IntegrationTests;
 
@@ -27,11 +28,12 @@ public sealed class MembershipEventsFlowTests
     {
         // Arrange: a member joins in Membership and has a seat in Booking inside the coming pause period
         using var memberships = new MembershipHost();
+        await memberships.CreateDatabaseUserAsync().ConfigureAwait(false);
         using HttpClient member = MemberOf(memberships);
         Guid memberId = await JoinAsync(member).ConfigureAwait(false);
         using var bookings = new BookingHost();
         await bookings.StartConsumingMembershipEventsAsync(Timeout).ConfigureAwait(false);
-        DateOnly day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+        DateOnly day = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(2);
         Guid classSessionId = await StoreReservedAsync(bookings, memberId, day).ConfigureAwait(false);
         EventSpy published = await EventSpy.ListenAsync(MembershipPaused.RoutingKey).ConfigureAwait(false);
         await using ConfiguredAsyncDisposable disposesPublished = published.ConfigureAwait(false);
@@ -54,6 +56,7 @@ public sealed class MembershipEventsFlowTests
     {
         // Arrange: the last training day is Membership's own rule, so the test asks a first member what it is today
         using var memberships = new MembershipHost();
+        await memberships.CreateDatabaseUserAsync().ConfigureAwait(false);
         using HttpClient first = MemberOf(memberships);
         await JoinAsync(first).ConfigureAwait(false);
         DateOnly lastTrainingDay = await CancelAsync(first).ConfigureAwait(false);

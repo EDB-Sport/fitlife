@@ -17,6 +17,7 @@ set -uo pipefail
 LOCAL_ONLY='
 membership-svc:MonthlyCharge__Enabled #753: Azure gives Membership no payment provider address (PaymentProvider:BaseUrl), so the job could not charge there
 membership-svc:PaymentProvider__BaseUrl #279: compose points it at the WireMock stand-in; Azure has no payment provider mock yet (#578)
+membership-svc:PaymentProvider__ForwardMockResponseName #901: asks the WireMock stand-in for a declined charge; only the local stack has the mock
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
 member-portal:DevTools__RabbitMq* the queues the local status page reads over the compose network (#715); the page does not run in Azure

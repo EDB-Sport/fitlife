@@ -6,7 +6,13 @@
 <PageTitle>Mit overblik - FitLife Digital</PageTitle>
 
 <div class="member-dashboard container py-4">
-    <PageHeading Text="Mit overblik" />
+    <header class="dashboard-header">
+        <PageHeading Text="Mit overblik" />
+        @if (!IsNotAMember)
+        {
+            <a class="btn btn-primary" href="/hold">Se holdplanen</a>
+        }
+    </header>
 
     @if (IsNotAMember)
     {
@@ -14,20 +20,34 @@
     }
     else
     {
-        <section class="dashboard-membership mb-4">
-            <h2 class="h4">Medlemskab</h2>
-            @if (MembershipErrorSentence is not null)
+        <div class="dashboard-cards">
+            @if (ReservationsErrorSentence is null && NextReservations.Count > 0)
             {
-                <Alert Kind="AlertKind.Error">@MembershipErrorSentence</Alert>
+                MyReservationResponse next = NextReservations[0];
+                @* The next class session, on the dark card; the same one is also first in the list below *@
+                <section class="next-class">
+                    <h2 class="label">Næste hold</h2>
+                    <p class="next-class-type">@next.ClassTypeName</p>
+                    <p class="next-class-center">@next.CenterName</p>
+                    <time><DanishDateTime Value="@next.StartsAt.DateTime" /></time>
+                </section>
             }
-            else if (Membership is not null)
-            {
-                <p>Status: <span id="dashboard-membership-status">@MembershipStatusText.InDanish(Membership.MembershipStatus)</span></p>
-            }
-            <a href="/mit-medlemskab">Mit medlemskab</a>
-        </section>
 
-        <section class="dashboard-reservations mb-4">
+            <section class="dashboard-membership">
+                <h2 class="label">Medlemskab</h2>
+                @if (MembershipErrorSentence is not null)
+                {
+                    <Alert Kind="AlertKind.Error">@MembershipErrorSentence</Alert>
+                }
+                else if (Membership is not null)
+                {
+                    <p>Status: <span class="chip"><span id="dashboard-membership-status">@MembershipStatusText.InDanish(Membership.MembershipStatus)</span></span></p>
+                }
+                <a href="/mit-medlemskab">Mit medlemskab</a>
+            </section>
+        </div>
+
+        <section class="dashboard-reservations">
             <h2 class="h4">Mine næste bookinger</h2>
             @if (ReservationsErrorSentence is not null)
             {
@@ -43,13 +63,15 @@
                     @foreach (MyReservationResponse reservation in NextReservations)
                     {
                         @* As Booking sends it, with no time zone conversion (the runtime image has no time zone data) *@
-                        <li>@reservation.ClassTypeName, @reservation.CenterName, <DanishDateTime Value="@reservation.StartsAt.DateTime" /></li>
+                        <li class="list-group-item">
+                            <time><DanishDateTime Value="@reservation.StartsAt.DateTime" /></time>
+                            <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
+                            <span class="chip chip-booked">Booket</span>
+                        </li>
                     }
                 </ul>
             }
             <a href="/mine-bookinger">Mine bookinger</a>
         </section>
-
-        <p><a class="btn btn-primary" href="/hold">Se holdplanen</a></p>
     }
 </div>

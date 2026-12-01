@@ -26,8 +26,8 @@
 #  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, PaymentProvider__ForwardMockResponseName, #901, and PaymentProvider__BaseUrl,
-#      #279, are left out). Loki__Url is Loki in the group (#277)
+#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, PaymentProvider__ForwardMockResponseName, #901,
+#      PaymentProvider__BaseUrl, #279, and ASPNETCORE_ENVIRONMENT, #717, are left out). Loki__Url is Loki in the group (#277)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
 #      deploy/azure
@@ -570,6 +570,9 @@ LEFT_OUT = {
     "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
     "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
     "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge; the group has no mock (#901)",
+    # #717: compose runs the services in Development so their Scalar pages answer; the group leaves the key unset, so
+    # ASP.NET Core's default, Production, applies (the owner's decision on #717)
+    "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development so their Scalar pages answer; unset in the group is Production (#717)",
 }
 for name, _, _ in SERVICES.values():
     if name not in containers:

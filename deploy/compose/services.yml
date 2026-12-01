@@ -36,6 +36,7 @@ services:
       dockerfile: src/IdentityService/Dockerfile
     image: fitlife/identityservice:local
     environment:
+      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is identity-svc in appsettings.json
       # Secrets from Vault (#17): secret/identity-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -79,6 +80,7 @@ services:
       dockerfile: src/BookingService/Dockerfile
     image: fitlife/bookingservice:local
     environment:
+      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is booking-svc in appsettings.json
       # Secrets from Vault (#17): secret/booking-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -109,6 +111,7 @@ services:
       dockerfile: src/MembershipService/Dockerfile
     image: fitlife/membershipservice:local
     environment:
+      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is membership-svc in appsettings.json
       # Secrets from Vault (#17): secret/membership-svc (Vault:Path in appsettings.json), loaded at startup:
       # MongoDb:Password and Jwt:SigningKey. The service waits for Vault itself, so it needs no depends_on.
@@ -150,6 +153,11 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      # The status page's two links that are not on the gateway's own address (#717). A browser on the host
+      # reaches them on the ports .env gives them, which ports.sh shifts, like every other published port (#585).
+      # The page's other links are relative to the gateway, so they follow its port without configuration.
+      DevTools__Links__RabbitMqManagementUrl: http://localhost:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}
+      DevTools__Links__VaultUrl: http://localhost:${VAULT_HOST_PORT:-8200}
       # The status page's queues section (#715): RabbitMQ's management API, with the same RABBITMQ_USERNAME and
       # RABBITMQ_PASSWORD the services use (from .env). Counts only, so the page never asks for messages
       DevTools__RabbitMqQueuesUrl: http://rabbitmq:15672/api/queues
@@ -178,6 +186,7 @@ services:
       dockerfile: src/NotificationService/Dockerfile
     image: fitlife/notificationservice:local
     environment:
+      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is notification-svc in appsettings.json
       RabbitMq__HostName: rabbitmq
       RabbitMq__Port: "5672"

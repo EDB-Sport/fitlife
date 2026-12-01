@@ -56,6 +56,7 @@ public sealed class NotificationLogTests : BunitContext
 
         // Assert
         Assert.That(_notifications.MemberId, Is.EqualTo("member-1"));
+        Assert.That(_notifications.AccessToken, Is.Null, "staff read with the cookie's own token");
         IElement[] rows = [.. cut.FindAll("table.notification-log tbody tr")];
         Assert.That(rows.Count, Is.EqualTo(2));
         Assert.That(rows[0].QuerySelector(".notification-kind")?.TextContent, Is.EqualTo("ReservationMade"));

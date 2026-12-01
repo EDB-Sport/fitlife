@@ -4,6 +4,8 @@ using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Components.Pages;
 using MemberPortal.Web.DevTools;
 using Microsoft.AspNetCore.Authentication;
@@ -20,7 +22,8 @@ namespace MemberPortal.Web.Tests;
 /// <summary>
 /// The status page: one row per service, with its version, up or down, and the response time (#714, #716),
 /// RabbitMQ's queues with their message and consumer counts (#715), the feature progress from the generated
-/// file (#723), the log-in as a demo account (#718), and the Booking flow buttons (#719; what they do: StatusPageBookingFlowTests).
+/// file (#723), the log-in as a demo account (#718), the Booking flow buttons (#719; what they do: StatusPageBookingFlowTests)
+/// and the delivery log's button (#722; what it does: StatusPageDeliveryLogTests).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageTests : BunitContext
@@ -58,6 +61,8 @@ public sealed class StatusPageTests : BunitContext
         // Resolved at the first render, so a test can set its own answer from Identity first
         Services.AddSingleton<IIdentityClient>(_ => _identity);
         Services.AddSingleton<IBookingClient>(new FakeBookingClient());
+        Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton<INotificationClient>(new FakeNotificationClient());
     }
 
     [TearDown]
@@ -211,6 +216,16 @@ public sealed class StatusPageTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("#booking-flow button[type=submit]").Select(button => button.TextContent.Trim()), Is.EqualTo(FlowButtons));
+    }
+
+    [Test]
+    public void StatusPage_HasTheDeliveryLogWithAnOpdaterButton()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        Assert.That(cut.Find("#delivery-log button[type=submit]").TextContent.Trim(), Is.EqualTo("Opdater"));
     }
 
     [Test]

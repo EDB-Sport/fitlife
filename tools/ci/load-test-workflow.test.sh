@@ -77,12 +77,12 @@ def constant(name):
     match = re.search(rf"^const {name} = (\d+);", script, re.MULTILINE)
     return int(match.group(1)) if match else None
 
-members, seats, limit = constant("MEMBERS"), constant("SEATS"), constant("P95_LIMIT_MS")
-check(None not in (members, seats) and members > seats > 0, f"more members than seats (found {members} and {seats})")
+members, capacity, limit = constant("MEMBERS"), constant("CAPACITY"), constant("P95_LIMIT_MS")
+check(None not in (members, capacity) and members > capacity > 0, f"more members than seats (found {members} and {capacity})")
 check(limit == 2000, f"the p95 limit is 2000 ms, TO-BE-kontekst §5 (found {limit})")
 for threshold in [
-    "reservations_made: ['count>0', `count<=${SEATS}`]",
-    "stored_reservations: ['count>0', `count<=${SEATS}`]",
+    "reservations_made: ['count>0', `count<=${CAPACITY}`]",
+    "stored_reservations: ['count>0', `count<=${CAPACITY}`]",
     "server_errors: ['count==0']",
     "unexpected_answers: ['count==0']",
     "'http_req_duration{name:reserve}': [`p(95)<${P95_LIMIT_MS}`]",

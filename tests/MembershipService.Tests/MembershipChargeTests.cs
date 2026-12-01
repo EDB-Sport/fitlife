@@ -23,6 +23,120 @@ public sealed class MembershipChargeTests
     }
 
     [Test]
+    public void RegisterPayment_ForACancelledMembershipWithADeclinedCharge_IsPaidOnce()
+    {
+        // Arrange: Opsagt, and the charge of the notice period didn't go through (#920)
+        Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
+        membership.TryStartMonthlyCharge(ChargeDay);
+        membership.RegisterDeclinedCharge();
+
+        // Act
+        PaymentResult first = membership.RegisterPayment();
+        PaymentResult second = membership.RegisterPayment();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.EqualTo(PaymentResult.Paid));
+            Assert.That(second, Is.EqualTo(PaymentResult.NothingIsOwed));
+            Assert.That(membership.Status, Is.EqualTo(MembershipStatus.Cancelled));
+        });
+    }
+
+    [Test]
+    public void RegisterPayment_ForACancelledMembershipWithoutADeclinedCharge_IsNothingOwed()
+    {
+        // Arrange
+        Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
+
+        // Act
+        PaymentResult result = membership.RegisterPayment();
+
+        // Assert
+        Assert.That(result, Is.EqualTo(PaymentResult.NothingIsOwed));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RegisterDeclinedCharge_ForACancelledMembership_KeepsTheLastTrainingDayAndTheEnd(bool isPaid)
+    {
+        // Arrange
+        Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
+        membership.TryStartMonthlyCharge(ChargeDay);
+        membership.RegisterDeclinedCharge();
+
+        // Act
+        if (isPaid)
+        {
+            membership.RegisterPayment();
+        }
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(membership.LastTrainingDay, Is.EqualTo(new DateOnly(2026, 12, 31)));
+            Assert.That(membership.StatusOn(new DateOnly(2026, 12, 31)), Is.EqualTo(MembershipStatus.Cancelled));
+            Assert.That(membership.StatusOn(new DateOnly(2027, 1, 1)), Is.EqualTo(MembershipStatus.Ended));
+        });
+    }
+
+    [Test]
+    public void RegisterPayment_AfterTheLastTrainingDay_StillPaysTheDeclinedCharge()
+    {
+        // Arrange: the membership has ended, the fee of its last month is still unpaid
+        Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
+        membership.TryStartMonthlyCharge(ChargeDay);
+        membership.RegisterDeclinedCharge();
+
+        // Act
+        PaymentResult result = membership.RegisterPayment();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(PaymentResult.Paid));
+            Assert.That(membership.StatusOn(new DateOnly(2027, 2, 1)), Is.EqualTo(MembershipStatus.Ended));
+        });
+    }
+
+    [Test]
+    public void RegisterPayment_WithTwoDeclinedChargesInTheNoticePeriod_IsPaidTwice()
+    {
+        // Arrange: notice given on 1 December before the run, so December and January are both charged
+        Membership membership = CancelledMembership(ChargeDay);
+        membership.TryStartMonthlyCharge(ChargeDay);
+        membership.RegisterDeclinedCharge();
+        membership.TryStartMonthlyCharge(new DateOnly(2027, 1, 1));
+        membership.RegisterDeclinedCharge();
+
+        // Act
+        PaymentResult[] results = [membership.RegisterPayment(), membership.RegisterPayment(), membership.RegisterPayment()];
+
+        // Assert: one payment per month's fee
+        Assert.That(results, Is.EqualTo(new[] { PaymentResult.Paid, PaymentResult.Paid, PaymentResult.NothingIsOwed }));
+    }
+
+    [Test]
+    public void RegisterPayment_AfterCancellingWithPaymentMissing_IsPaidOnce()
+    {
+        // Arrange: the fee was declined first, and then the member gave notice
+        var membership = Membership.Start(Guid.NewGuid(), Joined);
+        membership.Cancel(new DateOnly(2026, 11, 28));
+
+        // Act
+        PaymentResult first = membership.RegisterPayment();
+        PaymentResult second = membership.RegisterPayment();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.EqualTo(PaymentResult.Paid));
+            Assert.That(second, Is.EqualTo(PaymentResult.NothingIsOwed));
+            Assert.That(membership.Status, Is.EqualTo(MembershipStatus.Cancelled));
+        });
+    }
+
+    [Test]
     public void TryStartMonthlyCharge_CancelledBeforeTheChargeDay_IsTrue()
     {
         // Arrange: notice given in November, so the last training day is 31 December

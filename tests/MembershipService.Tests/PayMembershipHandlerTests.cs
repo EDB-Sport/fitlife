@@ -79,6 +79,44 @@ public sealed class PayMembershipHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_ForACancelledMembershipWithADeclinedCharge_ChargesItOnce()
+    {
+        // Arrange: Opsagt with an unpaid monthly charge (#920)
+        var membership = Membership.Restore(Guid.NewGuid(), _member.Id, MembershipType.Standard, MembershipStatus.Active, StartDate);
+        membership.Cancel(StartDate);
+        membership.RegisterDeclinedCharge();
+        await _memberships.SaveAsync(membership, CancellationToken.None);
+
+        // Act
+        PayMembershipResult first = await Handler().HandleAsync(new PayMembershipCommand(AccountId), CancellationToken.None);
+        PayMembershipResult second = await Handler().HandleAsync(new PayMembershipCommand(AccountId), CancellationToken.None);
+
+        // Assert
+        Assert.That(first, Is.EqualTo(PayMembershipResult.Paid));
+        Assert.That(second, Is.EqualTo(PayMembershipResult.NothingIsOwed));
+        Assert.That(_payments.Charges, Is.EqualTo(new[] { (_member.Id, 350m) }));
+        Assert.That(_memberships.Stored.Single().Status, Is.EqualTo(MembershipStatus.Cancelled));
+    }
+
+    [Test]
+    public async Task HandleAsync_WhenTheMemberCancelsDuringTheCharge_KeepsTheCancellation()
+    {
+        // Arrange: the provider takes up to 10 seconds, and the member's own request saves meanwhile
+        GivenAMembership(MembershipStatus.PaymentMissing);
+        Membership cancelled = _memberships.Stored.Single();
+        _payments.DuringCharge = () => cancelled.Cancel(StartDate);
+
+        // Act
+        PayMembershipResult result = await Handler().HandleAsync(new PayMembershipCommand(AccountId), CancellationToken.None);
+
+        // Assert: the fee is paid, and nothing more is owed
+        Assert.That(result, Is.EqualTo(PayMembershipResult.Paid));
+        Assert.That(_memberships.Stored.Single().Status, Is.EqualTo(MembershipStatus.Cancelled));
+        Assert.That(_memberships.Stored.Single().LastTrainingDay, Is.EqualTo(new DateOnly(2026, 12, 31)));
+        Assert.That(_memberships.Stored.Single().RegisterPayment(), Is.EqualTo(PaymentResult.NothingIsOwed));
+    }
+
+    [Test]
     public async Task HandleAsync_WhenTheAccountHasNotJoined_IsNotAMember()
     {
         // Act
@@ -173,7 +211,9 @@ public sealed class PayMembershipHandlerTests
         // Copies, as a database does: a change to a membership is stored only when it is saved
         private static Membership Copy(Membership membership)
         {
-            return Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            return copy;
         }
 
         public Task AddAsync(Membership membership, CancellationToken cancellationToken)

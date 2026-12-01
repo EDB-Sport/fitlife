@@ -46,4 +46,16 @@ public interface IMembershipClient
     /// <returns>Ok with the last training day after a 200; on a 404 or a 409 a problem with Membership's <c>code</c>, empty when it had none.</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body without a last training day, or nothing.</exception>
     Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Joins as <see cref="JoinAsync"/> does, and asks the payment mock for its declined example (#901), so the membership
+    /// starts in Betaling mangler. Only the local stack forwards the header to the mock.
+    /// </summary>
+    /// <param name="accessToken">The token to join with; null uses the cookie's.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The answer, as <see cref="JoinAsync"/>.</returns>
+    Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("This client joins only with the usual charge.");
+    }
 }

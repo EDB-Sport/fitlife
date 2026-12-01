@@ -36,6 +36,13 @@
                     <InputText id="password" type="password" class="form-control" autocomplete="new-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
                 </FormField>
             }
+            @if (DevToolsEnabled)
+            {
+                <div class="form-check mb-3">
+                    <InputCheckbox id="decline-first-payment" class="form-check-input" @bind-Value="Fields.DeclineFirstPayment" />
+                    <label for="decline-first-payment" class="form-check-label">@AccountTexts.DeclineFirstPayment</label>
+                </div>
+            }
             <button type="submit" class="btn btn-primary">Bliv medlem</button>
         </EditForm>
     }

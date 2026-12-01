@@ -25,8 +25,8 @@
 #  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, PaymentProvider__ForwardMockResponseName, #901, and PaymentProvider__BaseUrl,
-#      #279, are left out). Loki__Url is Loki in the group (#277)
+#      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901, is left
+#      out). Loki__Url is Loki in the group (#277), and PaymentProvider__BaseUrl is the mock outside it (check 20)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
 #      deploy/azure
@@ -46,6 +46,9 @@
 #      settings of its block in deploy/compose/monitoring.yml (Loki and the public /grafana/ address in the group),
 #      GRAFANA_ADMIN_PASSWORD from the @secure() parameter grafanaAdminPassword, Nginx's GRAFANA_URL and the member
 #      portal's Loki__Url on the two containers' ports
+#  20. the payment provider (#762): its mock's address comes from PAYMENT_PROVIDER_MOCK_URL, never from a file, and
+#      membership-svc gets it as PaymentProvider__BaseUrl with MonthlyCharge__Enabled. Without an address (unset, or
+#      empty as deploy.yml gives an unset repository variable) it gets neither, so nothing is charged
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -66,7 +69,7 @@ else
 fi
 
 # main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG) and
-# $3 (MCP_IMAGE_TAG), each left unset when empty. Made-up secrets, as the file reads them from the environment and doesn't compile
+# $3 (MCP_IMAGE_TAG), each left unset when empty, and $4 as PAYMENT_PROVIDER_MOCK_URL, left unset when not given. Made-up secrets, as the file reads them from the environment and doesn't compile
 # without them. NotificationService's database password, the three demo passwords and Grafana's admin password differ
 # from the rest, so checks 9, 14 and 19 can tell which secret reaches which setting.
 build_params() {
@@ -79,7 +82,8 @@ build_params() {
     export NOTIFICATION_DB_PASSWORD=made-up-notification-db
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
     export GRAFANA_ADMIN_PASSWORD=made-up-grafana-admin
-    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG
+    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL
+    if [[ $# -ge 4 ]]; then export PAYMENT_PROVIDER_MOCK_URL=$4; fi
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
     if [[ -n $2 ]]; then export NOTIFICATION_IMAGE_TAG=$2; fi
     if [[ -n $3 ]]; then export MCP_IMAGE_TAG=$3; fi
@@ -91,13 +95,14 @@ build_params() {
   )
 }
 build_params "" "" "" >"$WORK/params-without-versions.json"
-build_params 1.2.3 4.5.6 7.8.9 >"$WORK/params-with-versions.json"
+build_params 1.2.3 4.5.6 7.8.9 https://made-up.mock.pstmn.io >"$WORK/params-with-versions.json"
+build_params "" "" "" "" >"$WORK/params-with-empty-mock-url.json"
 
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
-  "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" <<'PY'
+  "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" "$WORK/params-with-empty-mock-url.json" <<'PY'
 import base64, glob, json, os, re, sys
 
-template_path, root, params_without_path, params_with_path = sys.argv[1:5]
+template_path, root, params_without_path, params_with_path, params_empty_mock_path = sys.argv[1:6]
 main = json.load(open(template_path))
 failures = []
 
@@ -545,11 +550,10 @@ for context, (name, nginx_variable, _) in SERVICES.items():
 #     container name, and secrets as secureValue. Nothing is left out but LEFT_OUT, and nothing is added except
 #     ASPNETCORE_HTTP_PORTS.
 LEFT_OUT = {
-    # #753: only compose switches the monthly charge on, as the group gives Membership no payment provider address
-    "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
-    "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
-    "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge; the group has no mock (#901)",
+    "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge, which only the local stack does (#901)",
 }
+# Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
+OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}
 for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
@@ -566,7 +570,9 @@ for name, _, _ in SERVICES.values():
                 problems.append(f"{key} must be a secureValue")
         else:
             url = re.fullmatch(r"https?://([^:/]+):(\d+)", value)
-            if url:
+            if key in OUTSIDE_THE_GROUP:
+                want = OUTSIDE_THE_GROUP[key]
+            elif url:
                 host, port = url.groups()
                 port = service_port.get(host, port)
                 want = f"http://127.0.0.1:{port}"
@@ -799,6 +805,18 @@ if portal_loki == loki_url:
     ok(f"member-portal: Loki__Url is {loki_url}, the loki container")
 else:
     fail(f"member-portal: Loki__Url is {portal_loki!r}, expected {loki_url!r} (the loki container)")
+
+# 20. The payment provider (#762). With an address, check 12 compares membership-svc's two settings with compose. Without
+#     one it has neither: a monthly charge with no provider would only fail.
+for values_path, case in [(params_without_path, "unset"), (params_empty_mock_path, "empty")]:
+    membership = {v["name"] for v in containers_for(values_path)["membership-svc"].get("environmentVariables", [])}
+    got = sorted(membership & {"PaymentProvider__BaseUrl", "MonthlyCharge__Enabled"})
+    if got:
+        fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc gets {', '.join(got)}, expected neither")
+    elif "RabbitMq__HostName" not in membership:
+        fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc lost its other settings")
+    else:
+        ok(f"with PAYMENT_PROVIDER_MOCK_URL {case}: no payment provider address and no monthly charge")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

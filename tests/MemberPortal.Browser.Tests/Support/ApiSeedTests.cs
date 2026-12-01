@@ -54,7 +54,7 @@ public sealed class ApiSeedTests
     [Test]
     public async Task ScheduleClassSession_AnyRun_LogsTheTrainerInAndSchedulesItsOwnClassSession()
     {
-        RecordingHandler handler = new((request, body) => (request.Method, PathOf(request)) switch
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
         {
             (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
                 Json(HttpStatusCode.OK, new { accessToken = "trainer-token" }),
@@ -112,7 +112,7 @@ public sealed class ApiSeedTests
     [Test]
     public async Task RegisterMember_TwoRuns_CreatesTwoAccountsWithUniqueEmailsAndMakesEachOneAMember()
     {
-        RecordingHandler handler = new((request, body) => (request.Method, PathOf(request)) switch
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
         {
             (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
                 Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
@@ -163,7 +163,7 @@ public sealed class ApiSeedTests
     [Test]
     public async Task CancelReservationQuietly_AFailedRunWithoutAReservation_DeletesItAndDoesNotThrow()
     {
-        RecordingHandler handler = new((request, body) => (request.Method, PathOf(request)) switch
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
         {
             (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
                 Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
@@ -197,7 +197,7 @@ public sealed class ApiSeedTests
     [Test]
     public async Task CancelClassSessionQuietly_AFailedRun_LogsTheTrainerInAgainAndCancelsItWithoutThrowing()
     {
-        RecordingHandler handler = new((request, body) => (request.Method, PathOf(request)) switch
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
         {
             (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
                 Json(HttpStatusCode.OK, new { accessToken = "trainer-token" }),

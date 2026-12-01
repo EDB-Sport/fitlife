@@ -65,9 +65,9 @@ public sealed class GetAccountsApiTests
     }
 
     [Test]
-    public async Task GetAccounts_AsTraener_ReturnsEveryAccount()
+    public async Task GetAccounts_AsTraener_ReturnsOnlyTheMembers()
     {
-        // Arrange: staff choose a member by e-mail address in the notification log (#894)
+        // Arrange: staff choose a member by e-mail address in the notification log; the owner allows a Træner the members only (#894)
         using IdentityApiFactory factory = await FactoryWithThreeAccountsAsync().ConfigureAwait(false);
         using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
 
@@ -77,7 +77,7 @@ public sealed class GetAccountsApiTests
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(body.RootElement.EnumerateArray().Select(account => account.GetProperty("email").GetString()), Is.EqualTo(EmailsInOrder));
+        Assert.That(body.RootElement.EnumerateArray().Select(account => account.GetProperty("email").GetString()), Is.EqualTo(new[] { "anna@fitlife.example" }));
     }
 
     [Test]

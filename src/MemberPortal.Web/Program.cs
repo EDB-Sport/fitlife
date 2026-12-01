@@ -91,6 +91,13 @@ try
 
     app.MapLogOut();
 
+    // The smoke collection's report that `docker compose run --rm newman` writes (#724). Under /status, so the
+    // DevTools guard above answers 404 for it where the setting is off
+    if (devToolsEnabled)
+    {
+        app.MapGet(PortalRoutes.NewmanReport, NewmanReport.Serve);
+    }
+
     app.MapStaticAssets();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

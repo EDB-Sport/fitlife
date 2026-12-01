@@ -8,7 +8,8 @@ namespace MemberPortal.Web.Components.Pages;
 /// #716), one row per RabbitMQ queue with its message and consumer counts (#715), the feature progress from the
 /// generated file (#723), the log-in as a demo account (<see cref="DemoLogIn"/>, #718), and the Booking flow buttons
 /// (<see cref="BookingFlow"/>, #719) and the Membership ones (<see cref="MembershipFlow"/>, #720). It also says how to
-/// run the stack and the Newman collection and links to the tools a teammate needs (#717). It renders statically, so
+/// run the stack and the Newman collection and links to the tools a teammate needs (#717), and how to run the smoke
+/// collection (<see cref="SmokeRun"/>, #724). It renders statically, so
 /// the portal reads the services, RabbitMQ and the file, and the browser calls only the portal.
 /// </summary>
 /// <param name="statusReader">Reads every service's <c>/health</c>.</param>

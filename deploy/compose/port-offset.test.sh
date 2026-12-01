@@ -11,6 +11,8 @@
 #   3. with PORT_OFFSET=100, every published port is 100 higher: a port ports.sh doesn't shift fails here
 #   4. a *_PORT set in the shell still wins over the offset
 #   5. .env.example and README.md describe PORT_OFFSET, and README.md the project name (-p)
+#   6. with PORT_OFFSET=100, the status page's RabbitMQ management and Vault links point at the shifted host
+#      ports (#717), so the page has no hard-coded host port
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -25,10 +27,10 @@ fail() {
 }
 ok() { printf 'ok: %s\n' "$*"; }
 
-# published [VAR=value]... : "<service>/<container port>=<host port>" per published port, sorted, from
-# `docker compose config` with only .env.example and the given variables (as tools/ci/deploy-check.sh: nothing
-# from your shell or .env). With PORT_OFFSET given, ports.sh is sourced first, as the README says.
-published() {
+# compose_config [VAR=value]... : `docker compose config`'s JSON with only .env.example and the given variables
+# (as tools/ci/deploy-check.sh: nothing from your shell or .env). With PORT_OFFSET given, ports.sh is sourced
+# first, as the README says.
+compose_config() {
   local keep=(PATH="$PATH" HOME="$HOME")
   local var
   for var in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_CERT_PATH DOCKER_TLS_VERIFY; do
@@ -40,7 +42,12 @@ published() {
     if [[ $arg == PORT_OFFSET=* ]]; then source_ports='. "$COMPOSE_DIR/ports.sh"'; fi
   done
   env -i "${keep[@]}" COMPOSE_DIR="$COMPOSE_DIR" ENV_FILE="$ENV_FILE" "$@" sh -c "$source_ports"' &&
-    docker compose --project-directory "$COMPOSE_DIR" --env-file "$ENV_FILE" -f "$COMPOSE_DIR/compose.yaml" config --format json' |
+    docker compose --project-directory "$COMPOSE_DIR" --env-file "$ENV_FILE" -f "$COMPOSE_DIR/compose.yaml" config --format json'
+}
+
+# published [VAR=value]... : "<service>/<container port>=<host port>" per published port, sorted, from compose_config
+published() {
+  compose_config "$@" |
     jq -r '.services | to_entries[] | .key as $s | (.value.ports // [])[] | "\($s)/\(.target)=\(.published)"' | sort
 }
 
@@ -79,6 +86,15 @@ else
     ok "GATEWAY_PORT set in the shell wins over PORT_OFFSET"
   else
     fail "GATEWAY_PORT=9999 with PORT_OFFSET=100 doesn't publish the gateway on 9999"
+  fi
+
+  # 6. The status page's two host links follow the offset.
+  links=$(compose_config PORT_OFFSET=100 2>/dev/null |
+    jq -r '.services["member-portal"].environment | "\(.DevTools__Links__RabbitMqManagementUrl // "") \(.DevTools__Links__VaultUrl // "")"' || true)
+  if [[ $links == "http://localhost:15772 http://localhost:8300" ]]; then
+    ok "PORT_OFFSET=100: the status page's RabbitMQ management and Vault links follow the offset"
+  else
+    fail "PORT_OFFSET=100: the status page's links don't use the shifted host ports (got '${links:-<none>}', wanted 'http://localhost:15772 http://localhost:8300')"
   fi
 fi
 

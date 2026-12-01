@@ -13,6 +13,7 @@ public sealed class GetAccountsApiTests
 
     private static readonly Uri Accounts = new("/accounts", UriKind.Relative);
     private static readonly string[] EmailsInOrder = ["admin@fitlife.example", "anna@fitlife.example", "bo@fitlife.example"];
+    private static readonly string[] MembersInOrder = ["anna@fitlife.example"];
     private static readonly string[][] RolesInOrder = [["Admin"], ["Medlem"], ["Træner"]];
 
     private static async Task<IdentityApiFactory> FactoryWithThreeAccountsAsync()
@@ -77,7 +78,7 @@ public sealed class GetAccountsApiTests
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(body.RootElement.EnumerateArray().Select(account => account.GetProperty("email").GetString()), Is.EqualTo(new[] { "anna@fitlife.example" }));
+        Assert.That(body.RootElement.EnumerateArray().Select(account => account.GetProperty("email").GetString()), Is.EqualTo(MembersInOrder));
     }
 
     [Test]

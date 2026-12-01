@@ -17,9 +17,19 @@
 #        API_TESTS_BUDGET_SECONDS=900 tools/ci/api-tests.sh   replaces the time budget. Building and pulling
 #        images count against it, so a local run that does either may need a higher one.
 #        API_TESTS_OUTAGE_WAIT_SECONDS=120 tools/ci/api-tests.sh   replaces the 60 s of each wait of the outage step.
+#        API_TESTS_CLOCK=<command> tools/ci/api-tests.sh   replaces the clock the run's seconds are measured with, for
+#        the tests: the command prints the seconds, and a fake clock moves on where the stubs would sleep (#989).
 set -uo pipefail
 shopt -s nullglob
-run_started=$SECONDS
+
+# The time in whole seconds. SECONDS follows the wall clock, which can step backwards while the run is going
+# (WSL2 syncs its clock with Windows); a measured total could then come out negative and slip under its budget,
+# which made a timing case of the tests pass at random (#989). The tests set API_TESTS_CLOCK to a fake clock.
+now() {
+  if [ -n "${API_TESTS_CLOCK:-}" ]; then "$API_TESTS_CLOCK"; else echo "$SECONDS"; fi
+}
+
+run_started=$(now)
 
 compose_dir=deploy/compose
 postman=tests/postman
@@ -46,6 +56,8 @@ notification=http://localhost:${GATEWAY_PORT:-8080}/api/notification
 outage_wait=${API_TESTS_OUTAGE_WAIT_SECONDS:-60}
 
 # expect_status <url> <status>: asks until the url answers that status; false after $outage_wait seconds.
+# The wait is real time (SECONDS), not the run's clock: API_TESTS_CLOCK fakes how long the run took, and a fake
+# clock would never reach the end of the wait.
 expect_status() {
   local until=$((SECONDS + outage_wait)) got
   while :; do
@@ -89,14 +101,14 @@ up=(docker compose up -d --wait)
 
 trap stop_stack EXIT
 echo "::group::Start the stack"
-stack_started=$SECONDS
+stack_started=$(now)
 if ! (cd "$compose_dir" && "${up[@]}"); then
   echo "::endgroup::"
   echo "::error::api-tests: the compose stack in $compose_dir didn't start, so no collection ran."
   exit 1
 fi
 timing_names=("stack start")
-timing_seconds=("$((SECONDS - stack_started))")
+timing_seconds=("$(( $(now) - stack_started ))")
 echo "::endgroup::"
 
 mkdir -p "$reports"
@@ -105,14 +117,14 @@ for collection in "${collections[@]}"; do
   folder=$(basename "$(dirname "$collection")")
   name="$folder-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection"
-  started=$SECONDS
+  started=$(now)
   if ! newman run "$collection" -e "$environment" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::error::api-tests: $collection failed."
     failed=1
   fi
-  elapsed=$((SECONDS - started))
+  elapsed=$(( $(now) - started ))
   timing_names+=("$name")
   timing_seconds+=("$elapsed")
   echo "::endgroup::"
@@ -123,29 +135,29 @@ done
 for collection in "$postman"/mocks/*.mock-tests.postman_collection.json; do
   name="mocks-public-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection (public Postman Mock Server)"
-  started=$SECONDS
+  started=$(now)
   if ! newman run "$collection" -e "$postman/environments/local.postman_environment.json" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::warning::api-tests: $collection failed against the public Postman Mock Server; the local mock run decides the job."
   fi
-  elapsed=$((SECONDS - started))
+  elapsed=$(( $(now) - started ))
   timing_names+=("$name")
   timing_seconds+=("$elapsed")
   echo "::endgroup::"
 done
 
 echo "::group::RabbitMQ outage"
-started=$SECONDS
+started=$(now)
 rabbitmq_outage || failed=1
 timing_names+=("rabbitmq outage")
-timing_seconds+=("$((SECONDS - started))")
+timing_seconds+=("$(( $(now) - started ))")
 echo "::endgroup::"
 
 # Stopped here and not only on exit, so the total includes it.
 stop_stack
 trap - EXIT
-total_seconds=$((SECONDS - run_started))
+total_seconds=$(( $(now) - run_started ))
 
 # The seconds of each step and the whole run's total, on stdout and on the run's summary page (#703, #809).
 echo "Timing (seconds per step):"

@@ -10,20 +10,28 @@ script="$here/api-tests.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
-# A developer who exports API_TESTS_BUILD must not change the cases that run without it.
-unset API_TESTS_BUILD
+# A developer who exports API_TESTS_BUILD or API_TESTS_CLOCK must not change the cases that run without it.
+unset API_TESTS_BUILD API_TESTS_CLOCK
 
-# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
-# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1,
-# and `docker compose <command>` takes 2 seconds when STUB_SLOW_COMPOSE=<command> (#809).
+# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing*, `docker compose up`
+# fails when STUB_UP_FAILS=1, and the timing cases (#703, #809) use a fake clock: API_TESTS_CLOCK points the script
+# at $work/bin/clock, which prints the seconds in $CALLS.clock, and a slow newman moves it on by 1 s and a slow
+# `docker compose <command>` by 2 s. Nothing sleeps, so neither load nor the wall clock, which can step backwards
+# and once made a 2 s stop measure -1 s and stay under its 1 s budget (#989), can change a timing result.
 # For the RabbitMQ outage step (#698), `docker compose stop|start rabbitmq` keeps the file rabbitmq-stopped, and
 # the stub curl answers as NotificationService does through the gateway: /health 503 while it is stopped, else
 # 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes.
 mkdir -p "$work/bin"
+cat > "$work/bin/clock" <<'EOF'
+#!/usr/bin/env bash
+cat "${CALLS}.clock" 2>/dev/null || echo 0
+EOF
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $* (in ${PWD##*/})" >> "$CALLS"
-if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then sleep 2; fi
+if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then
+  echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + 2 )) > "$CALLS.clock"
+fi
 if [ "${STUB_UP_FAILS:-0}" = 1 ] && [[ " $* " == *" up "* ]]; then exit 1; fi
 if [[ " $* " == *" stop rabbitmq "* ]]; then : > "$CALLS.rabbitmq-stopped"; fi
 if [[ " $* " == *" start rabbitmq "* ]]; then rm -f "$CALLS.rabbitmq-stopped"; : > "$CALLS.rabbitmq-restarted"; fi
@@ -47,11 +55,11 @@ EOF
 cat > "$work/bin/newman" <<'EOF'
 #!/usr/bin/env bash
 echo "newman $*" >> "$CALLS"
-[[ "$*" == *slow* ]] && sleep 1
+[[ "$*" == *slow* ]] && echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + 1 )) > "$CALLS.clock"
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
-chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl"
+chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl" "$work/bin/clock"
 
 # fixture: a repo with the compose folder and the Postman layout. Prints its path.
 fixture() {
@@ -73,6 +81,7 @@ add() { echo '{}' > "$1/tests/postman/$2/$3.postman_collection.json"; }
 summary="$work/summary.md"
 run() {
   : > "$work/calls"
+  echo 0 > "$work/calls.clock"
   : > "$summary"
   rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
@@ -211,11 +220,11 @@ check "no collection, mapping or README uses \"user\" for an account" [ -z "$avo
 
 # 10. Timing (#703): the summary lists every collection with its seconds and the total against the budget,
 #     the run's summary page gets the same table, and a run over the budget fails with a line naming the
-#     budget and the total. The stub newman sleeps a second for a collection named *slow*.
+#     budget and the total. The fake clock moves on a second for a collection named *slow*.
 repo=$(fixture)
 add "$repo" services slow
 add "$repo" services quick
-run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" run "$repo"
 check "the timing summary lists a slow collection with its seconds" grep -qE '^  services-slow: [1-9][0-9]*s$' <<<"$out"
 check "the timing summary lists a quick collection with 0s" grep -qE '^  services-quick: [0-9]+s$' <<<"$out"
 check "the timing summary lists the public mock run too" grep -qE '^  mocks-public-account-registration\.mock-tests: [0-9]+s$' <<<"$out"
@@ -225,7 +234,7 @@ check "the run's summary page lists the total" grep -qE '^\| \*\*Total\*\* \| \*
 
 repo=$(fixture)
 add "$repo" services slow
-API_TESTS_BUDGET_SECONDS=0 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" API_TESTS_BUDGET_SECONDS=0 run "$repo"
 check "a run over the time budget fails" [ "$status" -ne 0 ]
 check "a run over the time budget names the budget and the total" grep -qE 'the run took [1-9][0-9]*s in total, over the 0s budget' <<<"$out"
 
@@ -233,14 +242,14 @@ check "a run over the time budget names the budget and the total" grep -qE 'the 
 #     does stopping the stack. A budget of 1s, which the quick collections alone stay within.
 repo=$(fixture)
 add "$repo" services quick
-STUB_SLOW_COMPOSE=up API_TESTS_BUDGET_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" STUB_SLOW_COMPOSE=up API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack start alone puts the run over the budget" [ "$status" -ne 0 ]
 check "the timing summary lists the stack start with its seconds" grep -qE '^  stack start: [2-9]s$' <<<"$out"
 check "the run's summary page lists the stack start with its seconds" grep -qE '^\| stack start \| [2-9] \|$' "$summary"
 check "the total includes the stack start" grep -qE '^  total: [2-9]s of the 1s budget$' <<<"$out"
 repo=$(fixture)
 add "$repo" services quick
-STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack stop alone puts the run over the budget" [ "$status" -ne 0 ]
 check "the stack is stopped once" call_count '^docker compose down' 1
 
@@ -252,7 +261,7 @@ before() { local a b; a=$(line_of "$1"); b=$(line_of "$2"); [ -n "$a" ] && [ -n 
 gateway=http://localhost:8080/api/notification
 repo=$(fixture)
 add "$repo" services booking
-API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a stack whose health follows RabbitMQ passes" [ "$status" -eq 0 ]
 check "rabbitmq is stopped after the collections" before 'local\.postman_environment' '^docker compose stop rabbitmq \(in compose\)$'
 check "/health is asked through the gateway while it is stopped" before '^docker compose stop rabbitmq' "^curl $gateway/health$"

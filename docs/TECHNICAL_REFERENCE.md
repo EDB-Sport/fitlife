@@ -165,6 +165,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |
 | `delivery-metrics.yml` | `delivery-metrics` | Weekly metrics in the job summary: delivery (DORA, `tools/ci/delivery-metrics.sh`), then Kanban flow per milestone, which is throughput, cycle time, lead time and work in progress (`tools/ci/flow-metrics.sh`, #983) |
+| `load-test.yml` | `load-test` | By hand: k6 against the compose stack, 100 members reserve one class session with 20 seats at once; fails on overbooking, a 5xx or p95 over 2 s ([`tests/load/README.md`](../tests/load/README.md), #981) |
 
 **`tools/ci/diff-scan.sh`** looks only at lines the PR adds and fails on `ExcludeFromCodeCoverage`, a `.editorconfig` or `.globalconfig` outside the repo root, and `continue-on-error: true` or `if: false` in a workflow. It labels the PR `tests-modified` when existing lines under `tests/` change, and `contract-change` when `contracts/` changes.
 

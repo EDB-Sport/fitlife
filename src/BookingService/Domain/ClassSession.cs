@@ -174,16 +174,24 @@ public sealed class ClassSession
     }
 
     /// <summary>
-    /// Cancels the member's reservation. Less than 2 hours before start it is a late cancellation, unless the seat came from the
-    /// waitlist. When someone is on the waitlist and it is still open, the first waitlist entry gets the seat; from 2 hours before
-    /// start the seat stays free and the waitlist expires (#610).
+    /// Cancels the member's reservation, if the class session hasn't started. Less than 2 hours before start it is a late
+    /// cancellation, unless the seat came from the waitlist. When someone is on the waitlist and it is still open, the first
+    /// waitlist entry gets the seat; from 2 hours before start the seat stays free and the waitlist expires (#610).
     /// </summary>
     /// <param name="memberId">The member who gives up the seat.</param>
     /// <param name="clock">Tells the time now.</param>
-    /// <returns><see cref="CancellationResult.NoReservation"/> when the member has no reservation; then nothing changes.</returns>
+    /// <returns>
+    /// <see cref="CancellationResult.ClassSessionStarted"/> from the start on, or <see cref="CancellationResult.NoReservation"/>
+    /// when the member has no reservation; then nothing changes and nothing is raised.
+    /// </returns>
     public CancellationResult CancelReservation(Guid memberId, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (clock.GetUtcNow() >= StartTime)
+        {
+            return CancellationResult.ClassSessionStarted;
+        }
 
         int index = _reservations.FindIndex(reservation => reservation.MemberId == memberId);
         if (index < 0)

@@ -42,12 +42,19 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">Where, what, with whom, when, how long and how many seats.</param>
     /// <param name="scheduleClassSession">Checks the request and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="400">The start is not after now, the capacity or the duration is under 1, or the instructor's name is missing.</response>
+    /// <response code="400">The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).</response>
     /// <response code="403">The token has neither the role Træner nor Admin.</response>
-    /// <response code="404">No such center or class type.</response>
+    /// <response code="404">No such center (code CenterNotFound) or class type (code ClassTypeNotFound).</response>
     [HttpPost]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
+    [ProblemCodes(
+        StatusCodes.Status400BadRequest,
+        nameof(ScheduleClassSessionOutcome.StartNotInTheFuture),
+        nameof(ScheduleClassSessionOutcome.CapacityUnderOne),
+        nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute),
+        nameof(ScheduleClassSessionOutcome.InstructorNameMissing))]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(ScheduleClassSessionOutcome.CenterNotFound), nameof(ScheduleClassSessionOutcome.ClassTypeNotFound))]
     [ProducesResponseType<ClassSessionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -73,17 +80,17 @@ public sealed class ClassScheduleController : ControllerBase
             case ScheduleClassSessionOutcome.Scheduled when result.ClassSession is { } classSession:
                 return StatusCode(StatusCodes.Status201Created, ToResponse(classSession));
             case ScheduleClassSessionOutcome.StartNotInTheFuture:
-                return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The start time must be after now.");
+                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The start time must be after now.", nameof(ScheduleClassSessionOutcome.StartNotInTheFuture));
             case ScheduleClassSessionOutcome.CapacityUnderOne:
-                return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The capacity must be at least 1.");
+                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The capacity must be at least 1.", nameof(ScheduleClassSessionOutcome.CapacityUnderOne));
             case ScheduleClassSessionOutcome.DurationUnderOneMinute:
-                return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The duration must be at least 1 minute.");
+                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The duration must be at least 1 minute.", nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute));
             case ScheduleClassSessionOutcome.InstructorNameMissing:
-                return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The instructor's name is missing.");
+                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The instructor's name is missing.", nameof(ScheduleClassSessionOutcome.InstructorNameMissing));
             case ScheduleClassSessionOutcome.CenterNotFound:
-                return Problem(statusCode: StatusCodes.Status404NotFound, title: "No such center.");
+                return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such center.", nameof(ScheduleClassSessionOutcome.CenterNotFound));
             case ScheduleClassSessionOutcome.ClassTypeNotFound:
-                return Problem(statusCode: StatusCodes.Status404NotFound, title: "No such class type.");
+                return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class type.", nameof(ScheduleClassSessionOutcome.ClassTypeNotFound));
             default:
                 throw new UnreachableException($"ScheduleClassSessionOutcome.{result.Outcome} has no status code.");
         }

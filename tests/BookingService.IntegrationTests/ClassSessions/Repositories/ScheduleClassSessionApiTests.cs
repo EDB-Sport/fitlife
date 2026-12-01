@@ -157,6 +157,38 @@ public sealed class ScheduleClassSessionApiTests
         Assert.That((response.StatusCode, problem?.Title), Is.EqualTo((HttpStatusCode.NotFound, title)));
     }
 
+    // Each rejection names its outcome in the problem details' code, as every other Booking rejection does (#861)
+    [TestCase("StartNotInTheFuture", HttpStatusCode.BadRequest)]
+    [TestCase("CapacityUnderOne", HttpStatusCode.BadRequest)]
+    [TestCase("DurationUnderOneMinute", HttpStatusCode.BadRequest)]
+    [TestCase("InstructorNameMissing", HttpStatusCode.BadRequest)]
+    [TestCase("CenterNotFound", HttpStatusCode.NotFound)]
+    [TestCase("ClassTypeNotFound", HttpStatusCode.NotFound)]
+    public async Task PostClassSession_Rejected_AnswersTheOutcomeAsTheCode(string code, HttpStatusCode status)
+    {
+        // Arrange
+        using BookingApiFactory factory = await FactoryAsync().ConfigureAwait(false);
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
+        ScheduleClassSessionRequest request = code switch
+        {
+            "StartNotInTheFuture" => Request() with { StartsAt = Now },
+            "CapacityUnderOne" => Request() with { Capacity = 0 },
+            "DurationUnderOneMinute" => Request() with { DurationMinutes = 0 },
+            "InstructorNameMissing" => Request() with { InstructorName = " " },
+            "CenterNotFound" => Request() with { CenterId = Guid.NewGuid() },
+            _ => Request() with { ClassTypeId = Guid.NewGuid() },
+        };
+
+        // Act
+        using HttpResponseMessage response = await client.PostAsJsonAsync(ClassSessions, request).ConfigureAwait(false);
+
+        // Assert
+        ProblemDetails? problem = await response.Content.ReadFromJsonAsync<ProblemDetails>().ConfigureAwait(false);
+        object? actualCode = null;
+        problem?.Extensions.TryGetValue("code", out actualCode);
+        Assert.That((response.StatusCode, actualCode?.ToString()), Is.EqualTo((status, code)));
+    }
+
     private static ScheduleClassSessionRequest Request()
     {
         return new ScheduleClassSessionRequest(CenterId, ClassTypeId, "Mette", Now.AddDays(1), 60, 20);

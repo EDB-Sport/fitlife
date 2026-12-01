@@ -89,7 +89,7 @@ public sealed class ReservationsController : ControllerBase
     [HttpDelete("{id:guid}/reservations/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelReservationOutcome.NoReservation), nameof(CancelReservationOutcome.ClassSessionNotFound))]
-    [ProblemCodes(StatusCodes.Status409Conflict, nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(CancelReservationOutcome.ClassSessionStarted), nameof(ReserveSeatOutcome.ConcurrentChange))]
     [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(CancelReservationOutcome.MembershipUnavailable))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

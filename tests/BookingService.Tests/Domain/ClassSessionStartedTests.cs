@@ -5,7 +5,7 @@ namespace BookingService.Tests.Domain;
 
 /// <summary>
 /// A class session that has started can't be reserved (#312, CONTEXT.md invariant 10), and a reservation on it can't be
-/// cancelled (#539, invariant 12); until its start both can.
+/// cancelled (#539, invariant 13); until its start both can.
 /// </summary>
 public sealed class ClassSessionStartedTests
 {

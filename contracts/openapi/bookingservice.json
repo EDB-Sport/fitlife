@@ -810,6 +810,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "ClassSessionStarted",
                             "ConcurrentChange"
                           ],
                           "type": "string",

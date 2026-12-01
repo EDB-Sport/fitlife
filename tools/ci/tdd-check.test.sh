@@ -448,6 +448,57 @@ libs_comment_pr() { # a comment added to libs/Clock.cs, which is production code
 }
 expect "a // comment added under libs/ passes without a test" pass "$(libs_comment_pr)" "" "" "src/ libs/"
 
+# 3b. A list run that loses part of a project's cases is not a removed test (#923). The runner lists each test
+# file as a project, the way `dotnet test --list-tests` prints "Test run for <path>/<Project>.dll" before its
+# cases. <drop> is a shell condition: when it holds, CalculatorTests lists its header but no case. Every list
+# run is counted in $lists (<repo>.lists) (the PR side is listed first, then the base). The PR adds pr.marker.
+# project_pr <drop> [PR change]: the base gets the runner and a second project (ClockTests), the PR adds
+# pr.marker and runs <PR change> (default: a README line).
+project_pr() {
+  local repo runner; repo=$(fixture)
+  runner=$(tail -n +2 "$repo/run-tests.sh")
+  { echo '#!/usr/bin/env bash'
+    cat <<EOF
+if [ "\${1:-}" = --list-tests ]; then
+  lists="$repo.lists"
+  echo \$((\$(cat "\$lists" 2>/dev/null || echo 0) + 1)) > "\$lists"
+  for file in tests/*.cs; do
+    project=\$(basename "\$file" .cs)
+    echo "Test run for /build/\$project/bin/Release/net10.0/\$project.dll (.NETCoreApp,Version=v10.0)"
+    echo 'The following Tests are available:'
+    if [ "\$project" = CalculatorTests ] && { $1; }; then continue; fi
+    grep -Ev '^[[:space:]]*//' "\$file" | while IFS= read -r line; do
+      case "\$line" in
+        *"[Test]"*|*"[Theory]"*) echo "    \$project: test" ;;
+        *"[TestCase("*|*"new TestCaseData("*) echo "    \$project: case" ;;
+      esac
+    done
+  done
+  exit 0
+fi
+EOF
+    echo "$runner"
+  } > "$repo/run-tests.sh"
+  printf 'public class ClockTests\n{\n    [Test]\n    public void Ticks_IsOne() { }\n}\n' > "$repo/tests/ClockTests.cs"
+  commit "$repo" "runner with projects"
+  touch "$repo/pr.marker"
+  eval "${2:-echo docs >> \"\$repo/README.md\"}"
+  commit "$repo" "pr"
+  echo "$repo"
+}
+expect "a project that lists no cases in the PR is an incomplete list, not a removed test" \
+  fail "$(project_pr '[ -f pr.marker ]')" "the test list is incomplete"
+expect "the incomplete list names the project" \
+  fail "$(project_pr '[ -f pr.marker ]')" "CalculatorTests listed 3 cases on base and 0 in the PR"
+expect "a project that lists no cases on base names the base" \
+  fail "$(project_pr '[ ! -f pr.marker ]')" "CalculatorTests listed 0 cases on base and 3 in the PR"
+repo=$(project_pr '[ -f pr.marker ] && [ "$(cat "$lists")" -le 1 ]')
+expect "a short first list run that is full the second time passes" pass "$repo"
+expect "a case deleted from a project that still lists cases removes tests" \
+  fail "$(project_pr false 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')" "the PR removes tests (4 on base, 3 in the PR)"
+expect "a deleted test project removes tests" \
+  fail "$(project_pr false 'git -C "$repo" rm --quiet tests/ClockTests.cs')" "the PR removes tests (4 on base, 3 in the PR)"
+
 # 4d. The red-on-base worktree is removed on exit and on interrupt (#479).
 # interrupted_pr <repo>: the runner stops the check itself (SIGTERM) once it runs in the base copy (no src/Subtractor.cs).
 worktrees_left() { git -C "$1" worktree list | wc -l; }

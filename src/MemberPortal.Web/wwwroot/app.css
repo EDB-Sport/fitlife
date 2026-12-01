@@ -242,7 +242,7 @@ a:hover, .btn-link:hover {
 }
 
 .chip-full {
-    border-color: var(--fitlife-line);
+    border-color: var(--fitlife-edge);
 }
 
 .chip-pause {

@@ -29,7 +29,7 @@ The worked example is [`Components/Pages/Membership/MyMembership.razor`](Compone
 The v3 style lives in `wwwroot/app.css`; a page uses its classes and adds no colours of its own:
 
 - Page header: `PageHeading` for the one `h1`; a small caption over it or over a section is `<p class="label">`, and times, dates and counts are `time` or `.mono`.
-- Buttons: `btn btn-primary` (black) for the page's one main action, `btn btn-secondary` for a second choice, `btn btn-outline-secondary` for undo (cancel a booking, leave the waitlist). All are at least `--control-height` (44 px).
+- Buttons: `btn btn-primary` (black) for the page's one main action, `btn btn-secondary` for a second choice, `btn btn-outline-secondary` for undo (cancel a booking, leave the waitlist); the undo buttons that still use `btn-danger` or `btn-outline-danger` (MyMembership, MyReservations, StaffClassSessions) look the same. All are at least `--control-height` (44 px).
 - Status chips: `<span class="chip chip-booked">` (also `chip-waitlist`, `chip-full`, `chip-pause`, `chip-cancelled`), always with the status word in it, never colour alone. Cobalt (`--fitlife-accent`) is only for what is the member's own, such as `chip-booked`.
 - Colours and sizes come from the `:root` variables only, in `app.css` and in a page's `.razor.css` alike; in `app.css` a hex code outside `:root` fails `AppStylesheetTests`.
 

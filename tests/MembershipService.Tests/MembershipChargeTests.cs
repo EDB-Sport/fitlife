@@ -16,7 +16,7 @@ public sealed class MembershipChargeTests
         var membership = Membership.Restore(Guid.NewGuid(), Guid.NewGuid(), MembershipType.Standard, status, Joined);
 
         // Act
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(Joined);
 
         // Assert
         Assert.That(membership.Status, Is.EqualTo(status));
@@ -28,7 +28,7 @@ public sealed class MembershipChargeTests
         // Arrange: Opsagt, and the charge of the notice period didn't go through (#920)
         Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
         membership.TryStartMonthlyCharge(ChargeDay);
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(ChargeDay);
 
         // Act
         PaymentResult first = membership.RegisterPayment();
@@ -63,7 +63,7 @@ public sealed class MembershipChargeTests
         // Arrange
         Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
         membership.TryStartMonthlyCharge(ChargeDay);
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(ChargeDay);
 
         // Act
         if (isPaid)
@@ -81,12 +81,30 @@ public sealed class MembershipChargeTests
     }
 
     [Test]
+    public void RegisterDeclinedCharge_ForACancelledMembership_StartsNoPaymentDeadline()
+    {
+        // Arrange: only Betaling mangler has a payment deadline (#863); an Opsagt membership ends on its last training day
+        Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
+        membership.TryStartMonthlyCharge(ChargeDay);
+
+        // Act
+        membership.RegisterDeclinedCharge(ChargeDay);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(membership.PaymentMissingSince, Is.Null);
+            Assert.That(membership.PaymentDeadlinePassed(ChargeDay.AddDays(Membership.PaymentDeadlineDays)), Is.False);
+        });
+    }
+
+    [Test]
     public void RegisterPayment_AfterTheLastTrainingDay_StillPaysTheDeclinedCharge()
     {
         // Arrange: the membership has ended, the fee of its last month is still unpaid
         Membership membership = CancelledMembership(new DateOnly(2026, 11, 28));
         membership.TryStartMonthlyCharge(ChargeDay);
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(ChargeDay);
 
         // Act
         PaymentResult result = membership.RegisterPayment();
@@ -105,9 +123,9 @@ public sealed class MembershipChargeTests
         // Arrange: notice given on 1 December before the run, so December and January are both charged
         Membership membership = CancelledMembership(ChargeDay);
         membership.TryStartMonthlyCharge(ChargeDay);
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(ChargeDay);
         membership.TryStartMonthlyCharge(new DateOnly(2027, 1, 1));
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(new DateOnly(2027, 1, 1));
 
         // Act
         PaymentResult[] results = [membership.RegisterPayment(), membership.RegisterPayment(), membership.RegisterPayment()];

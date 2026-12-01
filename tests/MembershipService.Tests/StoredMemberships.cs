@@ -80,6 +80,7 @@ internal sealed class StoredMemberships : IMembershipRepository
         copy.RestorePausePeriod(membership.PausedFrom, membership.PausedTo);
         copy.RestoreLastCharge(membership.LastCharge);
         copy.RestoreOwedFees(membership.OwedFees);
+        copy.RestorePaymentDeadline(membership.PaymentMissingSince, membership.PaymentDeadlineAnnounced);
         copy.RestoreLastTrainingDay(membership.LastTrainingDay);
         return copy;
     }

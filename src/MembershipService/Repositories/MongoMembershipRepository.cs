@@ -76,6 +76,11 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         public DateOnly? LastTrainingDay { get; init; }
 
+        /// <summary>Missing in a document stored before #863: then null, and the next check records the day.</summary>
+        public DateOnly? PaymentMissingSince { get; init; }
+
+        public bool PaymentDeadlineAnnounced { get; init; }
+
         public static MembershipDocument From(Membership membership)
         {
             return new MembershipDocument
@@ -90,6 +95,8 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 PausedFrom = membership.PausedFrom,
                 PausedTo = membership.PausedTo,
                 LastTrainingDay = membership.LastTrainingDay,
+                PaymentMissingSince = membership.PaymentMissingSince,
+                PaymentDeadlineAnnounced = membership.PaymentDeadlineAnnounced,
             };
         }
 
@@ -104,6 +111,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             membership.RestoreOwedFees(OwedFees);
             membership.RestorePausePeriod(PausedFrom, PausedTo);
             membership.RestoreLastTrainingDay(LastTrainingDay);
+            membership.RestorePaymentDeadline(PaymentMissingSince, PaymentDeadlineAnnounced);
             return membership;
         }
     }

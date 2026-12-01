@@ -68,6 +68,7 @@ public static class EventSchema
             [MembershipPaused.RoutingKey] = Generate<MembershipPaused>(),
             [MembershipCancelled.RoutingKey] = Generate<MembershipCancelled>(),
             [PaymentFailed.RoutingKey] = Generate<PaymentFailed>(),
+            [PaymentDeadlinePassed.RoutingKey] = Generate<PaymentDeadlinePassed>(),
         };
     }
 

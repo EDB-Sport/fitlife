@@ -84,7 +84,7 @@ public sealed class PayMembershipHandlerTests
         // Arrange: Opsagt with an unpaid monthly charge (#920)
         var membership = Membership.Restore(Guid.NewGuid(), _member.Id, MembershipType.Standard, MembershipStatus.Active, StartDate);
         membership.Cancel(StartDate);
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
         await _memberships.SaveAsync(membership, CancellationToken.None);
 
         // Act

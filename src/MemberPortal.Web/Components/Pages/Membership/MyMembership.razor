@@ -17,30 +17,33 @@
 
     @if (Membership is not null)
     {
-        @* Two columns from 900 px (#972): the membership on the left, what the member can do with it on the right *@
-        <div class="membership-layout">
-            <section class="membership-card">
-                <dl class="row">
-                    <dt class="col-sm-4">Medlemstype</dt>
-                    <dd class="col-sm-8" id="membership-type">@Membership.MembershipType</dd>
-                    <dt class="col-sm-4">Startdato</dt>
-                    <dd class="col-sm-8" id="membership-start-date">@StartDate(Membership)</dd>
-                    <dt class="col-sm-4">Status</dt>
-                    <dd class="col-sm-8" id="membership-status">@Status(Membership)</dd>
-                </dl>
+        @* Two columns on a wide screen (#972): the membership on a card, what the member can do with it beside it. Only the
+           shared classes, no scoped CSS: that would add an attribute to every element, and MyMembershipTests reads the markup *@
+        <div class="membership-layout row g-4 align-items-start">
+            <div class="col-lg-6">
+                <section class="membership-card card card-body">
+                    <dl class="row mx-0 mb-0">
+                        <dt class="col-sm-4">Medlemstype</dt>
+                        <dd class="col-sm-8" id="membership-type">@Membership.MembershipType</dd>
+                        <dt class="col-sm-4">Startdato</dt>
+                        <dd class="col-sm-8" id="membership-start-date">@StartDate(Membership)</dd>
+                        <dt class="col-sm-4">Status</dt>
+                        <dd class="col-sm-8" id="membership-status">@Status(Membership)</dd>
+                    </dl>
 
-                @if (Membership.LastTrainingDay is DateOnly lastTrainingDay)
-                {
-                    <p class="last-training-day">Sidste træningsdag: @Day(lastTrainingDay)</p>
-                }
+                    @if (Membership.LastTrainingDay is DateOnly lastTrainingDay)
+                    {
+                        <p class="last-training-day">Sidste træningsdag: @Day(lastTrainingDay)</p>
+                    }
 
-                @if (Membership.PausedFrom is DateOnly from && Membership.PausedTo is DateOnly to)
-                {
-                    <p class="pause-period">Pause fra @Day(from) til @Day(to)</p>
-                }
-            </section>
+                    @if (Membership.PausedFrom is DateOnly from && Membership.PausedTo is DateOnly to)
+                    {
+                        <p class="pause-period">Pause fra @Day(from) til @Day(to)</p>
+                    }
+                </section>
+            </div>
 
-            <div class="membership-actions">
+            <div class="membership-actions col-lg-6">
                 @if (CanEndPause(Membership))
                 {
                     <form class="end-pause mb-3" method="post" @formname="afslut-pause" @onsubmit="EndPauseAsync">
@@ -51,8 +54,8 @@
 
                 @if (CanPause(Membership))
                 {
-                    <h2 class="h4 pause-heading">Pause</h2>
-                    <EditForm Model="PauseFields" FormName="pause" OnValidSubmit="PauseAsync" method="post" class="pause">
+                    <h2 class="h4 pause-heading mt-0">Pause</h2>
+                    <EditForm Model="PauseFields" FormName="pause" OnValidSubmit="PauseAsync" method="post" class="pause card card-body mb-4">
                         <DataAnnotationsValidator />
                         <div class="mb-3">
                             <label for="pause-from" class="form-label">Pause fra</label>

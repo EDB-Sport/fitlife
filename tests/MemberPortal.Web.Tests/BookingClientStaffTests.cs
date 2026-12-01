@@ -40,7 +40,7 @@ public sealed class BookingClientStaffTests
         using var body = JsonDocument.Parse(gateway.Body ?? "{}");
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.Created)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions")));
             Assert.That(body.RootElement.GetProperty("centerId").GetGuid(), Is.EqualTo(Request.CenterId));
@@ -81,7 +81,7 @@ public sealed class BookingClientStaffTests
         using var body = JsonDocument.Parse(gateway.Body ?? "{}");
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.NoContent)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Put));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/start")));
             Assert.That(body.RootElement.GetProperty("startsAt").GetDateTimeOffset(), Is.EqualTo(StartsAt));
@@ -115,7 +115,7 @@ public sealed class BookingClientStaffTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.NoContent)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/cancellation")));
         });

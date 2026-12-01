@@ -107,7 +107,7 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == accepted)
             {
-                return ClientResult.Ok<int?>(null);
+                return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
             if (rejections.Contains(response.StatusCode))
@@ -188,7 +188,7 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             using HttpResponseMessage response = await http.DeleteAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NoContent)
             {
-                return ClientResult.Ok<int?>(null);
+                return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
             if (RejectionStatuses.Contains(response.StatusCode))
@@ -218,7 +218,7 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
             using HttpResponseMessage response = await http.PostAsync(new Uri(path, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Created)
             {
-                return ClientResult.Ok(await PositionAsync(response, cancellationToken).ConfigureAwait(false));
+                return ClientResult.Ok(await PositionAsync(response, cancellationToken).ConfigureAwait(false), response.StatusCode);
             }
 
             if (RejectionStatuses.Contains(response.StatusCode))

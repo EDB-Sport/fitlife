@@ -60,6 +60,51 @@ public sealed class UiTextAvoidTermsTests
         Assert.That(findings, Has.Count.EqualTo(1).And.Contains("FixtureTexts.cs:3: \"Kunde\""));
     }
 
+    [TestCase("@if (x) { <p>Hver kunde</p> }")]
+    [TestCase("else { <p>Hver kunde</p> }")]
+    [TestCase("} else { <p>Hver kunde</p> }")]
+    [TestCase("<p>Hej @(x ? \"Kunde\" : \"Medlem\")</p>")]
+    [TestCase("@(x ? \"Kunde\" : \"Medlem\")")]
+    public void AvoidTermCheck_OnTextNextToRazorCode_FindsTheTerm(string line)
+    {
+        // Arrange: markup on a line that starts with code, and a string an expression gives, are text a member sees (#879)
+        string razor = $"<h1>Velkommen</h1>\n{line}\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["Kunde"]);
+
+        // Assert
+        Assert.That(findings, Has.Count.EqualTo(1).And.Contains("Fixture.razor:2: \"Kunde\""));
+    }
+
+    [Test]
+    public void AvoidTermCheck_OnCodeOnARazorCodeLine_FindsNothing()
+    {
+        // Arrange: the code around the markup keeps its English names, also after a comparison's '<'
+        const string razor = "@foreach (var customer in Customers) { <li>@customer.Name</li> }\n@if (count < customers.Length) { <p>Hej</p> }\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["Customer", "Customers"]);
+
+        // Assert
+        Assert.That(findings, Is.Empty);
+    }
+
+    [TestCase("@\"Velkommen, kunde.\"")]
+    [TestCase("$@\"Velkommen, {Name}, kunde.\"")]
+    [TestCase("@$\"Velkommen, {Name}, kunde.\"")]
+    public void AvoidTermCheck_OnAVerbatimStringInATextsClass_FindsTheTerm(string literal)
+    {
+        // Arrange (#879)
+        string texts = $"public static class FixtureTexts\n{{\n    public static readonly string Welcome = {literal};\n}}\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("FixtureTexts.cs", texts, ["Kunde"]);
+
+        // Assert
+        Assert.That(findings, Has.Count.EqualTo(1).And.Contains("FixtureTexts.cs:3: \"Kunde\""));
+    }
+
     [Test]
     public void PortalTexts_UseNoAvoidTerm()
     {

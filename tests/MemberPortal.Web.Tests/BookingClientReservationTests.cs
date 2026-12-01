@@ -33,7 +33,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.Created)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/reservations")));
         });
@@ -52,7 +52,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(2)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(2, HttpStatusCode.Created)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/waitlist")));
         });
@@ -71,7 +71,7 @@ public sealed class BookingClientReservationTests
         ClientResult<int?> answer = await Client(services).JoinWaitlistAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.Created)));
     }
 
     [TestCase(HttpStatusCode.Forbidden, "MembershipNotActive")]
@@ -243,7 +243,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.NoContent)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/reservations/mine")));
         });
@@ -262,7 +262,7 @@ public sealed class BookingClientReservationTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.NoContent)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/waitlist/mine")));
         });

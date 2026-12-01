@@ -7,6 +7,8 @@ public sealed partial class AppStylesheetTests
 {
     private static readonly string[] TopBarBreakpoint = ["900px"];
 
+    private static readonly string[] BelowTopBarBreakpoint = ["899px"];
+
     [Test]
     public void AppCss_DefinesTheSpacingSteps()
     {
@@ -127,6 +129,20 @@ public sealed partial class AppStylesheetTests
         Assert.That(widths, Is.EqualTo(TopBarBreakpoint));
     }
 
+    [TestCase("ClassSchedule.razor.css")]
+    [TestCase("ClassSessionRow.razor.css")]
+    public void ScheduleCss_StacksEachRowBelow900px(string file)
+    {
+        // Arrange: at phone width a row of the class schedule must fit the screen (#972), at the top bar's breakpoint
+        string css = File.ReadAllText(Path.Combine(Wwwroot(), "..", "Components", "Pages", "Booking", file));
+
+        // Act
+        string[] widths = MediaMaxWidth().Matches(css).Select(match => match.Groups["width"].Value).Distinct(StringComparer.Ordinal).ToArray();
+
+        // Assert
+        Assert.That(widths, Is.EqualTo(BelowTopBarBreakpoint));
+    }
+
     // The :root block, where the look is defined
     private static string Root()
     {
@@ -171,6 +187,10 @@ public sealed partial class AppStylesheetTests
     // The width in @media (min-width: <width>)
     [GeneratedRegex("@media \\(min-width: (?<width>[^)]+)\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex MediaMinWidth();
+
+    // The width in @media (max-width: <width>)
+    [GeneratedRegex("@media \\(max-width: (?<width>[^)]+)\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MediaMaxWidth();
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HexColour();

@@ -354,7 +354,7 @@
               "// The menu names the pages on every page, so the check reads the page's <h1> (#696). Skipped like the home page (#198).",
               "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
               "portalTest('status is 200', () => pm.response.to.have.status(200));",
-              "portalTest('the heading is Hold', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Hold<\\/h1>/));"
+              "portalTest('the heading is Holdplan', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Holdplan<\\/h1>/));"
             ]
           }
         }

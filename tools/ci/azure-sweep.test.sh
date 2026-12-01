@@ -100,6 +100,15 @@ expect "a Disabled subscription is named and skipped" says "azure-sweep $a::skip
 expect "a subscription the identity can't see is named and skipped" says "azure-sweep $b::skip: the subscription is not visible to the sweep identity"
 expect "no az call is made in a skipped subscription" bash -c '! grep -q -- "--subscription $1" "$2" && ! grep -q -- "--subscription $3" "$2"' _ "$a" "$FAKE/calls" "$b"
 
+# A subscription that is no longer Enabled can still run resources: Warned and PastDue are swept too (review of #932)
+run warned "$a,$b,$c" "$a\tWarned\n$b\tPastDue\n$c\tDeleted\n"
+echo Running > "$FAKE/$a.state"; echo Running > "$FAKE/$b.state"
+run warned "$a,$b,$c" "$a\tWarned\n$b\tPastDue\n$c\tDeleted\n"
+expect "a group left running in a Warned subscription is stopped" stopped "$a"
+expect "a group left running in a PastDue subscription is stopped" stopped "$b"
+expect "a Deleted subscription is named and skipped" says "azure-sweep $c::skip: the subscription is Deleted"
+expect "the Warned and PastDue run passes" bash -c '[ "$1" -eq 0 ]' _ "$status"
+
 # A failure in one subscription doesn't stop the sweep of the next, and the run fails at the end
 run broken "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
 echo Running > "$FAKE/$a.state"; touch "$FAKE/$a.broken"; echo Running > "$FAKE/$b.state"

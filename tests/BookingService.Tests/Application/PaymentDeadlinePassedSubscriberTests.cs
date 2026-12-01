@@ -20,13 +20,13 @@ public sealed class PaymentDeadlinePassedSubscriberTests
 
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IClassSessionRepository> _classSessions = new();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
     private readonly Guid _memberId = Guid.NewGuid();
 
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _events.Record(_classSessions);
     }
 
     [Test]
@@ -47,7 +47,7 @@ public sealed class PaymentDeadlinePassedSubscriberTests
             Assert.That(today.Reservations, Is.Empty);
             Assert.That(nextWeek.Waitlist, Is.Empty);
             _classSessions.Verify(repository => repository.GetUpcomingForMemberAsync(_memberId, Now, It.IsAny<CancellationToken>()), Times.Once);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         });
     }
 
@@ -66,7 +66,7 @@ public sealed class PaymentDeadlinePassedSubscriberTests
 
         // Assert
         Assert.That(
-            _events.Published,
+            _events.Events,
             Is.EqualTo(new object[]
             {
                 new ReservationCancelledEvent(cancelledReservationId.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
@@ -89,8 +89,8 @@ public sealed class PaymentDeadlinePassedSubscriberTests
         // Assert
         Assert.Multiple(() =>
         {
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Once);
-            Assert.That(_events.Published, Has.Count.EqualTo(1));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
+            Assert.That(_events.Events, Has.Count.EqualTo(1));
         });
     }
 
@@ -131,7 +131,6 @@ public sealed class PaymentDeadlinePassedSubscriberTests
     {
         return new PaymentDeadlinePassedSubscriber(
             _classSessions.Object,
-            new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance),
             _clock,
             NullLogger<PaymentDeadlinePassedSubscriber>.Instance);
     }

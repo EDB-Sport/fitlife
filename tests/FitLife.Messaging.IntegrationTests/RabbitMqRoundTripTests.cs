@@ -89,6 +89,33 @@ public sealed class RabbitMqRoundTripTests
     }
 
     [Test]
+    public async Task Publish_WithAMessageId_SendsItAsTheMessagesMessageId()
+    {
+        // Arrange: a queue of the test's own on the exchange, read without the consumer (#980)
+        using IHost host = BuildHost(new RecordingHandler(), new Uri(_rabbitMq.GetConnectionString()), logs: null);
+        var messageId = Guid.NewGuid();
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) };
+        IConnection connection = await factory.CreateConnectionAsync().ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            IChannel channel = await connection.CreateChannelAsync().ConfigureAwait(false);
+            await using (channel.ConfigureAwait(false))
+            {
+                await channel.ExchangeDeclareAsync(RabbitMqEventPublisher.Exchange, ExchangeType.Topic, durable: true, autoDelete: false).ConfigureAwait(false);
+                QueueDeclareOk queue = await channel.QueueDeclareAsync().ConfigureAwait(false);
+                await channel.QueueBindAsync(queue.QueueName, RabbitMqEventPublisher.Exchange, ReservationMade.RoutingKey).ConfigureAwait(false);
+
+                // Act
+                await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, messageId, CancellationToken.None).ConfigureAwait(false);
+
+                // Assert
+                BasicGetResult message = await FirstMessageAsync(channel, queue.QueueName).ConfigureAwait(false);
+                Assert.That(message.BasicProperties.MessageId, Is.EqualTo(messageId.ToString()));
+            }
+        }
+    }
+
+    [Test]
     public async Task Consume_AMessageThatIsNotTheEvent_SkipsItAndHandlesTheNext()
     {
         // Arrange
@@ -195,6 +222,22 @@ public sealed class RabbitMqRoundTripTests
     private static RabbitMqEventConsumer<ReservationMade> ConsumerOf(IHost host)
     {
         return host.Services.GetServices<IHostedService>().OfType<RabbitMqEventConsumer<ReservationMade>>().Single();
+    }
+
+    /// <summary>Asks the queue until it has a message; fails the test after <see cref="Timeout"/>.</summary>
+    private static async Task<BasicGetResult> FirstMessageAsync(IChannel channel, string queue)
+    {
+        using var deadline = new CancellationTokenSource(Timeout);
+        while (true)
+        {
+            BasicGetResult? message = await channel.BasicGetAsync(queue, autoAck: true, deadline.Token).ConfigureAwait(false);
+            if (message is not null)
+            {
+                return message;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), deadline.Token).ConfigureAwait(false);
+        }
     }
 
     /// <summary>A message straight on the exchange, bypassing the publisher, as a broken producer would send it.</summary>

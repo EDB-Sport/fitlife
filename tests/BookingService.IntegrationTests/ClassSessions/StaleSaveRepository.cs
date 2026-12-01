@@ -26,6 +26,11 @@ internal sealed class StaleSaveRepository(IClassSessionRepository inner) : IClas
         return inner.AddAsync(classSession, cancellationToken);
     }
 
+    public Task SaveAsync(ClassSession classSession, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+    {
+        return SaveAsync(classSession, cancellationToken);
+    }
+
     public Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken)
     {
         return Task.FromException(new ConcurrencyConflictException());

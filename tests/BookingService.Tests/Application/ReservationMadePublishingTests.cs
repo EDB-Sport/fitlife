@@ -2,7 +2,7 @@ using System.Text;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Contracts.Testing;
-using FitLife.Messaging;
+using FitLife.Correlation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -10,8 +10,11 @@ using ReservationMadeEvent = FitLife.Messaging.Events.ReservationMade;
 
 namespace BookingService.Tests.Application;
 
-/// <summary>A reserved seat is published as <c>ReservationMade</c> after it is stored, and only then (#192).</summary>
-[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh fakes for every test, so nothing published carries over
+/// <summary>
+/// A reserved seat saves <c>ReservationMade</c> with the class session, in the same write (#192, #980): the job publishes it,
+/// so a RabbitMQ outage loses nothing.
+/// </summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh fakes for every test, so nothing saved carries over
 public sealed class ReservationMadePublishingTests
 {
     private const string BearerToken = "the-members-token";
@@ -20,27 +23,22 @@ public sealed class ReservationMadePublishingTests
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IMembershipClient> _membership = new();
     private readonly Mock<IClassSessionRepository> _classSessions = new();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _memberId = Guid.NewGuid();
-    private bool _saved;
 
     [SetUp]
     public void AnActiveMemberWhoseSavesSucceed()
     {
         _membership.Setup(client => client.FindMemberAsync(_accountId, BearerToken, It.IsAny<CancellationToken>())).ReturnsAsync(MemberLookup.Found(_memberId, isActive: true));
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()))
-            .Callback(() => _saved = true)
-            .Returns(Task.CompletedTask);
+        _events.Record(_classSessions);
     }
 
     [Test]
-    public async Task Handle_WhenTheSeatIsReserved_PublishesReservationMadeAfterTheSave()
+    public async Task Handle_WhenTheSeatIsReserved_SavesReservationMadeWithTheClassSession()
     {
         // Arrange
         ClassSession classSession = Stored(capacity: 1);
-        bool savedBeforePublish = false;
-        _events.OnPublish = () => savedBeforePublish = _saved;
 
         // Act
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
@@ -50,14 +48,30 @@ public sealed class ReservationMadePublishingTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                _events.Published,
+                _events.Events,
                 Is.EqualTo(new object[] { new ReservationMadeEvent(reservation.Id.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime) }));
-            Assert.That(savedBeforePublish, Is.True);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
     [Test]
-    public async Task Handle_WhenTheClassSessionIsFull_PublishesNothing()
+    public async Task Handle_WhenTheSeatIsReserved_SavesTheEventWithTheRequestsCorrelationId()
+    {
+        // Arrange: the job publishes later, outside the request, so the id is saved with the event
+        ClassSession classSession = Stored(capacity: 1);
+
+        // Act
+        using (CorrelationContext.Begin(NullLogger.Instance, "the-requests-id"))
+        {
+            await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        // Assert
+        Assert.That(_events.Pending.Single().CorrelationId, Is.EqualTo("the-requests-id"));
+    }
+
+    [Test]
+    public async Task Handle_WhenTheClassSessionIsFull_SavesNoEvent()
     {
         // Arrange
         ClassSession classSession = Stored(capacity: 1);
@@ -67,39 +81,26 @@ public sealed class ReservationMadePublishingTests
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published, Is.Empty);
+        Assert.That(_events.Events, Is.Empty);
     }
 
     [Test]
-    public async Task Handle_WhenAnotherRequestSavedFirst_PublishesNothing()
+    public async Task Handle_WhenAnotherRequestSavedFirst_SavesNoEvent()
     {
-        // Arrange: every save is refused (#245), so nothing is stored
+        // Arrange: every save is refused (#245), so nothing is stored, the events neither
         ClassSession classSession = Stored(capacity: 1);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published, Is.Empty);
+        Assert.That(_events.Events, Is.Empty);
     }
 
     [Test]
-    public async Task Handle_WhenThePublishFails_KeepsTheReservationAndAnswersMade()
-    {
-        // Arrange: RabbitMQ is down; there is no outbox, so the event is lost (the issue's safe default)
-        ClassSession classSession = Stored(capacity: 1);
-        _events.Failure = new InvalidOperationException("RabbitMQ is down.");
-
-        // Act
-        ReserveSeatResult result = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
-
-        // Assert
-        Assert.That((result.Outcome, result.Reservation, _saved), Is.EqualTo((ReserveSeatOutcome.Answered, ReservationResult.Made, true)));
-    }
-
-    [Test]
-    public async Task Handle_WhenTheSeatIsReserved_PublishesAnEventThatMatchesTheSchema()
+    public async Task Handle_WhenTheSeatIsReserved_SavesAnEventThatMatchesTheSchema()
     {
         // Arrange
         ClassSession classSession = Stored(capacity: 1);
@@ -107,14 +108,18 @@ public sealed class ReservationMadePublishingTests
         // Act
         await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
 
-        // Assert
-        var published = (ReservationMadeEvent)_events.Published.Single();
-        IReadOnlyList<string> errors = EventSchemas.Validate(ReservationMadeEvent.RoutingKey, Encoding.UTF8.GetString(EventJson.Serialize(published)));
-        Assert.That(errors, Is.Empty);
+        // Assert: the body is what the job sends
+        PendingEvent saved = _events.Pending.Single();
+        IReadOnlyList<string> errors = EventSchemas.Validate(ReservationMadeEvent.RoutingKey, saved.Body);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.RoutingKey, Is.EqualTo(ReservationMadeEvent.RoutingKey));
+            Assert.That(errors, Is.Empty);
+        });
     }
 
     [Test]
-    public async Task PublishReservationsMade_AfterAHandOverFromTheWaitlist_PublishesTheSeatOfTheFirstWaitlistEntry()
+    public void ReservationsMade_AfterAHandOverFromTheWaitlist_IsTheSeatOfTheFirstWaitlistEntry()
     {
         // Arrange
         ClassSession classSession = Stored(capacity: 1);
@@ -125,13 +130,27 @@ public sealed class ReservationMadePublishingTests
         classSession.CancelReservation(leavingMemberId, _clock);
 
         // Act
-        await Publisher().PublishReservationsMadeAsync(classSession).ConfigureAwait(false);
+        IReadOnlyList<PendingEvent> pendingEvents = BookingEvents.ReservationsMade(classSession);
 
         // Assert
         Reservation fromWaitlist = classSession.Reservations.Single();
         Assert.That(
-            _events.Published,
+            pendingEvents.Select(BookingEvents.Read),
             Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime) }));
+    }
+
+    [Test]
+    public void For_TwoEvents_GivesEachItsOwnId()
+    {
+        // Arrange: the id is the message id Notification may see twice (at-least-once), so it is fixed when the event is saved
+        var reservationMade = new ReservationMadeEvent("the-reservation", "the-class-session", "the-member", Now);
+
+        // Act
+        PendingEvent first = PendingEvent.For(reservationMade);
+        PendingEvent second = PendingEvent.For(reservationMade);
+
+        // Assert
+        Assert.That(first.Id, Is.Not.EqualTo(second.Id).And.Not.EqualTo(Guid.Empty));
     }
 
     private ReserveSeatCommand Command(Guid classSessionId)
@@ -146,13 +165,8 @@ public sealed class ReservationMadePublishingTests
         return classSession;
     }
 
-    private BookingEventPublisher Publisher()
-    {
-        return new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance);
-    }
-
     private ReserveSeatCommandHandler Handler()
     {
-        return new ReserveSeatCommandHandler(_membership.Object, _classSessions.Object, Publisher(), _clock);
+        return new ReserveSeatCommandHandler(_membership.Object, _classSessions.Object, _clock);
     }
 }

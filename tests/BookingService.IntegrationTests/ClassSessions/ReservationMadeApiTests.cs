@@ -10,7 +10,7 @@ namespace BookingService.IntegrationTests.ClassSessions;
 
 /// <summary>
 /// Booking publishes <c>ReservationMade</c> after the seat is stored, directly or from the waitlist, and the id it sends is the
-/// stored reservation's (#192).
+/// stored reservation's (#192). The job publishes what the request saved (#980), so each test runs it before it looks.
 /// </summary>
 public sealed class ReservationMadeApiTests
 {
@@ -30,6 +30,7 @@ public sealed class ReservationMadeApiTests
         using HttpResponseMessage response = await client.PostAsync(new Uri($"/class-sessions/{classSession.Id}/reservations", UriKind.Relative), content: null).ConfigureAwait(false);
 
         // Assert
+        await factory.PublishPendingEventsAsync().ConfigureAwait(false);
         Reservation stored = (await ReadAsync(factory, classSession.Id).ConfigureAwait(false)).Reservations.Single();
         Assert.Multiple(() =>
         {
@@ -56,6 +57,7 @@ public sealed class ReservationMadeApiTests
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert: first the seat given up (#242), then the one from the waitlist (#192)
+        await factory.PublishPendingEventsAsync().ConfigureAwait(false);
         Reservation fromWaitlist = (await ReadAsync(factory, classSession.Id).ConfigureAwait(false)).Reservations.Single();
         Assert.Multiple(() =>
         {
@@ -84,7 +86,12 @@ public sealed class ReservationMadeApiTests
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/class-sessions/{classSession.Id}/reservations/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
-        Assert.That(factory.Events.Published.OfType<ReservationMadeEvent>(), Is.Empty);
+        await factory.PublishPendingEventsAsync().ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(factory.Events.Published.OfType<ReservationCancelledEvent>(), Is.Not.Empty, "the job ran");
+            Assert.That(factory.Events.Published.OfType<ReservationMadeEvent>(), Is.Empty);
+        });
     }
 
     [Test]

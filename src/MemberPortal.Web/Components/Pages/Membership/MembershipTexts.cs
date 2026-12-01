@@ -1,0 +1,37 @@
+namespace MemberPortal.Web.Components.Pages.Membership;
+
+/// <summary>
+/// The Danish sentences of <c>/mit-medlemskab</c> (Medlemskab, #732). The status words are in
+/// <see cref="MembershipStatusText"/>, and Membership's rejection codes in <see cref="ErrorSentences"/>.
+/// </summary>
+public static class MembershipTexts
+{
+    /// <summary>Shown when Membership has no membership for the account (404).</summary>
+    public const string NotAMember = "Du er ikke medlem endnu.";
+
+    /// <summary>Shown when "Betal nu" worked.</summary>
+    public const string PaymentReceived = "Din betaling er modtaget.";
+
+    /// <summary>Shown when "Sæt på pause" worked.</summary>
+    public const string Paused = "Dit medlemskab er sat på pause.";
+
+    /// <summary>Shown when "Afslut pause" worked.</summary>
+    public const string PauseEnded = "Din pause er afsluttet.";
+
+    /// <summary>The pause form without its first day.</summary>
+    public const string PauseFromRequired = "Vælg den første dag i pausen.";
+
+    /// <summary>The pause form without its last day.</summary>
+    public const string PauseToRequired = "Vælg den sidste dag i pausen.";
+
+    /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
+    public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";
+
+    /// <summary>Shown when the cancellation worked (#210).</summary>
+    /// <param name="lastTrainingDay">The last training day, already formatted as Danes read a date.</param>
+    /// <returns>The sentence with the day.</returns>
+    public static string Cancelled(string lastTrainingDay)
+    {
+        return $"Dit medlemskab er opsagt. Sidste træningsdag er {lastTrainingDay}.";
+    }
+}

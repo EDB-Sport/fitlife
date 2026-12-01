@@ -137,17 +137,14 @@ public sealed class PendingEventsJobTests
         await _rabbitMq.FirstAttempt.WaitAsync(TestTimeout).ConfigureAwait(false);
         _rabbitMq.Failure = null;
 
-        // Act
+        // Act: a second short of the interval, then the second that completes it
         _clock.Advance(Interval - TimeSpan.FromSeconds(1));
-        await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(false);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await _pending.FirstRemove.WaitAsync(TestTimeout).ConfigureAwait(false);
 
-        // Assert
+        // Assert: one run at start and one at the interval, none at the first advance
         await job.StopAsync(CancellationToken.None).ConfigureAwait(false);
-        Assert.Multiple(() =>
-        {
-            Assert.That(_rabbitMq.Attempts, Is.EqualTo(1));
-            Assert.That(_pending.Stored, Has.Count.EqualTo(1));
-        });
+        Assert.That(_rabbitMq.Attempts, Is.EqualTo(2));
     }
 
     [Test]

@@ -146,8 +146,8 @@ public sealed class ReservationMadePublishingTests
         var reservationMade = new ReservationMadeEvent("the-reservation", "the-class-session", "the-member", Now);
 
         // Act
-        PendingEvent first = PendingEvent.For(reservationMade);
-        PendingEvent second = PendingEvent.For(reservationMade);
+        var first = PendingEvent.For(reservationMade);
+        var second = PendingEvent.For(reservationMade);
 
         // Assert
         Assert.That(first.Id, Is.Not.EqualTo(second.Id).And.Not.EqualTo(Guid.Empty));

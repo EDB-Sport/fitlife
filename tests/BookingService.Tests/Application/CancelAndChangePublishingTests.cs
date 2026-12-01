@@ -167,7 +167,12 @@ public sealed class CancelAndChangePublishingTests
         where TEvent : IIntegrationEvent
     {
         IReadOnlyList<string> errors = EventSchemas.Validate(TEvent.RoutingKey, saved.Body);
-        return saved.RoutingKey == TEvent.RoutingKey ? errors : [.. errors, $"routing key {saved.RoutingKey}, not {TEvent.RoutingKey}"];
+        if (string.Equals(saved.RoutingKey, TEvent.RoutingKey, StringComparison.Ordinal))
+        {
+            return errors;
+        }
+
+        return [.. errors, $"routing key {saved.RoutingKey}, not {TEvent.RoutingKey}"];
     }
 
     private ClassSession Stored(DateTimeOffset startTime, int capacity)

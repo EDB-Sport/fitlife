@@ -40,6 +40,12 @@ public sealed class MembershipFactory(MongoDbFixture? mongo = null) : WebApplica
         {
             return Task.CompletedTask;
         }
+
+        public Task PublishAsync<TEvent>(TEvent integrationEvent, Guid messageId, CancellationToken cancellationToken)
+            where TEvent : IIntegrationEvent
+        {
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class AcceptingPaymentProvider : IPaymentProvider

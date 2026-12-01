@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
 using Testcontainers.RabbitMq;
 
 namespace FitLife.Messaging.IntegrationTests;
@@ -109,8 +110,8 @@ public sealed class RabbitMqRoundTripTests
                 await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, messageId, CancellationToken.None).ConfigureAwait(false);
 
                 // Assert
-                BasicGetResult message = await FirstMessageAsync(channel, queue.QueueName).ConfigureAwait(false);
-                Assert.That(message.BasicProperties.MessageId, Is.EqualTo(messageId.ToString()));
+                IReadOnlyBasicProperties message = await FirstMessageAsync(channel, queue.QueueName).ConfigureAwait(false);
+                Assert.That(message.MessageId, Is.EqualTo(messageId.ToString()));
             }
         }
     }
@@ -224,20 +225,18 @@ public sealed class RabbitMqRoundTripTests
         return host.Services.GetServices<IHostedService>().OfType<RabbitMqEventConsumer<ReservationMade>>().Single();
     }
 
-    /// <summary>Asks the queue until it has a message; fails the test after <see cref="Timeout"/>.</summary>
-    private static async Task<BasicGetResult> FirstMessageAsync(IChannel channel, string queue)
+    /// <summary>The first message on the queue, from a consumer of the test's own; fails the test after <see cref="Timeout"/>.</summary>
+    private static async Task<IReadOnlyBasicProperties> FirstMessageAsync(IChannel channel, string queue)
     {
-        using var deadline = new CancellationTokenSource(Timeout);
-        while (true)
+        var received = new TaskCompletionSource<IReadOnlyBasicProperties>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += (_, delivery) =>
         {
-            BasicGetResult? message = await channel.BasicGetAsync(queue, autoAck: true, deadline.Token).ConfigureAwait(false);
-            if (message is not null)
-            {
-                return message;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(100), deadline.Token).ConfigureAwait(false);
-        }
+            received.TrySetResult(delivery.BasicProperties);
+            return Task.CompletedTask;
+        };
+        await channel.BasicConsumeAsync(queue, autoAck: true, consumer).ConfigureAwait(false);
+        return await received.Task.WaitAsync(Timeout).ConfigureAwait(false);
     }
 
     /// <summary>A message straight on the exchange, bypassing the publisher, as a broken producer would send it.</summary>

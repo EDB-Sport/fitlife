@@ -48,8 +48,8 @@ public sealed class ReserveAndCancelTests : PageTest
             await JoinIfNeededAsync().ConfigureAwait(false);
 
             // Act: reserve the first free seat at /hold
-            await Page.GetByRole(AriaRole.Link, new() { Name = "Hold" }).ClickAsync().ConfigureAwait(false);
-            ILocator book = Page.GetByRole(AriaRole.Button, new() { Name = "Book" }).First;
+            await NavLink("Hold").ClickAsync().ConfigureAwait(false);
+            ILocator book = Page.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true }).First;
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);
 
             // What was booked, as both pages show it, so the flow cancels its own reservation and no other
@@ -67,13 +67,13 @@ public sealed class ReserveAndCancelTests : PageTest
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the reservation shows at /mine-bookinger
-            await Page.GetByRole(AriaRole.Link, new() { Name = "Mine bookinger" }).ClickAsync().ConfigureAwait(false);
+            await NavLink("Mine bookinger").ClickAsync().ConfigureAwait(false);
             ILocator reservation = Reservation(classType, center, when);
             await Expect(reservation).ToHaveCountAsync(1).ConfigureAwait(false);
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");
 
             // Act: cancel it
-            await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld" }).ClickAsync().ConfigureAwait(false);
+            await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld", Exact = true }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(CancelledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
             booked = false;
 
@@ -96,24 +96,38 @@ public sealed class ReserveAndCancelTests : PageTest
         await Page.GotoAsync(new Uri(BrowserTestGate.BaseAddress, "/log-ind").ToString()).ConfigureAwait(false);
         await Page.GetByLabel("E-mail").FillAsync(MedlemEmail).ConfigureAwait(false);
         await Page.GetByLabel("Adgangskode").FillAsync(MedlemPassword).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind" }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Mine bookinger" })).ToBeVisibleAsync().ConfigureAwait(false);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
+        await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
     }
 
     private async Task JoinIfNeededAsync()
     {
-        await Page.GetByRole(AriaRole.Link, new() { Name = "Mit medlemskab" }).ClickAsync().ConfigureAwait(false);
+        await NavLink("Mit medlemskab").ClickAsync().ConfigureAwait(false);
+
+        // blazor.web.js navigates a plain link without a document load, so the click returns before the page it
+        // fetched is there. The sentence below is no auto-waiting locator: wait for the page's heading first.
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Mit medlemskab", Level = 1 })).ToBeVisibleAsync().ConfigureAwait(false);
+
         if (await Page.GetByText(NotAMemberSentence).CountAsync().ConfigureAwait(false) == 0)
         {
+            // The membership details are the page's only other state; an error alert must not look like a joined
+            // member, because then the flow would fail later at the reservation and say nothing about the cause
+            await Expect(Page.Locator("#membership-type")).ToBeVisibleAsync().ConfigureAwait(false);
             return;
         }
 
-        await Page.GetByRole(AriaRole.Link, new() { Name = "Bliv medlem" }).ClickAsync().ConfigureAwait(false);
+        await Page.GetByRole(AriaRole.Link, new() { Name = "Bliv medlem", Exact = true }).ClickAsync().ConfigureAwait(false);
         await Page.GetByLabel("Navn").FillAsync("Demo Medlem").ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Bliv medlem" }).ClickAsync().ConfigureAwait(false);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Bliv medlem", Exact = true }).ClickAsync().ConfigureAwait(false);
 
         // The page redirects to the front page once Membership has joined the account and its first fee is paid
         await Expect(Page).ToHaveURLAsync(new Uri(BrowserTestGate.BaseAddress, "/").ToString()).ConfigureAwait(false);
+    }
+
+    // The nav's link, not the dashboard's link with the same text (#735)
+    private ILocator NavLink(string name)
+    {
+        return Page.Locator("#nav-menu").GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
     }
 
     private ILocator Reservation(string classType, string center, string when)
@@ -132,7 +146,7 @@ public sealed class ReserveAndCancelTests : PageTest
             ILocator reservation = Reservation(classType, center, when);
             if (await reservation.CountAsync().ConfigureAwait(false) == 1)
             {
-                await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld" }).ClickAsync().ConfigureAwait(false);
+                await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld", Exact = true }).ClickAsync().ConfigureAwait(false);
                 await Expect(Page.GetByText(CancelledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
             }
         }

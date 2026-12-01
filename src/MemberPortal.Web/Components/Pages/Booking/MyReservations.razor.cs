@@ -1,3 +1,5 @@
+using System.Net;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -99,7 +101,7 @@ public partial class MyReservations(IBookingClient bookingClient)
             return;
         }
 
-        BookingAnswer? answer = await AnswerOfAsync(client => client.CancelReservationAsync(classSessionId, CancellationToken.None), NoReservationSentence).ConfigureAwait(false);
+        ClientResult<int?>? answer = await AnswerOfAsync(client => client.CancelReservationAsync(classSessionId, CancellationToken.None), NoReservationSentence).ConfigureAwait(false);
         if (answer is not null)
         {
             ConfirmationSentence = CancelledSentence;
@@ -116,7 +118,7 @@ public partial class MyReservations(IBookingClient bookingClient)
             return;
         }
 
-        BookingAnswer? answer = await AnswerOfAsync(client => client.LeaveWaitlistAsync(classSessionId, CancellationToken.None), NoWaitlistEntrySentence).ConfigureAwait(false);
+        ClientResult<int?>? answer = await AnswerOfAsync(client => client.LeaveWaitlistAsync(classSessionId, CancellationToken.None), NoWaitlistEntrySentence).ConfigureAwait(false);
         if (answer is not null)
         {
             ConfirmationSentence = LeftWaitlistSentence;
@@ -125,9 +127,9 @@ public partial class MyReservations(IBookingClient bookingClient)
     }
 
     // Booking's yes, or null with the sentence set: the 404 sentence, the code's sentence, or the generic one
-    private async Task<BookingAnswer?> AnswerOfAsync(Func<IBookingClient, Task<BookingAnswer>> call, string notFoundSentence)
+    private async Task<ClientResult<int?>?> AnswerOfAsync(Func<IBookingClient, Task<ClientResult<int?>>> call, string notFoundSentence)
     {
-        BookingAnswer answer;
+        ClientResult<int?> answer;
         try
         {
             answer = await call(bookingClient).ConfigureAwait(false);
@@ -138,18 +140,18 @@ public partial class MyReservations(IBookingClient bookingClient)
             return null;
         }
 
-        if (answer.IsAccepted)
+        if (answer.IsOk)
         {
             return answer;
         }
 
-        if (string.Equals(answer.RejectionCode, BookingAnswer.NotFoundCode, StringComparison.Ordinal))
+        if (answer.Status == HttpStatusCode.NotFound)
         {
             ErrorSentence = notFoundSentence;
             return null;
         }
 
-        ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
+        ErrorSentence = ErrorSentences.ForCode(answer.Code);
         return null;
     }
 }

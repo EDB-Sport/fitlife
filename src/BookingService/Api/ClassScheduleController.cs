@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using BookingService.Application;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -99,6 +100,12 @@ public sealed class ClassScheduleController : ControllerBase
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is already cancelled (code ClassSessionAlreadyCancelled), has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPost("{id:guid}/cancellation")]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelClassSessionOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(CancelClassSessionOutcome.ClassSessionAlreadyCancelled),
+        nameof(CancelClassSessionOutcome.ClassSessionStarted),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -136,6 +143,13 @@ public sealed class ClassScheduleController : ControllerBase
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/start")]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionStartOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(ChangeClassSessionStartOutcome.ClassSessionCancelled),
+        nameof(ChangeClassSessionStartOutcome.ClassSessionStarted),
+        nameof(ChangeClassSessionStartOutcome.StartNotInTheFuture),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

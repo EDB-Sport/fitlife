@@ -1,6 +1,7 @@
 using System.Globalization;
 using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.DevTools;
 using Microsoft.AspNetCore.Authentication;
@@ -77,7 +78,7 @@ public partial class BookingFlow(IBookingClient booking)
             return NoClassSession;
         }
 
-        BookingAnswer answer = flow switch
+        ClientResult<int?> answer = flow switch
         {
             "reserve" => await booking.ReserveAsync(first.Id, CancellationToken.None).ConfigureAwait(false),
             "join" => await booking.JoinWaitlistAsync(first.Id, CancellationToken.None).ConfigureAwait(false),
@@ -87,15 +88,15 @@ public partial class BookingFlow(IBookingClient booking)
         return Line(answer);
     }
 
-    private static string Line(BookingAnswer answer)
+    private static string Line(ClientResult<int?> answer)
     {
-        List<string> parts = [answer.Status is { } status ? ((int)status).ToString(CultureInfo.InvariantCulture) : NoAnswer];
-        if (answer.RejectionCode is { } code)
+        List<string> parts = [((int)answer.Status).ToString(CultureInfo.InvariantCulture)];
+        if (!answer.IsOk && answer.Code.Length > 0)
         {
-            parts.Add(code);
+            parts.Add(answer.Code);
         }
 
-        parts.Add(answer.IsAccepted ? AcceptedSentence : ErrorSentences.ForCode(answer.RejectionCode));
+        parts.Add(answer.IsOk ? AcceptedSentence : ErrorSentences.ForCode(answer.Code));
         return string.Join(Separator, parts);
     }
 

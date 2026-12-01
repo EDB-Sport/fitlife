@@ -42,10 +42,10 @@ public sealed class MyMembershipCancellationClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+        ClientResult<DateOnly> answer = await Cancel(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new CancellationAnswer(new DateOnly(2027, 1, 31), RejectionCode: null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Ok(new DateOnly(2027, 1, 31))));
     }
 
     [Test]
@@ -56,10 +56,10 @@ public sealed class MyMembershipCancellationClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+        ClientResult<DateOnly> answer = await Cancel(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new CancellationAnswer(LastTrainingDay: null, "MembershipAlreadyCancelled")));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<DateOnly>(HttpStatusCode.Conflict, "MembershipAlreadyCancelled")));
     }
 
     [TestCase(HttpStatusCode.Conflict, """{"title":"Rejected","status":409}""")]
@@ -71,10 +71,10 @@ public sealed class MyMembershipCancellationClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        CancellationAnswer answer = await Cancel(services).ConfigureAwait(false);
+        ClientResult<DateOnly> answer = await Cancel(services).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(new CancellationAnswer(LastTrainingDay: null, RejectionCode: null)));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<DateOnly>(status, string.Empty)));
     }
 
     [TestCase(HttpStatusCode.InternalServerError, "{}")]
@@ -103,7 +103,7 @@ public sealed class MyMembershipCancellationClientTests
         Assert.That(fields, Is.EqualTo(contract));
     }
 
-    private static Task<CancellationAnswer> Cancel(ServiceProvider services)
+    private static Task<ClientResult<DateOnly>> Cancel(ServiceProvider services)
     {
         return services.GetRequiredService<IMembershipClient>().CancelAsync(CancellationToken.None);
     }

@@ -157,7 +157,7 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     internal sealed class BecomeMemberForm
     {
         // No contract takes the name yet (identityservice.json, membershipservice.json), so it isn't sent
-        [Required(ErrorMessage = "Skriv dit navn.")]
+        [Required(ErrorMessage = AccountTexts.NameRequired)]
         public string Name { get; set; } = string.Empty;
 
         // Identity checks the e-mail address and the password (#234), not the portal

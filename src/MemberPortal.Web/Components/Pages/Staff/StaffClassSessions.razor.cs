@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using FitLife.Authentication;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -105,9 +106,9 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     }
 
     // One staff change: its confirmation and the schedule read again, or the rejection's sentence, or the generic one
-    private async Task<bool> ChangeAsync(Func<CancellationToken, Task<BookingAnswer>> change, string confirmation, Func<string?, string> rejection)
+    private async Task<bool> ChangeAsync(Func<CancellationToken, Task<ClientResult<int?>>> change, string confirmation, Func<string?, string> rejection)
     {
-        BookingAnswer answer;
+        ClientResult<int?> answer;
         try
         {
             answer = await change(CancellationToken.None).ConfigureAwait(false);
@@ -118,9 +119,9 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
             return false;
         }
 
-        if (!answer.IsAccepted)
+        if (!answer.IsOk)
         {
-            ErrorSentence = rejection(answer.RejectionCode);
+            ErrorSentence = rejection(answer.Code);
             return false;
         }
 

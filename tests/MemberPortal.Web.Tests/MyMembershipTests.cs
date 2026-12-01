@@ -1,4 +1,6 @@
+using System.Net;
 using Bunit;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages.Membership;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,7 +77,7 @@ public sealed class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Assert: the empty state's sentence and the link to /bliv-medlem
-        Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MyMembership.NotAMemberSentence));
+        Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MembershipTexts.NotAMember));
         Assert.That(cut.Find("a[href='/bliv-medlem']").TextContent, Is.EqualTo("Bliv medlem"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
     }
@@ -132,7 +134,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("PaymentMissing");
-        _membership.PaymentAnswer = new PaymentAnswer(Membership("Active"), RejectionCode: null);
+        _membership.PaymentAnswer = ClientResult.Ok(Membership("Active"));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -152,7 +154,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("PaymentMissing");
-        _membership.PaymentAnswer = new PaymentAnswer(Membership: null, code);
+        _membership.PaymentAnswer = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, code);
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -220,7 +222,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Active");
-        _membership.PauseAnswer = new PauseAnswer(PauseMembership("Paused", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), RejectionCode: null);
+        _membership.PauseAnswer = ClientResult.Ok(PauseMembership("Paused", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -237,7 +239,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange: a pause that starts later, so the status is still Active
         _membership.MyMembership = Membership("Active");
-        _membership.PauseAnswer = new PauseAnswer(PauseMembership("Active", new DateOnly(2027, 1, 4), new DateOnly(2027, 1, 17)), RejectionCode: null);
+        _membership.PauseAnswer = ClientResult.Ok(PauseMembership("Active", new DateOnly(2027, 1, 4), new DateOnly(2027, 1, 17)));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -294,7 +296,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Paused");
-        _membership.EndPauseAnswer = new PauseAnswer(PauseMembership("Active", pausedFrom: null, pausedTo: null), RejectionCode: null);
+        _membership.EndPauseAnswer = ClientResult.Ok(PauseMembership("Active", pausedFrom: null, pausedTo: null));
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -314,7 +316,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Active");
-        _membership.PauseAnswer = new PauseAnswer(Membership: null, code);
+        _membership.PauseAnswer = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, code);
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -330,7 +332,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Paused");
-        _membership.EndPauseAnswer = new PauseAnswer(Membership: null, "NoPauseToEnd");
+        _membership.EndPauseAnswer = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, "NoPauseToEnd");
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
@@ -345,7 +347,7 @@ public sealed class MyMembershipTests : BunitContext
     {
         // Arrange
         _membership.MyMembership = Membership("Active");
-        _membership.PauseAnswer = new PauseAnswer(Membership: null, "SomethingNew");
+        _membership.PauseAnswer = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, "SomethingNew");
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act

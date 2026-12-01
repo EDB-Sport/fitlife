@@ -2,6 +2,7 @@ using System.Diagnostics;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,17 @@ public sealed class ReservationsController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpPost("{id:guid}/reservations")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ReserveSeatOutcome.MembershipNotActive))]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(ReserveSeatOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(ReservationResult.ClassSessionFull),
+        nameof(ReservationResult.MemberAlreadyHasReservation),
+        nameof(ReservationResult.TooFarAhead),
+        nameof(ReservationResult.ClassSessionCancelled),
+        nameof(ReservationResult.ClassSessionStarted),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(ReserveSeatOutcome.MembershipUnavailable))]
     [ProducesResponseType<ReservationResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -76,6 +88,9 @@ public sealed class ReservationsController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpDelete("{id:guid}/reservations/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelReservationOutcome.NoReservation), nameof(CancelReservationOutcome.ClassSessionNotFound))]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(CancelReservationOutcome.MembershipUnavailable))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

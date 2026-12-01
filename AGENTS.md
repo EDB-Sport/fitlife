@@ -37,5 +37,11 @@ Follow `docs/PR_RULES.md`. CI fails a PR whose description doesn't follow the te
 - **Tests first:** start with a failing test or executable check (`docs/METHODOLOGY.md` section 4).
 - **Names come from `GLOSSARY.md`.** In a service, its `CONTEXT.md` "Language in this context" table comes first; open `GLOSSARY.md` only for a term missing there, or when adding one. Never use a name from the glossary's **Avoid** column. A new domain term goes into the glossary in the same PR.
 - **Build only what the issue asks for.** Extras go in a new issue (`docs/METHODOLOGY.md` section 5).
+- **A UI page or component** fills the PR template's UI block. The shared components in `src/MemberPortal.Web/Components/Shared/` carry most of it, with bUnit tests in `SharedComponentsTests`:
+  - every input's label is tied to it (`FormField`)
+  - one `h1` per page (`PageHeading`), with no skipped heading level
+  - focus is visible on every link, button and input
+  - contrast is AA (4.5:1, large text 3:1)
+  - no status by colour alone (`Alert` has a word and a role)
 - **`docs/legacy/` is history: never follow or cite it.** What is built and why is in `docs/TECHNICAL_REFERENCE.md`.
 - **A conflict in `contracts/openapi/` or `contracts/events/` after a rebase:** don't merge the JSON by hand. Take either side, regenerate, stage: `git checkout --ours -- contracts/ && dotnet build -c Release --no-incremental && git add contracts/`. Use the solution build with `--no-incremental`: an incremental build (plain or per-service) skips the OpenAPI generator, so it leaves a stale `openapi` file (events are regenerated either way).

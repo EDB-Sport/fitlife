@@ -64,6 +64,15 @@ All four are published after the save, through `Application/MembershipEventPubli
 | Booking, Notification | RabbitMQ events (`MembershipPaused`, `MembershipCancelled`, `PaymentFailed`, `PaymentDeadlinePassed`) on `fitlife.events` | Customer-Supplier (we are upstream) | Booking frees a paused member's seats (#243); Notification tells the member (#224) |
 | Payment provider | REST, `POST /v1/charges` at `PaymentProvider:BaseUrl`; a Postman Mock Server in the PoC (`tests/postman/mocks/payment-provider.*`) | ACL: `PaymentProvider/PaymentProviderClient` is the only class that knows its field names | External system (P5). Declined, a provider error and no answer all mean the fee is not paid. Once a charge starts, a cancelled request stops neither the charge nor the save of its result, so a paid fee is never left as `PaymentMissing`; the client's 10 s time-out still applies (#544) |
 
+## Not in the PoC
+
+Two rules of TO-BE-kontekst section 8 are not built: the model has five states and one membership type, and no age or guardian.
+
+| Rule | Why it is left out | What would add it |
+|---|---|---|
+| **Afventer samtykke**: a member under 18 waits for a parent's approval before the membership is `Aktiv` | No age or guardian in the model, and a real proof of who the parent is needs MitID, which TO-BE-kontekst section 10 leaves out of the PoC | A first state, ahead of `PaymentMissing`, that a guardian's approval ends; it needs the member's age and guardian |
+| **Binding**: an agreement can bind a member for a period, which limits downgrading, never cancelling after it | One membership type (`GLOSSARY.md`, Medlemstype), so there is nothing to downgrade to | A property of `Membership`, checked when a type is changed; it comes with a second type |
+
 ## Rules for this folder
 
 - Every endpoint needs a valid token. The password never passes through Membership.

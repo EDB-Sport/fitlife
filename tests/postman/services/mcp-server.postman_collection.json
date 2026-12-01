@@ -2,7 +2,7 @@
  "info": {
   "_postman_id": "0fdaa6de-b7c5-4864-949b-3f8948cf845c",
   "name": "FitLife MCP server",
-  "description": "API tests of the MCP server through the gateway (#630): an AI assistant gets the tool list and the class schedule over /mcp, and a wrong call is refused. Needs only baseUrl from an environment in tests/postman/environments/. No token: list_class_sessions needs no login. Creates nothing, so nothing is removed.",
+  "description": "API tests of the MCP server through the gateway (#630, #706): an AI assistant gets the tool list, which must be exactly the tools of contracts/mcp/tools.json, and the class schedule over /mcp; as the Medlem demo account, reserve_seat without confirm only says what it would do, and list_my_reservations afterwards has no reservation on that class session; a wrong call is refused. Needs baseUrl, medlemEmail and medlemPassword from an environment in tests/postman/environments/. Creates nothing, so nothing is removed.",
   "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
  },
  "item": [
@@ -22,6 +22,11 @@
        "const answer = dataLine ? JSON.parse(dataLine.slice(\"data:\".length)) : {};",
        "pm.test(\"Lists list_class_sessions\", function () {",
        "    pm.expect(answer.result.tools.map(tool => tool.name)).to.include(\"list_class_sessions\");",
+       "});",
+       "// The names of contracts/mcp/tools.json (#706). A tool change updates that file (ToolListContractTests) and this list in the same PR",
+       "const contractTools = [\"cancel_reservation\", \"join_waitlist\", \"leave_waitlist\", \"list_class_sessions\", \"list_my_reservations\", \"reserve_seat\"];",
+       "pm.test(\"Lists exactly the tools of contracts/mcp/tools.json\", function () {",
+       "    pm.expect(answer.result.tools.map(tool => tool.name).sort()).to.eql(contractTools);",
        "});"
       ]
      }
@@ -78,6 +83,10 @@
        "        pm.expect(session).to.have.property(\"id\");",
        "        pm.expect(session).to.have.property(\"freeSeats\");",
        "    });",
+       "});",
+       "pm.test(\"Keeps the first class session's id\", function () {",
+       "    const sessions = JSON.parse(answer.result.content[0].text);",
+       "    pm.collectionVariables.set(\"classSessionId\", sessions[0].id);",
        "});"
       ]
      }
@@ -107,6 +116,161 @@
     "body": {
      "mode": "raw",
      "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_class_sessions\",\n    \"arguments\": {}\n  }\n}"
+    }
+   }
+  },
+  {
+   "name": "Set-up: log in as the Medlem demo account",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "pm.test(\"Keeps the Medlem token\", function () {",
+       "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+       "    pm.collectionVariables.set(\"medlemToken\", pm.response.json().accessToken);",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{baseUrl}}/api/identity/tokens",
+     "host": [
+      "{{baseUrl}}"
+     ],
+     "path": [
+      "api",
+      "identity",
+      "tokens"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"email\": \"{{medlemEmail}}\",\n  \"password\": \"{{medlemPassword}}\"\n}"
+    }
+   }
+  },
+  {
+   "name": "reserve_seat without confirm: says what it would do",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "// The server answers as Server-Sent Events: the JSON-RPC answer is the data: line",
+       "const dataLine = pm.response.text().split(\"\\n\").find(line => line.startsWith(\"data:\"));",
+       "const answer = dataLine ? JSON.parse(dataLine.slice(\"data:\".length)) : {};",
+       "pm.test(\"Is not a tool error, and says nothing was confirmed\", function () {",
+       "    pm.expect(answer.result.isError).to.not.equal(true);",
+       "    const wouldDo = JSON.parse(answer.result.content[0].text);",
+       "    pm.expect(wouldDo.tool).to.equal(\"reserve_seat\");",
+       "    pm.expect(wouldDo.classSessionId).to.equal(pm.collectionVariables.get(\"classSessionId\"));",
+       "    pm.expect(wouldDo.confirmed).to.equal(false);",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     },
+     {
+      "key": "Accept",
+      "value": "application/json, text/event-stream"
+     },
+     {
+      "key": "Authorization",
+      "value": "Bearer {{medlemToken}}"
+     }
+    ],
+    "url": {
+     "raw": "{{baseUrl}}/mcp",
+     "host": [
+      "{{baseUrl}}"
+     ],
+     "path": [
+      "mcp"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 5,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"reserve_seat\",\n    \"arguments\": {\n      \"classSessionId\": \"{{classSessionId}}\"\n    }\n  }\n}"
+    }
+   }
+  },
+  {
+   "name": "list_my_reservations after it: no reservation on that class session",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "// The server answers as Server-Sent Events: the JSON-RPC answer is the data: line",
+       "const dataLine = pm.response.text().split(\"\\n\").find(line => line.startsWith(\"data:\"));",
+       "const answer = dataLine ? JSON.parse(dataLine.slice(\"data:\".length)) : {};",
+       "pm.test(\"Is not a tool error, and has no reservation on the class session\", function () {",
+       "    pm.expect(answer.result.isError).to.not.equal(true);",
+       "    const mine = JSON.parse(answer.result.content[0].text);",
+       "    const classSessionId = pm.collectionVariables.get(\"classSessionId\");",
+       "    pm.expect(mine.reservations.map(reservation => reservation.classSessionId)).to.not.include(classSessionId);",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     },
+     {
+      "key": "Accept",
+      "value": "application/json, text/event-stream"
+     },
+     {
+      "key": "Authorization",
+      "value": "Bearer {{medlemToken}}"
+     }
+    ],
+    "url": {
+     "raw": "{{baseUrl}}/mcp",
+     "host": [
+      "{{baseUrl}}"
+     ],
+     "path": [
+      "mcp"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 6,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_my_reservations\",\n    \"arguments\": {}\n  }\n}"
     }
    }
   },
@@ -199,6 +363,18 @@
      "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 4,\n  \"method\": \"tools/list\"\n}"
     }
    }
+  }
+ ],
+ "variable": [
+  {
+   "key": "classSessionId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "medlemToken",
+   "value": "",
+   "type": "string"
   }
  ]
 }

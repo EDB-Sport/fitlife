@@ -382,6 +382,12 @@
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },
+      "fitlife.openapi": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
+        }
+      },
       "membershipservice": {
         "type": "Project",
         "dependencies": {
@@ -390,6 +396,7 @@
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
           "FitLife.Messaging": "[0.2.0, )",
+          "FitLife.OpenApi": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "MongoDB.Driver": "[3.14.1, )",
           "NLog.Targets.Loki": "[2.7.1, )",

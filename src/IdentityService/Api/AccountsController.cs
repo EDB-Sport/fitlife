@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FitLife.OpenApi;
 using IdentityService.Application;
 using IdentityService.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -29,6 +30,7 @@ public sealed class AccountsController : ControllerBase
     [HttpPost]
     [AllowAnonymous]
     [Consumes("application/json")]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(CreateAccountResult.EmailAlreadyTaken))]
     [ProducesResponseType<AccountResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

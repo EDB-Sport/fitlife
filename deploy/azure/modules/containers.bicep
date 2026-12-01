@@ -246,7 +246,7 @@ var readsNoSecret = ['mcp']
 
 // The services that read from RabbitMQ: /health fails while it is away, so their liveness probe, which restarts the
 // container, asks /health/live, which runs no dependency check (#303, #697). topology.test.sh finds them in src/.
-var rabbitmqReaders = ['notification']
+var rabbitmqReaders = ['booking', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.

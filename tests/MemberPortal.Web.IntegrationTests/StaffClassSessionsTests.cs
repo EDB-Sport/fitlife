@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using FitLife.Authentication;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using Microsoft.AspNetCore.Hosting;
@@ -205,6 +206,21 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor { Claims = claims });
             return Task.FromResult<TokenResponse?>(new TokenResponse(token, new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
         }
+
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page takes no role.");
+        }
     }
 
     /// <summary>Two class sessions; every staff change is accepted and remembered.</summary>
@@ -222,31 +238,31 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             return Task.FromResult<IReadOnlyList<ClassSessionResponse>>([First, Second]);
         }
 
-        public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Staff reserve no seat here.");
         }
 
-        public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Staff join no waitlist here.");
         }
 
-        public Task<BookingAnswer> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
         {
-            return Task.FromResult(BookingAnswer.Accepted());
+            return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
-        public Task<BookingAnswer> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
         {
             Moved.Add((classSessionId, startsAt));
-            return Task.FromResult(BookingAnswer.Accepted());
+            return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
-        public Task<BookingAnswer> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             Cancelled.Add(classSessionId);
-            return Task.FromResult(BookingAnswer.Accepted());
+            return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
@@ -254,12 +270,12 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             throw new NotSupportedException("Only /personale/hold is under test.");
         }
 
-        public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /personale/hold is under test.");
         }
 
-        public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /personale/hold is under test.");
         }

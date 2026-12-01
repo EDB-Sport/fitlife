@@ -6,6 +6,7 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
+using FitLife.OpenApi;
 using MembershipService.Api;
 using MembershipService.Application;
 using MembershipService.Jobs;
@@ -27,7 +28,8 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi();
+    // The problem details' code and its values in the contract (#785)
+    builder.Services.AddOpenApi(options => options.AddOperationTransformer<ProblemCodesTransformer>());
     builder.Services.AddHealthChecks();
 
     // The token from Identity, checked the same way in every service (#183)

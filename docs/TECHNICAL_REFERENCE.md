@@ -22,7 +22,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 |---|---|
 | `src/<Service>/` | BookingService, IdentityService, MembershipService, NotificationService, McpServer; each with its Dockerfile, and a `CONTEXT.md` for the four bounded contexts |
 | `src/MemberPortal.Web/` | The Blazor member portal (section 6a) |
-| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), and the shared `nlog.config` |
+| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), `FitLife.OpenApi` (the problem details' `code` and its values in each contract: `[ProblemCodes]` on an endpoint, #785), and the shared `nlog.config` |
 | `tests/` | Unit, integration and Postman tests: [`tests/README.md`](../tests/README.md), [`tests/postman/README.md`](../tests/postman/README.md) |
 | `contracts/` | `openapi/<service>.json` (generated, committed), `events/*.schema.json`, `mcp/tools.json` |
 | `deploy/compose/`, `deploy/azure/` | Local and CI stack, and production: [`deploy/compose/README.md`](../deploy/compose/README.md), [`deploy/azure/README.md`](../deploy/azure/README.md) |
@@ -151,6 +151,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `tdd-check.yml` | `tdd-check` | Section 6 |
 | `pr-description.yml` | `pr-description` | `tools/ci/check-pr-body.sh`: the issue link, "What changed and why", the answer about existing tests ([`docs/PR_RULES.md`](PR_RULES.md)) |
 | `security.yml` | `security` | gitleaks, hadolint |
+| `dependency-review.yml` | `dependency-review` | GitHub's Dependency Review on every PR: a new dependency with a known vulnerability fails it, NuGet included, which Dependabot doesn't watch. Not a required check (#769) |
 | `deploy-check.yml` | `deploy-check` | `tools/ci/deploy-check.sh`: `docker compose config`, no `:latest`, `nginx -t` on the rendered template, `gcx` lint of the Grafana files, `az bicep build` and `lint`, every `deploy/**/*.test.sh`, `image-versions.sh` |
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts; then NotificationService's health with RabbitMQ stopped (`/health` 503, `/health/live` 200) and started again (#698) |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |

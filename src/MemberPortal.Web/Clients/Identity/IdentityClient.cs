@@ -30,7 +30,7 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
             {
                 case HttpStatusCode.BadRequest:
                     return CreateAccountAnswer.Rejected;
-                case HttpStatusCode.Conflict when await ProblemCode.HasCode(response, EmailAlreadyTakenCode, cancellationToken).ConfigureAwait(false):
+                case HttpStatusCode.Conflict when string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), EmailAlreadyTakenCode, StringComparison.Ordinal):
                     return CreateAccountAnswer.EmailAlreadyTaken;
                 default:
                     response.EnsureSuccessStatusCode();

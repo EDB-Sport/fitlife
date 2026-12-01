@@ -48,13 +48,18 @@ public partial class MyMembership(IMembershipClient membershipClient)
     {
         try
         {
-            Membership = await membershipClient.GetMyMembershipAsync(CancellationToken.None).ConfigureAwait(false);
+            Membership = await ReadMembershipAsync().ConfigureAwait(false);
             IsNotAMember = Membership is null;
         }
         catch (MembershipUnavailableException)
         {
             ErrorSentence = ErrorSentences.Generic;
         }
+    }
+
+    private Task<MyMembershipResponse?> ReadMembershipAsync()
+    {
+        return membershipClient.GetMyMembershipAsync(CancellationToken.None);
     }
 
     private static string StartDate(MyMembershipResponse membership)
@@ -154,7 +159,8 @@ public partial class MyMembership(IMembershipClient membershipClient)
         IsConfirmingCancellation = true;
     }
 
-    // "Bekræft opsigelse": the answer names the last training day, or the code's sentence and the membership as it was
+    // "Bekræft opsigelse": the confirmation names the last training day and the membership is read again, or the code's sentence
+    // and the membership as it was
     private async Task CancelAsync()
     {
         ClientResult<DateOnly> answer;
@@ -168,16 +174,25 @@ public partial class MyMembership(IMembershipClient membershipClient)
             return;
         }
 
-        if (answer is not { IsOk: true, Value: DateOnly lastTrainingDay } || Membership is not MyMembershipResponse membership)
+        if (answer is not { IsOk: true, Value: DateOnly lastTrainingDay })
         {
             ErrorSentence = ErrorSentences.ForCode(answer.Code);
             return;
         }
 
-        // The last training day also hides the cancellation button: the membership is cancelled now
-        Membership = membership with { LastTrainingDay = lastTrainingDay };
         ConfirmationSentence = CancelledSentence(lastTrainingDay);
         IsConfirmingCancellation = false;
+
+        // The status and the actions are Membership's, so the page reads them again instead of changing the old answer (#895)
+        try
+        {
+            Membership = await ReadMembershipAsync().ConfigureAwait(false);
+        }
+        catch (MembershipUnavailableException)
+        {
+            // The cancellation succeeded: show its confirmation alone, never the status from before it
+            Membership = null;
+        }
     }
 
     private static string CancelledSentence(DateOnly lastTrainingDay)

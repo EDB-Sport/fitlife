@@ -69,7 +69,8 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     private static bool CanPay(MyMembershipResponse membership)
     {
-        return string.Equals(membership.MembershipStatus, PaymentMissing, StringComparison.Ordinal);
+        // Betaling mangler, or what Membership says is owed: an Opsagt membership with a declined charge (#920)
+        return membership.OwesFee || string.Equals(membership.MembershipStatus, PaymentMissing, StringComparison.Ordinal);
     }
 
     // "Betal nu": the membership from the answer, or the code's sentence and the membership as it was

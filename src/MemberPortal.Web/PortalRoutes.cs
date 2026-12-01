@@ -12,6 +12,9 @@ public static class PortalRoutes
     /// <summary>The status page: the dev front page when the setting is on, and 404 when it is off.</summary>
     public const string Status = "/status";
 
+    /// <summary>The smoke collection's HTML report, linked from the status page (#724). Under <see cref="Status"/>.</summary>
+    public const string NewmanReport = Status + "/newman-rapport";
+
     /// <summary>
     /// The logged-in member's dashboard on its own route (#735). The front page shows the same dashboard to a logged-in
     /// person; this route is how it is reached when the status page owns the front page (DevTools, decision O17).

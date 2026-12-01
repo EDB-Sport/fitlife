@@ -124,6 +124,37 @@ public sealed class MembershipClientTests
     }
 
     [Test]
+    public async Task GetMemberIdAsync_GetsTheAccountsMemberThroughTheGateway()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, ActiveMember);
+        using ServiceProvider services = Services(gateway);
+        var accountId = new Guid("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+
+        // Act
+        Guid? memberId = await services.GetRequiredService<IMembershipClient>().GetMemberIdAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/membership/members/by-account/{accountId}")));
+        Assert.That(memberId, Is.EqualTo(new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90")));
+    }
+
+    [Test]
+    public async Task GetMemberIdAsync_ForAnAccountThatHasNotJoined_IsNull()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NotFound, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        Guid? memberId = await services.GetRequiredService<IMembershipClient>().GetMemberIdAsync(Guid.NewGuid(), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(memberId, Is.Null);
+    }
+
+    [Test]
     public async Task JoinWithDeclinedChargeAsync_AsksThePaymentMockForTheDeclinedExample()
     {
         // Arrange: Membership forwards the header to the payment mock in compose (#901)

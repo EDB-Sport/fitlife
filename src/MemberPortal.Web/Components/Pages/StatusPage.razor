@@ -7,6 +7,34 @@
     <h1>Systemstatus</h1>
     <p class="lead text-muted">Status for FitLife Digital i det lokale compose-miljø.</p>
 
+    <section id="how-to-run" class="card mb-4">
+        <div class="card-body">
+            <h2 class="h4">Sådan kører du det</h2>
+            <p>Start det lokale compose-miljø fra roden af repoet:</p>
+            <pre><code>cd deploy/compose &amp;&amp; cp .env.example .env &amp;&amp; docker compose up -d --wait</code></pre>
+            <p>Kør Newman-samlingen fra roden af repoet:</p>
+            <pre><code>npx newman run tests/postman/mocks/account-registration.mock-tests.postman_collection.json \
+  -e tests/postman/environments/local.postman_environment.json</code></pre>
+            <SmokeRun />
+            <p class="mb-1">Links:</p>
+            <ul class="list-unstyled mb-0">
+                <li><a href="/grafana/">Grafana</a></li>
+                @if (RabbitMqManagementUrl is { } rabbitMqManagementUrl)
+                {
+                    <li><a href="@rabbitMqManagementUrl">RabbitMQ management</a></li>
+                }
+                <li><a href="/api/booking/scalar/v1">Scalar for Booking</a></li>
+                <li><a href="/api/identity/scalar/v1">Scalar for Identity</a></li>
+                <li><a href="/api/membership/scalar/v1">Scalar for Membership</a></li>
+                <li><a href="/api/notification/scalar/v1">Scalar for Notification</a></li>
+                @if (VaultUrl is { } vaultUrl)
+                {
+                    <li><a href="@vaultUrl">Vault</a></li>
+                }
+            </ul>
+        </div>
+    </section>
+
     <DemoLogIn />
 
     <BookingFlow />

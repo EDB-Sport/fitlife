@@ -7,22 +7,36 @@ namespace MemberPortal.Web.Components.Pages;
 /// The local status page (#713): one row per service, with its version, up or down, and the response time (#714,
 /// #716), one row per RabbitMQ queue with its message and consumer counts (#715), the feature progress from the
 /// generated file (#723), the log-in as a demo account (<see cref="DemoLogIn"/>, #718), and the Booking flow buttons
-/// (<see cref="BookingFlow"/>, #719) and the Membership ones (<see cref="MembershipFlow"/>, #720). It renders statically, so the
-/// portal reads the services, RabbitMQ and the file, and the browser calls only the portal.
+/// (<see cref="BookingFlow"/>, #719) and the Membership ones (<see cref="MembershipFlow"/>, #720). It also says how to
+/// run the stack and the Newman collection and links to the tools a teammate needs (#717), and how to run the smoke
+/// collection (<see cref="SmokeRun"/>, #724). It renders statically, so
+/// the portal reads the services, RabbitMQ and the file, and the browser calls only the portal.
 /// </summary>
 /// <param name="statusReader">Reads every service's <c>/health</c>.</param>
 /// <param name="queueStatusReader">Reads RabbitMQ's queues.</param>
 /// <param name="featureStatusReader">Reads the feature status file <c>tools/dev/feature-status.sh</c> generates.</param>
+/// <param name="configuration">Holds the two link addresses that are not on the gateway's own address (#717).</param>
 public partial class StatusPage(
     IServiceStatusReader statusReader,
     IQueueStatusReader queueStatusReader,
-    IFeatureStatusReader featureStatusReader)
+    IFeatureStatusReader featureStatusReader,
+    IConfiguration configuration)
 {
+    /// <summary>The RabbitMQ management UI's address on the host: its port follows <c>PORT_OFFSET</c> (#585, #717).</summary>
+    public const string RabbitMqManagementUrlConfigurationKey = "DevTools:Links:RabbitMqManagementUrl";
+
+    /// <summary>The Vault UI's address on the host: its port follows <c>PORT_OFFSET</c> (#585, #717).</summary>
+    public const string VaultUrlConfigurationKey = "DevTools:Links:VaultUrl";
+
     private IReadOnlyList<ServiceStatus> Services { get; set; } = [];
 
     private IReadOnlyList<QueueStatus>? Queues { get; set; }
 
     private FeatureStatus? Features { get; set; }
+
+    private string? RabbitMqManagementUrl => configuration[RabbitMqManagementUrlConfigurationKey];
+
+    private string? VaultUrl => configuration[VaultUrlConfigurationKey];
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

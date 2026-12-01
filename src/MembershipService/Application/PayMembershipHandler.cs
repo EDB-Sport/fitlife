@@ -4,7 +4,8 @@ using Microsoft.Extensions.Options;
 namespace MembershipService.Application;
 
 /// <summary>
-/// Charges the missing monthly fee of a membership with Betaling mangler and, when the charge is accepted, makes it Aktiv (UC18).
+/// Charges one missing monthly fee of a membership that owes one (<see cref="Membership.OwesFee"/>) and, when the charge is
+/// accepted, registers the payment (UC18): Betaling mangler becomes Aktiv, a cancelled membership owes one fee less (#920).
 /// A membership that owes nothing is never charged.
 /// </summary>
 /// <param name="members">The members.</param>
@@ -37,7 +38,7 @@ public sealed class PayMembershipHandler(
         }
 
         // Checked before the charge, so a member who owes nothing is never charged. The rule itself is RegisterPayment's
-        if (membership.Status != MembershipStatus.PaymentMissing)
+        if (!membership.OwesFee)
         {
             return PayMembershipResult.NothingIsOwed;
         }
@@ -48,6 +49,13 @@ public sealed class PayMembershipHandler(
         if (!await payments.ChargeMembershipFeeAsync(member.Id, fee.Value.MonthlyFeeDkk, CancellationToken.None).ConfigureAwait(false))
         {
             return PayMembershipResult.ChargeDeclined;
+        }
+
+        // Read again: saving the copy from before the charge would undo what changed meanwhile, such as a cancellation
+        membership = await memberships.FindByMemberIdAsync(member.Id, CancellationToken.None).ConfigureAwait(false);
+        if (membership is null)
+        {
+            return PayMembershipResult.NotAMember;
         }
 
         membership.RegisterPayment();

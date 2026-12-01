@@ -9,4 +9,5 @@ namespace MemberPortal.Web.Clients.Membership;
 /// <param name="PausedFrom">The first day of the pause period, or null (#637).</param>
 /// <param name="PausedTo">The last day of the pause period, or null.</param>
 /// <param name="LastTrainingDay">The last day of a cancelled membership: it ends the day after. Null unless cancelled.</param>
-public sealed record MyMembershipResponse(Guid MemberId, string MembershipType, string MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom = null, DateOnly? PausedTo = null, DateOnly? LastTrainingDay = null);
+/// <param name="OwesFee">Whether the member owes a fee that "Betal nu" can pay (#920).</param>
+public sealed record MyMembershipResponse(Guid MemberId, string MembershipType, string MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom = null, DateOnly? PausedTo = null, DateOnly? LastTrainingDay = null, bool OwesFee = false);

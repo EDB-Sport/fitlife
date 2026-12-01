@@ -32,7 +32,15 @@ Port 8080 taken? Shift every port with `ports.sh` (#585, "Two stacks side by sid
 PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
 ```
 
-The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+The status page is then at http://localhost:8180/.
+
+With the stack up, run the smoke collection against it from `deploy/compose/` (the profile `newman` keeps `docker compose up` from starting it, #724):
+
+```bash
+docker compose run --rm newman
+```
+
+The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
 

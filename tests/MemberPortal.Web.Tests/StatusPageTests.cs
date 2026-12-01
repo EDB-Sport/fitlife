@@ -34,6 +34,28 @@ public sealed class StatusPageTests : BunitContext
     private static readonly string[] FlowButtons = ["List hold", "Reserve", "Join waitlist", "Cancel"];
     private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Betal nu", "Pause", "Afslut pause", "Opsig"];
     private static readonly string[] DemoButtons = ["Log ind som demo-Medlem", "Log ind som demo-Træner", "Log ind som demo-Admin"];
+
+    // The commands as deploy/compose/README.md and tests/postman/README.md show them
+    private static readonly string[] HowToRunCommands =
+    [
+        "cd deploy/compose && cp .env.example .env && docker compose up -d --wait",
+        "npx newman run tests/postman/mocks/account-registration.mock-tests.postman_collection.json \\ " +
+            "-e tests/postman/environments/local.postman_environment.json",
+        "cd deploy/compose && docker compose run --rm newman",
+    ];
+
+    // The two links that are not on the gateway: the ports a stack with PORT_OFFSET=100 has (#585), so the
+    // test proves the page reads them from configuration and doesn't hard-code them
+    private static readonly string[] HowToRunLinks =
+    [
+        "Grafana | /grafana/",
+        "RabbitMQ management | http://localhost:15772",
+        "Scalar for Booking | /api/booking/scalar/v1",
+        "Scalar for Identity | /api/identity/scalar/v1",
+        "Scalar for Membership | /api/membership/scalar/v1",
+        "Scalar for Notification | /api/notification/scalar/v1",
+        "Vault | http://localhost:8300",
+    ];
     private const string AccountId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
     private readonly FakeServiceStatusReader _reader = new();
@@ -51,6 +73,9 @@ public sealed class StatusPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 [FeatureStatusReader.FeatureStatusPathConfigurationKey] = _featuresPath,
+                // The status page's two host links (#717): a stack with PORT_OFFSET=100 is on these ports (#585)
+                ["DevTools:Links:RabbitMqManagementUrl"] = "http://localhost:15772",
+                ["DevTools:Links:VaultUrl"] = "http://localhost:8300",
                 ["DevTools:DemoMedlemPassword"] = "the-medlem-setting",
                 ["DevTools:DemoTraenerPassword"] = "the-traener-setting",
                 ["DevTools:DemoAdminPassword"] = "the-admin-setting",
@@ -228,6 +253,18 @@ public sealed class StatusPageTests : BunitContext
     }
 
     [Test]
+    public void StatusPage_ShowsTheHowToRunBoxAndTheLinks()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert: the commands as the READMEs show them, and the links a teammate needs
+        IElement box = cut.Find("#how-to-run");
+        Assert.That(box.QuerySelectorAll("pre code").Select(code => SingleLine(code.TextContent)), Is.EqualTo(HowToRunCommands));
+        Assert.That(box.QuerySelectorAll("a").Select(LinkAndAddress), Is.EqualTo(HowToRunLinks));
+    }
+
+    [Test]
     public void StatusPage_LoginAsDemoMember_ShowsTheRolesFromTheToken()
     {
         // Arrange & Act
@@ -362,5 +399,16 @@ public sealed class StatusPageTests : BunitContext
     private static string Row(IElement row)
     {
         return string.Join(" | ", row.Children.Select(cell => cell.TextContent.Trim()));
+    }
+
+    // A command in a <pre> block, with its line break and indentation collapsed to single spaces
+    private static string SingleLine(string text)
+    {
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string LinkAndAddress(IElement link)
+    {
+        return $"{link.TextContent.Trim()} | {link.GetAttribute("href")}";
     }
 }

@@ -58,6 +58,8 @@ try
     builder.Services.AddScoped<PayMembershipHandler>();
     builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
     builder.Services.AddMonthlyCharge(builder.Configuration); // charges the monthly fee on the first day of a month, when enabled (#753)
+    builder.Services.AddScoped<AnnouncePaymentDeadlinesHandler>();
+    builder.Services.AddPaymentDeadline(builder.Configuration); // announces a membership Betaling mangler for 7 days, when enabled (#863)
 
     WebApplication app = builder.Build();
 

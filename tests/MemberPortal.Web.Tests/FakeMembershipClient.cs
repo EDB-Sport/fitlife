@@ -35,6 +35,14 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public int Calls { get; private set; }
 
+    /// <summary>The member id of each account that has joined; any other account answers null, as Membership's 404.</summary>
+    public Dictionary<Guid, Guid> MemberIds { get; } = [];
+
+    public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(MemberIds.TryGetValue(accountId, out Guid memberId) ? memberId : (Guid?)null);
+    }
+
     public string? AccessToken { get; private set; }
 
     public int DeclinedJoins { get; private set; }

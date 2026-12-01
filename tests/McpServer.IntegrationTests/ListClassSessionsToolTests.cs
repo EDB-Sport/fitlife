@@ -90,5 +90,25 @@ public sealed class ListClassSessionsToolTests
         {
             throw new NotSupportedException("Only the class schedule is under test.");
         }
+
+        public Task<BookingAnswer<Reservation>> ReserveSeatAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<Done>> CancelReservationAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<WaitlistEntry>> JoinWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
+
+        public Task<BookingAnswer<Done>> LeaveWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Only the class schedule is under test.");
+        }
     }
 }

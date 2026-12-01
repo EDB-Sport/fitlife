@@ -26,6 +26,10 @@ try
         .WithHttpTransport()
         .WithTools<ClassScheduleTools>()
         .WithTools<MyReservationsTools>()
+        .WithTools<ReserveSeatTool>()
+        .WithTools<CancelReservationTool>()
+        .WithTools<JoinWaitlistTool>()
+        .WithTools<LeaveWaitlistTool>()
         .WithToolCallLog(); // one log line per tool call (#216)
 
     // At most Mcp:CallsPerMinute requests to /mcp per account (#216)

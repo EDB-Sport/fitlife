@@ -6,7 +6,7 @@ namespace MemberPortal.Web.Clients;
 /// What a portal client's call gave (#730): ok with the value, or a problem with the service's status and <c>code</c>. A page maps
 /// <see cref="Code"/> to a Danish sentence with <see cref="ErrorSentences.ForCode"/>; a code it has no sentence for, or none at
 /// all, gives <see cref="ErrorSentences.Generic"/>. A service that can't be reached is still the client's "unavailable" exception.
-/// Made by <see cref="ClientResult.Ok{T}"/> and <see cref="ClientResult.Problem{T}"/>.
+/// Made by <see cref="ClientResult.Ok{T}(T)"/> and <see cref="ClientResult.Problem{T}"/>.
 /// </summary>
 /// <typeparam name="T">The value of an ok call.</typeparam>
 public sealed record ClientResult<T>
@@ -42,6 +42,16 @@ public static class ClientResult
     public static ClientResult<T> Ok<T>(T value)
     {
         return new ClientResult<T>(isOk: true, value, HttpStatusCode.OK, string.Empty);
+    }
+
+    /// <summary>An ok call with its value and the status the service answered, such as 201 or 204 (#719's flow buttons show it).</summary>
+    /// <typeparam name="T">The value's type.</typeparam>
+    /// <param name="value">What the service answered.</param>
+    /// <param name="status">The service's status.</param>
+    /// <returns>The result.</returns>
+    public static ClientResult<T> Ok<T>(T value, HttpStatusCode status)
+    {
+        return new ClientResult<T>(isOk: true, value, status, string.Empty);
     }
 
     /// <summary>A problem with the service's status and <c>code</c>.</summary>

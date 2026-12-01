@@ -58,6 +58,21 @@ public sealed class StatusPageDemoLogInTests
         {
             return Task.FromResult<TokenResponse?>(new TokenResponse(accessToken, DateTimeOffset.UtcNow.AddHours(1)));
         }
+
+        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The demo log-in lists no accounts.");
+        }
+
+        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The demo log-in gives no role.");
+        }
+
+        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The demo log-in takes no role.");
+        }
     }
 
     private sealed class DemoFactory(IIdentityClient identity) : WebApplicationFactory<Program>

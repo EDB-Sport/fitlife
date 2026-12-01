@@ -80,6 +80,7 @@ internal sealed class BookingApiFactory : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
             services.Replace(ServiceDescriptor.Singleton<IMembershipClient>(Membership));
             services.Replace(ServiceDescriptor.Singleton<IEventPublisher>(Events));
+            services.WithoutRabbitMqHealthChecks();
             if (_everySaveIsStale)
             {
                 services.Replace(ServiceDescriptor.Scoped<IClassSessionRepository>(provider =>

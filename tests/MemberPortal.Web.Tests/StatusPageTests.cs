@@ -160,10 +160,12 @@ public sealed class StatusPageTests : BunitContext
         // Act
         IRenderedComponent<StatusPage> cut = Render<StatusPage>();
 
-        // Assert: the reader reads the file asynchronously, so the page re-renders when it answers
-        cut.WaitForAssertion(() => Assert.That(
+        // Assert: the reader reads the file asynchronously, so wait for the list first. An Assert.That inside
+        // WaitForAssertion fails the test on its first miss: NUnit keeps that failure, also when a retry passes
+        cut.WaitForElement(".feature-status");
+        Assert.That(
             cut.FindAll(".feature-status li").Select(line => line.TextContent.Trim()),
-            Is.EqualTo(MilestoneLines)));
+            Is.EqualTo(MilestoneLines));
     }
 
     [Test]
@@ -182,9 +184,10 @@ public sealed class StatusPageTests : BunitContext
         IRenderedComponent<StatusPage> cut = Render<StatusPage>();
 
         // Assert
-        cut.WaitForAssertion(() => Assert.That(
+        cut.WaitForElement(".feature-status");
+        Assert.That(
             cut.Find(".feature-status li").TextContent.Trim(),
-            Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede")));
+            Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede"));
     }
 
     [Test]

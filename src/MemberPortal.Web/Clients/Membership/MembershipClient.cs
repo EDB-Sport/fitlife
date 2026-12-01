@@ -23,6 +23,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string PausePath = "api/membership/members/me/pause";
 
+    private const string CancellationPath = "api/membership/members/me/cancellation";
+
     // MembershipStatus.PaymentMissing in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
 
@@ -180,6 +182,43 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         catch (JsonException exception)
         {
             throw new MembershipUnavailableException("Membership answered a body that isn't a membership.", exception);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new MembershipUnavailableException("Membership can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.PostAsync(new Uri(CancellationPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                return new CancellationAnswer(LastTrainingDay: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                // The account has not joined: nothing the member can cancel
+                return new CancellationAnswer(LastTrainingDay: null, RejectionCode: null);
+            }
+
+            response.EnsureSuccessStatusCode();
+            MembershipCancellationResponse cancellation = await response.Content.ReadFromJsonAsync<MembershipCancellationResponse>(cancellationToken).ConfigureAwait(false)
+                ?? throw new MembershipUnavailableException("Membership answered no last training day.");
+            return new CancellationAnswer(cancellation.LastTrainingDay, RejectionCode: null);
+        }
+        catch (JsonException exception)
+        {
+            throw new MembershipUnavailableException("Membership answered a body that isn't a cancellation.", exception);
         }
         catch (HttpRequestException exception)
         {

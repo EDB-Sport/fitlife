@@ -42,8 +42,8 @@ public static class StaffTexts
     /// <summary>Booking's <c>StartNotInTheFuture</c> on moving.</summary>
     public const string StartNotInTheFuture = "Den nye starttid skal være efter nu.";
 
-    /// <summary>Booking's <c>ChangedMeanwhile</c>.</summary>
-    public const string ChangedMeanwhile = "Holdet blev ændret samtidig. Prøv igen.";
+    /// <summary>Booking's <c>ConcurrentChange</c>: another request changed the class session at the same time (#245).</summary>
+    public const string ConcurrentChange = "Holdet blev ændret samtidig. Prøv igen.";
 
     /// <summary>The sentence for Booking's <c>code</c> on moving or cancelling, never its text.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
@@ -56,7 +56,7 @@ public static class StaffTexts
             "ClassSessionStarted" => Started,
             "ClassSessionNotFound" => NotFound,
             "StartNotInTheFuture" => StartNotInTheFuture,
-            "ChangedMeanwhile" => ChangedMeanwhile,
+            "ConcurrentChange" => ConcurrentChange,
             _ => ErrorSentences.Generic,
         };
     }

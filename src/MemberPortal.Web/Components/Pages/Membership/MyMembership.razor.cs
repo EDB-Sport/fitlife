@@ -9,25 +9,14 @@ namespace MemberPortal.Web.Components.Pages.Membership;
 
 /// <summary>
 /// The page <c>/mit-medlemskab</c> (#624): the logged-in member's membership type, start date and status, "Betal nu"
-/// (#535), and pausing and ending the pause (#211). Every rule about the dates is Membership's. It renders
-/// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <see cref="HttpContext"/>.
+/// (#535), pausing and ending the pause (#211), and cancelling with a confirmation (#210). Every rule about the dates
+/// is Membership's. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
+/// the request's <see cref="HttpContext"/>.
 /// </summary>
 /// <param name="membershipClient">Membership, through the gateway, with the cookie's token.</param>
 [Authorize]
 public partial class MyMembership(IMembershipClient membershipClient)
 {
-    /// <summary>Shown when the account has not joined; the page adds the link to <c>/bliv-medlem</c>.</summary>
-    public const string NotAMemberSentence = "Du er ikke medlem endnu.";
-
-    /// <summary>Shown when the missing fee is paid (#535).</summary>
-    public const string PaymentReceivedSentence = "Din betaling er modtaget.";
-
-    /// <summary>Shown when the pause is set (#211).</summary>
-    public const string PausedSentence = "Dit medlemskab er sat på pause.";
-
-    /// <summary>Shown when the pause is ended (#211).</summary>
-    public const string PauseEndedSentence = "Din pause er afsluttet.";
-
     // MembershipStatus in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
     private const string Active = "Active";
@@ -41,6 +30,11 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     // Membership answered 404: the account has not joined
     private bool IsNotAMember { get; set; }
+
+    // "Opsig medlemskab" opened the confirmation, and the member has not confirmed yet (#210). It only shows or hides
+    // the two forms: both must be in the render tree on the POST that submits one, because static SSR builds a new
+    // component instance for every request.
+    private bool IsConfirmingCancellation { get; set; }
 
     // Set from the posted form; null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause")]
@@ -98,7 +92,7 @@ public partial class MyMembership(IMembershipClient membershipClient)
         }
 
         Membership = answer.Membership;
-        ConfirmationSentence = PaymentReceivedSentence;
+        ConfirmationSentence = MembershipTexts.PaymentReceived;
     }
 
     private static bool CanPause(MyMembershipResponse membership)
@@ -121,12 +115,12 @@ public partial class MyMembership(IMembershipClient membershipClient)
     private async Task PauseAsync()
     {
         var request = new PauseRequest(PauseFields.From.GetValueOrDefault(), PauseFields.To.GetValueOrDefault());
-        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), PausedSentence).ConfigureAwait(false);
+        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
     private async Task EndPauseAsync()
     {
-        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), PauseEndedSentence).ConfigureAwait(false);
+        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
     }
 
     // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
@@ -153,13 +147,50 @@ public partial class MyMembership(IMembershipClient membershipClient)
         ConfirmationSentence = confirmation;
     }
 
+    // "Opsig medlemskab": only opens the confirmation, so one click never cancels the membership
+    private void OpenCancellation()
+    {
+        IsConfirmingCancellation = true;
+    }
+
+    // "Bekræft opsigelse": the answer names the last training day, or the code's sentence and the membership as it was
+    private async Task CancelAsync()
+    {
+        CancellationAnswer answer;
+        try
+        {
+            answer = await membershipClient.CancelAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (MembershipUnavailableException)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+            return;
+        }
+
+        if (answer.LastTrainingDay is not DateOnly lastTrainingDay || Membership is not MyMembershipResponse membership)
+        {
+            ErrorSentence = ErrorSentences.ForCode(answer.RejectionCode);
+            return;
+        }
+
+        // The last training day also hides the cancellation button: the membership is cancelled now
+        Membership = membership with { LastTrainingDay = lastTrainingDay };
+        ConfirmationSentence = CancelledSentence(lastTrainingDay);
+        IsConfirmingCancellation = false;
+    }
+
+    private static string CancelledSentence(DateOnly lastTrainingDay)
+    {
+        return MembershipTexts.Cancelled(Day(lastTrainingDay));
+    }
+
     /// <summary>The fields of the pause form: both days must be filled in.</summary>
     internal sealed class PauseForm
     {
-        [Required(ErrorMessage = "Vælg den første dag i pausen.")]
+        [Required(ErrorMessage = MembershipTexts.PauseFromRequired)]
         public DateOnly? From { get; set; }
 
-        [Required(ErrorMessage = "Vælg den sidste dag i pausen.")]
+        [Required(ErrorMessage = MembershipTexts.PauseToRequired)]
         public DateOnly? To { get; set; }
     }
 }

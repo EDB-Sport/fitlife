@@ -25,6 +25,12 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public int EndPauseCalls { get; private set; }
 
+    public CancellationAnswer CancellationAnswer { get; set; } = new(LastTrainingDay: null, RejectionCode: null);
+
+    public Exception? CancellationFailure { get; set; }
+
+    public int CancelCalls { get; private set; }
+
     public int Calls { get; private set; }
 
     public string? AccessToken { get; private set; }
@@ -73,5 +79,16 @@ internal sealed class FakeMembershipClient : IMembershipClient
     {
         EndPauseCalls++;
         return Task.FromResult(EndPauseAnswer);
+    }
+
+    public Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+    {
+        CancelCalls++;
+        if (CancellationFailure is not null)
+        {
+            return Task.FromException<CancellationAnswer>(CancellationFailure);
+        }
+
+        return Task.FromResult(CancellationAnswer);
     }
 }

@@ -51,15 +51,16 @@ try
     WebApplication app = builder.Build();
 
     // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the
-    // endpoint: on, the front page is the status page; off, the status page's own route answers 404, so the
-    // dev page never runs in Azure. Routing is called explicitly to let this run first.
+    // endpoint: on, the front page is the status page; off, the status page's own route answers 404 under every
+    // spelling (/status/, /STATUS, #839), so the dev page never runs in Azure. Routing is called explicitly to let
+    // this run first.
     app.Use(async (context, next) =>
     {
         if (devToolsEnabled && context.Request.Path == PortalRoutes.FrontPage)
         {
             context.Request.Path = PortalRoutes.Status;
         }
-        else if (!devToolsEnabled && context.Request.Path == PortalRoutes.Status)
+        else if (!devToolsEnabled && context.Request.Path.StartsWithSegments(PortalRoutes.Status, StringComparison.OrdinalIgnoreCase))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;

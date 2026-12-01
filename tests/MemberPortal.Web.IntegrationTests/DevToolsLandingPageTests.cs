@@ -57,6 +57,39 @@ public sealed class DevToolsLandingPageTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
+    [TestCase("/status/")]
+    [TestCase("/STATUS")]
+    [TestCase("/Status/")]
+    public async Task Status_WithoutDevToolsUnderAnotherSpelling_Returns404(string path)
+    {
+        // Arrange: a trailing slash or other casing reaches the same route, so the guard must catch it too (#839)
+        using var factory = new WebApplicationFactory<Program>();
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase("/status")]
+    [TestCase("/status/")]
+    public async Task Status_WithDevToolsEnabled_ShowsTheStatusPage(string path)
+    {
+        // Arrange
+        using var factory = new DevToolsFactory();
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        Assert.That(content, Does.Contain("Systemstatus"));
+    }
+
     private sealed class DevToolsFactory : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)

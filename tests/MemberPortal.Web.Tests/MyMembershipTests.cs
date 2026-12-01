@@ -75,7 +75,7 @@ public sealed class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Assert: the empty state's sentence and the link to /bliv-medlem
-        Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MyMembership.NotAMemberSentence));
+        Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MembershipTexts.NotAMember));
         Assert.That(cut.Find("a[href='/bliv-medlem']").TextContent, Is.EqualTo("Bliv medlem"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
     }

@@ -5,7 +5,8 @@ namespace MembershipService.Tests;
 
 /// <summary>
 /// The right to book (#913, the group's decision in #203): Aktiv, and Opsagt until the membership ends after the last training
-/// day. Not with Betaling mangler, not in a pause period, not once Afsluttet. The API's <c>isActive</c> answers it.
+/// day, but not while it owes a fee or inside its pause period. Not with Betaling mangler, not in a pause period, not once
+/// Afsluttet. The API's <c>isActive</c> answers it.
 /// </summary>
 public sealed class MembershipMayBookTests
 {

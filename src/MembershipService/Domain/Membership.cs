@@ -105,7 +105,7 @@ public sealed class Membership
             return Status;
         }
 
-        if (PausedFrom is { } from && PausedTo is { } to && from <= day && day <= to)
+        if (IsInPausePeriodOn(day))
         {
             return MembershipStatus.Paused;
         }
@@ -123,14 +123,26 @@ public sealed class Membership
 
     /// <summary>
     /// Whether the member may book and enter on a day: the status is Aktiv, or Opsagt until the membership ends after its
-    /// <see cref="LastTrainingDay"/> (#913, the group's decision in #203). Not in a pause period, not with Betaling mangler, not
-    /// once Afsluttet. Charging asks <see cref="IsActiveOn"/>, not this.
+    /// <see cref="LastTrainingDay"/> (#913, the group's decision in #203), as a member who has given notice keeps the
+    /// membership they had. So Opsagt may not book while it owes a fee (<see cref="OwedFees"/>, also the missing fee of a
+    /// Betaling mangler that was cancelled), nor inside its pause period. Not with Betaling mangler, not in a pause period,
+    /// not once Afsluttet.
     /// </summary>
     /// <param name="day">The day.</param>
-    /// <returns>True when the status on that day is Aktiv or Opsagt.</returns>
+    /// <returns>True when the status on that day is Aktiv, or Opsagt with no fee owed and outside the pause period.</returns>
     public bool MayBookOn(DateOnly day)
     {
-        return StatusOn(day) is MembershipStatus.Active or MembershipStatus.Cancelled;
+        return StatusOn(day) switch
+        {
+            MembershipStatus.Active => true,
+            MembershipStatus.Cancelled => OwedFees == 0 && !IsInPausePeriodOn(day),
+            _ => false,
+        };
+    }
+
+    private bool IsInPausePeriodOn(DateOnly day)
+    {
+        return PausedFrom is { } from && PausedTo is { } to && from <= day && day <= to;
     }
 
     /// <summary>Whether memberships are charged on a day: the first day of a month.</summary>

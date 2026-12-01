@@ -3,7 +3,8 @@ using BookingService.Domain;
 namespace BookingService.Application;
 
 /// <summary>
-/// The steps <see cref="MembershipPausedSubscriber"/> (#243) and <see cref="MembershipCancelledSubscriber"/> (#244) share: load
+/// The steps <see cref="MembershipPausedSubscriber"/> (#243), <see cref="MembershipCancelledSubscriber"/> (#244) and
+/// <see cref="PaymentDeadlinePassedSubscriber"/> (#864) share: load
 /// the member's upcoming class sessions, call <see cref="ClassSession.CancelForMembership"/> on those the event covers, and save
 /// each one on its own before publishing what it raised: <c>ReservationCancelled</c> (never late) and <c>ReservationMade</c> for
 /// a member who got the seat. A redelivery finds nothing left to cancel; a failed save throws, so the message is tried again.

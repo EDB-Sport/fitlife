@@ -86,12 +86,12 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **`FakeTimeProvider`** (`Microsoft.Extensions.TimeProvider.Testing`) in place of the banned clock.
 - **`WebApplicationFactory`** for in-process API tests. `ApiDocumentationTests` in Booking, Identity, Membership and Notification check that `/scalar/v1` and `/openapi/v1.json` answer 404 in `Production` (course rule #7).
 - **Testcontainers** (`Testcontainers.MongoDb`, `Testcontainers.RabbitMq`) for integration tests against the real MongoDB and RabbitMQ. A MongoDB container starts through `ReplaceableMongoDbContainer` (`tests/FitLife.MongoDb.Testing`), which replaces it once when it exits during start (#643, #687).
-- **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`). Only `reservation-made` has a schema so far.
-- **Postman collections run by Newman:** `services/` (identity, notification), `mocks/` (account registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments.
+- **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`, one `<Event>SchemaTests.cs` per schema, #92, #231 and #863). `EventCoverageTests` there fails an event that has no producer or consumer in `src/`, or no row in [CONTEXT-MAP](domain/CONTEXT-MAP.md) section 5 (#701).
+- **Postman collections run by Newman** (`tests/postman/`): `services/` (identity #225, notification #230, mcp-server #630, membership #775, booking #776), `integration/` (booking-membership #228, membership-payment #699), `e2e/` (waitlist-flow #229, log-in-and-roles #857), `mocks/` (account registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments. `tools/ci/api-tests.sh` runs the `services/`, `integration/`, `e2e/` and mock-test collections against the compose stack (section 10).
 - **NLog config tests** (`LoggingConfigurationTests`) load `libs/nlog.config` with `throwConfigExceptions` and check the Loki target and its labels.
 - **tdd-check** (`.github/workflows/tdd-check.yml`, `tools/ci/tdd-check.sh`): production changes in `src/` and `libs/` (and, in a second step, `tools/Analyzers/Team.Analyzers/`) come with tests that fail on the base and pass on the head; no test is deleted or skipped; a PR labelled `refactor` changes no test. A compile error on the base counts as red. It proves that the tests depend on the change, not that they came first: the `red:`/`green:` commits show the order. Details and limits: [`tests/README.md`](../tests/README.md#tdd-check).
 - **Stryker.NET** (`tools/ci/mutation.sh`, `stryker-config.json` with `break: 60`) is wired up, but the `mutation` job is disabled: its condition is `github.event_name == 'workflow_dispatch'`, which nothing triggers (owner's call, 25 November 2026). #385 lists what re-enabling it needs.
-- Not built: **`e2e/booking-flow`** (#274) and the `integration/` collections (`tests/postman/e2e/` and `integration/` are empty).
+- Not built: **`e2e/booking-flow`** (#274); `tests/postman/e2e/` has no such collection.
 
 ## 6a. Blazor user interfaces (lightweight)
 
@@ -103,7 +103,8 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
 - **Logic in `.razor.cs` code-behind**, not in `@code` blocks, so the analyzers read it and tdd-check sees it.
-- Not built, on purpose: a browser test framework (YAGNI; the UI is checked with users).
+- **Browser tests** in `tests/MemberPortal.Browser.Tests` (Playwright, #695): one flow in Chromium against the compose stack logs in, joins when the account has no membership, reserves a seat, sees the reservation and cancels it. The flow runs only with `FITLIFE_BROWSER_TESTS=1`: locally through `tools/dev/browser-tests.sh` (#763), in CI through `browser-tests.yml` and `tools/ci/browser-tests.sh` (#764), which is not a required check, so a browser flake blocks no merge ([`tests/README.md`](../tests/README.md#browser-tests)).
+- A browser test framework was first left out on purpose (YAGNI). #695 added one, because Newman reaches the API but nothing drove the portal's pages in a browser.
 
 ## 7. Logging and monitoring (course rule #8: NLog → Loki → Grafana)
 
@@ -120,7 +121,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **OpenAPI generated at build time and committed** to `contracts/openapi/<service>.json` (`Microsoft.Extensions.ApiDescription.Server`). CI's `contract` job regenerates them and fails on a difference (`tools/ci/check-contracts.sh`); `MapOpenApi()` stays development-only.
 - **Breaking-change check:** `tools/ci/oasdiff-breaking.sh` compares each contract with the one at the service's last `<service>/vX.Y.Z` tag.
 - **Event breaking-change check:** `tools/ci/events-breaking.sh` compares each `contracts/events/*.schema.json` with the one at the newest `vX.Y.Z` release tag (the release as a whole, not a service's tag). A required property that is gone or newly required, or a property that no longer has a type or format it had, is breaking; a new schema file or an optional property is not. It needs no image, only git and the shell's own awk and sort, and the release gate (`tools/ci/release-gate.sh`) runs it.
-- **Event schemas** in `contracts/events/` ([README](../contracts/events/README.md)); a PR that changes `contracts/` gets the `contract-change` label (diff-scan, section 10). Not built: the schemas for the other events (#92).
+- **Event schemas** in `contracts/events/` ([README](../contracts/events/README.md), #92, #231 and #863), generated from the integration event records in `libs/FitLife.Messaging/Events/` and committed; CI's `contract` job fails on a difference (#491). A PR that changes `contracts/` gets the `contract-change` label (diff-scan, section 10).
 - **Multi-stage Dockerfiles**, one per service and for the portal, built with the repo root as context (`docker build -f src/<Service>/Dockerfile .`), so restore sees the central package versions and the rule files. Build stage `sdk:10.0.203-alpine3.23`; runtime `aspnet:10.0.15-alpine3.24` (the portal still has the floating `aspnet:10.0-alpine`). Every image runs as a non-root user (`USER $APP_UID`), and `tools/ci/check-service-image.sh` fails an image that runs as root, also under `--build-only` (#666). `check-dockerfile-restore-order.sh` and `check-service-image.sh` check the layout; the root `.dockerignore` keeps `bin/`, `obj/` and tests out.
 - **hadolint** on every Dockerfile and **gitleaks** on every push and PR (`security.yml`). **Trivy** on the images a PR changes (`image-scan.yml`, `tools/ci/image-scan-plan.sh`) and on every release image (`release.yml`).
 
@@ -157,8 +158,10 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `deploy-check.yml` | `deploy-check` | `tools/ci/deploy-check.sh`: `docker compose config`, no `:latest`, `nginx -t` on the rendered template, `gcx` lint of the Grafana files, `az bicep build` and `lint`, every `deploy/**/*.test.sh`, `image-versions.sh` |
 | `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts; then NotificationService's health with RabbitMQ stopped (`/health` 503, `/health/live` 200) and started again (#698) |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
-| `release.yml`, `deploy.yml`, `prepare-release.yml` | | Sections 9 and 9a |
+| `browser-tests.yml` | `browser-tests` | `tools/ci/browser-tests.sh`: the browser tests (section 6a) against the compose stack, on PRs that change the portal, Identity, Booking, compose or the tests, nightly on `develop` and by hand; a failed flow's trace and screenshot as artifacts. Not a required check (#764) |
+| `release.yml`, `deploy.yml`, `prepare-release.yml`, `develop-images.yml` | | Sections 9 and 9a |
 | `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |
+| `pr-labeler.yml` | `label` | Sets a PR's category label from its title prefix, with the table in `tools/ci/pr-label.sh` (#652). It runs on `pull_request_target` and never checks out or runs the PR's code |
 | `develop-red.yml` | `develop-red` | After a push workflow on `develop`: opens the issue "develop is red" on a failed required check, closes it on the next green push (`tools/ci/develop-red.sh`, #787) |
 | `azure-sweep.yml` | `sweep` | Every 12 hours, or by hand: stops the production container group if it is left running (#651) |
 | `azure-power.yml` | `power` | Starts or stops the production container group by hand, after one approval on `production` (#278) |

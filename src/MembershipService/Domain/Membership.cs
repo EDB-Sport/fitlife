@@ -3,6 +3,9 @@ namespace MembershipService.Domain;
 /// <summary>Medlemskab: a member's agreement with FitLife. Refers to its <see cref="Member"/> by id only.</summary>
 public sealed class Membership
 {
+    /// <summary>How many days after payment went missing the payment deadline passes (#754, option 1).</summary>
+    public const int PaymentDeadlineDays = 7;
+
     private Membership(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
     {
         Id = id;
@@ -42,6 +45,21 @@ public sealed class Membership
     /// <summary>The last day of the membership after the member cancelled it: it ends the day after (UC8); null when it isn't cancelled.</summary>
     public DateOnly? LastTrainingDay { get; private set; }
 
+    /// <summary>
+    /// The monthly fees a cancelled membership still owes, one for each declined charge (#920); 0 unless the stored status is
+    /// <see cref="MembershipStatus.Cancelled"/>, as Betaling mangler says itself that a fee is owed.
+    /// </summary>
+    public int OwedFees { get; private set; }
+
+    /// <summary>Whether a fee can be paid (<see cref="RegisterPayment"/>): Betaling mangler, or a cancelled membership with <see cref="OwedFees"/>.</summary>
+    public bool OwesFee => Status == MembershipStatus.PaymentMissing || OwedFees > 0;
+
+    /// <summary>The day the membership became Betaling mangler; null when it isn't (#863).</summary>
+    public DateOnly? PaymentMissingSince { get; private set; }
+
+    /// <summary>Whether the passed payment deadline of this Betaling mangler was announced; false again once it is paid (#863).</summary>
+    public bool PaymentDeadlineAnnounced { get; private set; }
+
     /// <summary>Whether the stored status is <see cref="MembershipStatus.Active"/>. A pause period isn't counted: use <see cref="IsActiveOn"/>.</summary>
     public bool IsActive => Status == MembershipStatus.Active;
 
@@ -54,13 +72,18 @@ public sealed class Membership
     /// <returns>The new membership.</returns>
     public static Membership Start(Guid memberId, DateOnly startDate)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Standard, MembershipStatus.PaymentMissing, startDate);
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Standard, MembershipStatus.PaymentMissing, startDate)
+        {
+            PaymentMissingSince = startDate,
+        };
     }
 
     /// <summary>The membership fee was paid: the membership gives access and the right to book.</summary>
     public void MarkPaid()
     {
         Status = MembershipStatus.Active;
+        PaymentMissingSince = null;
+        PaymentDeadlineAnnounced = false;
     }
 
     /// <summary>
@@ -128,15 +151,63 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// The monthly charge didn't go through: Aktiv becomes Betaling mangler (TO-BE-kontekst §8, UC18). Any other stored
-    /// status stays.
+    /// The monthly charge didn't go through: Aktiv becomes Betaling mangler from <paramref name="today"/> (TO-BE-kontekst §8,
+    /// UC18). An Opsagt membership stays Opsagt, with the same last training day, and owes that month's fee; it gets no
+    /// payment deadline (#920). Any other stored status stays.
     /// </summary>
-    public void RegisterDeclinedCharge()
+    /// <param name="today">Today: the day an Aktiv membership's payment went missing.</param>
+    public void RegisterDeclinedCharge(DateOnly today)
     {
         if (Status == MembershipStatus.Active)
         {
             Status = MembershipStatus.PaymentMissing;
+            PaymentMissingSince = today;
         }
+        else if (Status == MembershipStatus.Cancelled)
+        {
+            OwedFees++;
+        }
+    }
+
+    /// <summary>
+    /// Whether the payment deadline has passed on a day (#863): the membership is Betaling mangler, and the day is at least
+    /// <see cref="PaymentDeadlineDays"/> days after payment went missing.
+    /// </summary>
+    /// <param name="day">The day, usually today.</param>
+    /// <returns>True from day 7 on.</returns>
+    public bool PaymentDeadlinePassed(DateOnly day)
+    {
+        return Status == MembershipStatus.PaymentMissing
+            && PaymentMissingSince is { } since
+            && day >= since.AddDays(PaymentDeadlineDays);
+    }
+
+    /// <summary>
+    /// Records once that the passed payment deadline is announced (#863). A Betaling mangler stored before the day was kept gets
+    /// <paramref name="today"/> as that day instead, so nobody is announced at once. Save the membership before announcing it.
+    /// </summary>
+    /// <param name="today">Today.</param>
+    /// <returns>What to save and announce.</returns>
+    public PaymentDeadlineCheck CheckPaymentDeadline(DateOnly today)
+    {
+        if (Status != MembershipStatus.PaymentMissing || PaymentDeadlineAnnounced)
+        {
+            return PaymentDeadlineCheck.Nothing;
+        }
+
+        if (PaymentMissingSince is null)
+        {
+            PaymentMissingSince = today;
+            return PaymentDeadlineCheck.DayRecorded;
+        }
+
+        if (!PaymentDeadlinePassed(today))
+        {
+            return PaymentDeadlineCheck.Nothing;
+        }
+
+        PaymentDeadlineAnnounced = true;
+        return PaymentDeadlineCheck.Passed;
     }
 
     /// <summary>
@@ -198,7 +269,8 @@ public sealed class Membership
     /// <summary>
     /// The member cancels the membership with one month's notice from the first day of the coming month (TO-BE-kontekst §8,
     /// UC8): the last training day is the last day of the month after <paramref name="today"/>'s month, and the membership is
-    /// Opsagt until then. Aktiv, Pause and Betaling mangler can all be cancelled.
+    /// Opsagt until then. Aktiv, Pause and Betaling mangler can all be cancelled. The missing fee of Betaling mangler is
+    /// still owed afterwards (#920).
     /// </summary>
     /// <param name="today">Today.</param>
     /// <returns><see cref="CancelResult.Cancelled"/>, or <see cref="CancelResult.MembershipAlreadyCancelled"/>.</returns>
@@ -211,29 +283,43 @@ public sealed class Membership
 
         // The first day of today's month plus two months, minus one day: the year changes by itself (Dec, Jan)
         LastTrainingDay = new DateOnly(today.Year, today.Month, 1).AddMonths(2).AddDays(-1);
+        if (Status == MembershipStatus.PaymentMissing)
+        {
+            OwedFees = 1;
+        }
+
         Status = MembershipStatus.Cancelled;
         return CancelResult.Cancelled;
     }
 
     /// <summary>
-    /// The member paid the missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18). Any other status owes nothing,
-    /// and nothing changes.
+    /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
+    /// one fee less, with nothing else changed, also after its last training day (#920). When no fee is owed
+    /// (<see cref="OwesFee"/>), nothing changes.
     /// </summary>
     /// <returns><see cref="PaymentResult.Paid"/>, or <see cref="PaymentResult.NothingIsOwed"/>.</returns>
     public PaymentResult RegisterPayment()
     {
-        if (Status != MembershipStatus.PaymentMissing)
+        if (!OwesFee)
         {
             return PaymentResult.NothingIsOwed;
         }
 
-        MarkPaid();
+        if (Status == MembershipStatus.PaymentMissing)
+        {
+            MarkPaid();
+        }
+        else
+        {
+            OwedFees--;
+        }
+
         return PaymentResult.Paid;
     }
 
     /// <summary>
     /// Rebuilds a stored membership. A stored pause period is given back with <see cref="RestorePausePeriod"/>, a stored last
-    /// training day with <see cref="RestoreLastTrainingDay"/>.
+    /// training day with <see cref="RestoreLastTrainingDay"/>, stored owed fees with <see cref="RestoreOwedFees"/>.
     /// </summary>
     /// <param name="id">The membership id.</param>
     /// <param name="memberId">The member id.</param>
@@ -251,6 +337,22 @@ public sealed class Membership
     internal void RestoreLastCharge(MembershipCharge? lastCharge)
     {
         LastCharge = lastCharge;
+    }
+
+    /// <summary>Gives a restored membership back its stored <see cref="OwedFees"/>. Only the repository calls it.</summary>
+    /// <param name="owedFees">The stored number of fees.</param>
+    internal void RestoreOwedFees(int owedFees)
+    {
+        OwedFees = owedFees;
+    }
+
+    /// <summary>Gives a restored membership back its stored payment deadline state (#863). Only the repository calls it.</summary>
+    /// <param name="paymentMissingSince">The stored day payment went missing, or null.</param>
+    /// <param name="paymentDeadlineAnnounced">Whether the passed deadline was announced.</param>
+    internal void RestorePaymentDeadline(DateOnly? paymentMissingSince, bool paymentDeadlineAnnounced)
+    {
+        PaymentMissingSince = paymentMissingSince;
+        PaymentDeadlineAnnounced = paymentDeadlineAnnounced;
     }
 
     /// <summary>

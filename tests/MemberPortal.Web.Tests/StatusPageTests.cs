@@ -43,6 +43,7 @@ public sealed class StatusPageTests : BunitContext
         "cd deploy/compose && cp .env.example .env && docker compose up -d --wait",
         "npx newman run tests/postman/mocks/account-registration.mock-tests.postman_collection.json \\ " +
             "-e tests/postman/environments/local.postman_environment.json",
+        "cd deploy/compose && docker compose run --rm newman",
     ];
 
     // The two links that are not on the gateway: the ports a stack with PORT_OFFSET=100 has (#585), so the

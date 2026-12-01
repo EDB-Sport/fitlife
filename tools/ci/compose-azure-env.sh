@@ -24,6 +24,7 @@ member-portal:DevTools__HealthUrls__* the addresses the local status page reads 
 member-portal:DevTools__Links__* the two host addresses the local status page links to (#717); the page does not run in Azure
 member-portal:DevTools__RabbitMq* the queues the local status page reads over the compose network (#715); the page does not run in Azure
 member-portal:DevTools__FeatureStatusPath the path of the generated feature status file (#723); the page does not run in Azure
+member-portal:DevTools__NewmanReportPath the path of the report the smoke collection writes (#724); the page does not run in Azure
 member-portal:DevTools__Demo*Password the demo log-in buttons of the local status page (#718); tools/ci/devtools-guard.sh keeps them out of Azure
 '
 

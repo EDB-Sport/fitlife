@@ -219,6 +219,7 @@
               "    pm.expect(membership.memberId).to.eql(pm.collectionVariables.get(\"memberId\"));",
               "    pm.expect(membership.membershipStatus).to.eql(\"PaymentMissing\");",
               "    pm.expect(membership.isActive).to.eql(false);",
+              "    pm.expect(membership.owesFee).to.eql(true);",
               "});"
             ]
           }
@@ -305,6 +306,7 @@
               "    const membership = pm.response.json();",
               "    pm.expect(membership.membershipStatus).to.eql(\"Active\");",
               "    pm.expect(membership.isActive).to.eql(true);",
+              "    pm.expect(membership.owesFee).to.eql(false);",
               "});"
             ]
           }

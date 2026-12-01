@@ -9,7 +9,7 @@ namespace MemberPortal.Browser.Tests.Flows;
 /// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
 [TestFixture]
-public sealed class ReserveAndCancelTests : PageTest
+public sealed class ReserveAndCancelTests : TracedPageTest
 {
     private const string MedlemEmail = "medlem@fitlife.example";
 

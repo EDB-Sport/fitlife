@@ -92,7 +92,7 @@ services:
       MongoDb__Port: "27017"
       Seed__Enabled: "true" # the demo class schedule, loaded once into an empty database (#171)
       WaitlistClosing__Enabled: "true" # closes each waitlist 2 hours before start, once a minute (#314)
-      # Publishes ReservationMade after the save (#192), and consumes MembershipPaused and MembershipCancelled (#243, #244). RabbitMq:Username and
+      # Publishes ReservationMade after the save (#192), and consumes MembershipPaused, MembershipCancelled and PaymentDeadlinePassed (#243, #244, #864). RabbitMq:Username and
       # RabbitMq:Password are in the same Vault secret. The consumer retries until RabbitMQ answers and /health is ready
       # once its queue is bound; a failed publish is only logged, so no depends_on
       RabbitMq__HostName: rabbitmq
@@ -128,6 +128,7 @@ services:
       RabbitMq__HostName: rabbitmq
       RabbitMq__Port: "5672"
       MonthlyCharge__Enabled: "true" # charges the monthly fee on the first day of a month (#753)
+      PaymentDeadline__Enabled: "true" # announces a membership Betaling mangler for 7 days (#863)
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s
@@ -165,12 +166,15 @@ services:
       DevTools__RabbitMqPassword: ${RABBITMQ_PASSWORD:?set it in deploy/compose/.env}
       # The feature progress section reads the file tools/dev/feature-status.sh generates (#723)
       DevTools__FeatureStatusPath: /app/status/features.json
+      # The smoke collection's report that `docker compose run --rm newman` writes (#724); the page links it once it exists
+      DevTools__NewmanReportPath: /app/status/newman/smoke-thin-slice.html
       # The status page's demo log-in buttons (#718): the passwords identity-svc seeds the demo accounts with, from .env
       DevTools__DemoMedlemPassword: ${DEMO_MEDLEM_PASSWORD:?set it in deploy/compose/.env}
       DevTools__DemoTraenerPassword: ${DEMO_TRAENER_PASSWORD:?set it in deploy/compose/.env}
       DevTools__DemoAdminPassword: ${DEMO_ADMIN_PASSWORD:?set it in deploy/compose/.env}
     volumes:
-      # The generated feature status file (#723), read-only: the script on the host writes it, never the container
+      # The generated feature status file (#723) and the smoke collection's report in status/newman/ (#724), read-only:
+      # the script on the host and the newman service write them, never the portal
       - ../../status:/app/status:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]

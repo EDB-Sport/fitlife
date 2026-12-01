@@ -25,6 +25,7 @@ RabbitMQ can deliver an event more than once, so each consumer handles it only o
 | `membership-paused` | Membership | `memberId` + `from` |
 | `membership-cancelled` | Membership | `memberId` |
 | `payment-failed` | Membership | `memberId` + `failedAt` |
+| `payment-deadline-passed` | Membership | `memberId` + `paymentMissingSince` |
 
 Dates without a time (`from`, `to`, `lastTrainingDay`) are `format: date` (`DateOnly`); moments are `format: date-time` with an offset (`DateTimeOffset`). A list of ids (`memberIds`) may be empty; each id in it has at least one character.
 

@@ -7,6 +7,7 @@ services/<service>.postman_collection.json         API tests, one per service: h
 integration/<a>-<b>.postman_collection.json         two or more services working together
 mocks/<system>.mock.postman_collection.json         saved examples that back a Postman Mock Server
 mocks/<system>.mock-tests.postman_collection.json   API tests against that mock server
+e2e/log-in-and-roles.postman_collection.json        create an account → log in → an Admin makes it Træner and takes it back
 e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel
 smoke/thin-slice.postman_collection.json            after each Azure deploy: HTTPS gateway, Booking, Membership, Identity and Notification, the MCP server's tool list on /mcp, the log-in of the Medlem demo account, Booking's class schedule (a read from its database), the member portal's home page and its pages /hold, /log-ind and /bliv-medlem (all skipped while it has no release)
 environments/local|ci|azure.postman_environment.json

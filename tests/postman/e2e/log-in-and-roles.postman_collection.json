@@ -1,0 +1,430 @@
+{
+  "info": {
+    "_postman_id": "7bbd197b-dc6f-4a2e-a0a7-bcaa56838194",
+    "name": "FitLife log in and roles (end to end)",
+    "description": "A person's whole path through Identity, through the gateway: create an account, log in, an Admin makes the account Træner and takes it back, and each new token shows it. Needs baseUrl, adminEmail and adminPassword from an environment in tests/postman/environments/. Every run uses a new e-mail address and takes the role back. The account stays, since no endpoint deletes it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "accountEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create account",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A new e-mail address and password for each run, resolved here once and kept for the later log-ins.",
+              "pm.collectionVariables.set(\"accountEmail\", pm.variables.replaceIn(\"{{$guid}}@example.test\"));",
+              "pm.collectionVariables.set(\"accountPassword\", pm.variables.replaceIn(\"pw-{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is the new account with the role Medlem, without a password\", function () {",
+              "    const account = pm.response.json();",
+              "    pm.expect(account.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(account.email).to.eql(pm.collectionVariables.get(\"accountEmail\"));",
+              "    pm.expect(account.roles).to.eql([\"Medlem\"]);",
+              "    pm.expect(account).to.not.have.property(\"password\");",
+              "    pm.collectionVariables.set(\"accountId\", account.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Log in as the new account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The token is the new account's, without the role Træner\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    const payload = accessToken.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+              "    const binary = require(\"atob\")(payload + \"=\".repeat((4 - (payload.length % 4)) % 4));",
+              "    const utf8 = decodeURIComponent(binary.split(\"\").map((c) => \"%\" + c.charCodeAt(0).toString(16).padStart(2, \"0\")).join(\"\"));",
+              "    const claims = JSON.parse(utf8);",
+              "    const roles = [].concat(claims.role || []);",
+              "    pm.expect(claims.sub).to.eql(pm.collectionVariables.get(\"accountId\"));",
+              "    pm.expect(roles).to.include(\"Medlem\");",
+              "    pm.expect(roles).to.not.include(\"Træner\");",
+              "    pm.collectionVariables.set(\"accountToken\", accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Log in as the Admin demo account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The token has the role Admin\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    const payload = accessToken.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+              "    const binary = require(\"atob\")(payload + \"=\".repeat((4 - (payload.length % 4)) % 4));",
+              "    const utf8 = decodeURIComponent(binary.split(\"\").map((c) => \"%\" + c.charCodeAt(0).toString(16).padStart(2, \"0\")).join(\"\"));",
+              "    const claims = JSON.parse(utf8);",
+              "    const roles = [].concat(claims.role || []);",
+              "    pm.expect(roles).to.include(\"Admin\");",
+              "    pm.collectionVariables.set(\"adminToken\", accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Make the new account Træner, as the new account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "pm.test(\"Body is empty\", function () {",
+              "    pm.expect(pm.response.text()).to.eql(\"\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accountToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Make the new account Træner, as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});",
+              "pm.test(\"Body is empty\", function () {",
+              "    pm.expect(pm.response.text()).to.eql(\"\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Log in as the new account, with the role Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The token is the new account's, with the role Træner\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    const payload = accessToken.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+              "    const binary = require(\"atob\")(payload + \"=\".repeat((4 - (payload.length % 4)) % 4));",
+              "    const utf8 = decodeURIComponent(binary.split(\"\").map((c) => \"%\" + c.charCodeAt(0).toString(16).padStart(2, \"0\")).join(\"\"));",
+              "    const claims = JSON.parse(utf8);",
+              "    const roles = [].concat(claims.role || []);",
+              "    pm.expect(claims.sub).to.eql(pm.collectionVariables.get(\"accountId\"));",
+              "    pm.expect(roles).to.include(\"Medlem\");",
+              "    pm.expect(roles).to.include(\"Træner\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Take Træner back, as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});",
+              "pm.test(\"Body is empty\", function () {",
+              "    pm.expect(pm.response.text()).to.eql(\"\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Log in as the new account again, without the role Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The token is the new account's, without the role Træner\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    const payload = accessToken.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\");",
+              "    const binary = require(\"atob\")(payload + \"=\".repeat((4 - (payload.length % 4)) % 4));",
+              "    const utf8 = decodeURIComponent(binary.split(\"\").map((c) => \"%\" + c.charCodeAt(0).toString(16).padStart(2, \"0\")).join(\"\"));",
+              "    const claims = JSON.parse(utf8);",
+              "    const roles = [].concat(claims.role || []);",
+              "    pm.expect(claims.sub).to.eql(pm.collectionVariables.get(\"accountId\"));",
+              "    pm.expect(roles).to.include(\"Medlem\");",
+              "    pm.expect(roles).to.not.include(\"Træner\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    }
+  ]
+}

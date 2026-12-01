@@ -96,7 +96,7 @@ Image versions are pinned, never `latest`.
 
 ## From your own machine
 
-The same deploy, e.g. if the subscription doesn't allow app registrations for OIDC (then CI only runs the smoke test; record it as a deviation). Log in with `az login` first.
+The same deploy, e.g. if the subscription doesn't allow app registrations for OIDC. Log in with `az login` first.
 
 ```bash
 export DOCKERHUB_USERNAME=<user> DOCKERHUB_PULL_TOKEN=<read-only token> UI_IMAGE_TAG=0.1.0

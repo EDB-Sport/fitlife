@@ -1,6 +1,6 @@
 # Stops the production container group if it is left running (issue #651), so nothing in Azure stays up by accident:
-# in every Enabled subscription of the repository variable AZURE_SUBSCRIPTION_IDS (#918), as a deploy can land in any
-# of them (#654).
+# in every subscription of the repository variable AZURE_SUBSCRIPTION_IDS that can still run resources (#918: Enabled,
+# Warned or PastDue), as a deploy can land in any Enabled one (#654) and it may turn Warned or PastDue later.
 # Every 12 hours, and by hand (Actions -> azure-sweep -> Run workflow, or `gh workflow run azure-sweep.yml`).
 # It does nothing while a deploy that finished less than 30 minutes ago is up: that deploy's own last step stops it.
 # The loop over the subscriptions is tools/ci/azure-sweep.sh (azure-sweep.test.sh), and the decision for each is

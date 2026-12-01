@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # The 12-hour sweep (issues #651, #918): stops the container group left running in every FitLife subscription, since a
-# deploy can land in any Enabled one of AZURE_SUBSCRIPTION_IDS or in one named by hand (#654).
+# deploy can land in any Enabled one of AZURE_SUBSCRIPTION_IDS or in one named by hand (#654), and that subscription can
+# turn Warned or PastDue later while the group keeps running and costing.
 #   azure-sweep.sh <AZURE_SUBSCRIPTION_IDS> <resource group> [container group, default fitlife]
-# For each id in the comma-separated list that is Enabled for the logged-in identity (`az account list --all`), it sets
+# For each id in the comma-separated list that can still run resources for the logged-in identity (`az account list
+# --all`: Enabled, Warned or PastDue, so anything but Disabled or Deleted; a deploy picks only Enabled ones), it sets
 # that subscription, reads the group's state and when the last deploy finished, and takes tools/ci/azure-stop-plan.sh's
 # sweep decision: stop the group, or skip it. Each subscription and its decision go to the run log. A Disabled
-# subscription (used-up credit) or one the identity can't see is named and skipped. A failure in one subscription
+# (used-up credit) or Deleted subscription, or one the identity can't see, is named and skipped. A failure in one subscription
 # doesn't stop the sweep of the next, but fails the run at the end, and so does a run that checked no subscription.
-# Exit code 0 when every Enabled subscription was checked. Tests: tools/ci/azure-sweep.test.sh.
+# Exit code 0 when every subscription that can run resources was checked. Tests: tools/ci/azure-sweep.test.sh.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -54,10 +56,12 @@ for id in "${ids[@]}"; do
   id=$(tr -d '[:space:]' <<<"$id")
   [ -n "$id" ] || continue
   state=$(awk -F'\t' -v id="$id" '$1 == id { print $2; exit }' <<<"$accounts")
-  if [ "$state" != Enabled ]; then
-    echo "::notice title=azure-sweep $id::skip: the subscription is ${state:-not visible to the sweep identity}"
-    continue
-  fi
+  case "$state" in
+    Disabled | Deleted | '')
+      echo "::notice title=azure-sweep $id::skip: the subscription is ${state:-not visible to the sweep identity}"
+      continue
+      ;;
+  esac
   checked=$((checked + 1))
   if ! sweep_one "$id"; then
     echo "::error title=azure-sweep $id::the sweep failed in this subscription; the others are still checked"
@@ -66,7 +70,7 @@ for id in "${ids[@]}"; do
 done
 
 if (( checked == 0 )); then
-  echo "::error::The sweep checked no subscription: no Enabled subscription in AZURE_SUBSCRIPTION_IDS is visible to the sweep identity" >&2
+  echo "::error::The sweep checked no subscription: no Enabled subscription in AZURE_SUBSCRIPTION_IDS (nor a Warned or PastDue one) is visible to the sweep identity" >&2
   exit 1
 fi
 exit "$failed"

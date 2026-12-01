@@ -1,0 +1,24 @@
+# Flags a PR that adds a dependency with a known vulnerability (issue #769). NuGet is not in Dependabot
+# (.github/dependabot.yml), so this is where a new NuGet package with an advisory shows up. Not a required check; the
+# rulesets decide that. No paths filter, so it can be made required later without sticking at "Expected".
+# The rules are checked by tools/ci/dependency-review-workflow.test.sh.
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # As in the action's README: check out first, then compare the PR's dependencies with its base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1

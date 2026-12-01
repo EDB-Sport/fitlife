@@ -1,5 +1,7 @@
+using System.Net;
 using AngleSharp.Dom;
 using Bunit;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Pages.Staff;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,7 +117,7 @@ public sealed class StaffClassSessionsTests : BunitContext
     public void Create_WhenBookingRejects_ShowsTheSentence()
     {
         // Arrange
-        _booking.StaffAnswer = BookingAnswer.Rejected(code: null);
+        _booking.StaffAnswer = ClientResult.Problem<int?>(HttpStatusCode.BadRequest, string.Empty);
         IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
         FillIn(cut);
 
@@ -170,7 +172,7 @@ public sealed class StaffClassSessionsTests : BunitContext
     public void Cancel_WhenBookingRejects_ShowsTheCodesSentence(string code, string sentence)
     {
         // Arrange
-        _booking.StaffAnswer = BookingAnswer.Rejected(code);
+        _booking.StaffAnswer = ClientResult.Problem<int?>(HttpStatusCode.Conflict, code);
         IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
 
         // Act

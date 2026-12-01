@@ -24,26 +24,26 @@ public interface IMembershipClient
 
     /// <summary>The account in the cookie's token pays the missing fee with <c>POST api/membership/members/me/payment</c>, without a body.</summary>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <returns>The membership after a 200; on a 409 its <c>code</c>; on a 404 or a 409 without a code, neither.</returns>
+    /// <returns>Ok with the membership after a 200; on a 404 or a 409 a problem with Membership's <c>code</c>, empty when it had none.</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body that isn't a membership, or nothing.</exception>
-    Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken);
+    Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken);
 
     /// <summary>Pauses the membership of the account in the cookie's token with <c>PUT api/membership/members/me/pause</c> (#211).</summary>
     /// <param name="request">The first and the last day of the pause.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <returns>The membership after a 200; on a 409 its <c>code</c>; on a 400, a 404 or a 409 without a code, neither.</returns>
+    /// <returns>Ok with the membership after a 200; on a 400, a 404 or a 409 a problem with Membership's <c>code</c>, empty when it had none.</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body that isn't a membership, or nothing.</exception>
-    Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken);
+    Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken);
 
     /// <summary>Ends the pause with <c>DELETE api/membership/members/me/pause</c> (#211).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <returns>The membership after a 200; on a 409 its <c>code</c>; on a 404 or a 409 without a code, neither.</returns>
+    /// <returns>Ok with the membership after a 200; on a 404 or a 409 a problem with Membership's <c>code</c>, empty when it had none.</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body that isn't a membership, or nothing.</exception>
-    Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken);
+    Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken);
 
     /// <summary>Cancels the membership of the account in the cookie's token with <c>POST api/membership/members/me/cancellation</c>, without a body (#210).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <returns>The last training day after a 200; on a 409 its <c>code</c>; on a 404 or a 409 without a code, neither.</returns>
+    /// <returns>Ok with the last training day after a 200; on a 404 or a 409 a problem with Membership's <c>code</c>, empty when it had none.</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body without a last training day, or nothing.</exception>
-    Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken);
+    Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken);
 }

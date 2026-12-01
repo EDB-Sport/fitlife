@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
 
 namespace MemberPortal.Web.Clients.Membership;
 
@@ -41,7 +40,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Conflict
-                && await ProblemCode.HasCode(response, AccountIsAlreadyAMemberCode, cancellationToken).ConfigureAwait(false))
+                && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
             {
                 return JoinMembershipAnswer.AlreadyAMember;
             }
@@ -107,26 +106,21 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     /// <inheritdoc />
-    public async Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.PostAsync(new Uri(PaymentPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
             {
-                return new PaymentAnswer(Membership: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                // The account has not joined: nothing the member can pay
-                return new PaymentAnswer(Membership: null, RejectionCode: null);
+                // A 404: the account has not joined, so there is nothing to pay and no code
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
             MyMembershipResponse membership = await response.Content.ReadFromJsonAsync<MyMembershipResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no membership.");
-            return new PaymentAnswer(membership, RejectionCode: null);
+            return ClientResult.Ok(membership);
         }
         catch (JsonException exception)
         {
@@ -144,40 +138,35 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     /// <inheritdoc />
-    public async Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(PausePath, UriKind.Relative)) { Content = JsonContent.Create(request) };
         return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(PausePath, UriKind.Relative));
         return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     // Both pause calls answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
-    private async Task<PauseAnswer> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    private async Task<ClientResult<MyMembershipResponse>> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
             {
-                return new PauseAnswer(Membership: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
-            {
-                // Not a member, or a date Membership couldn't read: no code, so the page shows the generic sentence
-                return new PauseAnswer(Membership: null, RejectionCode: null);
+                // A 400 or a 404 (a date Membership couldn't read, or not a member) has no code: the page shows the generic sentence
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
             MyMembershipResponse membership = await response.Content.ReadFromJsonAsync<MyMembershipResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no membership.");
-            return new PauseAnswer(membership, RejectionCode: null);
+            return ClientResult.Ok(membership);
         }
         catch (JsonException exception)
         {
@@ -195,26 +184,21 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     /// <inheritdoc />
-    public async Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+    public async Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.PostAsync(new Uri(CancellationPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
             {
-                return new CancellationAnswer(LastTrainingDay: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                // The account has not joined: nothing the member can cancel
-                return new CancellationAnswer(LastTrainingDay: null, RejectionCode: null);
+                // A 404: the account has not joined, so there is nothing to cancel and no code
+                return await ProblemAsync<DateOnly>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
             MembershipCancellationResponse cancellation = await response.Content.ReadFromJsonAsync<MembershipCancellationResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no last training day.");
-            return new CancellationAnswer(cancellation.LastTrainingDay, RejectionCode: null);
+            return ClientResult.Ok(cancellation.LastTrainingDay);
         }
         catch (JsonException exception)
         {
@@ -231,22 +215,10 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
     }
 
-    // The problem details' "code" extension (Membership's MemberEndpoints), or null when the body has none
-    private static async Task<string?> RejectionCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    // Membership's no, with its status and the problem details' code
+    private static async Task<ClientResult<T>> ProblemAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        try
-        {
-            ProblemDetails? problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken).ConfigureAwait(false);
-            if (problem is not null && problem.Extensions.TryGetValue("code", out object? code) && code is JsonElement { ValueKind: JsonValueKind.String } text)
-            {
-                return text.GetString();
-            }
-
-            return null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        string code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
+        return ClientResult.Problem<T>(response.StatusCode, code);
     }
 }

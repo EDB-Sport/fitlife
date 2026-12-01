@@ -884,6 +884,7 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         name: 'grafana-alerting'
         secret: {
           'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
+          'latency.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/latency.yml')
         }
       }
       {

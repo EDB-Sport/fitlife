@@ -52,8 +52,8 @@ public sealed class NotificationLogTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = "medlem@fitlife.test";
-        fields["Form.Password"] = Password;
+        fields["Fields.Email"] = "medlem@fitlife.test";
+        fields["Fields.Password"] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }

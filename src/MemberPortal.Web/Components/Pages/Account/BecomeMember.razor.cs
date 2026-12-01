@@ -23,8 +23,8 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
-    // Set from the posted form; null on the first GET, and then Fields makes an empty one
-    [SupplyParameterFromForm]
+    // Set from the posted form, whose inputs are named after Fields (#892); null on the first GET, and then Fields makes an empty one
+    [SupplyParameterFromForm(Name = nameof(Fields))]
     private BecomeMemberForm? Form { get; set; }
 
     private BecomeMemberForm Fields => Form ??= new BecomeMemberForm();

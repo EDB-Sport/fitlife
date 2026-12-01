@@ -315,5 +315,42 @@ run tests/FitLife.Contracts.Testing/Table.cs tests/postman/a.json tests/Director
 [ "$code" -eq 0 ] && [ -z "$(tested)" ] && printf '%s\n' "$out" | grep -q '^test  .*no test project'
 expect "--tests-for-changes: a shared library, other files under tests/ and a deleted project run no test project" $?
 
+# dotnet format loads the newest SDK of its dotnet root, not global.json's (#884): with a newer SDK there, the format step
+# runs through a temporary root that has only the pinned SDK. A fake root: its dotnet logs which SDKs its own root has.
+pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
+fake_root=$tmp/dotnet-root
+mkdir -p "$fake_root/sdk/$pinned" "$fake_root/sdk/99.9.999" "$fake_root/host" "$fake_root/shared"
+touch "$fake_root/sdk/$pinned/marker"
+cat >"$fake_root/dotnet" <<'STUB'
+#!/usr/bin/env bash
+echo "dotnet $*" >>"$STUB_LOG"
+if [ "$1" = format ]; then
+  root=$(cd "$(dirname "$0")" && pwd)
+  echo "format-root $root sdks: $(ls "$root/sdk" | tr '\n' ' ')" >>"$STUB_LOG"
+fi
+STUB
+chmod +x "$fake_root/dotnet"
+run_with_root() {
+  : >"$tmp/log"
+  echo 1000 >"$tmp/now"
+  out=$(DOTNET="$fake_root/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="$tmp/changed" CHECK_CLOCK="$tmp/clock" \
+    STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" tools/dev/check.sh "$@" 2>"$tmp/err")
+  code=$?
+}
+# This repo's check.sh, not the fixture repo's above: it reads this repo's global.json
+rm -f "$tmp"/d/*
+echo src/Booking/Foo.cs >"$tmp/changed"
+run_with_root
+format_root=$(sed -n 's/^format-root \([^ ]*\) .*/\1/p' "$tmp/log")
+[ "$code" -eq 0 ] && grep -q "^format-root .* sdks: $pinned \$" "$tmp/log" && [ -n "$format_root" ] && [ "$format_root" != "$fake_root" ]
+expect "format: with a newer SDK in the dotnet root, dotnet format runs through a root with only the pinned SDK ($pinned)" $?
+printf '%s\n' "$out" | grep -q "$pinned.*99\.9\.999"; expect "format: a line names the pinned SDK and the newer one" $?
+[ -f "$fake_root/sdk/$pinned/marker" ] && [ -n "$format_root" ] && [ ! -e "$format_root" ]
+expect "format: the temporary root is removed afterwards, and the pinned SDK it linked is left whole" $?
+rm -rf "${fake_root:?}/sdk/99.9.999"
+run_with_root
+[ "$code" -eq 0 ] && grep -q "^format-root $fake_root sdks: $pinned \$" "$tmp/log" && ! printf '%s\n' "$out" | grep -q "$pinned.*99\.9\.999"
+expect "format: without a newer SDK, dotnet format runs from the dotnet root as before" $?
+
 if [ "$failures" -eq 0 ]; then echo "All check checks passed."; else echo "$failures check(s) failed."; fi
 exit $((failures > 0))

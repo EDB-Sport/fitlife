@@ -9,8 +9,8 @@
 #   3. No test removed          (the test run lists no fewer test cases than on the base: the cases come from
 #                               LIST_CMD, `dotnet test --list-tests` by default, not from counting attributes, so
 #                               merging [TestCase] lines into one [TestCaseSource] keeps the count, #46).
-#                               A short list, or a test project with no cases on one side only, is listed
-#                               once more; a project still empty on one side fails as an incomplete list,
+#                               When the PR's list is short, each test project is listed once more on its
+#                               own; a project with no cases on one side fails as an incomplete list,
 #                               naming the project, not as removed tests (#923).
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
@@ -125,23 +125,31 @@ code_changed_files() {
 # [TestCase] lines merged into one [TestCaseSource] with the same cases keeps the count, while a case that
 # is really deleted lowers it. dotnet prints each case as a four-space-indented line, interleaved with the
 # test projects' output (other indentations); only the four-space lines are counted, and a run without the
-# "The following Tests are available:" line fails rather than counting 0. On failure the output is kept in
-# $list_error_file for the message. The cases per test project (dotnet's "Test run for <path>/<Project>.dll"
-# line starts each one) go to <counts file> as "<project> <cases>" lines (#923).
-list_tests() { # list_tests <dir> <counts file>
-  local out count
-  if ! out=$(cd "$1" && $LIST_CMD 2>&1); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
-  count=$(awk -v counts="$2" '
-    function project_seen() { if (!(project in cases)) { cases[project] = 0; order[++projects] = project } }
-    BEGIN { project = "(no project)" }
-    /^Test run for / { path = $0; sub(/^Test run for /, "", path); sub(/ \(.*$/, "", path)
-                       project = path; sub(/^.*\//, "", project); sub(/\.dll$/, "", project); project_seen() }
-    /^The following Tests are available:/ { header = 1 }
-    /^    [^ ]/ { n++; project_seen(); cases[project]++ }
-    END { for (i = 1; i <= projects; i++) print order[i], cases[order[i]] > counts
-          print (header ? n : -1) }' <<<"$out")
-  if (( count < 0 )); then printf '%s\n' "$out" > "$list_error_file"; return 1; fi
+# "The following Tests are available:" line fails rather than counting 0. The output is kept in <output file>,
+# and on failure in $list_error_file for the message. With <dll>, only that test project is listed (#923).
+list_tests() { # list_tests <dir> <output file> [dll]
+  local count
+  if ! (cd "$1" && $LIST_CMD ${3:+"$3"}) > "$2" 2>&1; then cp "$2" "$list_error_file"; return 1; fi
+  count=$(awk '/^The following Tests are available:/ { header = 1 }
+               /^    [^ ]/ { n++ }
+               END { print (header ? n + 0 : -1) }' "$2")
+  if (( count < 0 )); then cp "$2" "$list_error_file"; return 1; fi
   echo "$count"
+}
+
+# The cases of each test project, listed one project at a time (#923). A solution list run builds and lists the
+# projects in parallel, so its "Test run for <path>/<Project>.dll" lines are not next to their cases (#928):
+# the projects come from those lines, and each DLL is listed on its own (already built, so a second or two
+# each). Writes "<project> <cases>" lines to <counts file> and prints the sum.
+project_counts() { # project_counts <dir> <solution list output> <counts file>
+  local dll n sum=0 out; out=$(mktemp)
+  while IFS= read -r dll; do
+    if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
+    echo "$(basename "$dll" .dll) $n" >> "$3"
+    sum=$((sum + n))
+  done < <(sed -n 's/^Test run for \(.*\.dll\) (.*$/\1/p' "$2" | awk '!seen[$0]++')
+  rm -f "$out"
+  echo "$sum"
 }
 
 # Test projects that list no case on one side and cases on the other (#923): a list run that lost them, not
@@ -192,51 +200,48 @@ fi
 # out: the normal path, a failure, and an interrupt (#479).
 worktree=""
 remove_worktree() { [[ -n "${worktree:-}" ]] && { git worktree remove --force "$worktree" 2>/dev/null; rm -rf "$worktree"; worktree=""; }; }
-trap 'remove_worktree; rm -f "${list_error_file:-}" "${head_counts:-}" "${base_counts:-}"' EXIT
+trap 'remove_worktree; rm -f "${list_error_file:-}" "${head_list:-}" "${base_list:-}" "${head_counts:-}" "${base_counts:-}"' EXIT
 trap 'remove_worktree; exit 130' INT TERM
 
 # 3. No test removed. The count comes from the test run (#46), not from the attributes, so merging several
 # [TestCase] lines into one [TestCaseSource] with the same cases keeps it. The base's tests are listed in a
 # worktree at the base commit.
 list_error_file=$(mktemp)
-head_counts=$(mktemp)
-base_counts=$(mktemp)
-list_head() {
-  if ! head_tests=$(list_tests . "$head_counts"); then
-    fail "the tests could not be listed in the PR ($LIST_CMD failed or printed no test list), so the test count is not proven."
-    head_tests=""
-  fi
-}
-list_base() {
-  if ! base_tests=$(list_tests "$worktree" "$base_counts"); then
+head_list=$(mktemp); base_list=$(mktemp); head_counts=$(mktemp); base_counts=$(mktemp)
+if ! head_tests=$(list_tests . "$head_list"); then
+  fail "the tests could not be listed in the PR ($LIST_CMD failed or printed no test list), so the test count is not proven."
+  head_tests=""
+fi
+base_tests=""
+worktree=$(mktemp -d)
+if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
+  if ! base_tests=$(list_tests "$worktree" "$base_list"); then
     list_error=$(grep -Eo "$SETUP_ERRORS" "$list_error_file" | head -1 || true)
     fail "the tests could not be listed on the base commit (${list_error:-$LIST_CMD failed or printed no test list}), so the test count is not proven."
     base_tests=""
   fi
-}
-list_head
-base_tests=""
-worktree=$(mktemp -d)
-if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
-  list_base
-  # A short list in the PR, or a project with no cases on one side, may be a list run that lost part of its
-  # output (#923, PR #921): both sides are listed once more before the count is judged.
-  if [[ -n "$head_tests" && -n "$base_tests" ]] \
-     && { (( head_tests < base_tests )) || [[ -n "$(incomplete_projects "$base_counts" "$head_counts")" ]]; }; then
-    echo "Tests on base: $base_tests, tests in the PR: $head_tests. Listing both once more."
-    list_head
-    [[ -z "$head_tests" ]] || list_base
+  # A short list in the PR may be a list run that lost part of its output (#923, PR #921): each test project is
+  # listed once more on its own, on both sides, and those counts decide. A list that names no project (no
+  # "Test run for" line) keeps its total.
+  if [[ -n "$head_tests" && -n "$base_tests" ]] && (( head_tests < base_tests )) \
+     && grep -q '^Test run for ' "$head_list" && grep -q '^Test run for ' "$base_list"; then
+    echo "Tests on base: $base_tests, tests in the PR: $head_tests. Listing each test project on its own."
+    if ! { head_tests=$(project_counts . "$head_list" "$head_counts") \
+           && base_tests=$(project_counts "$worktree" "$base_list" "$base_counts"); }; then
+      fail "a test project could not be listed on its own ($LIST_CMD <dll> failed or printed no test list), so the test count is not proven."
+      head_tests=""
+    fi
   fi
 else
   fail "could not create a worktree at the base commit, so the test count is not proven."
 fi
 remove_worktree
-rm -f "$list_error_file"
+rm -f "$list_error_file" "$head_list" "$base_list"
 if [[ -n "$head_tests" && -n "$base_tests" ]]; then
   echo "Tests on base: $base_tests, tests in the PR: $head_tests"
   incomplete=$(incomplete_projects "$base_counts" "$head_counts")
   if [[ -n "$incomplete" ]]; then
-    fail "the test list is incomplete, so the test count is not proven: a test project listed no cases on one side, twice. Re-run the job."
+    fail "the test list is incomplete, so the test count is not proven: a test project listed no cases on one side. Re-run the job."
     echo "$incomplete"
   elif (( head_tests < base_tests )); then
     fail "the PR removes tests ($base_tests on base, $head_tests in the PR)."

@@ -55,10 +55,7 @@ public interface IMembershipClient
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>The member id, or null when the account hasn't joined (404).</returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, an answer that can't be read, or nothing.</exception>
-    Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
-    {
-        throw new NotSupportedException("This client looks up no member.");
-    }
+    Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Joins as <see cref="JoinAsync"/> does, and asks the payment mock for its declined example (#901), so the membership

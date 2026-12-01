@@ -11,10 +11,13 @@
 # A missing deploy/compose/.env is created from .env.example (made-up passwords), so the demo account's password is
 # the flow's default. FITLIFE_MEDLEM_PASSWORD is the demo password when your .env differs; the flow reads it.
 # Chromium install: the route must run on the platform of the dotnet in use (it asks `dotnet --info`), because the
-# build's driver and the test host are that platform's. playwright.ps1 with a pwsh on that platform is the Playwright
-# .NET docs' route (`pwsh bin/Debug/netX/playwright.ps1 install chromium`); without one, the Microsoft.Playwright.CLI
-# dotnet tool and its `playwright install chromium` through the same dotnet (the docs say to install PowerShell
-# instead, and Microsoft marked the tool deprecated on NuGet); a Windows build's tool lands as playwright.exe.
+# build's driver and the test host are that platform's. playwright.ps1 with a matching pwsh is the Playwright .NET
+# docs' route (`pwsh bin/Debug/netX/playwright.ps1 install chromium`, from the project folder and with the ps1 path
+# relative to it, since WSL interop passes arguments to Windows untranslated); the platforms can only differ on WSL,
+# because Git Bash's `command -v` paths carry no .exe suffix, so the comparison runs only there. Without a pwsh, the
+# Microsoft.Playwright.CLI dotnet tool and its `playwright install chromium` through the same dotnet (the docs say to
+# install PowerShell instead, and Microsoft marked the tool deprecated on NuGet); a Windows build's tool lands as
+# playwright.exe.
 # The install is checked with `install --list` and skipped when the Chromium revision in the build's browsers.json is
 # already there. On WSL a Windows process only gets the variables WSLENV names (Microsoft's docs): the test run shares
 # FITLIFE_BROWSER_TESTS, HEADED, FITLIFE_BASE_URL and FITLIFE_MEDLEM_PASSWORD, and a Windows docker.exe the
@@ -56,8 +59,8 @@ pwsh_cmd=${PWSH-pwsh}
 playwright_cmd=${PLAYWRIGHT:-playwright}
 
 # windows_command <command>: whether it runs as a Windows process through WSL's interop, where only the variables
-# WSLENV names are passed to it. An *.exe name (also what Git Bash resolves `pwsh` and `docker` to) or a /mnt/...
-# path is.
+# WSLENV names are passed to it. An *.exe name or a /mnt/... path is; Git Bash resolves plain names to paths without
+# the suffix, so this is only a real answer on WSL.
 windows_command() {
   local path
   path=$(command -v "$1" 2>/dev/null) || path=
@@ -168,6 +171,9 @@ if [ -z "$ps1" ]; then
   echo "error: the build produced no playwright.ps1 under $project/bin/Release; is Microsoft.Playwright restored?" >&2
   exit 1
 fi
+# Both pwsh calls cd into $project, and a Windows pwsh started from WSL gets an absolute /mnt path untranslated,
+# so they get the path relative to the project folder.
+ps1_rel=${ps1#"$project"/}
 revision=
 browsers_json=$(dirname "$ps1")/.playwright/package/browsers.json
 if [ -f "$browsers_json" ]; then
@@ -210,8 +216,9 @@ if [ -n "$pwsh_cmd" ] && command -v "$pwsh_cmd" >/dev/null 2>&1; then
   if windows_command "$pwsh_cmd"; then
     pwsh_windows=1
   fi
-  # A pwsh on the other platform than the dotnet's installs the other platform's Chromium, so only a matching one runs.
-  if [ "$pwsh_windows" -eq "$windows_driver" ]; then
+  # A pwsh on the other platform than the dotnet's installs the other platform's Chromium, so only a matching one
+  # runs — but only WSL can have both platforms (Git Bash's plain names say nothing, and a native shell has one).
+  if [ "$wsl" -eq 0 ] || [ "$pwsh_windows" -eq "$windows_driver" ]; then
     use_pwsh=1
   fi
 fi
@@ -223,7 +230,7 @@ fi
 already=0
 if [ -n "$revision" ]; then
   if [ "$use_pwsh" -eq 1 ]; then
-    installed "$pwsh_cmd" "$ps1" && already=1
+    installed "$pwsh_cmd" "$ps1_rel" && already=1
   elif command -v "$playwright_cmd" >/dev/null 2>&1; then
     installed "$playwright_cmd" && already=1
   fi
@@ -233,7 +240,7 @@ if [ "$already" -eq 1 ]; then
   echo "Chromium $revision is already installed."
 elif [ "$use_pwsh" -eq 1 ]; then
   echo "Installing Chromium with pwsh ($ps1)."
-  if ! (cd "$project" && "$pwsh_cmd" "$ps1" install chromium); then
+  if ! (cd "$project" && "$pwsh_cmd" "$ps1_rel" install chromium); then
     echo "error: pwsh couldn't install Chromium." >&2
     exit 1
   fi

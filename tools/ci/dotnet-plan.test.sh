@@ -100,6 +100,21 @@ for job in format test contract; do
   expect "$job still runs only after a green build (issue #134)" \
     bash -c 'grep -qE "^    needs: \[plan, build\]" <<<"$1" && grep -qF "needs.build.result == '"'success'"'" <<<"$1"' _ "$(job_block "$job")"
 done
+# The folded jobs (issue #606) keep the skip: format-contract as a job, scripts-and-rules on its build-rules step only,
+# since the script tests run on every PR.
+fc=$(job_block format-contract)
+expect "format-contract needs plan and build" grep -qE '^    needs: \[plan, build\]( #.*)?$' <<<"$fc"
+expect "format-contract runs unless the plan says skip" \
+  bash -c 'grep -E "^    if: " <<<"$1" | grep -F "!cancelled() && " | grep -qF "needs.plan.outputs.dotnet != '"'skip'"'"' _ "$fc"
+sr=$(job_block scripts-and-rules)
+expect "scripts-and-rules needs plan, for its build-rules step" grep -qE '^    needs: plan( #.*)?$' <<<"$sr"
+expect "scripts-and-rules runs also when the plan says skip or failed" \
+  bash -c 'test "$(grep -E "^    if: " <<<"$1")" = "    if: \${{ !cancelled() }}"' _ "$sr"
+expect "scripts-and-rules skips only its build-rules step when the plan says skip" \
+  bash -c 'test "$(grep -cF "needs.plan.outputs.dotnet != '"'skip'"'" <<<"$1")" -eq 1 &&
+    grep -A3 -F -- "- name: Check that every build rule still fails the build" <<<"$1" | grep -qF "needs.plan.outputs.dotnet != '"'skip'"'"' _ "$sr"
+expect "pr-gate doesn't wait for the plan" bash -c '! grep -qE "^    needs:.*plan" <<<"$1"' _ "$(job_block pr-gate)"
+
 for job in ci-scripts stack-check diff-scan; do
   expect "$job doesn't wait for the plan" bash -c '! grep -qE "^    needs:.*plan" <<<"$1"' _ "$(job_block "$job")"
 done

@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -13,12 +14,18 @@ public sealed class NotificationClient(HttpClient http) : INotificationClient
     private const string NotificationsPath = "api/notification/notifications";
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
     {
         string path = $"{NotificationsPath}?memberId={Uri.EscapeDataString(memberId)}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
         try
         {
-            using HttpResponseMessage response = await http.GetAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             List<NotificationResponse>? notifications =
                 await response.Content.ReadFromJsonAsync<List<NotificationResponse>>(cancellationToken).ConfigureAwait(false);

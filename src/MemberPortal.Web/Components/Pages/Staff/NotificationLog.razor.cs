@@ -33,7 +33,7 @@ public partial class NotificationLog(INotificationClient notificationClient)
         ErrorSentence = null;
         try
         {
-            Entries = await notificationClient.GetForMemberAsync(SearchFields.MemberId, CancellationToken.None).ConfigureAwait(false);
+            Entries = await notificationClient.GetForMemberAsync(SearchFields.MemberId, accessToken: null, CancellationToken.None).ConfigureAwait(false);
         }
         catch (NotificationUnavailableException)
         {

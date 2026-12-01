@@ -140,12 +140,29 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
         });
     }
 
-    [TestCase(null)]
-    [TestCase(FitLifeRoles.Traener)]
-    public void StatusPage_Opdater_WithoutAMedlemLogIn_AsksForOneAndCallsNothing(string? role)
+    [Test]
+    public void StatusPage_Opdater_WithoutALogIn_AsksForAMedlemLogInAndCallsNothing()
     {
         // Arrange
-        IRenderedComponent<DeliveryLog> cut = role is null ? RenderRequest() : RenderLoggedIn(role);
+        IRenderedComponent<DeliveryLog> cut = RenderRequest();
+
+        // Act
+        PressUpdate(cut);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(Answer(cut), Is.EqualTo(BookingFlow.LogInAsMedlemFirst));
+            Assert.That(_membership.Calls + _notifications.Calls, Is.Zero);
+            Assert.That(_identity.Request, Is.Null);
+        });
+    }
+
+    [Test]
+    public void StatusPage_Opdater_AsTraener_AsksForAMedlemLogInAndCallsNothing()
+    {
+        // Arrange: a log-in without the role Medlem has no log of its own
+        IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Traener);
 
         // Act
         PressUpdate(cut);
@@ -178,33 +195,66 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
         });
     }
 
-    [TestCase("Membership")]
-    [TestCase("Identity")]
-    [TestCase("Identity says no")]
-    [TestCase("Notification")]
-    public void StatusPage_Opdater_WhenAServiceGivesNoAnswer_ShowsTheSentenceAndNoLog(string failing)
+    [Test]
+    public void StatusPage_Opdater_WhenMembershipGivesNoAnswer_ShowsTheSentence()
     {
-        // Arrange: a log from an earlier press, which must not stay beside the error
-        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
-        _identity = failing switch
-        {
-            "Identity" => new FakeIdentityClient(new IdentityUnavailableException("Identity can't be reached.")),
-            "Identity says no" => new FakeIdentityClient(token: null),
-            _ => _identity,
-        };
-        _membership.Failure = string.Equals(failing, "Membership", StringComparison.Ordinal) ? new MembershipUnavailableException("Membership can't be reached.") : null;
-        _notifications.Failure = string.Equals(failing, "Notification", StringComparison.Ordinal) ? new NotificationUnavailableException("Notification can't be reached.") : null;
+        // Arrange
+        _membership.Failure = new MembershipUnavailableException("Membership can't be reached.");
         IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act
         PressUpdate(cut);
 
         // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(cut.Find("#delivery-log [role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
-            Assert.That(cut.FindAll("#delivery-log table"), Is.Empty);
-        });
+        Assert.That(Alert(cut), Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(cut.FindAll("#delivery-log table"), Is.Empty);
+    }
+
+    [Test]
+    public void StatusPage_Opdater_WhenIdentityGivesNoAnswer_ShowsTheSentence()
+    {
+        // Arrange
+        _identity = new FakeIdentityClient(new IdentityUnavailableException("Identity can't be reached."));
+        IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
+
+        // Act
+        PressUpdate(cut);
+
+        // Assert
+        Assert.That(Alert(cut), Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(cut.FindAll("#delivery-log table"), Is.Empty);
+    }
+
+    [Test]
+    public void StatusPage_Opdater_WhenIdentitySaysNoToTheDemoTraener_ShowsTheSentence()
+    {
+        // Arrange
+        _identity = new FakeIdentityClient(token: null);
+        IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
+
+        // Act
+        PressUpdate(cut);
+
+        // Assert
+        Assert.That(Alert(cut), Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(cut.FindAll("#delivery-log table"), Is.Empty);
+    }
+
+    [Test]
+    public void StatusPage_Opdater_WhenNotificationStopsAnswering_ShowsTheSentenceAndNoEarlierLog()
+    {
+        // Arrange: a log from the first press, which must not stay beside the error
+        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
+        IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
+        PressUpdate(cut);
+        _notifications.Failure = new NotificationUnavailableException("Notification can't be reached.");
+
+        // Act
+        PressUpdate(cut);
+
+        // Assert
+        Assert.That(Alert(cut), Is.EqualTo(ErrorSentences.Generic));
+        Assert.That(cut.FindAll("#delivery-log table"), Is.Empty);
     }
 
     // The cookie of an earlier demo log-in, then the request that carries it
@@ -228,6 +278,11 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
     private static string Answer(IRenderedComponent<DeliveryLog> cut)
     {
         return cut.Find("#delivery-log .delivery-log-answer").TextContent.Trim();
+    }
+
+    private static string Alert(IRenderedComponent<DeliveryLog> cut)
+    {
+        return cut.Find("#delivery-log [role=alert]").TextContent.Trim();
     }
 
     private static string[] Rows(IRenderedComponent<DeliveryLog> cut)

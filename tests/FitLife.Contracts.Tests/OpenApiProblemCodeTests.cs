@@ -23,6 +23,7 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("bookingservice", "post", "/class-sessions/{id}/waitlist", "409", "ClassSessionCancelled", "ClassSessionNotFull", "MemberAlreadyHasReservation", "MemberAlreadyOnWaitlist", "WaitlistClosed", "ConcurrentChange")]
     [TestCase("bookingservice", "post", "/class-sessions/{id}/waitlist", "503", "MembershipUnavailable")]
     [TestCase("bookingservice", "delete", "/class-sessions/{id}/waitlist/mine", "404", "NoWaitlistEntry", "ClassSessionNotFound")]
+    [TestCase("bookingservice", "delete", "/class-sessions/{id}/waitlist/mine", "409", "ConcurrentChange")]
     [TestCase("bookingservice", "delete", "/class-sessions/{id}/waitlist/mine", "503", "MembershipUnavailable")]
     [TestCase("bookingservice", "post", "/class-sessions", "400", "StartNotInTheFuture", "CapacityUnderOne", "DurationUnderOneMinute", "InstructorNameMissing")]
     [TestCase("bookingservice", "post", "/class-sessions", "404", "CenterNotFound", "ClassTypeNotFound")]

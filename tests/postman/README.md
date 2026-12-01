@@ -80,3 +80,5 @@ tools/ci/api-tests.sh
 ```
 
 It starts the stack from `deploy/compose/`, runs `services/`, `integration/`, `e2e/` and the `mocks/*.mock-tests.*` collections with `environments/ci` and the `cli`, `junit` and `htmlextra` reporters, and stops the stack again. The reports go to `newman-reports/`. The `api-tests` CI job uploads them as evidence (issue #22).
+
+After the collections it stops Membership, which proves TO-BE-kontekst §5 "Robust" (a failure in one service doesn't stop booking): the class schedule still answers, reserving answers 503 `MembershipUnavailable`, and after Membership is started the same reservation answers 201 (#979).

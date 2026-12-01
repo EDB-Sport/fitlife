@@ -20,6 +20,8 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
 
     private const string EmailAlreadyTakenCode = "EmailAlreadyTaken";
 
+    private const string LastRoleKeptCode = "LastRoleKept";
+
     /// <inheritdoc />
     public async Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
     {
@@ -123,9 +125,10 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
             async () =>
             {
                 using HttpResponseMessage response = await http.DeleteAsync(TraenerRole(accountId), cancellationToken).ConfigureAwait(false);
-                if (response.StatusCode == HttpStatusCode.Conflict)
+                if (response.StatusCode == HttpStatusCode.Conflict
+                    && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), LastRoleKeptCode, StringComparison.Ordinal))
                 {
-                    // Identity's only 409 here, without a code (contracts/openapi/identityservice.json)
+                    // Identity's 409 with the code LastRoleKept (contracts/openapi/identityservice.json, #860)
                     return TakeTraenerAnswer.OnlyRole;
                 }
 

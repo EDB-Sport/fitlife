@@ -99,6 +99,20 @@ public sealed partial class AppStylesheetTests
         Assert.That(heights, Is.Not.Empty.And.All.EqualTo("var(--control-height)"));
     }
 
+    [TestCase("chip-waitlist")]
+    [TestCase("chip-full")]
+    public void AppCss_GivesTheWaitlistAndFullChipsTheEdgeColour(string chip)
+    {
+        // Arrange: #971 asks for the waitlist and full class chips with an edge in #8F8D86, --fitlife-edge
+        string css = Stylesheet();
+
+        // Act
+        string[] edges = [.. ChipBorderColour().Matches(css).Where(match => string.Equals(match.Groups["chip"].Value, chip, StringComparison.Ordinal)).Select(match => match.Groups["colour"].Value.Trim())];
+
+        // Assert
+        Assert.That(string.Join(" | ", edges), Is.EqualTo("var(--fitlife-edge)"));
+    }
+
     [TestCase("MainLayout.razor.css")]
     [TestCase("NavMenu.razor.css")]
     public void LayoutCss_TurnsTheSidebarIntoATopBarBelow900px(string file)
@@ -145,6 +159,10 @@ public sealed partial class AppStylesheetTests
     // min-height in a rule whose selector names a .btn class
     [GeneratedRegex("\\.btn[^{,]*\\{[^}]*min-height:(?<height>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ButtonMinHeight();
+
+    // border-color in the rule for one chip class: .<chip> { ... border-color: <colour>; }
+    [GeneratedRegex("\\.(?<chip>chip-[a-z]+)\\s*\\{[^}]*border-color:(?<colour>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ChipBorderColour();
 
     // A @font-face source: url("fonts/<file>.woff2")
     [GeneratedRegex("url\\(\"(?<file>fonts/[^\"]+\\.woff2)\"\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]

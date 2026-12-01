@@ -72,6 +72,80 @@ expect "stack-check can read pull requests" \
 expect "stack-check cannot write anything" \
   bash -c '! grep -qE "(contents|issues|pull-requests): write" <<<"$1"' _ "$stack_check"
 
+# Folded jobs (issue #606, step 1): fewer small jobs per push. The old jobs stay until the owner swaps the required
+# checks in the rulesets (step 2); a later PR removes them (step 3).
+# timeout_of <job>: the job's timeout-minutes
+timeout_of() { sed -n 's/^    timeout-minutes: \([0-9][0-9]*\)\( #.*\)\{0,1\}$/\1/p' <<<"$(job_block "$1")"; }
+# step_if <job> <step name>: the if: line of the named step, empty when it has none
+step_if() {
+  job_block "$1" | awk -v name="      - name: $2" '
+    $0 == name { inside = 1; next }
+    inside && /^      - / { exit }
+    inside && /^        if: / { sub(/^        if: /, ""); print }
+  '
+}
+
+pr_gate=$(job_block pr-gate)
+expect "ci.yml has a pr-gate job (stack-check and diff-scan)" test -n "$pr_gate"
+expect "pr-gate runs on pull requests only" grep -qF "if: github.event_name == 'pull_request'" <<<"$pr_gate"
+expect "pr-gate checks out the full history" grep -qE 'fetch-depth: 0' <<<"$pr_gate"
+expect "pr-gate can read pull requests and label them" \
+  bash -c 'grep -qE "issues: write" <<<"$1" && grep -qE "pull-requests: write" <<<"$1" && grep -qE "contents: read" <<<"$1"' _ "$pr_gate"
+expect "pr-gate's timeout is the sum of stack-check's and diff-scan's" \
+  test "$(timeout_of pr-gate)" -eq "$(($(timeout_of stack-check) + $(timeout_of diff-scan)))"
+expect "pr-gate adds the review labels even when a scan step fails" \
+  grep -qF "if: \${{ !cancelled() && steps.scan.outputs.labels != '' }}" <<<"$pr_gate"
+expect "pr-gate scans the diff even when stack-check fails" \
+  test "$(step_if pr-gate "Scan the lines this PR adds")" = '${{ !cancelled() }}'
+
+format_contract=$(job_block format-contract)
+expect "ci.yml has a format-contract job" test -n "$format_contract"
+expect "format-contract runs only after a green build" \
+  bash -c 'grep -qE "^    needs: \[plan, build\]" <<<"$1" && grep -qF "needs.build.result == '"'success'"'" <<<"$1"' _ "$format_contract"
+expect "format-contract checks out the full history (oasdiff needs the release tags)" grep -qE 'fetch-depth: 0' <<<"$format_contract"
+expect "format-contract's timeout is the sum of format's and contract's" \
+  test "$(timeout_of format-contract)" -eq "$(($(timeout_of format) + $(timeout_of contract)))"
+for step in "Regenerate the contracts and compare them with the commit" "No breaking change since each service's last release (oasdiff)"; do
+  expect "format-contract runs \"$step\" also when formatting fails, not when restore failed" \
+    test "$(step_if format-contract "$step")" = "\${{ !cancelled() && steps.restore.outcome == 'success' }}"
+done
+
+scripts_and_rules=$(job_block scripts-and-rules)
+expect "ci.yml has a scripts-and-rules job" test -n "$scripts_and_rules"
+expect "scripts-and-rules's timeout is the sum of ci-scripts's and build-rules's" \
+  test "$(timeout_of scripts-and-rules)" -eq "$(($(timeout_of ci-scripts) + $(timeout_of build-rules)))"
+expect "scripts-and-rules runs the static checks" grep -qE 'run: tools/ci/static-check\.sh$' <<<"$scripts_and_rules"
+expect "scripts-and-rules checks the build rules also when a script test fails" \
+  bash -c 'grep -qF "!cancelled() && " <<<"$1"' _ "$(step_if scripts-and-rules "Check that every build rule still fails the build")"
+# run_block <job>: the first "run: |" block of a job, unindented
+run_block() {
+  job_block "$1" | awk '
+    /^        run: \|$/ { inside = 1; next }
+    inside && !/^          / && !/^$/ { exit }
+    inside { sub(/^          /, ""); print }
+  '
+}
+expect "scripts-and-rules runs the same test loop as ci-scripts" \
+  bash -c 'test -n "$1" && test "$1" = "$2"' _ "$(run_block scripts-and-rules)" "$(run_block ci-scripts)"
+folded_switch=0
+grep -qE '^ +FITLIFE_MUTATION: "?1"?$' <<<"$scripts_and_rules" && folded_switch=1
+expect "scripts-and-rules sets FITLIFE_MUTATION=1 exactly when ci-scripts does" test "$folded_switch" = "$(grep -cE '^ +FITLIFE_MUTATION: "?1"?$' <<<"$(job_block ci-scripts)")"
+
+# The folded jobs keep each check's summarize.sh name and hint, so a failure still says which check failed.
+# same_summarize_line <old job> <new job> <script>: both jobs run <script> through the same summarize.sh line
+same_summarize_line() {
+  local old new
+  old=$(grep -E "run: tools/ci/summarize\.sh .* -- (tools/ci/)?$3" <<<"$(job_block "$1")")
+  new=$(grep -E "run: tools/ci/summarize\.sh .* -- (tools/ci/)?$3" <<<"$(job_block "$2")")
+  test -n "$old" && test "$(sed 's/^ *//' <<<"$old")" = "$(sed 's/^ *//' <<<"$new")"
+}
+for triple in stack-check:pr-gate:stack-check.sh diff-scan:pr-gate:diff-scan.sh \
+  format:format-contract:'dotnet format' contract:format-contract:check-contracts.sh \
+  contract:format-contract:oasdiff-breaking.sh build-rules:scripts-and-rules:check-build-rules.sh; do
+  IFS=: read -r old new script <<<"$triple"
+  expect "$new runs $script with $old's summarize.sh name and hint" same_summarize_line "$old" "$new" "$script"
+done
+
 # Every job stops after a bounded time, so a hang can't hold a runner for GitHub's default of 360 minutes (issue #276).
 # jobs_without_timeout <workflow file>: the names of the jobs that set no timeout-minutes
 jobs_without_timeout() {

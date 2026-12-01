@@ -264,3 +264,102 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           LABELS: ${{ steps.scan.outputs.labels }}
+
+  # Folded jobs (issue #606): the same checks in fewer jobs, so one push holds fewer runner slots (Free plan, 20 at once).
+  # Step 1: they run next to the old jobs, which stay required until the owner swaps the required checks in the
+  # rulesets (step 2); a later PR removes the old jobs and restore (step 3). Each step keeps its check's summarize.sh
+  # name and hint, so an annotation still names the check. A job's timeout is the sum of its old jobs' limits.
+
+  # stack-check + diff-scan. The union of their permissions: diff-scan adds labels.
+  pr-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # timeout: stack-check 5 + diff-scan 5
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the history of every branch (stack-check) and the base commit (diff-scan)
+      - name: Look for commits of another open PR
+        run: tools/ci/summarize.sh stack-check "This branch holds commits of another open PR. Rebase it on develop, or wait for that PR to merge." -- tools/ci/stack-check.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      - name: Scan the lines this PR adds
+        id: scan
+        if: ${{ !cancelled() }}
+        run: tools/ci/summarize.sh diff-scan "A line this PR adds matches a scan rule. Remove it, or read the rule in tools/ci/diff-scan.sh." -- tools/ci/diff-scan.sh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - name: Add the review labels
+        # Labels are added even when the scan fails, so reviewers see them either way
+        if: ${{ !cancelled() && steps.scan.outputs.labels != '' }}
+        run: gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label "$LABELS"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ steps.scan.outputs.labels }}
+
+  # format + contract, after build like both (#134, #322). The contract steps run also when formatting fails.
+  format-contract:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.dotnet != 'skip' }}
+    runs-on: ubuntu-latest
+    # timeout: format 10 + contract 10
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags are needed for the breaking-change check
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - id: restore
+        run: dotnet restore --locked-mode
+      - name: Check formatting
+        run: tools/ci/summarize.sh format "Run dotnet format locally and commit what it changes." -- dotnet format --verify-no-changes --no-restore
+      - name: Regenerate the contracts and compare them with the commit
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: tools/ci/summarize.sh contract "Run tools/ci/check-contracts.sh locally and commit the regenerated contracts." -- tools/ci/check-contracts.sh
+      - name: No breaking change since each service's last release (oasdiff)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: tools/ci/summarize.sh contract "A contract breaks its service's last release. Keep the old shape, or release a new major version." -- tools/ci/oasdiff-breaking.sh
+
+  # ci-scripts + build-rules. The script tests run on every PR; only the build-rules step skips a Markdown-only PR (#568),
+  # so the job waits for plan (about 10 s, as build does) and runs whatever plan says.
+  scripts-and-rules:
+    needs: plan
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # timeout: ci-scripts 15 + build-rules 10
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0; mutation.test.sh and the build rules build throwaway projects
+        with:
+          global-json-file: global.json
+      - name: Static checks (actionlint, shellcheck)
+        run: tools/ci/static-check.sh
+      - name: Run every tools/ci/*.test.sh
+        run: |
+          status=0
+          for test in tools/ci/*.test.sh tools/dev/*.test.sh; do
+            echo "::group::$test"
+            if ! "$test"; then
+              status=1
+              echo "::error title=ci-scripts::$test failed. Run it locally and read its FAIL lines."
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Check that every build rule still fails the build
+        if: ${{ !cancelled() && needs.plan.outputs.dotnet != 'skip' }}
+        run: tools/ci/summarize.sh build-rules "A build rule in Directory.Build.* no longer fails the build. Run tools/ci/check-build-rules.sh locally." -- tools/ci/check-build-rules.sh

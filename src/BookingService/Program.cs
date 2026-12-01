@@ -12,6 +12,7 @@ using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
 using FitLife.Messaging.Events;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
@@ -29,8 +30,13 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369, #668)
-    builder.Services.AddOpenApi(options => options.AddFitLifeBearerSecurity());
+    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369, #668) and
+    // the problem details' code and its values (#785)
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddFitLifeBearerSecurity();
+        options.AddOperationTransformer<ProblemCodesTransformer>();
+    });
     builder.Services.AddHealthChecks();
     builder.Services.AddControllers();
     builder.Services.AddProblemDetails();

@@ -16,6 +16,7 @@ COPY libs/FitLife.Configuration/FitLife.Configuration.csproj libs/FitLife.Config
 COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlation/packages.lock.json libs/FitLife.Correlation/
 COPY libs/FitLife.Health/FitLife.Health.csproj libs/FitLife.Health/packages.lock.json libs/FitLife.Health/
 COPY libs/FitLife.Messaging/FitLife.Messaging.csproj libs/FitLife.Messaging/packages.lock.json libs/FitLife.Messaging/
+COPY libs/FitLife.OpenApi/FitLife.OpenApi.csproj libs/FitLife.OpenApi/packages.lock.json libs/FitLife.OpenApi/
 COPY src/IdentityService/IdentityService.csproj src/IdentityService/packages.lock.json src/IdentityService/
 # The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file
 # doesn't download them again. The publish below mounts the same cache: a mount is only visible in the RUN that declares it.

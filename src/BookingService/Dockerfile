@@ -15,6 +15,7 @@ COPY libs/FitLife.Authentication/FitLife.Authentication.csproj libs/FitLife.Auth
 COPY libs/FitLife.Configuration/FitLife.Configuration.csproj libs/FitLife.Configuration/packages.lock.json libs/FitLife.Configuration/
 COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlation/packages.lock.json libs/FitLife.Correlation/
 COPY libs/FitLife.Health/FitLife.Health.csproj libs/FitLife.Health/packages.lock.json libs/FitLife.Health/
+COPY libs/FitLife.OpenApi/FitLife.OpenApi.csproj libs/FitLife.OpenApi/packages.lock.json libs/FitLife.OpenApi/
 COPY libs/FitLife.Messaging/FitLife.Messaging.csproj libs/FitLife.Messaging/packages.lock.json libs/FitLife.Messaging/
 COPY src/BookingService/BookingService.csproj src/BookingService/packages.lock.json src/BookingService/
 # The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file

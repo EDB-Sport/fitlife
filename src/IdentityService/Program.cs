@@ -4,6 +4,7 @@ using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
+using FitLife.OpenApi;
 using IdentityService.Api;
 using IdentityService.Application;
 using IdentityService.Domain;
@@ -24,8 +25,13 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    // The token requirement in the contract (#364, #668)
-    builder.Services.AddOpenApi(options => options.AddFitLifeBearerSecurity());
+    // The token requirement in the contract (#364, #668) and
+    // the problem details' code and its values (#785)
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddFitLifeBearerSecurity();
+        options.AddOperationTransformer<ProblemCodesTransformer>();
+    });
     builder.Services.AddHealthChecks();
 
     // The token Identity issues, checked the same way as in every service (#183), and closed by default (#364):

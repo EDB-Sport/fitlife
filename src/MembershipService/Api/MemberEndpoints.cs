@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using MembershipService.Application;
 using MembershipService.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -9,6 +10,9 @@ namespace MembershipService.Api;
 /// <summary>Joining FitLife, and the lookup by account id other services use (CONTEXT-MAP section 4, Open Host Service).</summary>
 public static class MemberEndpoints
 {
+    // Membership's 409 on joining; not a result name, because a join that finds a member returns no result (#785)
+    private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
+
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
     /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST /members/me/cancellation</c>. All need a token from Identity. A status is the status on today, the UTC date.
@@ -24,7 +28,8 @@ public static class MemberEndpoints
         members.MapPost("/", Join)
             .WithName("JoinMembership")
             .WithSummary("The account in the token joins FitLife and gets an active membership")
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
         members.MapGet("/by-account/{accountId}", GetByAccount)
             .WithName("GetMemberByAccount")
             .WithSummary("The member id of an account, and whether its membership is active");
@@ -34,19 +39,27 @@ public static class MemberEndpoints
         members.MapPost("/me/payment", Pay)
             .WithName("PayMembership")
             .WithSummary("The account in the token pays the missing fee of a membership with Betaling mangler, which becomes Aktiv")
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined)));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
             .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(
+                StatusCodes.Status409Conflict,
+                nameof(PauseResult.MembershipNotActive),
+                nameof(PauseResult.PauseStartsInThePast),
+                nameof(PauseResult.PauseEndsBeforeItStarts)));
         members.MapDelete("/me/pause", EndPause)
             .WithName("EndMyPause")
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd)));
         members.MapPost("/me/cancellation", Cancel)
             .WithName("CancelMyMembership")
             .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled)));
         return app;
     }
 
@@ -69,7 +82,7 @@ public static class MemberEndpoints
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand(accountId), cancellationToken).ConfigureAwait(false);
         if (result.Member is null || result.Membership is null)
         {
-            return Conflict("The account is already a member", "AccountIsAlreadyAMember");
+            return Conflict("The account is already a member", AccountIsAlreadyAMember);
         }
 
         DateOnly today = MembershipLookup.Today(clock);

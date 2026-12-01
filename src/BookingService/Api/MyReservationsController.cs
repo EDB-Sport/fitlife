@@ -1,5 +1,6 @@
 using BookingService.Application;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,6 +24,7 @@ public sealed class MyReservationsController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpGet("mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(MyReservations.MembershipUnavailable))]
     [ProducesResponseType<MyReservationsResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

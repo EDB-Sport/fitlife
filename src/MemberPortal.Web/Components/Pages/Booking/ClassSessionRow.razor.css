@@ -1,0 +1,79 @@
+/* A row on Holdplan (#972): the time first in the mono font, the class type big, the button in the row */
+td.time {
+    font-family: var(--font-mono);
+    font-size: var(--text-heading);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+td.class-type {
+    font-family: var(--font-heading);
+    font-size: var(--text-heading);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+td.center,
+td.instructor {
+    color: var(--fitlife-muted);
+}
+
+td.actions {
+    text-align: right;
+}
+
+/* Below 900 px: the time on the left, the class, center, instructor and seats under each other, the button on the right */
+@media (max-width: 899px) {
+    tr {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        grid-template-areas:
+            "time class actions"
+            "time center actions"
+            "time instructor actions"
+            "time seats actions";
+        column-gap: var(--space-2);
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--fitlife-line);
+    }
+
+    td {
+        padding: 0 !important;
+        border: none !important;
+    }
+
+    td.time {
+        grid-area: time;
+        font-size: var(--text-body);
+    }
+
+    td.class-type {
+        grid-area: class;
+        font-size: var(--text-body);
+    }
+
+    td.center {
+        grid-area: center;
+        font-size: var(--text-small);
+    }
+
+    td.instructor {
+        grid-area: instructor;
+        font-size: var(--text-small);
+    }
+
+    td.seats {
+        grid-area: seats;
+        font-size: var(--text-small);
+        color: var(--fitlife-muted);
+    }
+
+    td.seats:not(:has(.chip))::before {
+        content: attr(data-label) ": ";
+    }
+
+    td.actions {
+        grid-area: actions;
+        align-self: center;
+    }
+}

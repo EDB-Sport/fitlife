@@ -9,7 +9,8 @@
 # http://localhost:8180 (PORT_OFFSET=100), starts under the project name fitlife-browser-tests with that offset;
 # the default stack starts with the compose project's own name and offset 0, as tools/ci/api-tests.sh starts it.
 # A missing deploy/compose/.env is created from .env.example (made-up passwords), so the demo account's password is
-# the flow's default. FITLIFE_MEDLEM_PASSWORD is the demo password when your .env differs; the flow reads it.
+# the set-up's default. FITLIFE_TRAENER_PASSWORD is the Træner demo account's password when your .env differs; the
+# set-up reads it.
 # Chromium install: the route must run on the platform of the dotnet in use (it asks `dotnet --info`), because the
 # build's driver and the test host are that platform's. playwright.ps1 with a matching pwsh is the Playwright .NET
 # docs' route (`pwsh bin/Debug/netX/playwright.ps1 install chromium`, from the project folder and with the ps1 path
@@ -20,7 +21,7 @@
 # playwright.exe.
 # The install is checked with `install --list` and skipped when the Chromium revision in the build's browsers.json is
 # already there. On WSL a Windows process only gets the variables WSLENV names (Microsoft's docs): the test run shares
-# FITLIFE_BROWSER_TESTS, HEADED, FITLIFE_BASE_URL and FITLIFE_MEDLEM_PASSWORD, and a Windows docker.exe the
+# FITLIFE_BROWSER_TESTS, HEADED, FITLIFE_BASE_URL and FITLIFE_TRAENER_PASSWORD, and a Windows docker.exe the
 # ports.sh *_PORT exports. DOTNET, DOCKER, GIT, PWSH and PLAYWRIGHT name the commands (default dotnet, docker, git,
 # pwsh, playwright); BROWSER_TESTS_WSL=1|0 overrides the WSL detection for the tests.
 # Tests: tools/dev/browser-tests.test.sh
@@ -270,7 +271,7 @@ else
   echo "Running the browser tests with FITLIFE_BROWSER_TESTS=1."
 fi
 if [ "$wsl" = 1 ] && [ "$windows_driver" -eq 1 ]; then
-  run_env=(WSLENV="${WSLENV:+$WSLENV:}FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD" "${run_env[@]}")
+  run_env=(WSLENV="${WSLENV:+$WSLENV:}FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD" "${run_env[@]}")
 fi
 if ! (cd "$root" && env "${run_env[@]}" "$dotnet_cmd" test "$project_rel" -c Release --no-build); then
   exit 1

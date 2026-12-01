@@ -9,14 +9,13 @@ namespace BookingService.Application;
 /// Idempotent on the member and the period.
 /// </summary>
 /// <param name="classSessions">Where class sessions are stored.</param>
-/// <param name="events">Publishes what the class session raised, after the save.</param>
 /// <param name="clock">Tells the time now.</param>
 /// <param name="logger">Logs an event whose member id isn't one of Membership's.</param>
 public sealed partial class MembershipPausedSubscriber(
-    IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock, ILogger<MembershipPausedSubscriber> logger)
+    IClassSessionRepository classSessions, TimeProvider clock, ILogger<MembershipPausedSubscriber> logger)
     : IEventSubscriber<MembershipPaused>
 {
-    private readonly CancelForMembershipSteps _steps = new(classSessions, events, clock);
+    private readonly CancelForMembershipSteps _steps = new(classSessions, clock);
 
     /// <inheritdoc />
     public Task HandleAsync(MembershipPaused integrationEvent, CancellationToken cancellationToken)

@@ -21,6 +21,9 @@ public static class FitLifeJwt
     /// <summary>The claim that carries a <c>Role</c> (Medlem, Træner or Admin). One claim per role.</summary>
     public const string RoleClaim = "role";
 
+    /// <summary>The claim that carries the <see cref="FitLifeScopes"/>: one string with a space between the scopes, as OAuth writes it.</summary>
+    public const string ScopeClaim = "scope";
+
     /// <summary>HMAC-SHA256 needs a key of at least 256 bits.</summary>
     public const int MinimumSigningKeyBytes = 32;
 }

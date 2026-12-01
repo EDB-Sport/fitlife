@@ -1,0 +1,77 @@
+/* Mit overblik (#972): the next class session on a dark card, the membership on a white one, the bookings under them */
+.dashboard-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.dashboard-cards {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+@media (min-width: 900px) {
+    .dashboard-cards {
+        grid-template-columns: 2fr 1fr;
+    }
+}
+
+.next-class,
+.dashboard-membership {
+    padding: var(--space-3);
+    border-radius: var(--radius-card);
+    background-color: var(--fitlife-surface);
+}
+
+.next-class h2,
+.dashboard-membership h2 {
+    margin: 0 0 var(--space-2);
+}
+
+/* Black with white text; the caption is the edge grey, which reads on black */
+.next-class {
+    color: var(--fitlife-surface);
+    background-color: var(--fitlife-text);
+}
+
+.next-class h2 {
+    color: var(--fitlife-edge);
+}
+
+.next-class-type {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.035em;
+}
+
+.next-class-center {
+    margin: var(--space-1) 0 var(--space-2);
+}
+
+.next-class time {
+    font-size: var(--text-heading);
+}
+
+.dashboard-reservations h2 {
+    margin-top: 0;
+}
+
+/* A booking: time, what, and its chip on one row */
+.dashboard-reservations li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+/* On a phone the class and center go under the time instead of squeezing beside it */
+.dashboard-reservations .what {
+    flex: 1 1 12em;
+}

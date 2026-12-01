@@ -1,0 +1,11 @@
+/* Bliv medlem (#972): the form on a white card, the button across it */
+.form-card {
+    max-width: 500px;
+    padding: var(--space-3);
+    border-radius: var(--radius-card);
+    background-color: var(--fitlife-surface);
+}
+
+.form-card .btn-primary {
+    width: 100%;
+}

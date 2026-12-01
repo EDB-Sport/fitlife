@@ -73,7 +73,7 @@ public sealed class JoinWaitlistToolTests
     [Test]
     public async Task JoinWaitlist_WhenBookingAnswers403_SaysTheAccountIsNotAMember()
     {
-        // Act: a staff-only account; Booking's role check says no (#369)
+        // Act: Booking says no with 403 (#369). A staff-only account's token stops before Booking, with MissingScope (#977)
         CallToolResult result = await CallWith(BookingAnswer.Rejected<WaitlistEntry>(403, string.Empty)).ConfigureAwait(false);
 
         // Assert

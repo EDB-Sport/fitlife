@@ -9,7 +9,7 @@ namespace IdentityService.Application;
 
 /// <summary>
 /// Writes the token for an account with the <see cref="FitLifeJwt"/> values, so every service checks it the same way
-/// (CONTEXT-MAP section 4): the account's id in <c>sub</c>, one <c>role</c> claim per role, HMAC-SHA256.
+/// (CONTEXT-MAP section 4): the account's id in <c>sub</c>, one <c>role</c> claim per role, a Medlem's <c>scope</c>, HMAC-SHA256.
 /// </summary>
 public sealed class TokenWriter
 {
@@ -42,6 +42,11 @@ public sealed class TokenWriter
         var identity = new ClaimsIdentity();
         identity.AddClaim(new Claim(FitLifeJwt.AccountIdClaim, account.Id.ToString()));
         identity.AddClaims(account.Roles.Select(role => new Claim(FitLifeJwt.RoleClaim, role.Name)));
+        if (account.Roles.Contains(Role.Medlem))
+        {
+            // Staff alone reserve nothing, so their token gets no scope (#977)
+            identity.AddClaim(new Claim(FitLifeJwt.ScopeClaim, $"{FitLifeScopes.ReadReservations} {FitLifeScopes.WriteReservations}"));
+        }
 
         var descriptor = new SecurityTokenDescriptor
         {

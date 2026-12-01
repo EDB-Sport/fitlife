@@ -13,8 +13,8 @@ using Moq;
 namespace MembershipService.Tests;
 
 /// <summary>
-/// The monthly charge (UC18, #753): on the first day of a month every membership that is Aktiv that day is charged once, and
-/// a declined charge leaves it with Betaling mangler.
+/// The monthly charge (UC18, #753): on the first day of a month every membership that is Aktiv that day, or Opsagt up to its
+/// last training day (#910), is charged once, and a declined charge leaves an Aktiv one with Betaling mangler.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh memberships and mocks for every test
 public sealed class ChargeMonthlyFeeHandlerTests
@@ -95,6 +95,50 @@ public sealed class ChargeMonthlyFeeHandlerTests
 
         // Assert
         _payments.Verify(AnyCharge, Times.Never());
+    }
+
+    [Test]
+    public async Task ChargeMonthlyFee_ForACancelledMembershipInTheNoticePeriod_ChargesIt()
+    {
+        // Arrange
+        Guid memberId = GivenACancelledMembership(new DateOnly(2026, 11, 28));
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        _payments.Verify(payments => payments.ChargeMembershipFeeAsync(memberId, 350m, It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Test]
+    public async Task ChargeMonthlyFee_AfterTheLastTrainingDay_ChargesNothing()
+    {
+        // Arrange: cancelled in October, so the last training day was 30 November
+        GivenACancelledMembership(new DateOnly(2026, 10, 15));
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        _payments.Verify(AnyCharge, Times.Never());
+    }
+
+    [Test]
+    public async Task ChargeMonthlyFee_WhenACancelledMembershipIsDeclined_StaysCancelledAndPublishesPaymentFailed()
+    {
+        // Arrange
+        Guid memberId = GivenACancelledMembership(new DateOnly(2026, 11, 28));
+        GivenTheProviderAnswers(paid: false);
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(_memberships.Get(memberId).Status, Is.EqualTo(MembershipStatus.Cancelled));
+            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
+        });
     }
 
     [Test]
@@ -327,6 +371,14 @@ public sealed class ChargeMonthlyFeeHandlerTests
     private Guid GivenAnActiveMembership()
     {
         Membership membership = ActiveMembership(Joined);
+        _memberships.Put(membership);
+        return membership.MemberId;
+    }
+
+    private Guid GivenACancelledMembership(DateOnly cancelledOn)
+    {
+        Membership membership = ActiveMembership(new DateOnly(2026, 9, 1));
+        membership.Cancel(cancelledOn);
         _memberships.Put(membership);
         return membership.MemberId;
     }

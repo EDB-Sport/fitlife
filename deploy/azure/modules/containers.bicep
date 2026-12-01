@@ -17,9 +17,6 @@ param storageAccountName string
 @description('File share for Caddy\'s certificates.')
 param caddyShareName string
 
-@description('File share for MongoDB\'s data directory.')
-param mongoShareName string
-
 @description('File share for Loki\'s chunks and index.')
 param lokiShareName string
 
@@ -893,12 +890,11 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
+        // MongoDB's data directory lives as long as the group (#650): a container restart keeps it, a stop empties it.
+        // On the next start MongoDB runs its init script again and the services seed the demo data (README "Demo data").
+        // Azure Files write operations were the biggest cost of the deployment (research/2026-11-28-azure-costs.md A3).
         name: 'mongodb-data'
-        azureFile: {
-          shareName: mongoShareName
-          storageAccountName: storageAccount.name
-          storageAccountKey: storageAccount.listKeys().keys[0].value
-        }
+        emptyDir: {}
       }
       {
         name: 'loki-data'

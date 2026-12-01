@@ -121,16 +121,18 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// Starts this month's charge (UC18), when one is due: on a charge day, for a membership that is Aktiv that day, once per
-    /// month. A membership that started that day has paid its first fee by joining. Store the membership before the charge,
-    /// so a month is never charged twice.
+    /// Starts this month's charge (UC18), when one is due: on a charge day, once per month, for a membership that is Aktiv that
+    /// day, or Opsagt, which is charged until its last training day and not once it is Afsluttet (#910). A membership that
+    /// started that day has paid its first fee by joining. Store the membership before the charge, so a month is never
+    /// charged twice.
     /// </summary>
     /// <param name="today">Today.</param>
     /// <returns>True when the fee is to be charged now.</returns>
     public bool TryStartMonthlyCharge(DateOnly today)
     {
         var charge = new MembershipCharge(today);
-        if (!IsChargeDay(today) || StartDate == today || !IsActiveOn(today) || LastCharge == charge)
+        bool isCharged = StatusOn(today) is MembershipStatus.Active or MembershipStatus.Cancelled;
+        if (!IsChargeDay(today) || StartDate == today || !isCharged || LastCharge == charge)
         {
             return false;
         }

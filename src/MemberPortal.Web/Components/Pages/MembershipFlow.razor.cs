@@ -3,6 +3,7 @@ using System.Net;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Components.Pages.Account;
 using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -11,11 +12,11 @@ using Microsoft.AspNetCore.Components;
 namespace MemberPortal.Web.Components.Pages;
 
 /// <summary>
-/// The status page's Membership flow buttons (#720): join, pause from today for a week, end the pause and cancel, as the
-/// logged-in demo account; Membership takes every role (ACCESS.md). Each answer is one line with Membership's HTTP status, its
-/// <c>code</c> if any, and the sentence the portal shows for it. It uses the portal's own <see cref="IMembershipClient"/>, the
-/// code path of the pages, and renders statically, as the status page does. Its words match the Booking buttons'
-/// (<see cref="BookingFlow"/>).
+/// The status page's Membership flow buttons (#720, #721): join, pay the missing fee, pause from today for a week, end the
+/// pause and cancel, as the logged-in demo account; Membership takes every role (ACCESS.md). Each answer is one line with
+/// Membership's HTTP status, its <c>code</c> if any, and the sentence the portal shows for it. It uses the portal's own
+/// <see cref="IMembershipClient"/>, the code path of the pages, and renders statically, as the status page does. Its words
+/// match the Booking buttons' (<see cref="BookingFlow"/>).
 /// </summary>
 /// <param name="membership">Membership, through the gateway, with the token of the cookie.</param>
 /// <param name="clock">Today's date for the pause, the UTC date as Membership counts it.</param>
@@ -23,6 +24,10 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
 {
     /// <summary>The line of a button pressed without a log-in; nothing is called.</summary>
     public const string LogInFirst = "Log ind som en demo-konto først.";
+
+    /// <summary>How to get a membership in Betaling mangler, with the payment mock's failing example (#721).</summary>
+    public const string PaymentMissingHint =
+        "Betaling mangler fås ved at melde ind på /bliv-medlem med \"" + AccountTexts.DeclineFirstPayment + "\": så svarer betalingsmocken med sit afviste eksempel.";
 
     // Membership's only code on joining's 409 (contracts/openapi/membershipservice.json); the client answers it as AlreadyAMember
     private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
@@ -35,6 +40,7 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
     private static readonly IReadOnlyList<Flow> Flows =
     [
         new("join", "Bliv medlem"),
+        new("pay", "Betal nu"),
         new("pause", "Pause"),
         new("end-pause", "Afslut pause"),
         new("cancel", "Opsig"),
@@ -69,6 +75,8 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
         {
             case "join":
                 return JoinLine(await membership.JoinAsync(accessToken: null, CancellationToken.None).ConfigureAwait(false));
+            case "pay":
+                return Line(await membership.PayAsync(CancellationToken.None).ConfigureAwait(false), StatusSentence);
             case "pause":
                 var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
                 var pause = new PauseRequest(today, today.AddDays(PauseDays - 1));

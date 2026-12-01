@@ -4,20 +4,16 @@ using FitLife.Messaging.Events;
 namespace BookingService.Application;
 
 /// <summary>
-/// Medlemskab opsagt (#244): frees the member's reservations and waitlist entries on class sessions that start after the last
-/// training day; those up to and on that day stay. A class session's day is the UTC date of its start. The steps are
-/// <see cref="CancelForMembershipSteps"/>. Idempotent on the member: a redelivery finds nothing left to cancel.
+/// Medlemskab opsagt (#244, #913): the member keeps the right to book until the membership ends after the last training day,
+/// so nothing is freed now. Booking keeps the member's last training day as a <see cref="CancelledMembership"/>, and
+/// <see cref="EndCancelledMembershipsHandler"/> frees the seats after that day once it has passed. Idempotent on the member: a
+/// redelivery stores the same day again.
 /// </summary>
-/// <param name="classSessions">Where class sessions are stored.</param>
-/// <param name="events">Publishes what the class session raised, after the save.</param>
-/// <param name="clock">Tells the time now.</param>
+/// <param name="cancelledMemberships">Where Booking keeps the cancelled memberships.</param>
 /// <param name="logger">Logs an event whose member id isn't one of Membership's.</param>
-public sealed partial class MembershipCancelledSubscriber(
-    IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock, ILogger<MembershipCancelledSubscriber> logger)
+public sealed partial class MembershipCancelledSubscriber(ICancelledMembershipRepository cancelledMemberships, ILogger<MembershipCancelledSubscriber> logger)
     : IEventSubscriber<MembershipCancelled>
 {
-    private readonly CancelForMembershipSteps _steps = new(classSessions, events, clock);
-
     /// <inheritdoc />
     public Task HandleAsync(MembershipCancelled integrationEvent, CancellationToken cancellationToken)
     {
@@ -29,9 +25,9 @@ public sealed partial class MembershipCancelledSubscriber(
             return Task.CompletedTask;
         }
 
-        return _steps.RunAsync(memberId, day => day > integrationEvent.LastTrainingDay, cancellationToken);
+        return cancelledMemberships.SaveAsync(new CancelledMembership(memberId, integrationEvent.LastTrainingDay), cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MembershipCancelled for member id {MemberId}, which is not a Guid: nothing to free")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "MembershipCancelled for member id {MemberId}, which is not a Guid: nothing to keep")]
     private partial void LogUnknownMemberId(string memberId);
 }

@@ -56,8 +56,9 @@ public sealed class AdminAccountsTests : IDisposable
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/admin/konti", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: 403, and not one e-mail address of the list
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        // Assert: sent to the portal's own page (#896), and not one e-mail address of the list
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.AccessDenied));
         Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Does.Not.Contain("medlem@fitlife.test"));
         Assert.That(_factory.Identity.GetAccountsCalls, Is.Zero);
     }

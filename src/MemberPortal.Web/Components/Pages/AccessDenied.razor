@@ -1,0 +1,12 @@
+@attribute [Route(PortalRoutes.AccessDenied)]
+
+@* Where the cookie sends a logged-in person without the page's role (#896); open to everyone, as it shows nothing of the page *@
+<PageTitle>@AccessDeniedTexts.Heading - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@AccessDeniedTexts.Heading" />
+
+    <p>@AccessDeniedTexts.Sentence</p>
+
+    <p><a href="@PortalRoutes.Dashboard">@AccessDeniedTexts.BackLink</a></p>
+</div>

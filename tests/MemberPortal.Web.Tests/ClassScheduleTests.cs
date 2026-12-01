@@ -31,7 +31,7 @@ public sealed class ClassScheduleTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Hold"));
+        Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Holdplan"));
         Assert.That(Joined(cut.FindAll("th")), Is.EqualTo("Tid | Hold | Center | Instruktør | Ledige pladser"));
     }
 
@@ -97,6 +97,27 @@ public sealed class ClassScheduleTests : BunitContext
 
         // Assert
         Assert.That(Text(cut.FindAll("td")[4]), Is.EqualTo("Aflyst"));
+    }
+
+    [Test]
+    public void ClassSchedule_AFullOrCancelledClassSession_ShowsItsStatusAsAChip()
+    {
+        // Arrange
+        _booking.ClassSessions =
+        [
+            Session(At(1, 7, 0)) with { FreeSeats = 0 },
+            Session(At(1, 8, 0)) with { FreeSeats = 0, IsCancelled = true },
+        ];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert: a word in a chip, never colour alone (#972)
+        Assert.Multiple(() =>
+        {
+            Assert.That(Text(cut.Find("td .chip-full")), Is.EqualTo("Fuldt hold"));
+            Assert.That(Text(cut.Find("td .chip-cancelled")), Is.EqualTo("Aflyst"));
+        });
     }
 
     [Test]
@@ -184,7 +205,7 @@ public sealed class ClassScheduleTests : BunitContext
 
         // Assert: the sentence and nothing from the error
         Assert.That(Text(cut.Find("[role=alert]")), Is.EqualTo("Vi kan ikke hente holdene lige nu. Prøv igen om lidt."));
-        Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("table"), Is.Empty);
         Assert.That(cut.FindAll(".empty-schedule"), Is.Empty);
     }

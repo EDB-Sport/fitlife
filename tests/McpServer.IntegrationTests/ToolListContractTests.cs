@@ -5,7 +5,8 @@ using ModelContextProtocol.Client;
 namespace McpServer.IntegrationTests;
 
 /// <summary>
-/// The tool list is a contract (#214): <c>contracts/mcp/tools.json</c> lists every tool's name, description and input names.
+/// The tool list is a contract (#214): <c>contracts/mcp/tools.json</c> lists every tool's name, description, input names
+/// and the scope its caller's token needs (#977; <see langword="null"/> when it needs none).
 /// <c>tools/ci/check-contracts.sh</c> only watches <c>contracts/openapi/</c>, so this test is the only guard of <c>contracts/mcp/</c>.
 /// </summary>
 public sealed class ToolListContractTests
@@ -48,6 +49,7 @@ public sealed class ToolListContractTests
             ["name"] = tool.Name,
             ["description"] = tool.Description,
             ["inputs"] = new JsonArray([.. inputs.Select(name => JsonValue.Create(name))]),
+            ["scope"] = tool.ProtocolTool.Meta?["scope"]?.DeepClone(),
         };
     }
 

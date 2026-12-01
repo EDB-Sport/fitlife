@@ -33,13 +33,39 @@ public sealed class MyReservationsTests : BunitContext
         // Act
         IRenderedComponent<MyReservations> cut = Render<MyReservations>();
 
-        // Assert
+        // Assert: the day is the group's heading (#972), the row has the time
         string row = cut.Find(".reservations li").TextContent;
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine bookinger"));
-            Assert.That(row, Does.Contain("Yoga").And.Contain("Odense").And.Contain("01-12-2026 17:30"));
+            Assert.That(cut.Find(".reservation-day h3").TextContent, Is.EqualTo("01-12-2026"));
+            Assert.That(row, Does.Contain("Yoga").And.Contain("Odense").And.Contain("17:30"));
             Assert.That(cut.Find(".reservations button").TextContent.Trim(), Is.EqualTo("Afmeld"));
+        });
+    }
+
+    [Test]
+    public void MyReservations_GroupsTheReservationsByDay()
+    {
+        // Arrange: two class sessions on the first day and one on the next, as Booking sends them, by start time
+        _booking.MyReservations = new MyReservationsResponse(
+            [
+                new MyReservationResponse(Yoga, "Yoga", "Odense", Start),
+                new MyReservationResponse(Guid.NewGuid(), "Pilates", "Odense", Start.AddHours(2)),
+                new MyReservationResponse(Spinning, "Spinning", "Vejle", Start.AddDays(1)),
+            ],
+            []);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        string days = string.Join(" | ", cut.FindAll(".reservation-day").Select(day => $"{day.QuerySelector("h3")?.TextContent} ({day.QuerySelectorAll("li").Length})"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(days, Is.EqualTo("01-12-2026 (2) | 02-12-2026 (1)"));
+            Assert.That(string.Join(" | ", cut.FindAll(".reservations li time").Select(time => time.TextContent)), Is.EqualTo("17:30 | 19:30 | 17:30"));
+            Assert.That(cut.FindAll(".reservations .chip-booked").Select(chip => chip.TextContent), Is.All.EqualTo("Booket"));
         });
     }
 
@@ -58,6 +84,19 @@ public sealed class MyReservationsTests : BunitContext
             Assert.That(cut.Find(".waitlist-entries li").TextContent, Does.Contain("Spinning").And.Contain("Nummer 2 på ventelisten"));
             Assert.That(cut.Find(".waitlist-entries button").TextContent.Trim(), Is.EqualTo("Forlad ventelisten"));
         });
+    }
+
+    [Test]
+    public void MyReservations_AWaitlistEntry_ShowsItsNumberAsAChip()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse([], [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 2)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert: the status is a word in a chip, never colour alone
+        Assert.That(cut.Find(".waitlist-entries .chip-waitlist").TextContent, Is.EqualTo("Nummer 2 på ventelisten"));
     }
 
     [Test]

@@ -19,12 +19,12 @@ public sealed class CancelReservationCommandHandlerTests
     private readonly Mock<IMembershipClient> _membership = new();
     private readonly Mock<IClassSessionRepository> _classSessions = new();
     private readonly Guid _accountId = Guid.NewGuid();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
 
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _events.Record(_classSessions);
     }
 
     [Test]
@@ -43,7 +43,7 @@ public sealed class CancelReservationCommandHandlerTests
         {
             Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.Cancelled));
             Assert.That(classSession.Reservations, Is.Empty);
-            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
             _membership.Verify(client => client.FindMemberAsync(_accountId, BearerToken, It.IsAny<CancellationToken>()), Times.Once);
         });
     }
@@ -103,8 +103,8 @@ public sealed class CancelReservationCommandHandlerTests
         {
             Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.ClassSessionStarted));
             Assert.That(classSession.Reservations.Single().MemberId, Is.EqualTo(memberId));
-            Assert.That(_events.Published, Is.Empty);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.That(_events.Events, Is.Empty);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
         });
     }
 
@@ -124,7 +124,7 @@ public sealed class CancelReservationCommandHandlerTests
         {
             Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.NoReservation));
             Assert.That(classSession.Reservations.Single().MemberId, Is.EqualTo(otherMemberId), "another member's reservation stays");
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
         });
     }
 
@@ -166,7 +166,7 @@ public sealed class CancelReservationCommandHandlerTests
 
         // Assert
         Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.MembershipUnavailable));
-        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -176,7 +176,7 @@ public sealed class CancelReservationCommandHandlerTests
         var memberId = Guid.NewGuid();
         MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
         ClassSession classSession = Stored(reservedBy: memberId);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         Task Act() => Handler().Handle(Command(classSession.Id), CancellationToken.None);
@@ -202,7 +202,7 @@ public sealed class CancelReservationCommandHandlerTests
         // Assert: first the seat given up (#242), then the one the waiting member got, named by that reservation (#192)
         Reservation fromWaitlist = classSession.Reservations.Single();
         Assert.That(
-            _events.Published,
+            _events.Events,
             Is.EqualTo(new object[]
             {
                 new ReservationCancelledEvent(cancelledId.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
@@ -218,13 +218,13 @@ public sealed class CancelReservationCommandHandlerTests
         MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
         ClassSession classSession = Stored(reservedBy: memberId);
         classSession.JoinWaitlist(Guid.NewGuid(), _clock);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         Assert.ThrowsAsync<ConcurrencyConflictException>(() => Handler().Handle(Command(classSession.Id), CancellationToken.None));
 
         // Assert: nothing was stored, so no seat may be announced
-        Assert.That(_events.Published, Is.Empty);
+        Assert.That(_events.Events, Is.Empty);
     }
 
     private CancelReservationCommand Command(Guid classSessionId)
@@ -247,6 +247,6 @@ public sealed class CancelReservationCommandHandlerTests
 
     private CancelReservationCommandHandler Handler()
     {
-        return new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance), _clock);
+        return new CancelReservationCommandHandler(_membership.Object, _classSessions.Object, _clock);
     }
 }

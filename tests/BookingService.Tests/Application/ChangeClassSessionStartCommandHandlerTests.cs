@@ -18,7 +18,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
     }
 
     [Test]
@@ -29,7 +29,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
 
         // Assert
         Assert.That(outcome, Is.EqualTo(ChangeClassSessionStartOutcome.ClassSessionNotFound));
-        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -49,7 +49,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
             Assert.That(outcome, Is.EqualTo(ChangeClassSessionStartOutcome.Changed));
             Assert.That((classSession.StartTime, classSession.Reservations.Count), Is.EqualTo((newStart, 1)));
         });
-        _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>()), Times.Once);
+        _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [TestCase(ChangeClassSessionStartOutcome.ClassSessionCancelled)]
@@ -84,7 +84,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
             Assert.That(outcome, Is.EqualTo(expected));
             Assert.That(classSession.StartTime, Is.EqualTo(startBefore));
         });
-        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -92,7 +92,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     {
         // Arrange: the refused save is answered 409 ConcurrentChange by the exception handler, as for every write (#245)
         ClassSession classSession = Stored();
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         Task Act() => Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(2)), CancellationToken.None);
@@ -112,6 +112,6 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     private ChangeClassSessionStartCommandHandler Handler()
     {
         // The publisher is new in #242; CancelAndChangePublishingTests checks what it publishes
-        return new ChangeClassSessionStartCommandHandler(_classSessions.Object, new BookingEventPublisher(new RecordingEventPublisher(), NullLogger<BookingEventPublisher>.Instance), _clock);
+        return new ChangeClassSessionStartCommandHandler(_classSessions.Object, _clock);
     }
 }

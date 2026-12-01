@@ -29,4 +29,10 @@ internal sealed class ClassSessionDocument
 
     /// <summary>Goes up by one on every save, so a save on a stale copy finds no document (optimistic concurrency).</summary>
     public int Version { get; init; }
+
+    /// <summary>
+    /// The integration events saved with a change and not yet published (#980), oldest first. A save appends to it and the job
+    /// removes from it, so neither overwrites the other; missing in a document stored before #980.
+    /// </summary>
+    public List<PendingEventDocument> PendingEvents { get; init; } = [];
 }

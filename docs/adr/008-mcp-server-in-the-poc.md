@@ -21,6 +21,7 @@ The PoC shows the MCP server as a channel in `src/McpServer/`, with no business 
 
 - **Tools:** only the class schedule and the member's own reservations and waitlist entries. Reading the schedule needs no token, as in the member portal.
 - **The member's own token:** the server passes on the caller's token unchanged and stores none. No tool takes a member id or an account id as input, so a token can only act for its own member.
+- **A scope per tool:** `list_my_reservations` needs the scope `reservations:read`, and `reserve_seat`, `cancel_reservation`, `join_waitlist` and `leave_waitlist` need `reservations:write`. Identity puts both in the `scope` claim of a Medlem's token and none on a staff-only account's. A call without the tool's scope sends nothing to Booking and answers a tool error that names the scope; without a token it says to log in. `contracts/mcp/tools.json` names each tool's scope. The server doesn't check the signature, so a forged scope passes it and gets nothing: Booking checks the token's signature and role as before (#977).
 - **A confirmation step:** a tool that changes something (reserve, cancel, join or leave a waitlist) does nothing without an explicit confirmation. Without it, it only says what it would do.
 - **A rate limit** per account on `/mcp`.
 - **Every tool call is logged** with the account and the tool name, never the token (PS2).
@@ -30,7 +31,7 @@ The PoC shows the MCP server as a channel in `src/McpServer/`, with no business 
 
 - **Describe the MCP server in the report only.** Less to build, but the PoC would show no client of our contracts from outside, and the report would describe a requirement [PB p. 10] it doesn't demonstrate. It would also contradict the TO-BE context document, which is the group's source of truth for part 2.
 - **A bounded context of its own, with its own data.** Rejected in ADR 007: it has no business rules, and the rules for a reservation belong to Booking. A second copy would drift.
-- **A larger MCP server** (membership tools, scopes per tool). Not now: the guardrails above are what the PoC needs to show the pattern safely. Scopes per tool are an open question in #216.
+- **A larger MCP server** (membership tools). Not now: the tools and guardrails above are what the PoC needs to show the pattern safely.
 
 ## Consequences
 

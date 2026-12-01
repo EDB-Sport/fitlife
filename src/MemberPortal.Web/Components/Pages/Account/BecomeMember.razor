@@ -3,8 +3,8 @@
 
 <PageTitle>Bliv medlem - FitLife Digital</PageTitle>
 
-<div class="container py-4" style="max-width: 28rem;">
-    <h1 class="mb-4">Bliv medlem</h1>
+<div class="account-page container py-4">
+    <PageHeading Text="Bliv medlem" />
 
     @if (PaymentIsMissing)
     {
@@ -21,29 +21,31 @@
 
     @if (!PaymentIsMissing)
     {
-        <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">
-            <DataAnnotationsValidator />
-            <FormField Id="name" Label="Navn" For="() => Fields.Name">
-                <InputText id="name" class="form-control" autocomplete="name" @bind-Value="Fields.Name" />
-            </FormField>
-            @if (!IsLoggedIn)
-            {
-                <FormField Id="email" Label="E-mail" For="() => Fields.Email">
-                    <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Fields.Email" />
+        <div class="form-card">
+            <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">
+                <DataAnnotationsValidator />
+                <FormField Id="name" Label="Navn" For="() => Fields.Name">
+                    <InputText id="name" class="form-control" autocomplete="name" @bind-Value="Fields.Name" />
                 </FormField>
-                <FormField Id="password" Label="Adgangskode" For="() => Fields.Password">
-                    @* The password is never written back into the page (#541): the input always renders empty, also after an invalid post *@
-                    <InputText id="password" type="password" class="form-control" autocomplete="new-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
-                </FormField>
-            }
-            @if (DevToolsEnabled)
-            {
-                <div class="form-check mb-3">
-                    <InputCheckbox id="decline-first-payment" class="form-check-input" @bind-Value="Fields.DeclineFirstPayment" />
-                    <label for="decline-first-payment" class="form-check-label">@AccountTexts.DeclineFirstPayment</label>
-                </div>
-            }
-            <button type="submit" class="btn btn-primary">Bliv medlem</button>
-        </EditForm>
+                @if (!IsLoggedIn)
+                {
+                    <FormField Id="email" Label="E-mail" For="() => Fields.Email">
+                        <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Fields.Email" />
+                    </FormField>
+                    <FormField Id="password" Label="Adgangskode" For="() => Fields.Password">
+                        @* The password is never written back into the page (#541): the input always renders empty, also after an invalid post *@
+                        <InputText id="password" type="password" class="form-control" autocomplete="new-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
+                    </FormField>
+                }
+                @if (DevToolsEnabled)
+                {
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="decline-first-payment" class="form-check-input" @bind-Value="Fields.DeclineFirstPayment" />
+                        <label for="decline-first-payment" class="form-check-label">@AccountTexts.DeclineFirstPayment</label>
+                    </div>
+                }
+                <button type="submit" class="btn btn-primary">Bliv medlem</button>
+            </EditForm>
+        </div>
     }
 </div>

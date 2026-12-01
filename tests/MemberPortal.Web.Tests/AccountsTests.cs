@@ -121,7 +121,7 @@ public sealed class AccountsTests : BunitContext
         // Assert
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Det lykkedes ikke. Prøv igen om lidt."));
         Assert.That(cut.FindAll("table"), Is.Empty);
-        Assert.That(cut.Markup, Does.Not.Contain("500"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500"));
     }
 
     [Test]

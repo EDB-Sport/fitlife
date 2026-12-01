@@ -6,7 +6,8 @@
       "inputs": [
         "classSessionId",
         "confirm"
-      ]
+      ],
+      "scope": "reservations:write"
     },
     {
       "name": "join_waitlist",
@@ -14,7 +15,8 @@
       "inputs": [
         "classSessionId",
         "confirm"
-      ]
+      ],
+      "scope": "reservations:write"
     },
     {
       "name": "leave_waitlist",
@@ -22,19 +24,22 @@
       "inputs": [
         "classSessionId",
         "confirm"
-      ]
+      ],
+      "scope": "reservations:write"
     },
     {
       "name": "list_class_sessions",
       "description": "Lists the upcoming class sessions of a centre, or of every centre, with names and free seats. A cancelled class session has no free seats. Needs no login.",
       "inputs": [
         "centerId"
-      ]
+      ],
+      "scope": null
     },
     {
       "name": "list_my_reservations",
       "description": "Lists the logged-in member's upcoming reservations and waitlist entries, with the position on each waitlist. Needs the member's login; only a member can use it.",
-      "inputs": []
+      "inputs": [],
+      "scope": "reservations:read"
     },
     {
       "name": "reserve_seat",
@@ -42,7 +47,8 @@
       "inputs": [
         "classSessionId",
         "confirm"
-      ]
+      ],
+      "scope": "reservations:write"
     }
   ]
 }

@@ -4,7 +4,7 @@
 <PageTitle>Mine bookinger - FitLife Digital</PageTitle>
 
 <div class="container py-4">
-    <h1 class="mb-4">Mine bookinger</h1>
+    <PageHeading Text="Mine bookinger" />
 
     @* Static SSR: each POST is a new component, and the posted form must be on the page then. So there is one form per
        action, always rendered, and each button posts its class session's id; a reservation that is gone still gets its 404 sentence *@
@@ -32,20 +32,23 @@
         {
             <EmptyState Text="@NoReservationsSentence" />
         }
-        else
+        @* One section per day, the date as its heading and the time on each row (#972); Booking sends them in order, and an empty list has no day *@
+        @foreach (IGrouping<DateTime, MyReservationResponse> day in Bookings.Reservations.GroupBy(reservation => reservation.StartsAt.Date))
         {
-            <ul class="reservations list-unstyled">
-                @foreach (MyReservationResponse reservation in Bookings.Reservations)
-                {
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>
-                            <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName<br />
-                            <span class="text-muted">@When(reservation.StartsAt)</span>
-                        </span>
-                        <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-danger">Afmeld</button>
-                    </li>
-                }
-            </ul>
+            <section class="reservation-day">
+                <h3 class="label">@DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(day.Key))</h3>
+                <ul class="reservations list-unstyled">
+                    @foreach (MyReservationResponse reservation in day)
+                    {
+                        <li class="list-group-item">
+                            <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
+                            <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
+                            <span class="chip chip-booked">Booket</span>
+                            <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary">Afmeld</button>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
 
         <h2 class="h4">Venteliste</h2>
@@ -58,11 +61,10 @@
             <ul class="waitlist-entries list-unstyled">
                 @foreach (MyWaitlistEntryResponse entry in Bookings.WaitlistEntries)
                 {
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>
-                            <strong>@entry.ClassTypeName</strong>, @entry.CenterName<br />
-                            <span class="text-muted">@When(entry.StartsAt) · Nummer @entry.Position på ventelisten</span>
-                        </span>
+                    <li class="list-group-item">
+                        <time>@When(entry.StartsAt)</time>
+                        <span class="what"><strong>@entry.ClassTypeName</strong>, @entry.CenterName</span>
+                        <span class="chip chip-waitlist">Nummer @entry.Position på ventelisten</span>
                         <button type="submit" form="@LeaveFormName" name="@nameof(LeaveClassSessionId)" value="@entry.ClassSessionId" class="btn btn-sm btn-outline-secondary">Forlad ventelisten</button>
                     </li>
                 }

@@ -22,7 +22,7 @@ public sealed class ReserveSeatCommandHandlerTests
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
     }
 
     [Test]
@@ -64,7 +64,7 @@ public sealed class ReserveSeatCommandHandlerTests
 
         // Assert
         Assert.That(result.Outcome, Is.EqualTo(ReserveSeatOutcome.MembershipUnavailable));
-        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -96,7 +96,7 @@ public sealed class ReserveSeatCommandHandlerTests
         {
             Assert.That(result, Is.EqualTo(new ReserveSeatResult(ReserveSeatOutcome.Answered, ReservationResult.Made, memberId)));
             Assert.That(classSession.Reservations.Single().MemberId, Is.EqualTo(memberId), "the reservation stores the member id, not the account id");
-            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
             _membership.Verify(client => client.FindMemberAsync(_accountId, BearerToken, It.IsAny<CancellationToken>()), Times.Once);
         });
     }
@@ -114,7 +114,7 @@ public sealed class ReserveSeatCommandHandlerTests
 
         // Assert
         Assert.That((result.Outcome, result.Reservation), Is.EqualTo((ReserveSeatOutcome.Answered, ReservationResult.ClassSessionFull)));
-        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -128,7 +128,7 @@ public sealed class ReserveSeatCommandHandlerTests
         _classSessions.SetupSequence(repository => repository.GetByIdAsync(stale.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stale)
             .ReturnsAsync(fresh);
-        _classSessions.Setup(repository => repository.SaveAsync(stale, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(stale, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         ReserveSeatResult result = await Handler().Handle(Command(stale.Id), CancellationToken.None).ConfigureAwait(false);
@@ -138,7 +138,7 @@ public sealed class ReserveSeatCommandHandlerTests
         {
             Assert.That(result, Is.EqualTo(new ReserveSeatResult(ReserveSeatOutcome.Answered, ReservationResult.Made, memberId)));
             Assert.That(fresh.Reservations.Single().MemberId, Is.EqualTo(memberId));
-            _classSessions.Verify(repository => repository.SaveAsync(fresh, It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(fresh, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
@@ -152,7 +152,7 @@ public sealed class ReserveSeatCommandHandlerTests
         _classSessions.SetupSequence(repository => repository.GetByIdAsync(first.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(first)
             .ReturnsAsync(second);
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
         ReserveSeatResult result = await Handler().Handle(Command(first.Id), CancellationToken.None).ConfigureAwait(false);
@@ -161,7 +161,7 @@ public sealed class ReserveSeatCommandHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Outcome, Is.EqualTo(ReserveSeatOutcome.ConcurrentChange));
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         });
     }
 
@@ -182,7 +182,7 @@ public sealed class ReserveSeatCommandHandlerTests
         {
             Assert.That(result.Outcome, Is.EqualTo(ReserveSeatOutcome.MembershipNotActive));
             Assert.That(classSession.Reservations, Is.Empty);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
         });
     }
 
@@ -227,6 +227,6 @@ public sealed class ReserveSeatCommandHandlerTests
     private ReserveSeatCommandHandler Handler()
     {
         // The publisher is new in #192; ReservationMadePublishingTests checks what it publishes
-        return new ReserveSeatCommandHandler(_membership.Object, _classSessions.Object, new BookingEventPublisher(new RecordingEventPublisher(), NullLogger<BookingEventPublisher>.Instance), _clock);
+        return new ReserveSeatCommandHandler(_membership.Object, _classSessions.Object, _clock);
     }
 }

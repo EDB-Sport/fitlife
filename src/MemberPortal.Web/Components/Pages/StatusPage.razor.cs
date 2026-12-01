@@ -7,7 +7,7 @@ namespace MemberPortal.Web.Components.Pages;
 /// The local status page (#713): one row per service, with its version, up or down, and the response time (#714,
 /// #716), one row per RabbitMQ queue with its message and consumer counts (#715), the feature progress from the
 /// generated file (#723), the log-in as a demo account (<see cref="DemoLogIn"/>, #718), and the Booking flow buttons
-/// (<see cref="BookingFlow"/>, #719). It renders statically, so the
+/// (<see cref="BookingFlow"/>, #719) and the Membership ones (<see cref="MembershipFlow"/>, #720). It renders statically, so the
 /// portal reads the services, RabbitMQ and the file, and the browser calls only the portal.
 /// </summary>
 /// <param name="statusReader">Reads every service's <c>/health</c>.</param>

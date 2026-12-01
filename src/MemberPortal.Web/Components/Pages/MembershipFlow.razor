@@ -1,0 +1,19 @@
+<section id="membership-flow" class="mb-4">
+    <h2 class="h4">Medlemskab-flow</h2>
+    <p class="text-muted">Som den demo-konto, der er logget ind. Pausen går fra i dag og en uge frem.</p>
+
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (Flow flow in Flows)
+        {
+            <form method="post" data-flow="@flow.Key" @formname="@($"membership-flow-{flow.Key}")" @onsubmit="() => PressAsync(flow)">
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-outline-secondary">@flow.Label</button>
+            </form>
+        }
+    </div>
+
+    @if (Result is not null)
+    {
+        <p class="flow-result mt-3" role="status">@Result</p>
+    }
+</section>

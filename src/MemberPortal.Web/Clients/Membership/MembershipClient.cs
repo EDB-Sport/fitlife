@@ -18,6 +18,12 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string MyMembershipPath = "api/membership/members/me";
 
+    // The payment mock's declined example (tests/postman/mocks/payment-provider.mock.postman_collection.json) and the header
+    // it is picked by; Membership forwards the header only in compose (#901)
+    private const string MockResponseNameHeader = "x-mock-response-name";
+
+    private const string DeclinedChargeExample = "charge-declined";
+
     private const string AccountIsAlreadyAMemberCode = "AccountIsAlreadyAMember";
 
     private const string PaymentPath = "api/membership/members/me/payment";
@@ -30,14 +36,20 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     private const string PaymentMissing = "PaymentMissing";
 
     /// <inheritdoc />
-    public async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative));
-        if (accessToken is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        }
+        return JoinAsync(accessToken, mockResponseName: null, cancellationToken);
+    }
 
+    /// <inheritdoc />
+    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    {
+        return JoinAsync(accessToken, DeclinedChargeExample, cancellationToken);
+    }
+
+    private async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? mockResponseName, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = JoinRequest(accessToken, mockResponseName);
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -74,6 +86,23 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
             // HttpClient's timeout. The caller's own cancellation passes on untouched
             throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
         }
+    }
+
+    // POST members with the fresh token, if any (else the bearer handler adds the cookie's), and the mock's example, if any
+    private static HttpRequestMessage JoinRequest(string? accessToken, string? mockResponseName)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative));
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        if (mockResponseName is not null)
+        {
+            request.Headers.Add(MockResponseNameHeader, mockResponseName);
+        }
+
+        return request;
     }
 
     /// <inheritdoc />

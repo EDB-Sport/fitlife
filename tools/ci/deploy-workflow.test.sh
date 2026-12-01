@@ -43,6 +43,33 @@ check(all(not (dispatch_inputs.get(name) or {}).get("required") for name in vers
 deploy_job = (deploy.get("jobs") or {}).get("deploy") or {}
 steps = {step.get("name"): step for step in deploy_job.get("steps") or []}
 
+# Whichever subscription still has credit (#654): no subscription or group is fixed in the workflow.
+with open(deploy_path, encoding="utf-8") as f:
+    deploy_text = f.read()
+check(all(name in dispatch_inputs and not dispatch_inputs[name].get("required")
+          for name in ["subscription_id", "resource_group"]),
+      "a manual deploy can name the subscription and the resource group; neither is required")
+check((deploy.get("env") or {}).get("RESOURCE_GROUP") == "${{ inputs.resource_group || vars.AZURE_RESOURCE_GROUP }}"
+      and "rg-fitlife-prod" not in deploy_text,
+      "the resource group is the input, else the repository variable AZURE_RESOURCE_GROUP; no rg-fitlife-prod constant")
+check("secrets.AZURE_SUBSCRIPTION_ID" not in deploy_text,
+      "it doesn't read the AZURE_SUBSCRIPTION_ID secret")
+login = steps.get("Log in to Azure (OpenID Connect)") or {}
+check((login.get("with") or {}) == {"client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+                                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+                                    "allow-no-subscriptions": True},
+      "azure/login gets one identity and no subscription: the next step picks it")
+choose = steps.get("Choose the Azure subscription") or {}
+step_names = [step.get("name") for step in deploy_job.get("steps") or []]
+check("Choose the Azure subscription" in step_names and "Log in to Azure (OpenID Connect)" in step_names
+      and step_names.index("Choose the Azure subscription") == step_names.index("Log in to Azure (OpenID Connect)") + 1,
+      "the subscription is chosen right after the log-in")
+check("tools/ci/azure-subscription.sh" in (choose.get("run") or "")
+      and 'az account set --subscription "$subscription"' in (choose.get("run") or "")
+      and (choose.get("env") or {}) == {"INPUT_SUBSCRIPTION_ID": "${{ inputs.subscription_id }}",
+                                        "AZURE_SUBSCRIPTION_IDS": "${{ vars.AZURE_SUBSCRIPTION_IDS }}"},
+      "the choice is tools/ci/azure-subscription.sh over the input and the repository variable AZURE_SUBSCRIPTION_IDS")
+
 # The lookup is a script with its own test (#371), not shell in the workflow.
 versions = steps.get("Choose image versions") or {}
 check("tools/ci/deploy-versions.sh" in (versions.get("run") or "") and "git describe" not in (versions.get("run") or ""),

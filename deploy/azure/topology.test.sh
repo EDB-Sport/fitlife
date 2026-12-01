@@ -246,6 +246,7 @@ class Scope:
         if name == "createObject": return dict(zip(values[0::2], values[1::2]))
         if name == "createArray": return list(values)
         if name == "json": return json.loads(values[0])
+        if name == "empty": return not values[0]
         if name == "length": return len(values[0])
         if name == "map": return [values[1](x) for x in values[0]]
         if name == "filter": return [x for x in values[0] if values[1](x)]

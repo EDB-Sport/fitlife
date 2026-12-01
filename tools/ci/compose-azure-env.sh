@@ -19,7 +19,9 @@ membership-svc:MonthlyCharge__Enabled #753: Azure gives Membership no payment pr
 membership-svc:PaymentProvider__BaseUrl #279: compose points it at the WireMock stand-in; Azure has no payment provider mock yet (#578)
 membership-svc:PaymentProvider__ForwardMockResponseName #901: asks the WireMock stand-in for a declined charge; only the local stack has the mock
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
+*:ASPNETCORE_ENVIRONMENT the services run in Development in compose so their Scalar pages answer (#717); Azure leaves it unset, so they run Production there
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
+member-portal:DevTools__Links__* the two host addresses the local status page links to (#717); the page does not run in Azure
 member-portal:DevTools__RabbitMq* the queues the local status page reads over the compose network (#715); the page does not run in Azure
 member-portal:DevTools__FeatureStatusPath the path of the generated feature status file (#723); the page does not run in Azure
 member-portal:DevTools__Demo*Password the demo log-in buttons of the local status page (#718); tools/ci/devtools-guard.sh keeps them out of Azure

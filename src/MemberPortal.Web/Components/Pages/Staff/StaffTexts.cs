@@ -60,4 +60,16 @@ public static class StaffTexts
             _ => ErrorSentences.Generic,
         };
     }
+
+    /// <summary>The notification log's list of members (#894), by e-mail address.</summary>
+    public const string MemberLabel = "Medlem";
+
+    /// <summary>The notification log's empty first choice in the list of members.</summary>
+    public const string ChooseMember = "Vælg et medlem";
+
+    /// <summary>The notification log's form posted without a member.</summary>
+    public const string MemberRequired = "Vælg et medlem.";
+
+    /// <summary>Membership's 404 for the chosen account: it hasn't joined.</summary>
+    public const string NotAMember = "Kontoen er ikke medlem, så den har ingen notifikationer.";
 }

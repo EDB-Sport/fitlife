@@ -13,6 +13,7 @@ public sealed class GetAccountsApiTests
 
     private static readonly Uri Accounts = new("/accounts", UriKind.Relative);
     private static readonly string[] EmailsInOrder = ["admin@fitlife.example", "anna@fitlife.example", "bo@fitlife.example"];
+    private static readonly string[] MembersInOrder = ["anna@fitlife.example"];
     private static readonly string[][] RolesInOrder = [["Admin"], ["Medlem"], ["Træner"]];
 
     private static async Task<IdentityApiFactory> FactoryWithThreeAccountsAsync()
@@ -64,13 +65,28 @@ public sealed class GetAccountsApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
-    [TestCase(FitLifeRoles.Medlem)]
-    [TestCase(FitLifeRoles.Traener)]
-    public async Task GetAccounts_WithoutTheAdminRole_Returns403(string role)
+    [Test]
+    public async Task GetAccounts_AsTraener_ReturnsOnlyTheMembers()
+    {
+        // Arrange: staff choose a member by e-mail address in the notification log; the owner allows a Træner the members only (#894)
+        using IdentityApiFactory factory = await FactoryWithThreeAccountsAsync().ConfigureAwait(false);
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(Accounts).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(body.RootElement.EnumerateArray().Select(account => account.GetProperty("email").GetString()), Is.EqualTo(MembersInOrder));
+    }
+
+    [Test]
+    public async Task GetAccounts_AsAMember_Returns403()
     {
         // Arrange
         using IdentityApiFactory factory = await FactoryWithThreeAccountsAsync().ConfigureAwait(false);
-        using HttpClient client = ClientWithRole(factory, role);
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Medlem);
 
         // Act
         using HttpResponseMessage response = await client.GetAsync(Accounts).ConfigureAwait(false);

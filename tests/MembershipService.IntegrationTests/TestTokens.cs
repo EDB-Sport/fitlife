@@ -21,6 +21,12 @@ public static class TestTokens
         return Sign([new Claim(FitLifeJwt.AccountIdClaim, accountId), new Claim(FitLifeJwt.RoleClaim, "Medlem")], key);
     }
 
+    /// <summary>A staff token for the account (#894): the role Træner or Admin.</summary>
+    public static string ForStaff(string accountId, string role)
+    {
+        return Sign([new Claim(FitLifeJwt.AccountIdClaim, accountId), new Claim(FitLifeJwt.RoleClaim, role)], SigningKey);
+    }
+
     /// <summary>A valid token with a role but no account id.</summary>
     public static string WithoutAccountId()
     {

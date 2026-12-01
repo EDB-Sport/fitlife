@@ -2,6 +2,7 @@
 // The deploy workflow (.github/workflows/deploy.yml) sets the environment variables below:
 // the released image tags, and the Docker Hub pull credentials from GitHub Actions secrets.
 // Without DOCKERHUB_USERNAME, DOCKERHUB_PULL_TOKEN and the secrets below set, the file does not compile (on purpose).
+// PAYMENT_PROVIDER_MOCK_URL is optional (see below).
 using 'main.bicep'
 
 param location = 'switzerlandnorth'
@@ -25,6 +26,10 @@ param demoTraenerPassword = readEnvironmentVariable('DEMO_TRAENER_PASSWORD')
 param demoAdminPassword = readEnvironmentVariable('DEMO_ADMIN_PASSWORD')
 // Grafana's admin password (#277): a GitHub secret of the environment production, not the value of .env.example.
 param grafanaAdminPassword = readEnvironmentVariable('GRAFANA_ADMIN_PASSWORD')
+
+// The mock that stands in for the payment provider (#762, tests/postman/README.md): the repository variable
+// PAYMENT_PROVIDER_MOCK_URL (deploy.yml). Without it Membership gets no address and the monthly charge stays off.
+param paymentProviderBaseUrl = readEnvironmentVariable('PAYMENT_PROVIDER_MOCK_URL', '')
 
 // The services in the group. One image tag per service, never latest: deploy.yml sets each from the newest
 // <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry.

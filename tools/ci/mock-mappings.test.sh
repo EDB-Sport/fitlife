@@ -89,7 +89,7 @@ env_value() { jq -r --arg key "$2" '.values[] | select(.key == $key) | .value' "
 for key in $(jq -r '.values[].key | select(endswith("MockUrl"))' "$root/tests/postman/environments/ci.postman_environment.json"); do
   check "environments/ci's $key is the local mock server" test "$(env_value ci "$key")" = "http://localhost:8090"
   for public in local azure; do
-    # The payment provider has no public Postman Mock Server yet (tests/postman/README.md), so its key may be missing there
+    # No collection calls the payment provider's public mock (tests/postman/README.md), so its key may be missing there
     check "environments/$public's $key stays the public Postman Mock Server (or isn't set yet)" \
       bash -c '[[ -z $1 || $1 == https://*.mock.pstmn.io ]]' _ "$(env_value "$public" "$key")"
   done

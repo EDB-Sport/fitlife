@@ -137,6 +137,12 @@ jobs:
       - name: Pin the Bicep CLI
         run: az bicep install --version v0.49.2
 
+      # The mock that stands in for the payment provider (#762). Without its address the deploy goes on, but
+      # Membership can't charge there and the monthly charge stays off.
+      - name: Warn when there is no payment provider mock
+        if: vars.PAYMENT_PROVIDER_MOCK_URL == ''
+        run: echo "::warning title=No payment provider mock::The repository variable PAYMENT_PROVIDER_MOCK_URL is empty, so Membership gets no payment provider address and the monthly charge stays off. A join fails in this deploy (tests/postman/README.md)."
+
       # main.bicepparam reads these with readEnvironmentVariable(), and the image versions from the step
       # above. No secret appears on a command line.
       - name: What-if
@@ -155,6 +161,7 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -177,6 +184,7 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           set -euo pipefail
           outputs="$(az deployment group create \

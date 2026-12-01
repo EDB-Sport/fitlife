@@ -129,6 +129,9 @@ param demoAdminPassword string
 @secure()
 param grafanaAdminPassword string
 
+@description('See main.bicep.')
+param paymentProviderBaseUrl string
+
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
@@ -184,21 +187,38 @@ var serviceSettings = {
       value: string(rabbitmqPort)
     }
   ]
-  membership: [
-    {
-      name: 'PaymentDeadline__Enabled' // announces a membership Betaling mangler for 7 days (#863)
-      value: 'true'
-    }
-    {
-      // Publishes MembershipPaused and PaymentFailed (#251); a failed publish is only logged
-      name: 'RabbitMq__HostName'
-      value: '127.0.0.1'
-    }
-    {
-      name: 'RabbitMq__Port'
-      value: string(rabbitmqPort)
-    }
-  ]
+  membership: concat(
+    [
+      {
+        name: 'PaymentDeadline__Enabled' // announces a membership Betaling mangler for 7 days (#863)
+        value: 'true'
+      }
+      {
+        // Publishes MembershipPaused and PaymentFailed (#251); a failed publish is only logged
+        name: 'RabbitMq__HostName'
+        value: '127.0.0.1'
+      }
+      {
+        name: 'RabbitMq__Port'
+        value: string(rabbitmqPort)
+      }
+    ],
+    // The payment provider (#762). All or none: a monthly charge with no provider to charge would only fail.
+    empty(paymentProviderBaseUrl) ? [] : [
+      {
+        name: 'PaymentProvider__BaseUrl' // the mock that stands in for the provider, outside the group
+        value: paymentProviderBaseUrl
+      }
+      {
+        // The saved example the mock answers with: without the header the Postman Mock Server answers provider-error
+        name: 'PaymentProvider__MockResponseName'
+        value: 'charge-approved'
+      }
+      {
+        name: 'MonthlyCharge__Enabled' // charges the monthly fee on the first day of a month (#753)
+        value: 'true'
+      }
+    ])
   identity: [
     {
       name: 'Seed__DemoAccounts' // one demo account per role (#237); /health waits for them

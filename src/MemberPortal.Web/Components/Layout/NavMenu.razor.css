@@ -12,7 +12,7 @@
 
 .navbar-toggler {
     position: absolute;
-    top: var(--space-2);
+    top: 10px;
     right: var(--space-2);
     min-width: var(--control-height);
     min-height: var(--control-height);
@@ -24,11 +24,12 @@
     cursor: pointer;
 }
 
+/* Below 900 px this row is the top bar: the logo, and the toggle that opens the same links under it */
 .top-row {
-    min-height: 76px;
+    min-height: 64px;
     display: flex;
     align-items: center;
-    padding: var(--space-2) var(--space-3);
+    padding: 0 var(--space-3);
 }
 
 /* The logo: the cobalt mark is the member's own colour */
@@ -92,20 +93,20 @@
     color: var(--fitlife-text);
 }
 
-/* The name and Log ud, at the bottom of the sidebar */
-/* The name on its own line, so an e-mail address isn't broken in the middle; Log ud under it */
+/* The name and Log ud: one row in the top bar's menu, two lines at the bottom of the sidebar */
 .account {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    margin: var(--space-3) var(--space-2) var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    margin: var(--space-2) var(--space-2) var(--space-2);
     padding: 14px;
     border-radius: var(--radius-card);
     background-color: var(--fitlife-surface);
 }
 
 .logged-in-email {
+    min-width: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -128,7 +129,7 @@
     display: block;
 }
 
-@media (min-width: 641px) {
+@media (min-width: 900px) {
     /* The menu is always open here: the toggle and its label leave the tab order (#795) */
     .nav-toggle,
     .navbar-toggler {
@@ -136,6 +137,10 @@
     }
 
     /* Never collapse the sidebar on a wide screen; the name and Log ud sit at its bottom */
+    .top-row {
+        min-height: 76px;
+    }
+
     .nav-scrollable {
         display: flex;
         flex-direction: column;
@@ -143,7 +148,11 @@
         overflow-y: auto;
     }
 
+    /* The name on its own line, so an e-mail address isn't broken in the middle; Log ud under it */
     .account {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
         margin-top: auto;
     }
 }

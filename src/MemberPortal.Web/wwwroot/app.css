@@ -39,6 +39,13 @@
     --control-height: 44px;
 }
 
+/* Below 900 px, where the sidebar is a top bar, the page title is smaller so it fits a phone */
+@media (max-width: 899px) {
+    :root {
+        --text-title: 36px;
+    }
+}
+
 @font-face {
     font-family: "Bricolage Grotesque";
     font-style: normal;

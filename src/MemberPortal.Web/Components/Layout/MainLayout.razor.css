@@ -10,13 +10,14 @@ main {
     min-width: 0;
 }
 
-/* Design v3: a fixed sidebar on the left, on the same off-white as the page, with a thin line */
+/* Design v3: a fixed sidebar on the left from 900 px, on the same off-white as the page, with a thin line;
+   below that it is a top bar over the page (v3 is drawn at 1440 px only) */
 .sidebar {
     background-color: var(--fitlife-background);
     border-bottom: 1px solid var(--fitlife-line);
 }
 
-@media (min-width: 641px) {
+@media (min-width: 900px) {
     .page {
         flex-direction: row;
     }

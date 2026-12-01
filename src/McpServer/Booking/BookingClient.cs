@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace McpServer.Booking;
 
 /// <summary>
-/// Booking's class schedule (<c>GET class-sessions</c>) and the member's own reservations (<c>GET reservations/mine</c>, #704), reached
+/// Booking's class schedule (<c>GET class-sessions</c>), the member's own reservations (<c>GET reservations/mine</c>, #704), and the
+/// member's reserve, cancel, join and leave the waitlist (#705), reached
 /// through the gateway's route <c>api/booking</c> (#213), over a typed client. A member's call carries the caller's own token and gives a
 /// rejection back with its status and <c>code</c>; every other failure becomes a <see cref="BookingUnavailableException"/>.
 /// </summary>
@@ -64,9 +65,41 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     }
 
     /// <inheritdoc />
-    public async Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)
+    public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(MyReservationsPath, UriKind.Relative));
+        return SendAsync(HttpMethod.Get, MyReservationsPath, authorization, ReadMyReservationsAsync, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer<Reservation>> ReserveSeatAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+    {
+        return SendAsync(HttpMethod.Post, $"{ClassSessionsPath}/{classSessionId}/reservations", authorization, ReadAsync<Reservation>, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer<Done>> CancelReservationAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+    {
+        return SendAsync(HttpMethod.Delete, $"{ClassSessionsPath}/{classSessionId}/reservations/mine", authorization, DoneOn(classSessionId), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer<WaitlistEntry>> JoinWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+    {
+        return SendAsync(HttpMethod.Post, $"{ClassSessionsPath}/{classSessionId}/waitlist", authorization, ReadAsync<WaitlistEntry>, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<BookingAnswer<Done>> LeaveWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken)
+    {
+        return SendAsync(HttpMethod.Delete, $"{ClassSessionsPath}/{classSessionId}/waitlist/mine", authorization, DoneOn(classSessionId), cancellationToken);
+    }
+
+    // A member's call with the caller's token (#704, #705): a success status is read into the value, any other status under 500 is a
+    // rejection with its status and code, and a server error, no answer or a body that can't be read is a BookingUnavailableException
+    private async Task<BookingAnswer<T>> SendAsync<T>(
+        HttpMethod method, string path, string? authorization, Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
         if (authorization is not null)
         {
             // The caller's header as it came, never logged (TEAM003); Booking checks it and decides
@@ -83,16 +116,10 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
 
             if (!response.IsSuccessStatusCode)
             {
-                return BookingAnswer.Rejected<MyReservations>((int)response.StatusCode, await CodeAsync(response, cancellationToken).ConfigureAwait(false));
+                return BookingAnswer.Rejected<T>((int)response.StatusCode, await CodeAsync(response, cancellationToken).ConfigureAwait(false));
             }
 
-            MyReservations? answer = await response.Content.ReadFromJsonAsync<MyReservations>(cancellationToken).ConfigureAwait(false);
-            if (answer?.Reservations is null || answer.WaitlistEntries is null)
-            {
-                throw new BookingUnavailableException("Booking's answer has no reservations and waitlist entries.");
-            }
-
-            return BookingAnswer.Ok(answer);
+            return BookingAnswer.Ok(await read(response, cancellationToken).ConfigureAwait(false));
         }
         catch (HttpRequestException exception)
         {
@@ -111,6 +138,31 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         {
             throw new BookingUnavailableException("Booking's answer can't be read.", exception);
         }
+    }
+
+    private static async Task<MyReservations> ReadMyReservationsAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        MyReservations? answer = await response.Content.ReadFromJsonAsync<MyReservations>(cancellationToken).ConfigureAwait(false);
+        if (answer?.Reservations is null || answer.WaitlistEntries is null)
+        {
+            throw new BookingUnavailableException("Booking's answer has no reservations and waitlist entries.");
+        }
+
+        return answer;
+    }
+
+    // A 201's body: the reservation, or the waitlist entry
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+        where T : class
+    {
+        T? answer = await response.Content.ReadFromJsonAsync<T>(cancellationToken).ConfigureAwait(false);
+        return answer ?? throw new BookingUnavailableException("Booking's answer is empty.");
+    }
+
+    // A 204 has no body: done on the class session it was asked about
+    private static Func<HttpResponseMessage, CancellationToken, Task<Done>> DoneOn(Guid classSessionId)
+    {
+        return (_, _) => Task.FromResult(new Done(classSessionId));
     }
 
     // The problem details' "code", or empty when the body has none or isn't JSON

@@ -87,15 +87,18 @@ public sealed class WaitlistController : ControllerBase
     /// <param name="leaveWaitlist">Asks Membership, then the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="404">No such class session (code ClassSessionNotFound), the account is not a member, or the member has no waitlist entry there (code NoWaitlistEntry).</response>
+    /// <response code="409">Another request changed the class session at the same time (code ConcurrentChange).</response>
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpDelete("{id:guid}/waitlist/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(LeaveWaitlistOutcome.NoWaitlistEntry), nameof(LeaveWaitlistOutcome.ClassSessionNotFound))]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(ReserveSeatOutcome.ConcurrentChange))]
     [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(LeaveWaitlistOutcome.MembershipUnavailable))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public async Task<Results<NoContent, ProblemHttpResult>> DeleteMyWaitlistEntry(Guid id, [FromServices] LeaveWaitlistCommandHandler leaveWaitlist, CancellationToken cancellationToken)
     {

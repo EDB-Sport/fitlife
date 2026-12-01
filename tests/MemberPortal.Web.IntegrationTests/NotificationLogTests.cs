@@ -1,10 +1,16 @@
 using System.Net;
+using FitLife.Authentication;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
+using MemberPortal.Web.Components.Pages.Staff;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 
 namespace MemberPortal.Web.IntegrationTests;
@@ -18,6 +24,8 @@ namespace MemberPortal.Web.IntegrationTests;
 public sealed class NotificationLogTests : IDisposable
 {
     private const string Password = "hemmelig-adgangskode";
+    private static readonly Guid AnnaAccount = new("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    private static readonly Guid AnnaMember = new("11111111-1111-4111-8111-111111111111");
 
     private readonly PortalFactory _factory = new();
     private readonly HttpClient _client;
@@ -38,7 +46,7 @@ public sealed class NotificationLogTests : IDisposable
     public async Task NotificationLog_AsAMember_IsNotShown()
     {
         // Arrange: a member's cookie, with no staff role
-        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
 
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
@@ -49,8 +57,34 @@ public sealed class NotificationLogTests : IDisposable
         Assert.That(_factory.Notifications.Calls, Is.Zero);
     }
 
-    private async Task<HttpResponseMessage> LogInAsync()
+    [Test]
+    public async Task NotificationLog_AsTraener_PostsTheChosenMemberAndShowsTheLog()
     {
+        // Arrange: a Træner's cookie, and the page with its list of members
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["SearchFields.AccountId"] = AnnaAccount.ToString();
+
+        // Act: post the field the browser sends for the chosen member (#894)
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/personale/beskeder", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert: the list named the member by e-mail address, Membership mapped the account, Notification got the member id
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(page, Does.Contain($"value=\"{AnnaAccount}\">anna@fitlife.test</option>"));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Membership.AccountId, Is.EqualTo(AnnaAccount));
+            Assert.That(_factory.Notifications.MemberId, Is.EqualTo(AnnaMember.ToString()));
+            Assert.That(answer, Does.Contain(NotificationLog.NoEntriesSentence));
+        });
+    }
+
+    private async Task<HttpResponseMessage> LogInAsync(string role)
+    {
+        _factory.Identity.Role = role;
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["Fields.Email"] = "medlem@fitlife.test";
@@ -61,9 +95,11 @@ public sealed class NotificationLogTests : IDisposable
 
     private sealed class FakeIdentity : IIdentityClient
     {
+        public string Role { get; set; } = FitLifeRoles.Medlem;
+
         public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("This test lists no accounts.");
+            return Task.FromResult<IReadOnlyList<AccountResponse>>([new AccountResponse(AnnaAccount, "anna@fitlife.test", [FitLifeRoles.Medlem])]);
         }
 
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
@@ -78,9 +114,6 @@ public sealed class NotificationLogTests : IDisposable
 
         private static readonly DateTimeOffset ExpiresAt = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-        // An unsigned token, so the cookie has the login and none of the roles
-        public const string AccessToken = "header.payload.signature-for-the-test";
-
         public Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The staff page creates no account.");
@@ -88,7 +121,10 @@ public sealed class NotificationLogTests : IDisposable
 
         public Task<TokenResponse?> LogInAsync(LogInRequest request, CancellationToken cancellationToken)
         {
-            return Task.FromResult<TokenResponse?>(new TokenResponse(AccessToken, ExpiresAt));
+            // An unsigned token with the role, as the cookie reads it (#774)
+            var claims = new Dictionary<string, object>(StringComparer.Ordinal) { [FitLifeJwt.AccountIdClaim] = Guid.NewGuid().ToString(), [FitLifeJwt.RoleClaim] = new[] { Role } };
+            string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor { Claims = claims });
+            return Task.FromResult<TokenResponse?>(new TokenResponse(token, ExpiresAt));
         }
     }
 
@@ -96,22 +132,72 @@ public sealed class NotificationLogTests : IDisposable
     {
         public int Calls { get; private set; }
 
+        public string? MemberId { get; private set; }
+
         public Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
         {
             Calls++;
+            MemberId = memberId;
             return Task.FromResult<IReadOnlyList<NotificationResponse>>([]);
+        }
+    }
+
+    /// <summary>Membership: maps Anna's account to her member id, as <c>GET members/by-account/{accountId}</c> does for staff.</summary>
+    private sealed class FakeMembership : IMembershipClient
+    {
+        public Guid? AccountId { get; private set; }
+
+        public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            AccountId = accountId;
+            return Task.FromResult<Guid?>(accountId == AnnaAccount ? AnnaMember : null);
+        }
+
+        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
+
+        public Task<MyMembershipResponse?> GetMyMembershipAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
+
+        public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
+
+        public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
+
+        public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
+
+        public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
         }
     }
 
     private sealed class PortalFactory : WebApplicationFactory<Program>
     {
+        public FakeIdentity Identity { get; } = new();
+
+        public FakeMembership Membership { get; } = new();
+
         public FakeNotification Notifications { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureTestServices(services =>
             {
-                services.AddSingleton<IIdentityClient>(new FakeIdentity());
+                services.AddSingleton<IIdentityClient>(Identity);
+                services.AddSingleton<IMembershipClient>(Membership);
                 services.AddSingleton<INotificationClient>(Notifications);
             });
         }

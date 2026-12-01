@@ -150,8 +150,6 @@ param grafanaAdminPassword string
 
 // Caddy keeps its Let's Encrypt certificate here, so a restart doesn't request a new one.
 var caddyShareName = 'caddy-data'
-// MongoDB's data directory.
-var mongoShareName = 'mongodb-data'
 // Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
 var lokiShareName = 'loki-data'
 var grafanaShareName = 'grafana-data'
@@ -165,7 +163,6 @@ module storage 'modules/storage.bicep' = {
     storageAccountName: storageAccountName
     shareNames: [
       caddyShareName
-      mongoShareName
       lokiShareName
       grafanaShareName
     ]
@@ -183,7 +180,6 @@ module containers 'modules/containers.bicep' = {
     dnsNameLabel: dnsNameLabel
     storageAccountName: storageAccountName
     caddyShareName: caddyShareName
-    mongoShareName: mongoShareName
     lokiShareName: lokiShareName
     grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername

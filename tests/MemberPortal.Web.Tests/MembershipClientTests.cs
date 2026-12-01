@@ -123,6 +123,67 @@ public sealed class MembershipClientTests
         await Assert.ThatAsync(() => Join(services, "fresh.token.signature"), Throws.TypeOf<MembershipUnavailableException>()).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task GetMemberIdAsync_GetsTheAccountsMemberThroughTheGateway()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, ActiveMember);
+        using ServiceProvider services = Services(gateway);
+        var accountId = new Guid("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+
+        // Act
+        Guid? memberId = await services.GetRequiredService<IMembershipClient>().GetMemberIdAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/membership/members/by-account/{accountId}")));
+        Assert.That(memberId, Is.EqualTo(new Guid("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90")));
+    }
+
+    [Test]
+    public async Task GetMemberIdAsync_ForAnAccountThatHasNotJoined_IsNull()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NotFound, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        Guid? memberId = await services.GetRequiredService<IMembershipClient>().GetMemberIdAsync(Guid.NewGuid(), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(memberId, Is.Null);
+    }
+
+    [Test]
+    public async Task JoinWithDeclinedChargeAsync_AsksThePaymentMockForTheDeclinedExample()
+    {
+        // Arrange: Membership forwards the header to the payment mock in compose (#901)
+        using var gateway = new StubGateway(HttpStatusCode.Created, Member);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        JoinMembershipAnswer answer = await services.GetRequiredService<IMembershipClient>().JoinWithDeclinedChargeAsync("fresh.token.signature", CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/membership/members")));
+        Assert.That(gateway.MockResponseName, Is.EqualTo("charge-declined"));
+        Assert.That(answer, Is.EqualTo(JoinMembershipAnswer.PaymentMissing));
+    }
+
+    [Test]
+    public async Task JoinAsync_SendsNoMockResponseName()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Created, ActiveMember);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Join(services, "fresh.token.signature").ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.MockResponseName, Is.Null);
+    }
+
     private static Task<JoinMembershipAnswer> Join(ServiceProvider services, string? accessToken)
     {
         return services.GetRequiredService<IMembershipClient>().JoinAsync(accessToken, CancellationToken.None);
@@ -167,11 +228,18 @@ public sealed class MembershipClientTests
 
         public string? Authorization { get; private set; }
 
+        public string? MockResponseName { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Method = request.Method;
             Uri = request.RequestUri;
             Authorization = request.Headers.Authorization?.ToString();
+            if (request.Headers.TryGetValues("x-mock-response-name", out IEnumerable<string>? names))
+            {
+                MockResponseName = names.Single();
+            }
+
             if (_failure is not null)
             {
                 throw _failure;

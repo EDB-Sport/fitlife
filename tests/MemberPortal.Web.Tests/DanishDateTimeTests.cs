@@ -38,6 +38,19 @@ public sealed class DanishDateTimeTests : BunitContext
     }
 
     [Test]
+    public void Format_ATime_GivesHhMm()
+    {
+        // Arrange: a row under its day's heading shows the time only (#972)
+        var value = new DateTime(2026, 12, 1, 9, 5, 0, DateTimeKind.Unspecified);
+
+        // Act
+        string text = DanishDateTimeFormat.FormatTime(value);
+
+        // Assert
+        Assert.That(text, Is.EqualTo("09:05"));
+    }
+
+    [Test]
     public void Format_DoesNotDependOnTheMachinesCulture()
     {
         // Arrange: da-DK, the culture this portal is most likely to run under, writing the time with "." as its

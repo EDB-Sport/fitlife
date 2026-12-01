@@ -37,6 +37,14 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public string? AccessToken { get; private set; }
 
+    public int DeclinedJoins { get; private set; }
+
+    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    {
+        DeclinedJoins++;
+        return JoinAsync(accessToken, cancellationToken);
+    }
+
     public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
     {
         Calls++;

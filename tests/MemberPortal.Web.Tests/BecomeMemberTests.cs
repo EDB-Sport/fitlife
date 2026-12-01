@@ -3,6 +3,7 @@ using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages.Account;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;
@@ -16,9 +17,11 @@ public sealed class BecomeMemberTests : BunitContext
 {
     private readonly FakeIdentityClient _identity = new(new TokenResponse("header.payload.signature", new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
     private readonly FakeMembershipClient _membership = new();
+    private readonly Dictionary<string, string?> _settings = new(StringComparer.Ordinal);
 
     public BecomeMemberTests()
     {
+        Services.AddSingleton<IConfiguration>(_ => new ConfigurationBuilder().AddInMemoryCollection(_settings).Build());
         Services.AddSingleton<IIdentityClient>(_identity);
         Services.AddSingleton<IMembershipClient>(_membership);
     }
@@ -220,6 +223,54 @@ public sealed class BecomeMemberTests : BunitContext
         // Assert
         Assert.That(_identity.CreateAccountRequest, Is.Null);
         Assert.That(_membership.Calls, Is.Zero);
+    }
+
+    [Test]
+    public void BecomeMember_WithoutDevTools_HasNoDeclinedPaymentChoice()
+    {
+        // Arrange: every environment but compose (#901)
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Assert
+        Assert.That(cut.FindAll("#decline-first-payment"), Is.Empty);
+    }
+
+    [Test]
+    public void BecomeMember_WithDevToolsAndTheDeclinedPaymentChosen_JoinsWithADeclinedCharge()
+    {
+        // Arrange: compose, where the payment mock can decline (#901)
+        _settings["DevTools:Enabled"] = "true";
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        _membership.Answer = JoinMembershipAnswer.PaymentMissing;
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Act
+        Assert.That(cut.Find("label[for=decline-first-payment]").TextContent.Trim(), Is.EqualTo(AccountTexts.DeclineFirstPayment));
+        cut.Find("#decline-first-payment").Change(true);
+        SubmitName(cut);
+
+        // Assert: the declined join, and the page says the payment is missing
+        Assert.That(_membership.DeclinedJoins, Is.EqualTo(1));
+        Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo(ErrorSentences.JoinedButPaymentMissing));
+    }
+
+    [Test]
+    public void BecomeMember_WithDevToolsAndNothingChosen_JoinsAsUsual()
+    {
+        // Arrange
+        _settings["DevTools:Enabled"] = "true";
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Act
+        SubmitName(cut);
+
+        // Assert
+        Assert.That(_membership.DeclinedJoins, Is.Zero);
+        Assert.That(_membership.Calls, Is.EqualTo(1));
     }
 
     private static void SubmitAll(IRenderedComponent<BecomeMember> cut)

@@ -15,7 +15,8 @@ namespace MemberPortal.Web.Components.Pages.Account;
 /// <param name="identityClient">Identity, through the gateway.</param>
 /// <param name="membershipClient">Membership, through the gateway.</param>
 /// <param name="navigation">Redirects to the front page after joining.</param>
-public partial class BecomeMember(IIdentityClient identityClient, IMembershipClient membershipClient, NavigationManager navigation)
+/// <param name="configuration">Holds <c>DevTools:Enabled</c>, which offers the declined first fee (#901).</param>
+public partial class BecomeMember(IIdentityClient identityClient, IMembershipClient membershipClient, NavigationManager navigation, IConfiguration configuration)
 {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -28,6 +29,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     private BecomeMemberForm? Form { get; set; }
 
     private BecomeMemberForm Fields => Form ??= new BecomeMemberForm();
+
+    // Only the local stack, where the payment mock can decline, offers the declined first fee (#901)
+    private bool DevToolsEnabled => configuration.GetValue<bool>("DevTools:Enabled");
 
     // Logged in with the cookie, or just now in this request
     private bool IsLoggedIn { get; set; }
@@ -122,7 +126,14 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         JoinMembershipAnswer answer;
         try
         {
-            answer = await membershipClient.JoinAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+            if (DevToolsEnabled && Fields.DeclineFirstPayment)
+            {
+                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                answer = await membershipClient.JoinAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+            }
         }
         catch (MembershipUnavailableException)
         {
@@ -164,5 +175,8 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         public string Email { get; set; } = string.Empty;
 
         public string Password { get; set; } = string.Empty;
+
+        // The local stack's choice (#901): the payment mock declines the first fee
+        public bool DeclineFirstPayment { get; set; }
     }
 }

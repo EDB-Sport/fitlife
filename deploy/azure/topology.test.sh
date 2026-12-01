@@ -25,7 +25,7 @@
 #  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, and PaymentProvider__BaseUrl,
+#      and its secrets as secureValue, and nothing else (only MonthlyCharge__Enabled, #753, PaymentProvider__ForwardMockResponseName, #901, and PaymentProvider__BaseUrl,
 #      #279, are left out). Loki__Url is Loki in the group (#277)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
@@ -548,6 +548,7 @@ LEFT_OUT = {
     # #753: only compose switches the monthly charge on, as the group gives Membership no payment provider address
     "MonthlyCharge__Enabled": "the group gives Membership no payment provider address (#753)",
     "PaymentProvider__BaseUrl": "the group has no payment provider mock yet (#279, #578)",
+    "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge; the group has no mock (#901)",
 }
 for name, _, _ in SERVICES.values():
     if name not in containers:

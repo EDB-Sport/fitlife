@@ -252,8 +252,8 @@ public sealed class IdentityClientTests
     [TestCase(HttpStatusCode.Conflict, TakeTraenerAnswer.OnlyRole)]
     public async Task TakeTraenerAsync_DeletesTheRoleAndReturnsIdentitysAnswer(HttpStatusCode status, TakeTraenerAnswer expected)
     {
-        // Arrange: Identity's 409 has no code; it means Træner is the account's only role (#365)
-        using var gateway = new StubGateway(status, status == HttpStatusCode.Conflict ? """{"status":409}""" : string.Empty);
+        // Arrange: Identity's 409 with the code LastRoleKept means Træner is the account's only role (#365, #860)
+        using var gateway = new StubGateway(status, status == HttpStatusCode.Conflict ? """{"status":409,"code":"LastRoleKept"}""" : string.Empty);
         using ServiceProvider services = Services(gateway);
 
         // Act
@@ -263,6 +263,19 @@ public sealed class IdentityClientTests
         Assert.That(answer, Is.EqualTo(expected));
         Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
         Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/identity/accounts/7d0c6a4e-3a52-4f7e-9d43-1c2b8f0e5a11/roles/traener")));
+    }
+
+    // Only the code LastRoleKept is "only role"; any other 409 is an answer the portal doesn't expect (#860)
+    [TestCase("""{"status":409}""")]
+    [TestCase("""{"status":409,"code":"SomethingElse"}""")]
+    public async Task TakeTraenerAsync_A409WithAnotherCode_ThrowsIdentityUnavailable(string body)
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, body);
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => services.GetRequiredService<IIdentityClient>().TakeTraenerAsync(AccountId, CancellationToken.None), Throws.TypeOf<IdentityUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]

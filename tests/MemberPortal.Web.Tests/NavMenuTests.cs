@@ -98,6 +98,32 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMitOverblik()
+    {
+        // Arrange: in compose "/" is the status page, so the dashboard needs its own link (#899)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=overblik]").TextContent.Trim(), Is.EqualTo("Mit overblik"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoMitOverblik()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=overblik]"), Is.Empty);
+    }
+
+    [Test]
     public void NavMenu_WhenNotLoggedIn_HasNoMitMedlemskab()
     {
         // Arrange

@@ -165,6 +165,8 @@ The gateway is then on http://localhost:8180, MongoDB on 28018, and so on. A `*_
 
 The `mock-server` container (WireMock, in `infrastructure.yml`) stands in for the external systems, so the stack and `api-tests` don't depend on Postman's cloud (#279). It serves the saved examples of `tests/postman/mocks/*.mock.postman_collection.json` and picks one the way the Postman Mock Server does: by the `x-mock-response-name` header, else by `x-mock-response-code`, else the first example saved for that path.
 
+**A member in Betaling mangler (#901).** Membership forwards a request's `x-mock-response-name` to the payment mock, only in compose (`PaymentProvider__ForwardMockResponseName`). On http://localhost:8080/bliv-medlem, tick "Lokal test: afvis den første betaling" (shown only with `DevTools__Enabled`). The first fee gets the mock's `charge-declined` example, so the membership starts in Betaling mangler. "Betal nu" on Mit medlemskab then pays with the approved example, and the membership becomes Aktiv.
+
 The mappings in `mock-server/mappings/` are made from the collections. Don't edit them by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
 
 Which mock each environment uses:

@@ -17,6 +17,48 @@ Proof of concept for FitLife Digital: .NET 10 microservices with lightweight Bla
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/templates/`](docs/templates/) | The template for a service's `CONTEXT.md` |
 
+## Run the demo
+
+Start the PoC on your own machine and walk through the main flow in the member portal. It needs Docker. Every step below works on `develop`.
+
+**1. Start the stack.** From the repo root, generate the feature status the status page shows (it needs `gh` and `jq`), then start the stack from `deploy/compose/`. More, such as stopping it and running one service from the IDE, is under [Start and stop](deploy/compose/README.md#start-and-stop).
+
+```bash
+tools/dev/feature-status.sh
+cd deploy/compose
+cp .env.example .env
+docker compose up -d --wait --build
+```
+
+The first `--build` takes a few minutes. Without `--build`, `up` reuses the `fitlife/*:local` images it already has, which may be older than your code. If you already have a `.env` from earlier, compare it with `.env.example`: `up` stops with "required variable … is missing a value" for a key that was added since. MongoDB creates its databases only on an empty volume, so after a change of `SERVICE_DATABASES`, run `docker compose down -v` first.
+
+The portal is at http://localhost:8080 through the gateway. In the local stack, `/` is the status page, which shows every service up or down. A logged-in member's own overview is at `/overblik`.
+
+**2. The demo accounts.** Identity seeds one account per role: `medlem@fitlife.example` (Medlem), `traener@fitlife.example` (Træner) and `admin@fitlife.example` (Admin). Their passwords are `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `deploy/compose/.env`. The demo accounts exist in Identity only and have no membership, and only an active membership may book. So the walk-through signs up new members, and uses the Træner account for the staff step.
+
+**3. The main flow.**
+
+1. Open `/hold` without logging in. You see the class schedule by day, with the free seats of each class session, and "Log ind for at booke".
+2. Sign up at `/bliv-medlem` with a name, an e-mail address and a password of at least 8 characters. You are logged in as a member with an active membership and land on the status page.
+3. On `/hold`, press "Book" on a class session. You see "Du har en plads på holdet."
+4. Open `/mine-bookinger`. The reservation is listed with its class type, centre and start. Press "Afmeld": you see "Din booking er afmeldt." and the list is empty.
+5. A waitlist needs a full class session. Log out ("Log ud"), log in at `/log-ind` as `traener@fitlife.example`, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up a second member at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".
+6. Log out, and log in again at `/log-ind` as the first member. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1."
+7. On `/mine-bookinger` the waitlist entry shows its position. Press "Forlad ventelisten": "Du står ikke længere på ventelisten."
+
+**4. Logs and tests.**
+
+- Grafana is at http://localhost:8080/grafana/: log in with `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` from `.env`. To see one request's lines from every service, follow its `X-Correlation-ID` as [Logging and monitoring](deploy/compose/README.md#logging-and-monitoring) says.
+- Run every Postman collection, which starts and stops its own stack, with `tools/ci/api-tests.sh`. To run the waitlist flow against the stack you already started:
+
+  ```bash
+  npx newman@6.2.3 run tests/postman/e2e/waitlist-flow.postman_collection.json -e tests/postman/environments/local.postman_environment.json
+  ```
+
+  More in [Running](tests/postman/README.md#running).
+
+Stop the stack with `docker compose down` from `deploy/compose/`, or `docker compose down -v` to delete the data too.
+
 ## Workflow in one line
 
 ```

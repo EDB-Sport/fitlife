@@ -42,8 +42,9 @@ server {
     listen 80;
 
     # Set here, not per location: a proxy_set_header in a location would drop all of these there.
+    # $http_host keeps the port (localhost:8080), so the portal's redirects stay on it (#893); $host drops it.
     proxy_http_version 1.1;
-    proxy_set_header Host              $host;
+    proxy_set_header Host              $http_host;
     proxy_set_header Upgrade           $http_upgrade;
     proxy_set_header Connection        $connection_upgrade;
     proxy_set_header X-Correlation-ID  $correlation_id;

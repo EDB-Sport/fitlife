@@ -16,8 +16,8 @@ public partial class LogIn(IIdentityClient identityClient, NavigationManager nav
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    // Set from the posted form; null on the first GET, and then Fields makes an empty one
-    [SupplyParameterFromForm]
+    // Set from the posted form, whose inputs are named after Fields (#892); null on the first GET, and then Fields makes an empty one
+    [SupplyParameterFromForm(Name = nameof(Fields))]
     private LogInForm? Form { get; set; }
 
     private LogInForm Fields => Form ??= new LogInForm();

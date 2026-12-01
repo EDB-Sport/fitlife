@@ -8,4 +8,7 @@ public enum CancellationResult
 
     /// <summary>The member has no reservation on the class session, so nothing changed.</summary>
     NoReservation,
+
+    /// <summary>The class session has started, so nothing changed (#539).</summary>
+    ClassSessionStarted,
 }

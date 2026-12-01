@@ -98,11 +98,30 @@
             }
           },
           "400": {
-            "description": "The start is not after now, the capacity or the duration is under 1, or the instructor's name is missing.",
+            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "StartNotInTheFuture",
+                            "CapacityUnderOne",
+                            "DurationUnderOneMinute",
+                            "InstructorNameMissing"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -148,11 +167,28 @@
             }
           },
           "404": {
-            "description": "No such center or class type.",
+            "description": "No such center (code CenterNotFound) or class type (code ClassTypeNotFound).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "CenterNotFound",
+                            "ClassTypeNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -797,7 +833,7 @@
             }
           },
           "409": {
-            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
+            "description": "The class session has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -810,6 +846,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "ClassSessionStarted",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -1110,6 +1147,32 @@
                           "enum": [
                             "NoWaitlistEntry",
                             "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ConcurrentChange"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."

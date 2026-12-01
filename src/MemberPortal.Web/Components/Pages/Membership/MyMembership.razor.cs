@@ -37,8 +37,8 @@ public partial class MyMembership(IMembershipClient membershipClient)
     // component instance for every request.
     private bool IsConfirmingCancellation { get; set; }
 
-    // Set from the posted form; null on a GET, and then PauseFields makes an empty one
-    [SupplyParameterFromForm(FormName = "pause")]
+    // Set from the posted form, whose inputs are named after PauseFields (#892); null on a GET, and then PauseFields makes an empty one
+    [SupplyParameterFromForm(FormName = "pause", Name = nameof(PauseFields))]
     private PauseForm? PauseFormValues { get; set; }
 
     private PauseForm PauseFields => PauseFormValues ??= new PauseForm();

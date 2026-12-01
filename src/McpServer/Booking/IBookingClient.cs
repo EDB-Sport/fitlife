@@ -1,6 +1,9 @@
 namespace McpServer.Booking;
 
-/// <summary>Asks Booking for the class schedule through the gateway (CONTEXT-MAP section 4). The schedule is Booking's: this only passes it on.</summary>
+/// <summary>
+/// Asks Booking through the gateway (CONTEXT-MAP section 4): the class schedule, and the member's own calls with the member's token
+/// (#704, #705). The data and the rules are Booking's: this only passes them on.
+/// </summary>
 public interface IBookingClient
 {
     /// <summary>Asks for the upcoming class sessions of a centre, or of every centre, in the order Booking answers them.</summary>
@@ -9,4 +12,43 @@ public interface IBookingClient
     /// <returns>The class sessions Booking answers, none changed.</returns>
     /// <exception cref="BookingUnavailableException">Booking answered an error, an answer that can't be read, or didn't answer at all.</exception>
     Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, CancellationToken cancellationToken);
+
+    /// <summary>The member's upcoming reservations and waitlist entries, with <c>GET /reservations/mine</c> (#265, #704).</summary>
+    /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok with both lists, or a rejection (401, 403) with its status and <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered a server error, an answer that can't be read, or didn't answer at all.</exception>
+    Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken);
+
+    /// <summary>Reserves a seat for the member with <c>POST /class-sessions/{id}/reservations</c> (#260, #705).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok with the reservation, or a rejection (401, 403, 404, 409) with its status and <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered a server error, an answer that can't be read, or didn't answer at all.</exception>
+    Task<BookingAnswer<Reservation>> ReserveSeatAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken);
+
+    /// <summary>Cancels the member's reservation with <c>DELETE /class-sessions/{id}/reservations/mine</c> (#262, #705).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok on 204, or a rejection (401, 403, 404, 409) with its status and <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered a server error, or didn't answer at all.</exception>
+    Task<BookingAnswer<Done>> CancelReservationAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken);
+
+    /// <summary>Puts the member on the waitlist with <c>POST /class-sessions/{id}/waitlist</c> (#263, #705).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok with the position, or a rejection (401, 403, 404, 409) with its status and <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered a server error, an answer that can't be read, or didn't answer at all.</exception>
+    Task<BookingAnswer<WaitlistEntry>> JoinWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken);
+
+    /// <summary>Takes the member off the waitlist with <c>DELETE /class-sessions/{id}/waitlist/mine</c> (#264, #705).</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok on 204, or a rejection (401, 403, 404) with its status and <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered a server error, or didn't answer at all.</exception>
+    Task<BookingAnswer<Done>> LeaveWaitlistAsync(Guid classSessionId, string? authorization, CancellationToken cancellationToken);
 }

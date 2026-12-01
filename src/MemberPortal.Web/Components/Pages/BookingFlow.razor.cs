@@ -1,11 +1,8 @@
 using System.Globalization;
 using FitLife.Authentication;
-using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.DevTools;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages;
@@ -100,17 +97,10 @@ public partial class BookingFlow(IBookingClient booking)
         return string.Join(Separator, parts);
     }
 
-    // The cookie's token, read like the demo log-in reads it. Roles add up, so any token with Medlem may press
+    // Roles add up, so any token with Medlem may press
     private async Task<bool> IsMedlemAsync()
     {
-        if (HttpContext is null)
-        {
-            return false;
-        }
-
-        string? accessToken = await HttpContext.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, PortalAuthentication.AccessTokenName).ConfigureAwait(false);
-        return accessToken is not null
-            && TokenSummary.Read(accessToken) is { } summary
+        return await TokenSummary.ReadFromCookieAsync(HttpContext).ConfigureAwait(false) is { } summary
             && summary.Roles.Contains(FitLifeRoles.Medlem, StringComparer.Ordinal);
     }
 

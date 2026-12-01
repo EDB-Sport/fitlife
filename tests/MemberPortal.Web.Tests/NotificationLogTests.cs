@@ -71,6 +71,7 @@ public sealed class NotificationLogTests : BunitContext
 
         // Assert
         Assert.That(_notifications.MemberId, Is.EqualTo(AnnaMember.ToString()));
+        Assert.That(_notifications.AccessToken, Is.Null, "staff read with the cookie's own token");
         IElement[] rows = [.. cut.FindAll("table.notification-log tbody tr")];
         Assert.That(rows.Count, Is.EqualTo(2));
         Assert.That(cut.FindAll(".notification-kind"), Is.Empty, "the event's English type is left out (#894)");

@@ -24,6 +24,15 @@ Every page follows one pattern, so a page issue doesn't invent its own:
 
 The worked example is [`Components/Pages/Membership/MyMembership.razor`](Components/Pages/Membership/MyMembership.razor): a static page that submits with `EditForm` and form posts, shows the confirmation and the failed state in `Alert` and the empty state in `EmptyState`. `MainLayout` wraps `@Body` in an `ErrorBoundary` that shows `ErrorSentences.PageFailed` in place of a page whose component throws.
 
+## Pages: the shared classes (design v3)
+
+The v3 style lives in `wwwroot/app.css`; a page uses its classes and adds no colours of its own:
+
+- Page header: `PageHeading` for the one `h1`; a small caption over it or over a section is `<p class="label">`, and times, dates and counts are `time` or `.mono`.
+- Buttons: `btn btn-primary` (black) for the page's one main action, `btn btn-secondary` for a second choice, `btn btn-outline-secondary` for undo (cancel a booking, leave the waitlist); the undo buttons that still use `btn-danger` or `btn-outline-danger` (MyMembership, MyReservations, StaffClassSessions) look the same. All are at least `--control-height` (44 px).
+- Status chips: `<span class="chip chip-booked">` (also `chip-waitlist`, `chip-full`, `chip-pause`, `chip-cancelled`), always with the status word in it, never colour alone. Cobalt (`--fitlife-accent`) is only for what is the member's own, such as `chip-booked`.
+- Colours and sizes come from the `:root` variables only, in `app.css` and in a page's `.razor.css` alike; in `app.css` a hex code outside `:root` fails `AppStylesheetTests`.
+
 ## Language in this context: where text lives (#732)
 
 Danish UI text lives in one `<Feature>Texts` static class per feature folder (`Components/Pages/Account/AccountTexts.cs`, `Components/Pages/Membership/MembershipTexts.cs`, `Components/Pages/Staff/StaffTexts.cs`), with no i18n framework. Sentences that more pages share are in `ErrorSentences`, and status words in `MembershipStatusText`. A page's short labels and headings may stay in its markup. `UiTextAvoidTermsTests` fails when a `.razor` file's visible text or a `*Texts.cs` string uses a term from `GLOSSARY.md`'s Avoid column, and it names the file, the line and the term.

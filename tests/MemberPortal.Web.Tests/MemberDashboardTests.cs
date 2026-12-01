@@ -152,6 +152,38 @@ public sealed class MemberDashboardTests : BunitContext
         });
     }
 
+    [Test]
+    public void Dashboard_ShowsTheNextReservationOnItsOwnCard()
+    {
+        // Arrange: Booking sends the reservations by start time, so the first is the next one (#972)
+        _booking.MyReservations = new MyReservationsResponse([Reservation("Yoga", Start), Reservation("Spinning", Start.AddDays(1))], []);
+
+        // Act
+        IRenderedComponent<MemberDashboard> cut = Render<MemberDashboard>();
+
+        // Assert
+        string card = cut.Find(".next-class").TextContent;
+        Assert.Multiple(() =>
+        {
+            Assert.That(card, Does.Contain("Yoga").And.Contain("Odense").And.Contain("01-12-2026 17:30"));
+            Assert.That(card, Does.Not.Contain("Spinning"));
+            Assert.That(cut.Find(".dashboard-membership .chip").TextContent, Is.EqualTo("Aktiv"));
+        });
+    }
+
+    [Test]
+    public void Dashboard_WithNoReservations_HasNoNextClassCard()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse([], []);
+
+        // Act
+        IRenderedComponent<MemberDashboard> cut = Render<MemberDashboard>();
+
+        // Assert: no empty card, the list's empty sentence says it
+        Assert.That(cut.FindAll(".next-class"), Is.Empty);
+    }
+
     private static MyReservationResponse Reservation(string classTypeName, DateTimeOffset startsAt)
     {
         return new MyReservationResponse(Guid.NewGuid(), classTypeName, "Odense", startsAt);

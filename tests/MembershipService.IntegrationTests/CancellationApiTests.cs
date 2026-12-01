@@ -83,8 +83,31 @@ public sealed class CancellationApiTests
         Assert.That(cancelled.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using JsonDocument body = await Body(response).ConfigureAwait(false);
         Assert.That(body.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Cancelled"));
-        Assert.That(body.RootElement.GetProperty("isActive").GetBoolean(), Is.False);
+        // Opsagt keeps the right to book until the membership ends (#913, #203)
+        Assert.That(body.RootElement.GetProperty("isActive").GetBoolean(), Is.True);
         Assert.That(body.RootElement.GetProperty("lastTrainingDay").GetString(), Is.EqualTo(Iso(LastTrainingDay)));
+    }
+
+    [Test]
+    public async Task GetByAccount_AfterCancelling_MayStillBook()
+    {
+        // Arrange: Booking asks this lookup before each reservation (#913)
+        string accountId = TestTokens.NewAccountId();
+        using HttpClient client = ClientFor(TestTokens.For(accountId));
+        using HttpResponseMessage joined = await client.PostAsync(new Uri("/members", UriKind.Relative), content: null).ConfigureAwait(false);
+        using HttpResponseMessage cancelled = await client.PostAsync(CancellationUri, content: null).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri($"/members/by-account/{accountId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That((joined.StatusCode, cancelled.StatusCode), Is.EqualTo((HttpStatusCode.Created, HttpStatusCode.OK)));
+            Assert.That(body.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Cancelled"));
+            Assert.That(body.RootElement.GetProperty("isActive").GetBoolean(), Is.True);
+        });
     }
 
     [Test]

@@ -1,0 +1,26 @@
+/* Holdplan (#972): one day per section, its date as the heading; the rows are in ClassSessionRow.razor.css */
+.schedule-day {
+    margin-bottom: var(--space-4);
+}
+
+.schedule-day h2 {
+    margin-top: 0;
+}
+
+/* Below 900 px each row is a small block, so the table never gets wider than a phone; the column names are hidden
+   but stay for a screen reader */
+@media (max-width: 899px) {
+    .schedule,
+    .schedule tbody {
+        display: block;
+    }
+
+    .schedule thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}

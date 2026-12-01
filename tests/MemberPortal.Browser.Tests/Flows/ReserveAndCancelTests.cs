@@ -36,7 +36,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             await LogInAsync(member.Email, member.Password).ConfigureAwait(false);
 
             // Act: reserve the seat on the class session the test scheduled
-            await NavLink("Hold").ClickAsync().ConfigureAwait(false);
+            await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
             ILocator row = RowOf(classSession);
             await Expect(row).ToHaveCountAsync(1).ConfigureAwait(false);
             ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true });
@@ -60,7 +60,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             await NavLink("Mine bookinger").ClickAsync().ConfigureAwait(false);
             ILocator reservation = Reservation(classType, center, when);
             await Expect(reservation).ToHaveCountAsync(1).ConfigureAwait(false);
-            Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");
+            Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when.Split(' ')[1]).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");
 
             // Act: cancel it
             await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld", Exact = true }).ClickAsync().ConfigureAwait(false);
@@ -102,10 +102,15 @@ public sealed class ReserveAndCancelTests : TracedPageTest
         return Page.Locator("#nav-menu").GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
     }
 
+    // The day is its group's heading and the row has the time (#972); when is "dd-MM-yyyy HH:mm", as /hold shows it
     private ILocator Reservation(string classType, string center, string when)
     {
-        return Page.Locator("ul.reservations li")
-            .Filter(new() { HasText = $"{classType}, {center}" })
-            .Filter(new() { HasText = when });
+        string[] dayAndTime = when.Split(' ');
+        return Page.Locator("section.reservation-day")
+            .Filter(new() { Has = Page.Locator("h3").Filter(new() { HasText = dayAndTime[0] }) })
+            .Locator("ul.reservations li")
+            .Filter(new() { HasText = classType })
+            .Filter(new() { HasText = center })
+            .Filter(new() { HasText = dayAndTime[1] });
     }
 }

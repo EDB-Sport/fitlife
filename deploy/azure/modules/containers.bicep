@@ -173,6 +173,10 @@ var serviceSettings = {
       value: 'true'
     }
     {
+      name: 'MembershipEnd__Enabled' // frees the seats after a cancelled membership has ended (#913)
+      value: 'true'
+    }
+    {
       // The demo class schedule (#255, #386): every start tops it up to 4 weeks from then; /health waits for it
       name: 'Seed__Enabled'
       value: 'true'

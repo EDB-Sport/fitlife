@@ -5,8 +5,8 @@ namespace MembershipService.Application;
 
 /// <summary>
 /// Charges the monthly fee of every membership that is due today (UC18, #753): <see cref="Membership.TryStartMonthlyCharge"/>
-/// decides. A charge that doesn't go through leaves the membership with Betaling mangler and publishes
-/// <see cref="PaymentFailed"/>.
+/// decides. A charge that doesn't go through is registered on the membership (<see cref="Membership.RegisterDeclinedCharge"/>)
+/// and publishes <see cref="PaymentFailed"/>.
 /// </summary>
 /// <param name="memberships">The memberships.</param>
 /// <param name="fee">The monthly fee and the payment provider that charges it.</param>

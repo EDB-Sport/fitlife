@@ -17,7 +17,7 @@ The Booking context (core subdomain): centres, class types, class sessions, rese
 
 - OpenAPI: [`contracts/openapi/bookingservice.json`](../../contracts/openapi/bookingservice.json). `dotnet build -c Release` regenerates it; commit it (`tools/ci/check-contracts.sh`).
 - Who may call what: the `BookingService` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md).
-- Events: publishes `ReservationMade`, `ReservationCancelled`, `ClassSessionCancelled` and `ClassSessionChanged` through `Application/BookingEventPublisher`, after the save (schemas in [`contracts/events/`](../../contracts/events/); which is which: [`CONTEXT.md`](CONTEXT.md)). `WaitlistEntryExpired` stays inside Booking. Consumes none yet; `CONTEXT-MAP` section 5 plans `MembershipPaused` and `MembershipCancelled`, on which Booking cancels reservations.
+- Events: publishes `ReservationMade`, `ReservationCancelled`, `ClassSessionCancelled` and `ClassSessionChanged` through `Application/BookingEventPublisher`, after the save (schemas in [`contracts/events/`](../../contracts/events/); which is which: [`CONTEXT.md`](CONTEXT.md)). `WaitlistEntryExpired` stays inside Booking. Consumes `MembershipPaused` and `MembershipCancelled` (`Application/MembershipPausedSubscriber`, `MembershipCancelledSubscriber`, #243, #244).
 - Postman: [`tests/postman/services/`](../../tests/postman/services/).
 
 ## Change here also touches

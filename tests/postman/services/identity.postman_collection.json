@@ -54,6 +54,10 @@
       "type": "string"
     },
     {
+      "key": "traenerToken",
+      "value": ""
+    },
+    {
       "key": "adminToken",
       "value": "",
       "type": "string"
@@ -396,6 +400,7 @@
               "});",
               "pm.test(\"accessToken is not empty\", function () {",
               "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"traenerToken\", pm.response.json().accessToken);",
               "});"
             ]
           }
@@ -596,6 +601,42 @@
       }
     },
     {
+      "name": "List accounts as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        }
+      }
+    },
+    {
       "name": "List accounts without a token",
       "event": [
         {
@@ -646,6 +687,45 @@
           {
             "key": "Authorization",
             "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Make the new account Træner, as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
           }
         ],
         "url": {
@@ -749,6 +829,84 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Take Træner back, as Medlem",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Take Træner back, as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts/{{accountId}}/roles/traener",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts",
+            "{{accountId}}",
+            "roles",
+            "traener"
+          ]
         }
       }
     },

@@ -98,11 +98,30 @@
             }
           },
           "400": {
-            "description": "The start is not after now, the capacity or the duration is under 1, or the instructor's name is missing.",
+            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "StartNotInTheFuture",
+                            "CapacityUnderOne",
+                            "DurationUnderOneMinute",
+                            "InstructorNameMissing"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -148,11 +167,28 @@
             }
           },
           "404": {
-            "description": "No such center or class type.",
+            "description": "No such center (code CenterNotFound) or class type (code ClassTypeNotFound).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "CenterNotFound",
+                            "ClassTypeNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -232,7 +268,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -242,7 +294,25 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionAlreadyCancelled",
+                            "ClassSessionStarted",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -338,7 +408,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -348,7 +434,127 @@
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionCancelled",
+                            "ClassSessionStarted",
+                            "StartNotInTheFuture",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/reservations/mine": {
+      "get": {
+        "tags": [
+          "ClassSessions"
+        ],
+        "summary": "Lists the upcoming reservations and waitlist entries of the member behind the token (#265), each by start, with the\nposition on each waitlist. An account that is not a member gets two empty lists.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReservationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -425,7 +631,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipNotActive"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -435,7 +657,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -445,7 +683,28 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionFull",
+                            "MemberAlreadyHasReservation",
+                            "TooFarAhead",
+                            "ClassSessionCancelled",
+                            "ClassSessionStarted",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -455,7 +714,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -535,17 +810,51 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoReservation",
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
           },
           "409": {
-            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
+            "description": "The class session has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionStarted",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -555,7 +864,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -632,7 +957,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipNotActive"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -642,7 +983,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -652,7 +1009,28 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionCancelled",
+                            "ClassSessionNotFull",
+                            "MemberAlreadyHasReservation",
+                            "MemberAlreadyOnWaitlist",
+                            "WaitlistClosed",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -662,7 +1040,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -742,7 +1136,50 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoWaitlistEntry",
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -752,7 +1189,23 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -863,6 +1316,100 @@
           }
         },
         "description": "One class session in the class schedule."
+      },
+      "MyReservationResponse": {
+        "required": [
+          "classSessionId",
+          "classTypeName",
+          "centerName",
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "classSessionId": {
+            "type": "string",
+            "description": "The class session the seat is on.",
+            "format": "uuid"
+          },
+          "classTypeName": {
+            "type": "string",
+            "description": "The class type's name; empty when Booking doesn't know the class type."
+          },
+          "centerName": {
+            "type": "string",
+            "description": "The centre's name; empty when Booking doesn't know the centre."
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When the class session starts.",
+            "format": "date-time"
+          }
+        },
+        "description": "One of the member's upcoming reservations (#265)."
+      },
+      "MyReservationsResponse": {
+        "required": [
+          "reservations",
+          "waitlistEntries"
+        ],
+        "type": "object",
+        "properties": {
+          "reservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyReservationResponse"
+            },
+            "description": "The member's reservations."
+          },
+          "waitlistEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyWaitlistEntryResponse"
+            },
+            "description": "The member's waitlist entries, with the position on each."
+          }
+        },
+        "description": "The member's upcoming reservations and waitlist entries (#265), each list by start."
+      },
+      "MyWaitlistEntryResponse": {
+        "required": [
+          "classSessionId",
+          "classTypeName",
+          "centerName",
+          "startsAt",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "classSessionId": {
+            "type": "string",
+            "description": "The class session the waitlist belongs to.",
+            "format": "uuid"
+          },
+          "classTypeName": {
+            "type": "string",
+            "description": "The class type's name; empty when Booking doesn't know the class type."
+          },
+          "centerName": {
+            "type": "string",
+            "description": "The centre's name; empty when Booking doesn't know the centre."
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When the class session starts.",
+            "format": "date-time"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's place on the waitlist, 1 for the first.",
+            "format": "int32"
+          }
+        },
+        "description": "One of the member's upcoming waitlist entries (#265)."
       },
       "ProblemDetails": {
         "type": "object",

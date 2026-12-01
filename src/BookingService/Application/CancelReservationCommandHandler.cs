@@ -52,7 +52,13 @@ public sealed class CancelReservationCommandHandler
         }
 
         List<Reservation> reservationsBeforeTheCancel = [.. classSession.Reservations]; // ReservationCancelled needs the id of the seat that goes (#242)
-        if (classSession.CancelReservation(member.MemberId, _clock) == CancellationResult.NoReservation)
+        CancellationResult result = classSession.CancelReservation(member.MemberId, _clock);
+        if (result == CancellationResult.ClassSessionStarted)
+        {
+            return CancelReservationOutcome.ClassSessionStarted;
+        }
+
+        if (result == CancellationResult.NoReservation)
         {
             return CancelReservationOutcome.NoReservation;
         }

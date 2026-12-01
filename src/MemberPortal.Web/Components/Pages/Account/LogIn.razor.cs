@@ -13,17 +13,11 @@ namespace MemberPortal.Web.Components.Pages.Account;
 /// <param name="navigation">Redirects to the front page after logging in.</param>
 public partial class LogIn(IIdentityClient identityClient, NavigationManager navigation)
 {
-    /// <summary>Shown when Identity answers 401.</summary>
-    public const string WrongLogInSentence = "Forkert e-mail eller adgangskode.";
-
-    /// <summary>Shown when Identity answers another error, or nothing.</summary>
-    public const string TryAgainLaterSentence = "Vi kan ikke logge dig ind lige nu. Prøv igen om lidt.";
-
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    // Set from the posted form; null on the first GET, and then Fields makes an empty one
-    [SupplyParameterFromForm]
+    // Set from the posted form, whose inputs are named after Fields (#892); null on the first GET, and then Fields makes an empty one
+    [SupplyParameterFromForm(Name = nameof(Fields))]
     private LogInForm? Form { get; set; }
 
     private LogInForm Fields => Form ??= new LogInForm();
@@ -45,13 +39,13 @@ public partial class LogIn(IIdentityClient identityClient, NavigationManager nav
         }
         catch (IdentityUnavailableException)
         {
-            ErrorSentence = TryAgainLaterSentence;
+            ErrorSentence = AccountTexts.LogInTryAgainLater;
             return;
         }
 
         if (token is null)
         {
-            ErrorSentence = WrongLogInSentence;
+            ErrorSentence = AccountTexts.WrongLogIn;
             return;
         }
 
@@ -63,10 +57,10 @@ public partial class LogIn(IIdentityClient identityClient, NavigationManager nav
     /// <summary>The fields of the log-in form.</summary>
     internal sealed class LogInForm
     {
-        [Required(ErrorMessage = "Skriv din e-mail.")]
+        [Required(ErrorMessage = AccountTexts.EmailRequired)]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Skriv din adgangskode.")]
+        [Required(ErrorMessage = AccountTexts.SecretRequired)]
         public string Password { get; set; } = string.Empty;
     }
 }

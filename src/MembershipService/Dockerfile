@@ -7,13 +7,15 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.203-alpine3.23 AS build
 WORKDIR /app
 
 # Restore first, from the project files only, so a code change keeps this layer cached (#357; tools/ci/check-dockerfile-restore-order.sh).
-# The build props and the analyzer project come first because every project imports them.
+# The build props and the analyzer project come first because every project imports them. Every lib's project and
+# lock file is copied, referenced or not, so a new reference needs no change here (#788).
 COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY tools/Analyzers/Team.Analyzers/Team.Analyzers.csproj tools/Analyzers/Team.Analyzers/packages.lock.json tools/Analyzers/Team.Analyzers/
 COPY libs/FitLife.Authentication/FitLife.Authentication.csproj libs/FitLife.Authentication/packages.lock.json libs/FitLife.Authentication/
 COPY libs/FitLife.Configuration/FitLife.Configuration.csproj libs/FitLife.Configuration/packages.lock.json libs/FitLife.Configuration/
 COPY libs/FitLife.Correlation/FitLife.Correlation.csproj libs/FitLife.Correlation/packages.lock.json libs/FitLife.Correlation/
 COPY libs/FitLife.Health/FitLife.Health.csproj libs/FitLife.Health/packages.lock.json libs/FitLife.Health/
+COPY libs/FitLife.OpenApi/FitLife.OpenApi.csproj libs/FitLife.OpenApi/packages.lock.json libs/FitLife.OpenApi/
 COPY libs/FitLife.Messaging/FitLife.Messaging.csproj libs/FitLife.Messaging/packages.lock.json libs/FitLife.Messaging/
 COPY src/MembershipService/MembershipService.csproj src/MembershipService/packages.lock.json src/MembershipService/
 # The BuildKit cache mount (#374) keeps the downloaded packages across builds, so a changed project file or lock file

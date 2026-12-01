@@ -98,6 +98,32 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMitOverblik()
+    {
+        // Arrange: in compose "/" is the status page, so the dashboard needs its own link (#899)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=overblik]").TextContent.Trim(), Is.EqualTo("Mit overblik"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoMitOverblik()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=overblik]"), Is.Empty);
+    }
+
+    [Test]
     public void NavMenu_WhenNotLoggedIn_HasNoMitMedlemskab()
     {
         // Arrange
@@ -243,6 +269,33 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("form[action=log-ud]").GetAttribute("method"), Is.EqualTo("post"));
         Assert.That(cut.Find("form[action=log-ud] input[type=hidden]").GetAttribute("value"), Is.EqualTo(FakeAntiforgery.Value));
+    }
+
+    [TestCase(FitLifeRoles.Traener)]
+    [TestCase(FitLifeRoles.Admin)]
+    public void NavMenu_ForStaff_ShowsPlanlaegHold(string role)
+    {
+        // Arrange: the cookie's role passes the portal's TraenerOrAdmin policy (#774)
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(role).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/hold\"]").TextContent.Trim(), Is.EqualTo("Planlæg hold"));
+    }
+
+    [Test]
+    public void NavMenu_ForAMember_HasNoPlanlaegHold()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=\"personale/hold\"]"), Is.Empty);
     }
 
     private sealed class FakeAntiforgery : AntiforgeryStateProvider

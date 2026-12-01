@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
 
 namespace MemberPortal.Web.Clients.Membership;
 
@@ -17,29 +16,43 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string MyMembershipPath = "api/membership/members/me";
 
+    // The payment mock's declined example (tests/postman/mocks/payment-provider.mock.postman_collection.json) and the header
+    // it is picked by; Membership forwards the header only in compose (#901)
+    private const string MockResponseNameHeader = "x-mock-response-name";
+
+    private const string DeclinedChargeExample = "charge-declined";
+
     private const string AccountIsAlreadyAMemberCode = "AccountIsAlreadyAMember";
 
     private const string PaymentPath = "api/membership/members/me/payment";
 
     private const string PausePath = "api/membership/members/me/pause";
 
+    private const string CancellationPath = "api/membership/members/me/cancellation";
+
     // MembershipStatus.PaymentMissing in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
 
     /// <inheritdoc />
-    public async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative));
-        if (accessToken is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        }
+        return JoinAsync(accessToken, mockResponseName: null, cancellationToken);
+    }
 
+    /// <inheritdoc />
+    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    {
+        return JoinAsync(accessToken, DeclinedChargeExample, cancellationToken);
+    }
+
+    private async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? mockResponseName, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = JoinRequest(accessToken, mockResponseName);
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Conflict
-                && await ProblemCode.HasCode(response, AccountIsAlreadyAMemberCode, cancellationToken).ConfigureAwait(false))
+                && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
             {
                 return JoinMembershipAnswer.AlreadyAMember;
             }
@@ -71,6 +84,23 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
             // HttpClient's timeout. The caller's own cancellation passes on untouched
             throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
         }
+    }
+
+    // POST members with the fresh token, if any (else the bearer handler adds the cookie's), and the mock's example, if any
+    private static HttpRequestMessage JoinRequest(string? accessToken, string? mockResponseName)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative));
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        if (mockResponseName is not null)
+        {
+            request.Headers.Add(MockResponseNameHeader, mockResponseName);
+        }
+
+        return request;
     }
 
     /// <inheritdoc />
@@ -105,26 +135,21 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     /// <inheritdoc />
-    public async Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.PostAsync(new Uri(PaymentPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
             {
-                return new PaymentAnswer(Membership: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                // The account has not joined: nothing the member can pay
-                return new PaymentAnswer(Membership: null, RejectionCode: null);
+                // A 404: the account has not joined, so there is nothing to pay and no code
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
             MyMembershipResponse membership = await response.Content.ReadFromJsonAsync<MyMembershipResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no membership.");
-            return new PaymentAnswer(membership, RejectionCode: null);
+            return ClientResult.Ok(membership);
         }
         catch (JsonException exception)
         {
@@ -142,40 +167,35 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     /// <inheritdoc />
-    public async Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(PausePath, UriKind.Relative)) { Content = JsonContent.Create(request) };
         return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+    public async Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(PausePath, UriKind.Relative));
         return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     // Both pause calls answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
-    private async Task<PauseAnswer> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    private async Task<ClientResult<MyMembershipResponse>> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
             {
-                return new PauseAnswer(Membership: null, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
-            {
-                // Not a member, or a date Membership couldn't read: no code, so the page shows the generic sentence
-                return new PauseAnswer(Membership: null, RejectionCode: null);
+                // A 400 or a 404 (a date Membership couldn't read, or not a member) has no code: the page shows the generic sentence
+                return await ProblemAsync<MyMembershipResponse>(response, cancellationToken).ConfigureAwait(false);
             }
 
             response.EnsureSuccessStatusCode();
             MyMembershipResponse membership = await response.Content.ReadFromJsonAsync<MyMembershipResponse>(cancellationToken).ConfigureAwait(false)
                 ?? throw new MembershipUnavailableException("Membership answered no membership.");
-            return new PauseAnswer(membership, RejectionCode: null);
+            return ClientResult.Ok(membership);
         }
         catch (JsonException exception)
         {
@@ -192,22 +212,42 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
     }
 
-    // The problem details' "code" extension (Membership's MemberEndpoints), or null when the body has none
-    private static async Task<string?> RejectionCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
     {
         try
         {
-            ProblemDetails? problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken).ConfigureAwait(false);
-            if (problem is not null && problem.Extensions.TryGetValue("code", out object? code) && code is JsonElement { ValueKind: JsonValueKind.String } text)
+            using HttpResponseMessage response = await http.PostAsync(new Uri(CancellationPath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
             {
-                return text.GetString();
+                // A 404: the account has not joined, so there is nothing to cancel and no code
+                return await ProblemAsync<DateOnly>(response, cancellationToken).ConfigureAwait(false);
             }
 
-            return null;
+            response.EnsureSuccessStatusCode();
+            MembershipCancellationResponse cancellation = await response.Content.ReadFromJsonAsync<MembershipCancellationResponse>(cancellationToken).ConfigureAwait(false)
+                ?? throw new MembershipUnavailableException("Membership answered no last training day.");
+            return ClientResult.Ok(cancellation.LastTrainingDay);
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            return null;
+            throw new MembershipUnavailableException("Membership answered a body that isn't a cancellation.", exception);
         }
+        catch (HttpRequestException exception)
+        {
+            throw new MembershipUnavailableException("Membership can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
+        }
+    }
+
+    // Membership's no, with its status and the problem details' code
+    private static async Task<ClientResult<T>> ProblemAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
+        return ClientResult.Problem<T>(response.StatusCode, code);
     }
 }

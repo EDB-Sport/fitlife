@@ -787,11 +787,12 @@
       "bookingservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.3.0, )",
+          "FitLife.Authentication": "[0.4.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
           "FitLife.Messaging": "[0.2.0, )",
+          "FitLife.OpenApi": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "Microsoft.Extensions.Http.Resilience": "[10.11.1, )",
           "MongoDB.Driver": "[3.14.1, )",
@@ -803,7 +804,8 @@
       "fitlife.authentication": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )"
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
         }
       },
       "fitlife.configuration": {
@@ -828,10 +830,16 @@
           "Testcontainers.MongoDb": "[4.17.0, )"
         }
       },
+      "fitlife.openapi": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
+        }
+      },
       "notificationservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.3.0, )",
+          "FitLife.Authentication": "[0.4.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",

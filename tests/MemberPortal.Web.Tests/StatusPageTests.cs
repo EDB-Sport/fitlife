@@ -2,7 +2,9 @@ using AngleSharp.Dom;
 using Bunit;
 using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages;
 using MemberPortal.Web.DevTools;
 using Microsoft.AspNetCore.Authentication;
@@ -19,7 +21,7 @@ namespace MemberPortal.Web.Tests;
 /// <summary>
 /// The status page: one row per service, with its version, up or down, and the response time (#714, #716),
 /// RabbitMQ's queues with their message and consumer counts (#715), the feature progress from the generated
-/// file (#723), and the log-in as a demo account (#718).
+/// file (#723), the log-in as a demo account (#718), and the Booking flow buttons (#719; what they do: StatusPageBookingFlowTests).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StatusPageTests : BunitContext
@@ -29,6 +31,8 @@ public sealed class StatusPageTests : BunitContext
     private static readonly string[] Columns = ["Service", "Version", "Status", "Svartid"];
     private static readonly string[] QueueRowsWithCounts = ["booking.reservation-made | 3 | 1", "notification.reservation-made | 0 | 2"];
     private static readonly string[] MilestoneLines = ["M1: 2 åbne, 3 lukkede", "M2: 0 åbne, 1 lukkede"];
+    private static readonly string[] FlowButtons = ["List hold", "Reserve", "Join waitlist", "Cancel"];
+    private static readonly string[] MembershipFlowButtons = ["Bliv medlem", "Pause", "Afslut pause", "Opsig"];
     private static readonly string[] DemoButtons = ["Log ind som demo-Medlem", "Log ind som demo-Træner", "Log ind som demo-Admin"];
     private const string AccountId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
@@ -55,6 +59,9 @@ public sealed class StatusPageTests : BunitContext
         Services.AddFeatureStatusReader();
         // Resolved at the first render, so a test can set its own answer from Identity first
         Services.AddSingleton<IIdentityClient>(_ => _identity);
+        Services.AddSingleton<IBookingClient>(new FakeBookingClient());
+        Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [TearDown]
@@ -160,10 +167,12 @@ public sealed class StatusPageTests : BunitContext
         // Act
         IRenderedComponent<StatusPage> cut = Render<StatusPage>();
 
-        // Assert: the reader reads the file asynchronously, so the page re-renders when it answers
-        cut.WaitForAssertion(() => Assert.That(
+        // Assert: the reader reads the file asynchronously, so wait for the list first. An Assert.That inside
+        // WaitForAssertion fails the test on its first miss: NUnit keeps that failure, also when a retry passes
+        cut.WaitForElement(".feature-status");
+        Assert.That(
             cut.FindAll(".feature-status li").Select(line => line.TextContent.Trim()),
-            Is.EqualTo(MilestoneLines)));
+            Is.EqualTo(MilestoneLines));
     }
 
     [Test]
@@ -182,9 +191,10 @@ public sealed class StatusPageTests : BunitContext
         IRenderedComponent<StatusPage> cut = Render<StatusPage>();
 
         // Assert
-        cut.WaitForAssertion(() => Assert.That(
+        cut.WaitForElement(".feature-status");
+        Assert.That(
             cut.Find(".feature-status li").TextContent.Trim(),
-            Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede")));
+            Is.EqualTo("Uden milestone: 2 åbne, 0 lukkede"));
     }
 
     [Test]
@@ -195,6 +205,26 @@ public sealed class StatusPageTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("#demo-log-ind button[type=submit]").Select(button => button.TextContent.Trim()), Is.EqualTo(DemoButtons));
+    }
+
+    [Test]
+    public void StatusPage_HasTheBookingFlowButtons()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        Assert.That(cut.FindAll("#booking-flow button[type=submit]").Select(button => button.TextContent.Trim()), Is.EqualTo(FlowButtons));
+    }
+
+    [Test]
+    public void StatusPage_HasTheMembershipFlowButtons()
+    {
+        // Act
+        IRenderedComponent<StatusPage> cut = Render<StatusPage>();
+
+        // Assert
+        Assert.That(cut.FindAll("#membership-flow button[type=submit]").Select(button => button.TextContent.Trim()), Is.EqualTo(MembershipFlowButtons));
     }
 
     [Test]

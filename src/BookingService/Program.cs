@@ -11,6 +11,9 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
+using FitLife.Messaging.Events;
+using FitLife.OpenApi;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
@@ -27,12 +30,12 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
+    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369, #668) and
+    // the problem details' code and its values (#785)
     builder.Services.AddOpenApi(options =>
     {
-        // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize] (#369)
-        var bearer = new BearerSecurityTransformer();
-        options.AddDocumentTransformer(bearer);
-        options.AddOperationTransformer(bearer);
+        options.AddFitLifeBearerSecurity();
+        options.AddOperationTransformer<ProblemCodesTransformer>();
     });
     builder.Services.AddHealthChecks();
     builder.Services.AddControllers();
@@ -47,6 +50,12 @@ try
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
     builder.Services.AddScoped<BookingEventPublisher>();
+    // MembershipPaused from Membership frees the member's seats inside the pause period (#243)
+    builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
+    builder.Services.AddEventConsumer<MembershipPaused>("booking");
+    // MembershipCancelled frees the member's seats after the last training day (#244)
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancelled>("booking");
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
@@ -65,6 +74,7 @@ try
     builder.Services.AddScoped<CancelReservationCommandHandler>();
     builder.Services.AddScoped<JoinWaitlistCommandHandler>(); // Medlem with an active membership (#263)
     builder.Services.AddScoped<LeaveWaitlistCommandHandler>(); // Medlem; an inactive membership may still leave (#264)
+    builder.Services.AddScoped<GetMyReservationsQueryHandler>(); // Medlem: the own reservations and waitlist entries (#265)
 
     // The member's token (#183, #260), closed by default (#369): an endpoint needs a token unless it allows anonymous calls.
     // Reserving, cancelling, joining and leaving the waitlist need the role Medlem, scheduling and cancelling a class session
@@ -88,6 +98,9 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+
+    // The liveness probe: no dependency checks, so a RabbitMQ outage never restarts the container (#303, #243)
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
     app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)

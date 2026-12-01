@@ -1,10 +1,11 @@
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// Booking in front of the portal's pages: answers a fixed class schedule or throws, counts the schedule calls, and
-/// remembers which class sessions were reserved or waitlisted (#207).
+/// remembers which class sessions were reserved or waitlisted (#207), and what staff scheduled, moved or cancelled (#739).
 /// </summary>
 internal sealed class FakeBookingClient : IBookingClient
 {
@@ -14,9 +15,9 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public int Calls { get; private set; }
 
-    public BookingAnswer ReserveAnswer { get; set; } = BookingAnswer.Accepted();
+    public ClientResult<int?> ReserveAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
-    public BookingAnswer JoinAnswer { get; set; } = BookingAnswer.Accepted(position: 1);
+    public ClientResult<int?> JoinAnswer { get; set; } = ClientResult.Ok<int?>(1);
 
     /// <summary>When set, reserving and joining the waitlist fail with it.</summary>
     public Exception? PostFailure { get; set; }
@@ -33,9 +34,9 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public int MyReservationsCalls { get; private set; }
 
-    public BookingAnswer CancelAnswer { get; set; } = BookingAnswer.Accepted();
+    public ClientResult<int?> CancelAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
-    public BookingAnswer LeaveAnswer { get; set; } = BookingAnswer.Accepted();
+    public ClientResult<int?> LeaveAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public List<Guid> Cancelled { get; } = [];
 
@@ -52,16 +53,42 @@ internal sealed class FakeBookingClient : IBookingClient
         return Task.FromResult(ClassSessions);
     }
 
-    public Task<BookingAnswer> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+    public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         Reserved.Add(classSessionId);
         return Answer(ReserveAnswer);
     }
 
-    public Task<BookingAnswer> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+    public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         Joined.Add(classSessionId);
         return Answer(JoinAnswer);
+    }
+
+    public ClientResult<int?> StaffAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
+
+    public List<(Guid ClassSessionId, DateTimeOffset StartsAt)> Moved { get; } = [];
+
+    public List<Guid> CancelledClassSessions { get; } = [];
+
+    public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    {
+        Scheduled.Add(request);
+        return Answer(StaffAnswer);
+    }
+
+    public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+    {
+        Moved.Add((classSessionId, startsAt));
+        return Answer(StaffAnswer);
+    }
+
+    public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        CancelledClassSessions.Add(classSessionId);
+        return Answer(StaffAnswer);
     }
 
     public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
@@ -75,23 +102,23 @@ internal sealed class FakeBookingClient : IBookingClient
         return Task.FromResult(MyReservations);
     }
 
-    public Task<BookingAnswer> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+    public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         Cancelled.Add(classSessionId);
         return Answer(CancelAnswer);
     }
 
-    public Task<BookingAnswer> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+    public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         Left.Add(classSessionId);
         return Answer(LeaveAnswer);
     }
 
-    private Task<BookingAnswer> Answer(BookingAnswer answer)
+    private Task<ClientResult<int?>> Answer(ClientResult<int?> answer)
     {
         if (PostFailure is not null)
         {
-            return Task.FromException<BookingAnswer>(PostFailure);
+            return Task.FromException<ClientResult<int?>>(PostFailure);
         }
 
         return Task.FromResult(answer);

@@ -4,6 +4,7 @@
     <Project Path="libs/FitLife.Correlation/FitLife.Correlation.csproj" />
     <Project Path="libs/FitLife.Health/FitLife.Health.csproj" />
     <Project Path="libs/FitLife.Messaging/FitLife.Messaging.csproj" />
+    <Project Path="libs/FitLife.OpenApi/FitLife.OpenApi.csproj" />
     <Project Path="libs/FitLife.Authentication/FitLife.Authentication.csproj" />
   </Folder>
   <Folder Name="/src/">

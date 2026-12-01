@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c2f4a1-9d3e-4c8a-a1f6-2e5d7c9b0a43",
     "name": "FitLife Booking",
-    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, join and leave the waitlist and cancel the class session, each with an error case. Needs baseUrl, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
+    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, my reservations, join and leave the waitlist, cancel my reservation and cancel the class session, with the error cases. Needs baseUrl, traenerEmail, traenerPassword, adminEmail and adminPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -79,6 +79,10 @@
       "type": "string"
     },
     {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
       "key": "centerId",
       "value": "",
       "type": "string"
@@ -146,6 +150,50 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{traenerEmail}}\",\n  \"password\": \"{{traenerPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set up: log in as the Admin demo account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps the Admin token\", function () {",
+              "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"adminToken\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
         }
       }
     },
@@ -454,8 +502,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "// A few days ahead: within the 4 weeks a member can reserve ahead, and more than 2 hours before start, so the waitlist is open.",
-              "const startsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();",
+              "// One week ahead: within the 4 weeks a member can reserve ahead, and more than 2 hours before start, so the waitlist is open.",
+              "const startsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();",
               "pm.collectionVariables.set(\"classSessionStartsAt\", startsAt);"
             ]
           }
@@ -627,6 +675,82 @@
       }
     },
     {
+      "name": "Reserve: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
       "name": "Reserve: unknown class session",
       "event": [
         {
@@ -761,6 +885,158 @@
       }
     },
     {
+      "name": "Cancel my reservation: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cancel my reservation: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My reservations: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My reservations: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
       "name": "Join the waitlist: no token",
       "event": [
         {
@@ -778,6 +1054,82 @@
       "request": {
         "method": "POST",
         "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
           "host": [
@@ -835,6 +1187,47 @@
       }
     },
     {
+      "name": "My reservations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"M1's reservations have the new class session\", function () {",
+              "    const classSessionIds = pm.response.json().reservations.map((item) => item.classSessionId);",
+              "    pm.expect(classSessionIds).to.include(pm.collectionVariables.get(\"classSessionId\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
       "name": "Leave the waitlist: no token",
       "event": [
         {
@@ -852,6 +1245,84 @@
       "request": {
         "method": "DELETE",
         "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Leave the waitlist: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Leave the waitlist: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
           "host": [
@@ -946,6 +1417,165 @@
             "waitlist",
             "mine"
           ]
+        }
+      }
+    },
+    {
+      "name": "Cancel my reservation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cancel my reservation: no seat left",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Code is NoReservation\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoReservation\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My reservations: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Change the start of the class session: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/start",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "start"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startsAt\": \"{{classSessionStartsAt}}\"\n}"
         }
       }
     },

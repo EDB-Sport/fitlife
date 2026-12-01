@@ -12,6 +12,17 @@ public static class PortalRoutes
     /// <summary>The status page: the dev front page when the setting is on, and 404 when it is off.</summary>
     public const string Status = "/status";
 
+    /// <summary>
+    /// The logged-in member's dashboard on its own route (#735). The front page shows the same dashboard to a logged-in
+    /// person; this route is how it is reached when the status page owns the front page (DevTools, decision O17).
+    /// </summary>
+    public const string Dashboard = "/overblik";
+
     /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
     public const string AdminAccounts = "/admin/konti";
+
+    /// <summary>
+    /// Where the cookie sends a logged-in person who lacks the page's role, such as a Medlem on a staff page (#896).
+    /// </summary>
+    public const string AccessDenied = "/ingen-adgang";
 }

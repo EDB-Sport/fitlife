@@ -1,5 +1,7 @@
+using System.Net;
 using AngleSharp.Dom;
 using Bunit;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Pages.Booking;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,7 +127,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         LoggedIn();
         ClassSessionResponse full = Session(freeSeats: 0);
         _booking.ClassSessions = [full];
-        _booking.JoinAnswer = BookingAnswer.Accepted(position: 3);
+        _booking.JoinAnswer = ClientResult.Ok<int?>(3);
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Act
@@ -145,7 +147,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         // Arrange: Booking's 201 has no position until #263 adds it
         LoggedIn();
         _booking.ClassSessions = [Session(freeSeats: 0)];
-        _booking.JoinAnswer = BookingAnswer.Accepted();
+        _booking.JoinAnswer = ClientResult.Ok<int?>(null);
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Act
@@ -167,7 +169,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         // Arrange
         LoggedIn();
         _booking.ClassSessions = [Session(freeSeats: 3)];
-        _booking.ReserveAnswer = BookingAnswer.Rejected(code);
+        _booking.ReserveAnswer = ClientResult.Problem<int?>(HttpStatusCode.Conflict, code);
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Act
@@ -188,7 +190,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         // Arrange
         LoggedIn();
         _booking.ClassSessions = [Session(freeSeats: 0)];
-        _booking.JoinAnswer = BookingAnswer.Rejected("MembershipNotActive");
+        _booking.JoinAnswer = ClientResult.Problem<int?>(HttpStatusCode.Forbidden, "MembershipNotActive");
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Act

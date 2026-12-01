@@ -174,16 +174,24 @@ public sealed class ClassSession
     }
 
     /// <summary>
-    /// Cancels the member's reservation. Less than 2 hours before start it is a late cancellation, unless the seat came from the
-    /// waitlist. When someone is on the waitlist and it is still open, the first waitlist entry gets the seat; from 2 hours before
-    /// start the seat stays free and the waitlist expires (#610).
+    /// Cancels the member's reservation, if the class session hasn't started. Less than 2 hours before start it is a late
+    /// cancellation, unless the seat came from the waitlist. When someone is on the waitlist and it is still open, the first
+    /// waitlist entry gets the seat; from 2 hours before start the seat stays free and the waitlist expires (#610).
     /// </summary>
     /// <param name="memberId">The member who gives up the seat.</param>
     /// <param name="clock">Tells the time now.</param>
-    /// <returns><see cref="CancellationResult.NoReservation"/> when the member has no reservation; then nothing changes.</returns>
+    /// <returns>
+    /// <see cref="CancellationResult.ClassSessionStarted"/> from the start on, or <see cref="CancellationResult.NoReservation"/>
+    /// when the member has no reservation; then nothing changes and nothing is raised.
+    /// </returns>
     public CancellationResult CancelReservation(Guid memberId, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (clock.GetUtcNow() >= StartTime)
+        {
+            return CancellationResult.ClassSessionStarted;
+        }
 
         int index = _reservations.FindIndex(reservation => reservation.MemberId == memberId);
         if (index < 0)
@@ -197,9 +205,15 @@ public sealed class ClassSession
             && StartTime - clock.GetUtcNow() < WhenACancellationIsLateBeforeStart;
         _reservations.RemoveAt(index);
         _domainEvents.Add(new ReservationCancelled(Id, memberId, isLateCancellation));
+        HandOverFreedSeat(clock);
+        return CancellationResult.Cancelled;
+    }
 
-        // From 2 hours before start the waitlist is closed (invariant 6), also when the closing job hasn't run: the seat stays
-        // free for anyone to reserve, and what is left of the waitlist expires as CloseWaitlist would expire it (#610)
+    // From 2 hours before start the waitlist is closed (invariant 6), also when the closing job hasn't run: the seat stays
+    // free for anyone to reserve, and what is left of the waitlist expires as CloseWaitlist would expire it (#610). Before
+    // that the first waitlist entry gets the seat
+    private void HandOverFreedSeat(TimeProvider clock)
+    {
         if (StartTime - clock.GetUtcNow() <= WhenTheWaitlistClosesBeforeStart)
         {
             CloseWaitlist(clock);
@@ -211,7 +225,33 @@ public sealed class ClassSession
             _reservations.Add(new Reservation(firstWaitlistEntry.MemberId, isFromWaitlist: true));
             _domainEvents.Add(new ReservationMade(Id, firstWaitlistEntry.MemberId));
         }
+    }
 
+    /// <summary>
+    /// Frees the member's seat or waitlist entry because the membership stops giving the right to book (a pause, #243). It is
+    /// never a late cancellation, and a freed seat is handed on as in <see cref="CancelReservation"/>.
+    /// </summary>
+    /// <param name="memberId">The member whose membership is paused.</param>
+    /// <param name="clock">Tells the time now.</param>
+    /// <returns><see cref="CancellationResult.NoReservation"/> when the member has neither; then nothing changes.</returns>
+    public CancellationResult CancelForMembership(Guid memberId, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+
+        if (LeaveWaitlist(memberId) == LeaveWaitlistResult.Left)
+        {
+            return CancellationResult.Cancelled;
+        }
+
+        int index = _reservations.FindIndex(reservation => reservation.MemberId == memberId);
+        if (index < 0)
+        {
+            return CancellationResult.NoReservation;
+        }
+
+        _reservations.RemoveAt(index);
+        _domainEvents.Add(new ReservationCancelled(Id, memberId, IsLateCancellation: false));
+        HandOverFreedSeat(clock);
         return CancellationResult.Cancelled;
     }
 

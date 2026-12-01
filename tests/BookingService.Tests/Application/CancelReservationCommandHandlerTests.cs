@@ -68,6 +68,47 @@ public sealed class CancelReservationCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_BeforeAPauseThatCoversTheClassSession_StillCancels()
+    {
+        // Arrange: the class session starts on 25 November, inside a pause period that starts tomorrow (#537)
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true, new DateOnly(2026, 11, 25), new DateOnly(2026, 11, 30)));
+        ClassSession classSession = Stored(reservedBy: memberId);
+
+        // Act
+        CancelReservationOutcome outcome = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.Cancelled));
+            Assert.That(classSession.Reservations, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenTheClassSessionHasStarted_SaysSoAndSavesNothing()
+    {
+        // Arrange
+        var memberId = Guid.NewGuid();
+        MembershipAnswers(MemberLookup.Found(memberId, isActive: true));
+        ClassSession classSession = Stored(reservedBy: memberId);
+        _clock.SetUtcNow(classSession.StartTime);
+
+        // Act
+        CancelReservationOutcome outcome = await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(CancelReservationOutcome.ClassSessionStarted));
+            Assert.That(classSession.Reservations.Single().MemberId, Is.EqualTo(memberId));
+            Assert.That(_events.Published, Is.Empty);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        });
+    }
+
+    [Test]
     public async Task Handle_WhenTheMemberHasNoReservationThere_SaysNotFoundAndSavesNothing()
     {
         // Arrange

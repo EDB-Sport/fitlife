@@ -1,4 +1,5 @@
 using System.Net;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
@@ -69,8 +70,8 @@ public sealed class MyMembershipTests : IDisposable
         string page = await _client.GetStringAsync(new Uri("/mit-medlemskab", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["_handler"] = "pause";
-        fields["PauseFormValues.From"] = "2026-12-01";
-        fields["PauseFormValues.To"] = "2026-12-31";
+        fields["PauseFields.From"] = "2026-12-01";
+        fields["PauseFields.To"] = "2026-12-31";
 
         // Act
         using var form = new FormUrlEncodedContent(fields);
@@ -83,12 +84,39 @@ public sealed class MyMembershipTests : IDisposable
         Assert.That(answer, Does.Contain("Dit medlemskab er sat på pause.").And.Contain("Pause fra 01-12-2026 til 31-12-2026"));
     }
 
+    [Test]
+    public async Task MyMembership_OpsigMedlemskab_ConfirmsAndShowsTheLastTrainingDay()
+    {
+        // Arrange: "Opsig medlemskab" opens the confirmation; static SSR answers with a new component instance
+        _factory.Membership.Status = "Active";
+        using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/mit-medlemskab", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> openFields = PortalForms.HiddenFields(page);
+        openFields["_handler"] = "opsig-medlemskab";
+        using var openForm = new FormUrlEncodedContent(openFields);
+        using HttpResponseMessage opened = await _client.PostAsync(new Uri("/mit-medlemskab", UriKind.Relative), openForm).ConfigureAwait(false);
+        string confirmationPage = await opened.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+        // Act: "Bekræft opsigelse" posts the confirmation form's hidden fields, as the browser does
+        Dictionary<string, string> confirmFields = PortalForms.HiddenFields(confirmationPage);
+        confirmFields["_handler"] = "bekraeft-opsigelse";
+        using var confirmForm = new FormUrlEncodedContent(confirmFields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/mit-medlemskab", UriKind.Relative), confirmForm).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(opened.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(_factory.Membership.CancelCalls, Is.EqualTo(1));
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(answer, Does.Contain("Dit medlemskab er opsagt. Sidste træningsdag er 31-01-2027."));
+    }
+
     private async Task<HttpResponseMessage> LogInAsync()
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = "medlem@fitlife.test";
-        fields["Form.Password"] = "hemmelig-adgangskode";
+        fields["Fields.Email"] = "medlem@fitlife.test";
+        fields["Fields.Password"] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -124,9 +152,13 @@ public sealed class MyMembershipTests : IDisposable
     /// <summary>A member with Betaling mangler (or <see cref="Status"/>), who becomes Aktiv when paying and Pause when pausing.</summary>
     private sealed class FakeMembership : IMembershipClient
     {
+        private static readonly DateOnly CancelledLastTrainingDay = new(2027, 1, 31);
+
         public string Status { get; set; } = "PaymentMissing";
 
         public int PayCalls { get; private set; }
+
+        public int CancelCalls { get; private set; }
 
         public PauseRequest? PauseRequest { get; private set; }
 
@@ -140,22 +172,28 @@ public sealed class MyMembershipTests : IDisposable
             return Task.FromResult<MyMembershipResponse?>(Membership(Status));
         }
 
-        public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
         {
             PayCalls++;
-            return Task.FromResult(new PaymentAnswer(Membership("Active"), RejectionCode: null));
+            return Task.FromResult(ClientResult.Ok(Membership("Active")));
         }
 
-        public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
         {
             PauseRequest = request;
-            return Task.FromResult(new PauseAnswer(
-                new MyMembershipResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To), RejectionCode: null));
+            return Task.FromResult(ClientResult.Ok(
+                new MyMembershipResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To)));
         }
 
-        public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The tests here end no pause.");
+        }
+
+        public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
+        {
+            CancelCalls++;
+            return Task.FromResult(ClientResult.Ok(CancelledLastTrainingDay));
         }
 
         private static MyMembershipResponse Membership(string status)

@@ -165,6 +165,8 @@ The gateway is then on http://localhost:8180, MongoDB on 28018, and so on. A `*_
 
 The `mock-server` container (WireMock, in `infrastructure.yml`) stands in for the external systems, so the stack and `api-tests` don't depend on Postman's cloud (#279). It serves the saved examples of `tests/postman/mocks/*.mock.postman_collection.json` and picks one the way the Postman Mock Server does: by the `x-mock-response-name` header, else by `x-mock-response-code`, else the first example saved for that path.
 
+**A member in Betaling mangler (#901).** Membership forwards a request's `x-mock-response-name` to the payment mock, only in compose (`PaymentProvider__ForwardMockResponseName`). On http://localhost:8080/bliv-medlem, tick "Lokal test: afvis den første betaling" (shown only with `DevTools__Enabled`). The first fee gets the mock's `charge-declined` example, so the membership starts in Betaling mangler. "Betal nu" on Mit medlemskab then pays with the approved example, and the membership becomes Aktiv.
+
 The mappings in `mock-server/mappings/` are made from the collections. Don't edit them by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
 
 Which mock each environment uses:
@@ -260,12 +262,12 @@ What the dashboard and alert rules expect from a service's log lines (the NLog c
 
 Only those three are labels: Loki indexes labels, so ids belong in the JSON body, where LogQL's `| json` reads them.
 
-Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioning`; Azure mounts the same folder from Azure Files):
+Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioning`; Azure mounts the same files, one secret volume per folder, so the folders hold no subfolders, #277):
 
 | File | What |
 |---|---|
 | `datasources/loki.yml` | The Loki datasource, uid `loki`. Its URL is `LOKI_URL` on the Grafana container: `http://loki:3100` here, `http://127.0.0.1:3100` in Azure. |
-| `dashboards/fitlife.yml`, `dashboards/fitlife/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId. |
+| `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId. |
 | `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to Grafana's default contact point until the team picks a channel. |
 
 Provisioned dashboards and rules can't be saved from the Grafana UI. To change one, edit it in the UI, export the JSON (dashboard: Share → Export; rule: More → Export), put it in the file and open a PR. Grafana reloads dashboards within 30 seconds; datasources and alert rules on restart (`docker compose restart grafana`).

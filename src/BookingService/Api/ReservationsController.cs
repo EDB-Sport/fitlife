@@ -2,6 +2,7 @@ using System.Diagnostics;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,17 @@ public sealed class ReservationsController : ControllerBase
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpPost("{id:guid}/reservations")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ReserveSeatOutcome.MembershipNotActive))]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(ReserveSeatOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(ReservationResult.ClassSessionFull),
+        nameof(ReservationResult.MemberAlreadyHasReservation),
+        nameof(ReservationResult.TooFarAhead),
+        nameof(ReservationResult.ClassSessionCancelled),
+        nameof(ReservationResult.ClassSessionStarted),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(ReserveSeatOutcome.MembershipUnavailable))]
     [ProducesResponseType<ReservationResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -72,10 +84,13 @@ public sealed class ReservationsController : ControllerBase
     /// <param name="cancelReservation">Asks Membership, then the class session, and publishes ReservationMade for a seat from the waitlist (#192).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="404">No such class session (code ClassSessionNotFound), or the member has no seat on it (code NoReservation).</response>
-    /// <response code="409">Another request changed the class session at the same time (code ConcurrentChange).</response>
+    /// <response code="409">The class session has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).</response>
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpDelete("{id:guid}/reservations/mine")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelReservationOutcome.NoReservation), nameof(CancelReservationOutcome.ClassSessionNotFound))]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(CancelReservationOutcome.ClassSessionStarted), nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(CancelReservationOutcome.MembershipUnavailable))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -100,6 +115,8 @@ public sealed class ReservationsController : ControllerBase
                 return CodedProblem(StatusCodes.Status404NotFound, NoReservationTitle, outcome.ToString());
             case CancelReservationOutcome.ClassSessionNotFound:
                 return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case CancelReservationOutcome.ClassSessionStarted:
+                return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
             case CancelReservationOutcome.MembershipUnavailable:
                 return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", outcome.ToString());
             default:

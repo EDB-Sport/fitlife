@@ -24,10 +24,12 @@
     <AdditionalFiles Include="$(RepoRoot)SonarLint.xml" />
   </ItemGroup>
 
-  <!-- The team's own Roslyn analyzers (TEAM rules, tools/Analyzers/README.md) run on every project except themselves -->
+  <!-- The team's own Roslyn analyzers (TEAM rules, tools/Analyzers/README.md) run on every project except themselves.
+       Always their Release build, in any configuration: dotnet format evaluates Debug and doesn't build them, while
+       tools/dev/check.sh and CI build Release, so a Debug reference ran whatever Debug build a clone last made (#619) -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Team.Analyzers' And '$(MSBuildProjectName)' != 'Team.Analyzers.Tests'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/Analyzers/Team.Analyzers/Team.Analyzers.csproj"
-                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" SetConfiguration="Configuration=Release" />
     <!-- Read by TEAM010 as build_property.RepoRoot: only files under the repo's own src/ count, wherever the clone is (#533) -->
     <CompilerVisibleProperty Include="RepoRoot" />
     <!-- Read by TEAM008: public *.Models types must be in the In code column (issue #76) -->

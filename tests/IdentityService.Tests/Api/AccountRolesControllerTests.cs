@@ -72,6 +72,22 @@ public sealed class AccountRolesControllerTests
         Assert.That((problem.StatusCode, problem.ProblemDetails.Title), Is.EqualTo((StatusCodes.Status409Conflict, "Træner is the account's only role. An account always keeps one.")));
     }
 
+    // The 409 names the outcome as its code, as Booking and Membership name theirs (#860)
+    [Test]
+    public async Task DeleteTraener_TheLastRole_AnswersTheCodeLastRoleKept()
+    {
+        // Arrange
+        Account account = Stored(Account.Create("anna@fitlife.example", Hash, Role.Traener));
+
+        // Act
+        Results<NoContent, ProblemHttpResult> response = await Controller().DeleteTraener(account.Id, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        var problem = (ProblemHttpResult)response.Result;
+        problem.ProblemDetails.Extensions.TryGetValue("code", out object? code);
+        Assert.That((problem.StatusCode, code), Is.EqualTo((StatusCodes.Status409Conflict, (object)"LastRoleKept")));
+    }
+
     [Test]
     public async Task DeleteTraener_TakesTheRoleInTheNameOfTheAdminInTheToken()
     {

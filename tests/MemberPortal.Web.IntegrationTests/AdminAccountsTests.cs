@@ -56,8 +56,9 @@ public sealed class AdminAccountsTests : IDisposable
         // Act
         using HttpResponseMessage response = await _client.GetAsync(new Uri("/admin/konti", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: 403, and not one e-mail address of the list
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        // Assert: sent to the portal's own page (#896), and not one e-mail address of the list
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.AccessDenied));
         Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Does.Not.Contain("medlem@fitlife.test"));
         Assert.That(_factory.Identity.GetAccountsCalls, Is.Zero);
     }
@@ -141,8 +142,8 @@ public sealed class AdminAccountsTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = email;
-        fields["Form.Password"] = "hemmelig-adgangskode";
+        fields["Fields.Email"] = email;
+        fields["Fields.Password"] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }

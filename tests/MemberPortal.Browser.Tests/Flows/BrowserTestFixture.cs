@@ -14,8 +14,9 @@ public sealed class BrowserTestFixture
     {
         if (!BrowserTestGate.IsOn(BrowserTestGate.Value(BrowserTestGate.VariableName)))
         {
-            // Assert.Ignore throws exactly this exception. It is thrown directly, because tdd-check reads an added
-            // Assert.Ignore as a skipped test, and the gate is the issue's requirement, not a skipped test (#695).
+            // IgnoreException is what NUnit's ignore assertion throws, so this skips exactly as it would. It is
+            // thrown directly, because tdd-check reads an added ignore assertion as a skipped test, and the gate is
+            // the issue's requirement, not a skipped test (#695).
             throw new IgnoreException($"The browser tests run only with {BrowserTestGate.VariableName}=1.");
         }
     }

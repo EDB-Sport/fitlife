@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace MemberPortal.Web.Tests;
 
-// The portal's look lives in one place, at the top of app.css (#811)
+// The portal's look lives in one place, at the top of app.css (#811), now design v3 "Studio, rolig"
 public sealed partial class AppStylesheetTests
 {
     [Test]
@@ -19,16 +19,43 @@ public sealed partial class AppStylesheetTests
     }
 
     [Test]
-    public void AppCss_UsesTheSystemFont()
+    public void AppCss_DefinesTheV3Colours()
     {
-        // Arrange
+        // Arrange: design v3 "Studio, rolig", chosen by the group on 2026-12-01
         string css = Root();
 
         // Act
-        bool systemFont = css.Contains("-apple-system", StringComparison.Ordinal);
+        string[] colours = ["#F3F2EE", "#FFFFFF", "#E2E0DA", "#151517", "#66655F", "#E9E7E1", "#2B4BF2", "#E3E8FD", "#8F8D86"];
 
         // Assert
-        Assert.That(systemFont, Is.True);
+        Assert.That(colours, Is.All.Matches<string>(colour => css.Contains(colour, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Test]
+    public void AppCss_UsesTheThreeV3Fonts()
+    {
+        // Arrange: headings, body text, and times and labels
+        string css = Root();
+
+        // Act
+        string[] fonts = ["\"Bricolage Grotesque\"", "\"Instrument Sans\"", "\"Azeret Mono\""];
+
+        // Assert
+        Assert.That(fonts, Is.All.Matches<string>(font => css.Contains(font, StringComparison.Ordinal)));
+    }
+
+    [Test]
+    public void AppCss_LoadsEveryFontFromWwwroot()
+    {
+        // Arrange: the fonts are bundled, so no page calls Google Fonts
+        string css = Stylesheet();
+
+        // Act
+        string[] files = [.. FontFile().Matches(css).Select(match => match.Groups["file"].Value)];
+
+        // Assert
+        Assert.That(files, Has.Length.EqualTo(3).And.All.Matches<string>(file => File.Exists(Path.Combine(Wwwroot(), file))));
+        Assert.That(css, Does.Not.Contain("googleapis"));
     }
 
     [Test]
@@ -51,7 +78,7 @@ public sealed partial class AppStylesheetTests
         string css = Stylesheet();
 
         // Act
-        bool column = css.Contains("--content-width: 720px", StringComparison.Ordinal);
+        bool column = css.Contains("--content-width: 1080px", StringComparison.Ordinal);
 
         // Assert
         Assert.That(column, Is.True);
@@ -80,6 +107,11 @@ public sealed partial class AppStylesheetTests
 
     private static string Stylesheet()
     {
+        return File.ReadAllText(Path.Combine(Wwwroot(), "app.css"));
+    }
+
+    private static string Wwwroot()
+    {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "src", "MemberPortal.Web", "wwwroot", "app.css")))
         {
@@ -91,12 +123,16 @@ public sealed partial class AppStylesheetTests
             throw new FileNotFoundException("Found no src/MemberPortal.Web/wwwroot/app.css above the test directory.");
         }
 
-        return File.ReadAllText(Path.Combine(directory.FullName, "src", "MemberPortal.Web", "wwwroot", "app.css"));
+        return Path.Combine(directory.FullName, "src", "MemberPortal.Web", "wwwroot");
     }
 
     // min-height in a rule whose selector names a .btn class
     [GeneratedRegex("\\.btn[^{,]*\\{[^}]*min-height:(?<height>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ButtonMinHeight();
+
+    // A @font-face source: url("fonts/<file>.woff2")
+    [GeneratedRegex("url\\(\"(?<file>fonts/[^\"]+\\.woff2)\"\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FontFile();
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HexColour();

@@ -92,6 +92,8 @@ if [ ! -x "$script" ]; then
 else
   stub_root=$(mktemp -d)
   trap 'rm -rf "$stub_root"' EXIT
+  # The script writes .env next to .env.example: a copy, so the repo's deploy/compose/ is left alone
+  mkdir -p "$stub_root/compose" && cp deploy/compose/.env.example "$stub_root/compose/"
   for tool in docker dotnet pwsh; do
     cat > "$stub_root/$tool" <<EOF
 #!/usr/bin/env bash
@@ -105,7 +107,7 @@ EOF
   done
   run_script() { # run_script <name> <failing test runs>: the log in $stub_root/<name>.log, the exit code in $status
     log="$stub_root/$1.log"
-    (export STUB_LOG="$log" FAIL_TESTS="$2" PATH="$stub_root:$PATH"; "$script" >/dev/null 2>&1)
+    (export STUB_LOG="$log" FAIL_TESTS="$2" PATH="$stub_root:$PATH" BROWSER_TESTS_COMPOSE_DIR="$stub_root/compose"; "$script" >/dev/null 2>&1)
     status=$?
   }
 

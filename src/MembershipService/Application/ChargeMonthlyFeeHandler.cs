@@ -61,7 +61,7 @@ public sealed class ChargeMonthlyFeeHandler(
             return;
         }
 
-        membership.RegisterDeclinedCharge();
+        membership.RegisterDeclinedCharge(today);
         await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
         await events.PublishAsync(new PaymentFailed(memberId.ToString(), clock.GetUtcNow())).ConfigureAwait(false);
     }

@@ -54,6 +54,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Medlemskab pauset | A membership is on pause for a period | `MembershipPaused` | – | Membership | Domain event | MembershipFrozen, Suspended |
 | Medlemskab opsagt | A member has given notice; the membership ends after the notice period | `MembershipCancelled` | – | Membership | Domain event | MembershipDeleted, Unsubscribed |
 | Betaling fejlet | A charge for the membership fee did not go through | `PaymentFailed` | – | Membership | Domain event | ChargeError, PaymentDeclined |
+| Betalingsfrist overskredet | A membership has been Betaling mangler for 7 days; announced once, and the membership is kept (#754) | `PaymentDeadlinePassed` | – | Membership | Domain event | PaymentOverdue, PaymentExpired, MembershipSuspended |
 
 ## Words that mean different things in different contexts
 

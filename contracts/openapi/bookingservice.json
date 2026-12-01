@@ -797,7 +797,7 @@
             }
           },
           "409": {
-            "description": "Another request changed the class session at the same time (code ConcurrentChange).",
+            "description": "The class session has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -810,6 +810,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "ClassSessionStarted",
                             "ConcurrentChange"
                           ],
                           "type": "string",

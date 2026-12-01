@@ -6,6 +6,8 @@ name: load-test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/981-k6-load-test] # TEMPORARY (#981): gives the PR its first run, revert before merge
 
 permissions:
   contents: read

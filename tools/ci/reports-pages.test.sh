@@ -46,13 +46,15 @@ check(bool(concurrency.get("group")) and concurrency.get("cancel-in-progress") i
       f"one deploy at a time, a running deploy is not cancelled (found {concurrency})")
 
 jobs = workflow.get("jobs") or {}
-check(sorted(jobs) == ["build", "deploy"], f"two jobs, build and deploy (found {sorted(jobs)})")
-build = jobs.get("build") or {}
-deploy = jobs.get("deploy") or {}
+# Not build or deploy: a check run of the develop commit named like the required check `build` would read as it
+# (tools/ci/develop-red.sh matches check names).
+check(sorted(jobs) == ["pages-build", "pages-deploy"], f"two jobs, pages-build and pages-deploy (found {sorted(jobs)})")
+build = jobs.get("pages-build") or {}
+deploy = jobs.get("pages-deploy") or {}
 
 check("github.event.workflow_run.event == 'push'" in str(build.get("if", "")),
       f"build runs only after a push run, not a pull request from a branch named develop (found {build.get('if')!r})")
-check(deploy.get("needs") in ("build", ["build"]), f"deploy needs build (found {deploy.get('needs')})")
+check(deploy.get("needs") in ("pages-build", ["pages-build"]), f"deploy needs build (found {deploy.get('needs')})")
 check(deploy.get("permissions") == {"pages": "write", "id-token": "write", "contents": "read"},
       f"deploy has pages: write, id-token: write, contents: read (found {deploy.get('permissions')})")
 check(build.get("permissions") == {"actions": "read", "contents": "read"},

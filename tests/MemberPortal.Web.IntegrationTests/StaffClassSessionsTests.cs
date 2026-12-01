@@ -130,6 +130,35 @@ public sealed partial class StaffClassSessionsTests : IDisposable
     }
 
     [Test]
+    public async Task StaffClassSessions_PlanlaegHold_WithTheFieldsTheBrowserSends_SchedulesTheClassSession()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+
+        // Act: the inputs' names as the page renders them, which is what a browser posts
+        fields["_handler"] = "planlaeg-hold";
+        fields["Fields.CenterId"] = First.CenterId.ToString();
+        fields["Fields.ClassTypeId"] = First.ClassTypeId.ToString();
+        fields["Fields.InstructorName"] = "Louise";
+        fields["Fields.StartsAt"] = "2026-12-04T09:15";
+        fields["Fields.DurationMinutes"] = "45";
+        fields["Fields.Capacity"] = "12";
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(Page, UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(page, Does.Contain("name=\"Fields.CenterId\""));
+            Assert.That(_factory.Booking.Scheduled.Select(request => (request.CenterId, request.InstructorName)), Is.EqualTo(new[] { (First.CenterId, "Louise") }));
+            Assert.That(answer, Does.Contain("Holdet er planlagt."));
+        });
+    }
+
+    [Test]
     public async Task StaffClassSessions_Aflys_WithoutTheAntiforgeryToken_IsRefused()
     {
         // Arrange
@@ -154,8 +183,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         _factory.Identity.Role = role;
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = "personale@fitlife.test";
-        fields["Form.Password"] = "hemmelig-adgangskode";
+        fields["Fields.Email"] = "personale@fitlife.test";
+        fields["Fields.Password"] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -232,6 +261,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public List<Guid> Cancelled { get; } = [];
 
+        public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
+
         public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
         {
             Calls++;
@@ -250,6 +281,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
         {
+            Scheduled.Add(request);
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 

@@ -70,8 +70,8 @@ public sealed class MyMembershipTests : IDisposable
         string page = await _client.GetStringAsync(new Uri("/mit-medlemskab", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["_handler"] = "pause";
-        fields["PauseFormValues.From"] = "2026-12-01";
-        fields["PauseFormValues.To"] = "2026-12-31";
+        fields["PauseFields.From"] = "2026-12-01";
+        fields["PauseFields.To"] = "2026-12-31";
 
         // Act
         using var form = new FormUrlEncodedContent(fields);
@@ -115,8 +115,8 @@ public sealed class MyMembershipTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Form.Email"] = "medlem@fitlife.test";
-        fields["Form.Password"] = "hemmelig-adgangskode";
+        fields["Fields.Email"] = "medlem@fitlife.test";
+        fields["Fields.Password"] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }

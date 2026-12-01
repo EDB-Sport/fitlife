@@ -5,6 +5,8 @@ namespace MemberPortal.Web.Tests;
 // The portal's look lives in one place, at the top of app.css (#811), now design v3 "Studio, rolig"
 public sealed partial class AppStylesheetTests
 {
+    private static readonly string[] TopBarBreakpoint = ["900px"];
+
     [Test]
     public void AppCss_DefinesTheSpacingSteps()
     {
@@ -97,6 +99,20 @@ public sealed partial class AppStylesheetTests
         Assert.That(heights, Is.Not.Empty.And.All.EqualTo("var(--control-height)"));
     }
 
+    [TestCase("MainLayout.razor.css")]
+    [TestCase("NavMenu.razor.css")]
+    public void LayoutCss_TurnsTheSidebarIntoATopBarBelow900px(string file)
+    {
+        // Arrange: v3 is drawn at 1440 px only; below about 900 px the sidebar is a top bar with the same links
+        string css = File.ReadAllText(Path.Combine(Wwwroot(), "..", "Components", "Layout", file));
+
+        // Act
+        string[] widths = MediaMinWidth().Matches(css).Select(match => match.Groups["width"].Value).Distinct(StringComparer.Ordinal).ToArray();
+
+        // Assert
+        Assert.That(widths, Is.EqualTo(TopBarBreakpoint));
+    }
+
     // The :root block, where the look is defined
     private static string Root()
     {
@@ -133,6 +149,10 @@ public sealed partial class AppStylesheetTests
     // A @font-face source: url("fonts/<file>.woff2")
     [GeneratedRegex("url\\(\"(?<file>fonts/[^\"]+\\.woff2)\"\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FontFile();
+
+    // The width in @media (min-width: <width>)
+    [GeneratedRegex("@media \\(min-width: (?<width>[^)]+)\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MediaMinWidth();
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HexColour();

@@ -1,12 +1,14 @@
-# Stops the production container group if it is left running (issue #651), so nothing in Azure stays up by accident.
+# Stops the production container group if it is left running (issue #651), so nothing in Azure stays up by accident:
+# in every subscription of the repository variable AZURE_SUBSCRIPTION_IDS that can still run resources (#918: Enabled,
+# Warned or PastDue), as a deploy can land in any Enabled one (#654) and it may turn Warned or PastDue later.
 # Every 12 hours, and by hand (Actions -> azure-sweep -> Run workflow, or `gh workflow run azure-sweep.yml`).
 # It does nothing while a deploy that finished less than 30 minutes ago is up: that deploy's own last step stops it.
-# The decision is tools/ci/azure-stop-plan.sh (tested by azure-stop-plan.test.sh); this workflow only reads and stops.
+# The loop over the subscriptions is tools/ci/azure-sweep.sh (azure-sweep.test.sh), and the decision for each is
+# tools/ci/azure-stop-plan.sh (azure-stop-plan.test.sh); this workflow only reads and stops.
 #
 # It runs on the GitHub environment `azure-sweep`, not `production`: production waits for an approval on every job,
 # and a schedule runs on the default branch (develop), which production doesn't allow. The environment and its Azure
-# identity are set up by a person (deploy/azure/README.md, "Cost"). Until then a run fails at the log-in and stops
-# nothing, so this workflow can't do harm before it is set up.
+# identity are set up by a person (deploy/azure/README.md, "Cost"), with the sweep role in each subscription.
 #
 # It never runs on a PR: tools/ci/azure-sweep-workflow.test.sh and actionlint (tools/ci/static-check.sh) are its proof.
 name: azure-sweep
@@ -20,7 +22,7 @@ permissions:
   contents: read
 
 env:
-  RESOURCE_GROUP: rg-fitlife-prod
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
   CONTAINER_GROUP: fitlife
 
 jobs:
@@ -40,24 +42,10 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true # the sweep sets each subscription in turn
 
-      # The state is "Missing" when the group doesn't exist. The last deploy is the newest fitlife-<run> deployment
-      # (deploy.yml names them so); its timestamp is when it finished.
+      # Each subscription and its decision are in the run log, one notice per subscription
       - name: Stop the container group if it is left running
-        run: |
-          set -euo pipefail
-          state="$(az container show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP" \
-            --query instanceView.state --output tsv 2>/dev/null || echo Missing)"
-          finished="$(az deployment group list --resource-group "$RESOURCE_GROUP" \
-            --query "max_by([?starts_with(name, 'fitlife-')], &properties.timestamp).properties.timestamp" --output tsv)"
-          finished_at=""
-          if [ -n "$finished" ]; then
-            finished_at="$(date -d "$finished" +%s)"
-          fi
-          decision="$(tools/ci/azure-stop-plan.sh sweep "$state" "$finished_at" "$(date +%s)")"
-          echo "::notice title=azure-sweep::$decision"
-          if [[ $decision == stop:* ]]; then
-            az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"
-            echo "::notice title=Container group stopped::$RESOURCE_GROUP/$CONTAINER_GROUP stopped at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
-          fi
+        env:
+          AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+        run: tools/ci/azure-sweep.sh "$AZURE_SUBSCRIPTION_IDS" "$RESOURCE_GROUP" "$CONTAINER_GROUP"

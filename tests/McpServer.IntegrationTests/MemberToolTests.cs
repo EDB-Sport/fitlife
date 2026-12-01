@@ -5,6 +5,8 @@ using McpServer.Booking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -16,7 +18,8 @@ namespace McpServer.IntegrationTests;
 /// </summary>
 public sealed class MemberToolTests
 {
-    private const string Token = "header.payload.signature";
+    private static readonly string Token = new JsonWebTokenHandler().CreateToken(
+        new SecurityTokenDescriptor { Claims = new Dictionary<string, object>(StringComparer.Ordinal) { ["scope"] = "reservations:read" } });
 
     [Test]
     public async Task MemberTool_WithABearerToken_ForwardsItToBooking()

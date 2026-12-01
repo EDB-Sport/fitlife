@@ -84,6 +84,10 @@ SINCE=origin/develop tools/ci/mutation.sh
 
 This is what the `mutation` CI job runs. It mutates only the C# files changed since `origin/develop`. To mutate everything, run `dotnet tool restore` and then `dotnet stryker`. The HTML report is written to `StrykerOutput/`.
 
+## Browser tests
+
+`tests/MemberPortal.Browser.Tests` (#695) drives the member portal in Chromium with Playwright: one flow logs in as the Medlem demo account at `/log-ind`, joins membership when the account has none (`/mit-medlemskab`), reserves a seat at `/hold`, sees the reservation at `/mine-bookinger` and cancels it, so it can run twice on one stack. The flows run only with `FITLIFE_BROWSER_TESTS=1`; without it they are skipped (the gate test still runs), so `dotnet test -c Release` and `tools/dev/check.sh` need no browser and no stack. With the compose stack up, set `FITLIFE_BROWSER_TESTS=1`, `FITLIFE_BASE_URL` when the gateway is not `http://localhost:8080`, and `FITLIFE_MEDLEM_PASSWORD` when the stack's demo password is not the default, then run `dotnet test tests/MemberPortal.Browser.Tests -c Release`. Install Chromium once with `pwsh tests/MemberPortal.Browser.Tests/bin/Release/net10.0/playwright.ps1 install chromium`; the local script is #763 and the CI workflow #764.
+
 ## tdd-check
 
 Every PR into `develop` or `main` runs `.github/workflows/tdd-check.yml`, which calls `tools/ci/tdd-check.sh`. It fails when:

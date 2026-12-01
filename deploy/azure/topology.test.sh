@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance check for #23, #277, #371, #386, #554 and #555: the production topology on Azure Container Instances, checked offline.
+# Acceptance check for #23, #277, #371, #386, #554, #555 and #650: the production topology on Azure Container Instances, checked offline.
 # It compiles deploy/azure/main.bicep to ARM JSON, works out the container group the way Azure would (for the
 # values main.bicepparam gives), and checks it. It needs no Azure login and creates nothing.
 #
@@ -12,7 +12,8 @@
 #   3. the CPU and memory requests fit the container-group limit (LIMIT_CPU, LIMIT_MEMORY_GB below),
 #      and memory is in 0.1 GB steps, the only amounts ACI accepts
 #   4. every secret is a secure parameter and reaches containers as secureValue, never as value
-#   5. MongoDB and Caddy keep their data on Azure Files shares
+#   5. Caddy, Loki and Grafana keep their data on Azure Files shares. MongoDB keeps /data/db on an emptyDir in the
+#      group (#650), so the storage account has no mongodb-data share, and MongoDB, RabbitMQ and Vault mount no share
 #   6. MongoDB's init script and Vault's start and seed scripts are the compose files, so there is one source
 #   7. every service reads its secret from Vault in the group (#17): its address on localhost, the token as
 #      a secureValue. The member portal and the MCP server read no secret, so they have no Vault settings (#555)
@@ -383,16 +384,36 @@ for name, container in containers.items():
 if len(failures) == failures_before:
     ok("every secret is a secure parameter and a secureValue")
 
-# 5. Azure Files shares.
+# 5. Azure Files shares, and MongoDB's data in the group's memory (#650).
 volumes = {v["name"]: v for v in properties.get("volumes", [])}
 def mounts(container_name):
     return {m["name"]: m["mountPath"] for m in containers.get(container_name, {}).get("volumeMounts", [])}
-for container_name, path in [("mongodb", "/data/db"), ("caddy", "/data"), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
+for container_name, path in [("caddy", "/data"), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
     share = next((v for v, p in mounts(container_name).items() if p == path), None)
     if share and "azureFile" in volumes.get(share, {}):
         ok(f"{container_name} keeps {path} on the Azure Files share {share}")
     else:
         fail(f"{container_name} has no Azure Files share at {path}")
+data_volume = next((v for v, p in mounts("mongodb").items() if p == "/data/db"), None)
+if data_volume == "mongodb-data" and "emptyDir" in volumes.get(data_volume, {}):
+    ok("mongodb keeps /data/db on the emptyDir mongodb-data, not on Azure Files")
+else:
+    fail(f"mongodb's /data/db should be the emptyDir mongodb-data, got {data_volume}: {volumes.get(data_volume)}")
+on_share = sorted(f"{name} ({volume})" for name in ["mongodb", "rabbitmq", "vault"]
+                  for volume in mounts(name) if "azureFile" in volumes.get(volume, {}))
+if on_share:
+    fail(f"MongoDB, RabbitMQ and Vault keep no state on Azure Files, but these mount a share: {', '.join(on_share)}")
+else:
+    ok("MongoDB, RabbitMQ and Vault mount no Azure Files share")
+main_resources = main["resources"] if isinstance(main["resources"], dict) else {r["name"]: r for r in main["resources"]}
+share_names = []
+for name in main_resources["storage"]["properties"]["parameters"]["shareNames"]["value"]:
+    match = re.fullmatch(r"\[variables\('([^']+)'\)\]", name)
+    share_names.append(main.get("variables", {})[match.group(1)] if match else name)
+if "mongodb-data" in share_names:
+    fail(f"modules/storage.bicep still creates the share mongodb-data: {share_names}")
+else:
+    ok(f"the storage account has no MongoDB share, only {', '.join(share_names)}")
 
 # 6. One source for the scripts: the secret volumes hold the compose files byte for byte.
 def secret_files(container_name):

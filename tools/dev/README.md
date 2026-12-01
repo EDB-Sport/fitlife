@@ -19,6 +19,8 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 | `tools/dev/pr-gates.test.sh` | The tests for `pr-gates.sh`, with fixture JSON through `PR_GATES_ISSUES` and `PR_GATES_PRS`. | `tools/dev/pr-gates.test.sh` |
 | `tools/dev/preview.sh` | Runs a PR's head in its own git worktree and compose stack, under its own compose project name, and prints the demo log-ins. | `tools/dev/preview.sh <pr>` |
 | `tools/dev/preview.test.sh` | The tests for `preview.sh`, with stub `gh`, `git` and `docker`. | `tools/dev/preview.test.sh` |
+| `tools/dev/browser-tests.sh` | Runs the browser tests on request: checks or starts the compose stack, builds `tests/MemberPortal.Browser.Tests`, installs Chromium when it is missing and runs the flow with `FITLIFE_BROWSER_TESTS=1`. `--headed` shows the browser. | `tools/dev/browser-tests.sh [--headed]` |
+| `tools/dev/browser-tests.test.sh` | The tests for `browser-tests.sh`, with fake `git`, `curl`, `docker`, `dotnet`, `pwsh` and `playwright`. | `tools/dev/browser-tests.test.sh` |
 | `tools/dev/review-ready.sh` | Says whether a PR is ready for review: every required check green, no conflict, no broken stack, no stale CI. Not ready means no review. | `tools/dev/review-ready.sh <pr>` |
 | `tools/dev/review-ready.test.sh` | The tests for `review-ready.sh`. | `tools/dev/review-ready.test.sh` |
 | `tools/dev/wait-ci.sh` | Waits for a PR's checks and prints `all checks green`, or only the checks that are not green. | `tools/dev/wait-ci.sh <pr>` |
@@ -36,11 +38,12 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 - **`gh`**, the GitHub CLI, signed in. On WSL there is no Linux `gh`: set `GH=gh.exe`, e.g.
   `GH=gh.exe tools/dev/review-ready.sh <pr>`.
 - **`jq`**, for `pr-gates.sh`, `review-ready.sh`, `wait-ci.sh` and `feature-status.sh`. On macOS: `brew install jq`.
-- **Docker Desktop**, for `preview.sh` (its compose stack) and for `check.sh` (the test step runs the
-  Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it isn't, name the Windows CLI:
+- **Docker Desktop**, for `preview.sh` (its compose stack), for `browser-tests.sh` (its compose stack) and
+  for `check.sh` (the test step runs the Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it
+  isn't, name the Windows CLI:
   `DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe"`, e.g.
   `GH=gh.exe DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe" tools/dev/preview.sh <pr>`.
-- **The .NET SDK named by `global.json`**, for `check.sh` (it finds `dotnet` or `dotnet.exe` itself),
-  and **git**, which `check.sh`, `pr-body.sh` and `preview.sh` use.
+- **The .NET SDK named by `global.json`**, for `check.sh` and `browser-tests.sh` (they find `dotnet` or
+  `dotnet.exe` themselves), and **git**, which `check.sh`, `pr-body.sh`, `preview.sh` and `browser-tests.sh` use.
 - **A GitHub token with the `project` scope**, for `board.sh`: `gh auth refresh -s project`. The FitLife
   board is a GitHub Project.

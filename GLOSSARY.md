@@ -22,7 +22,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Medlem | A person with a membership at FitLife, identified by a member id | `Member` | Person | Membership | Aggregate root | User, Customer, Client, Kunde |
 | Medlemskab | A member's agreement with FitLife: membership type, status, start date and any binding period | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
 | Medlemstype | The kind of membership offered. The case has exactly one today [PB p. 3]; more are a TO-BE choice | `MembershipType` | – | Membership | Value object | Plan, Tier, Product |
-| Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Only Aktiv gives access and the right to book | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
+| Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Aktiv and Opsagt give access and the right to book: a member who has given notice keeps the full membership until it ends after the last training day (#913, #203) | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` | – | Identity | Aggregate root | User, Member, Login |
 | Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token | `Role` | Role | Identity | Value object | Permission, Group, UserType |
 | Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may | `Staff` | – | Identity | Value object | Staff role, Employee |

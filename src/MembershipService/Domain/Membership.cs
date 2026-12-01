@@ -98,6 +98,18 @@ public sealed class Membership
         return StatusOn(day) == MembershipStatus.Active;
     }
 
+    /// <summary>
+    /// Whether the member may book and enter on a day: the status is Aktiv, or Opsagt until the membership ends after its
+    /// <see cref="LastTrainingDay"/> (#913, the group's decision in #203). Not in a pause period, not with Betaling mangler, not
+    /// once Afsluttet. Charging asks <see cref="IsActiveOn"/>, not this.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <returns>True when the status on that day is Aktiv or Opsagt.</returns>
+    public bool MayBookOn(DateOnly day)
+    {
+        return StatusOn(day) is MembershipStatus.Active or MembershipStatus.Cancelled;
+    }
+
     /// <summary>Whether memberships are charged on a day: the first day of a month.</summary>
     /// <param name="day">The day.</param>
     /// <returns>True on the first day of a month.</returns>

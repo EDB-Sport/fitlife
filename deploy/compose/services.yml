@@ -90,6 +90,7 @@ services:
       MongoDb__Port: "27017"
       Seed__Enabled: "true" # the demo class schedule, loaded once into an empty database (#171)
       WaitlistClosing__Enabled: "true" # closes each waitlist 2 hours before start, once a minute (#314)
+      MembershipEnd__Enabled: "true" # frees the seats after a cancelled membership has ended, once an hour (#913)
       # Publishes ReservationMade after the save (#192), and consumes MembershipPaused and MembershipCancelled (#243, #244). RabbitMq:Username and
       # RabbitMq:Password are in the same Vault secret. The consumer retries until RabbitMQ answers and /health is ready
       # once its queue is bound; a failed publish is only logged, so no depends_on

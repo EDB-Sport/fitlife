@@ -34,13 +34,13 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).ScheduleClassSessionAsync(Request, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).ScheduleClassSessionAsync(Request, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         using var body = JsonDocument.Parse(gateway.Body ?? "{}");
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions")));
             Assert.That(body.RootElement.GetProperty("centerId").GetGuid(), Is.EqualTo(Request.CenterId));
@@ -61,10 +61,10 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).ScheduleClassSessionAsync(Request, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).ScheduleClassSessionAsync(Request, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer.IsAccepted, Is.False);
+        Assert.That(answer.IsOk, Is.False);
     }
 
     [Test]
@@ -75,13 +75,13 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).ChangeStartAsync(ClassSessionId, StartsAt, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).ChangeStartAsync(ClassSessionId, StartsAt, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         using var body = JsonDocument.Parse(gateway.Body ?? "{}");
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Put));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/start")));
             Assert.That(body.RootElement.GetProperty("startsAt").GetDateTimeOffset(), Is.EqualTo(StartsAt));
@@ -96,10 +96,10 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).ChangeStartAsync(ClassSessionId, StartsAt, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).ChangeStartAsync(ClassSessionId, StartsAt, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("ClassSessionStarted")));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionStarted")));
     }
 
     [Test]
@@ -110,12 +110,12 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).CancelClassSessionAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).CancelClassSessionAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(answer, Is.EqualTo(BookingAnswer.Accepted()));
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null)));
             Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/cancellation")));
         });
@@ -129,10 +129,10 @@ public sealed class BookingClientStaffTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        BookingAnswer answer = await Client(services).CancelClassSessionAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
+        ClientResult<int?> answer = await Client(services).CancelClassSessionAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(answer, Is.EqualTo(BookingAnswer.Rejected("ClassSessionAlreadyCancelled")));
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<int?>(HttpStatusCode.Conflict, "ClassSessionAlreadyCancelled")));
     }
 
     [TestCase(HttpStatusCode.Forbidden)]

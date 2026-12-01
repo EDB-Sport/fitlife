@@ -1,4 +1,5 @@
 using System.Net;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
@@ -171,28 +172,28 @@ public sealed class MyMembershipTests : IDisposable
             return Task.FromResult<MyMembershipResponse?>(Membership(Status));
         }
 
-        public Task<PaymentAnswer> PayAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
         {
             PayCalls++;
-            return Task.FromResult(new PaymentAnswer(Membership("Active"), RejectionCode: null));
+            return Task.FromResult(ClientResult.Ok(Membership("Active")));
         }
 
-        public Task<PauseAnswer> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
         {
             PauseRequest = request;
-            return Task.FromResult(new PauseAnswer(
-                new MyMembershipResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To), RejectionCode: null));
+            return Task.FromResult(ClientResult.Ok(
+                new MyMembershipResponse(Guid.Empty, "Standard", "Paused", IsActive: false, StartDate, request.From, request.To)));
         }
 
-        public Task<PauseAnswer> EndPauseAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The tests here end no pause.");
         }
 
-        public Task<CancellationAnswer> CancelAsync(CancellationToken cancellationToken)
+        public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
         {
             CancelCalls++;
-            return Task.FromResult(new CancellationAnswer(CancelledLastTrainingDay, RejectionCode: null));
+            return Task.FromResult(ClientResult.Ok(CancelledLastTrainingDay));
         }
 
         private static MyMembershipResponse Membership(string status)

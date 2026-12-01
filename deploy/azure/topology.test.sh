@@ -27,7 +27,8 @@
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
 #      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901, is left
-#      out). Loki__Url is Loki in the group (#277), and PaymentProvider__BaseUrl is the mock outside it (check 20)
+#      out). Loki__Url is Loki in the group (#277), and PaymentProvider__BaseUrl is the mock outside it (check 20).
+#      Only the group has PaymentProvider__MockResponseName (#762)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
 #      deploy/azure
@@ -48,8 +49,10 @@
 #      GRAFANA_ADMIN_PASSWORD from the @secure() parameter grafanaAdminPassword, Nginx's GRAFANA_URL and the member
 #      portal's Loki__Url on the two containers' ports
 #  20. the payment provider (#762): its mock's address comes from PAYMENT_PROVIDER_MOCK_URL, never from a file, and
-#      membership-svc gets it as PaymentProvider__BaseUrl with MonthlyCharge__Enabled. Without an address (unset, or
-#      empty as deploy.yml gives an unset repository variable) it gets neither, so nothing is charged
+#      membership-svc gets it as PaymentProvider__BaseUrl with MonthlyCharge__Enabled, and
+#      PaymentProvider__MockResponseName charge-approved, as that mock declines a charge that names no example. Without
+#      an address (unset, or empty as deploy.yml gives an unset repository variable) it gets none of the three, so
+#      nothing is charged
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -576,6 +579,9 @@ LEFT_OUT = {
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}
+# Settings only the group has, with their values (#762): without the header, the Postman Mock Server answers with an
+# error, where compose's stand-in approves.
+ONLY_IN_THE_GROUP = {"membership-svc": {"PaymentProvider__MockResponseName": "charge-approved"}}
 for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
@@ -604,8 +610,12 @@ for name, _, _ in SERVICES.values():
                 want = value
             if got.get("value") != want:
                 problems.append(f"{key} is {got.get('value')!r}, expected {want!r}")
+    only_here = ONLY_IN_THE_GROUP.get(name, {})
+    for key, want in only_here.items():
+        if azure.get(key, {}).get("value") != want:
+            problems.append(f"{key} is {azure.get(key, {}).get('value')!r}, expected {want!r}")
     for key in azure:
-        if key not in wanted_in_group and key != "ASPNETCORE_HTTP_PORTS":
+        if key not in wanted_in_group and key not in only_here and key != "ASPNETCORE_HTTP_PORTS":
             problems.append(f"{key} is not in its compose block")
     if problems:
         fail(f"{name}: " + "; ".join(problems))
@@ -828,13 +838,13 @@ if portal_loki == loki_url:
 else:
     fail(f"member-portal: Loki__Url is {portal_loki!r}, expected {loki_url!r} (the loki container)")
 
-# 20. The payment provider (#762). With an address, check 12 compares membership-svc's two settings with compose. Without
-#     one it has neither: a monthly charge with no provider would only fail.
+# 20. The payment provider (#762). With an address, check 12 checks membership-svc's three settings. Without one it has
+#     none of them: a monthly charge with no provider would only fail.
 for values_path, case in [(params_without_path, "unset"), (params_empty_mock_path, "empty")]:
     membership = {v["name"] for v in containers_for(values_path)["membership-svc"].get("environmentVariables", [])}
-    got = sorted(membership & {"PaymentProvider__BaseUrl", "MonthlyCharge__Enabled"})
+    got = sorted(membership & {"PaymentProvider__BaseUrl", "MonthlyCharge__Enabled", "PaymentProvider__MockResponseName"})
     if got:
-        fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc gets {', '.join(got)}, expected neither")
+        fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc gets {', '.join(got)}, expected none of them")
     elif "RabbitMq__HostName" not in membership:
         fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc lost its other settings")
     else:

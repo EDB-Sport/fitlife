@@ -11,10 +11,14 @@ namespace MembershipService.Tests;
 /// <summary>
 /// The local stack can ask the payment mock for a declined charge (#901): with
 /// <see cref="MockResponseNameHandler.ForwardConfigurationKey"/> on, the request's <c>x-mock-response-name</c> goes on to
-/// the provider. Off, which is every environment but compose, it never does.
+/// the provider. Off, which is every environment but compose, it never does. Where the mock needs the header to approve
+/// a charge, as the Postman Mock Server in Azure does, <c>PaymentProvider:MockResponseName</c> names the example to send
+/// when none is forwarded (#762).
 /// </summary>
 public sealed class MockResponseNameForwardingTests
 {
+    private const string DefaultNameKey = "PaymentProvider:MockResponseName";
+
     [Test]
     public async Task Charge_WithForwardingOn_SendsTheRequestsMockResponseName()
     {
@@ -57,13 +61,59 @@ public sealed class MockResponseNameForwardingTests
         Assert.That(provider.MockResponseName, Is.Null);
     }
 
-    private static ServiceProvider Services(StubProvider provider, bool forward, string? mockResponseName)
+    [TestCase(false, null, TestName = "Charge_WithADefaultName_SendsIt")]
+    [TestCase(false, "charge-declined", TestName = "Charge_WithADefaultNameAndForwardingOff_SendsTheDefault")]
+    [TestCase(true, null, TestName = "Charge_WithADefaultNameAndNothingToForward_SendsTheDefault")]
+    public async Task Charge_WithADefaultMockResponseName(bool forward, string? requestsName)
+    {
+        // Arrange
+        using var provider = new StubProvider();
+        using ServiceProvider services = Services(provider, forward, requestsName, defaultName: "charge-approved");
+
+        // Act
+        await services.GetRequiredService<IPaymentProvider>().ChargeMembershipFeeAsync(Guid.NewGuid(), 350m, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(provider.MockResponseName, Is.EqualTo("charge-approved"));
+    }
+
+    [Test]
+    public async Task Charge_WithADefaultNameOutsideARequest_SendsTheDefault()
+    {
+        // Arrange: the monthly charge runs with no request to forward from
+        using var provider = new StubProvider();
+        using ServiceProvider services = Services(provider, forward: false, mockResponseName: null, defaultName: "charge-approved", inRequest: false);
+
+        // Act
+        await services.GetRequiredService<IPaymentProvider>().ChargeMembershipFeeAsync(Guid.NewGuid(), 350m, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(provider.MockResponseName, Is.EqualTo("charge-approved"));
+    }
+
+    [Test]
+    public async Task Charge_WithAForwardedName_SendsItInsteadOfTheDefault()
+    {
+        // Arrange
+        using var provider = new StubProvider();
+        using ServiceProvider services = Services(provider, forward: true, mockResponseName: "charge-declined", defaultName: "charge-approved");
+
+        // Act
+        await services.GetRequiredService<IPaymentProvider>().ChargeMembershipFeeAsync(Guid.NewGuid(), 350m, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(provider.MockResponseName, Is.EqualTo("charge-declined"));
+    }
+
+    private static ServiceProvider Services(
+        StubProvider provider, bool forward, string? mockResponseName, string? defaultName = null, bool inRequest = true)
     {
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 [PaymentProviderClient.BaseUrlConfigurationKey] = "https://payment-provider.test",
                 [MockResponseNameHandler.ForwardConfigurationKey] = forward.ToString(),
+                [DefaultNameKey] = defaultName,
             })
             .Build();
         var context = new DefaultHttpContext();
@@ -72,9 +122,15 @@ public sealed class MockResponseNameForwardingTests
             context.Request.Headers[MockResponseNameHandler.HeaderName] = mockResponseName;
         }
 
+        var accessor = new HttpContextAccessor();
+        if (inRequest)
+        {
+            accessor.HttpContext = context;
+        }
+
         var services = new ServiceCollection();
         services.AddSingleton(configuration);
-        services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor { HttpContext = context });
+        services.AddSingleton<IHttpContextAccessor>(accessor);
         services.AddPaymentProvider();
         services.ConfigureHttpClientDefaults(client => client.ConfigurePrimaryHttpMessageHandler(() => provider));
         return services.BuildServiceProvider();

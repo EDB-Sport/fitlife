@@ -7,8 +7,8 @@ namespace MemberPortal.Web.Tests;
 /// Finds terms from the glossary's Avoid column in the portal's UI text (#732). The column is read from
 /// <c>GLOSSARY.md</c>, so there is no second list. In a <c>.razor</c> file only the text a member sees counts: the text
 /// between tags and the values of <c>Label</c>, <c>Text</c>, <c>Title</c>, <c>placeholder</c>, <c>title</c>,
-/// <c>aria-label</c> and <c>alt</c>, so markup and code may keep their English names. In a <c>*Texts.cs</c> file the
-/// string literals count.
+/// <c>aria-label</c> and <c>alt</c>, also on a line that starts with code, and the strings a Razor expression gives (#879),
+/// so markup and code may keep their English names. In a <c>*Texts.cs</c> file the string literals count, verbatim ones too.
 /// </summary>
 internal static partial class AvoidTermCheck
 {
@@ -111,9 +111,36 @@ internal static partial class AvoidTermCheck
     {
         string text = RazorComment().Replace(razor, Blank);
         text = BlankCodeBlocks(text);
+        text = RazorLine().Replace(text, CodeLineText);
         text = Tag().Replace(text, TagText);
-        text = RazorLine().Replace(text, Blank);
-        return RazorExpression().Replace(text, Blank);
+        return RazorExpression().Replace(text, ExpressionText);
+    }
+
+    // A line that starts with code: the code before its first tag and after its last one becomes blanks; the markup between
+    // them stays, for the steps after (#879). A line without a tag is all code
+    private static string CodeLineText(Match line)
+    {
+        MatchCollection tags = Tag().Matches(line.Value);
+        if (tags.Count == 0)
+        {
+            return Blank(line);
+        }
+
+        int start = tags[0].Index;
+        int end = tags[^1].Index + tags[^1].Length;
+        return new string(' ', start) + line.Value[start..end] + new string(' ', line.Value.Length - end);
+    }
+
+    // An inline expression becomes blanks, except its string literals: the member sees the string it gives (#879)
+    private static string ExpressionText(Match expression)
+    {
+        var text = new StringBuilder(Blank(expression));
+        foreach (Match literal in StringLiteral().Matches(expression.Value))
+        {
+            text.Remove(literal.Index, literal.Length).Insert(literal.Index, literal.Value);
+        }
+
+        return text.ToString();
     }
 
     // A tag becomes blanks, except the values of the attributes a member sees
@@ -187,14 +214,16 @@ internal static partial class AvoidTermCheck
     [GeneratedRegex(@"\b(?:Label|Text|Title|placeholder|title|aria-label|alt)=""(?<value>[^""@]*)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex VisibleAttribute();
 
-    // A line of Razor code: a directive, @if, @foreach, else, and the braces around them
-    [GeneratedRegex(@"^[ \t]*(?:@|\}|\{|else\b).*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    // A line of Razor code: a directive, @if, @foreach, else, and the braces around them. Not a line that starts with an
+    // inline expression, @(...): that is text
+    [GeneratedRegex(@"^[ \t]*(?:@(?!\()|\}|\{|else\b).*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RazorLine();
 
     // An inline expression: @(...) or @Name.Member(...)
     [GeneratedRegex(@"@\([^)\n]*\)|@[A-Za-z_][\w.]*(?:\([^)\n]*\))?", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RazorExpression();
 
-    [GeneratedRegex(@"(?<!@)""(?:[^""\\\n]|\\.)*""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    // A string literal on one line: a verbatim one (@"...", $@"..." or @$"...", with "" for a quote), or a regular one
+    [GeneratedRegex(@"\$?@\$?""(?:[^""\n]|"""")*""|(?<!@)""(?:[^""\\\n]|\\.)*""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex StringLiteral();
 }

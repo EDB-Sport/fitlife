@@ -96,7 +96,7 @@ Image versions are pinned, never `latest`.
 
 ## From your own machine
 
-A deploy starts only by `workflow_dispatch`, with the `production` approval, and a release no longer starts one (#653); this is the by-hand alternative to that workflow, e.g. if the subscription doesn't allow app registrations for OIDC (then CI only runs the smoke test; record it as a deviation). Log in with `az login` first. The workflow's 30-minute stop isn't part of it: stop the group yourself after the demo ("Cost" has the commands); the 12-hour sweep is the backstop.
+A deploy starts only by `workflow_dispatch`, with the `production` approval, and a release no longer starts one (#653); this is the by-hand alternative to that workflow, e.g. if GitHub Actions is unavailable (then CI can't deploy or run the smoke test; record it as a deviation). Log in with `az login` first. The workflow's 30-minute stop isn't part of it: stop the group yourself after the demo ("Cost" has the commands); the 12-hour sweep is the backstop.
 
 ```bash
 export DOCKERHUB_USERNAME=<user> DOCKERHUB_PULL_TOKEN=<read-only token> UI_IMAGE_TAG=0.1.0

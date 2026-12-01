@@ -4,7 +4,7 @@
 
 ## What it does
 
-1. **Setup:** the demo Admin schedules a class session with `SEATS` seats (20), and `MEMBERS` new members (100) each sign up, log in and join, one at a time.
+1. **Setup:** the demo Admin schedules a class session with `CAPACITY` seats (20), and `MEMBERS` new members (100) each sign up, log in and join, one at a time.
 2. **The burst:** every member reserves that class session once, all at the same time, through the gateway.
 3. **Teardown:** it reads the class session from the class schedule and counts the reserved seats.
 
@@ -14,7 +14,7 @@ The numbers are constants at the top of the script.
 
 | Threshold | Rule |
 |---|---|
-| `reservations_made`, `stored_reservations` | At least 1, and never more than `SEATS` (TO-BE-kontekst §8: bookings never exceed the capacity) |
+| `reservations_made`, `stored_reservations` | At least 1, and never more than `CAPACITY` (TO-BE-kontekst §8: bookings never exceed the capacity) |
 | `server_errors` | No 5xx. In setup and teardown any unexpected status fails the run too |
 | `unexpected_answers` | A refusal is 409 `ClassSessionFull` or `ConcurrentChange`, nothing else |
 | `http_req_duration{name:reserve}` | p95 of the reserve call under 2 s (TO-BE-kontekst §5) |

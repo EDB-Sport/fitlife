@@ -1,13 +1,13 @@
-// Load test of the reserve call (#981, TO-BE-kontekst §5 and §8): MEMBERS members reserve one class session with SEATS
-// seats at the same time, through the gateway. It creates accounts and a class session on the stack it runs against.
-// What it measures and how to run it: tests/load/README.md.
+// Load test of the reserve call (#981, TO-BE-kontekst §5 and §8): MEMBERS members reserve one class session with
+// CAPACITY seats at the same time, through the gateway. It creates accounts and a class session on the stack it runs
+// against. What it measures and how to run it: tests/load/README.md.
 import http from 'k6/http';
 import { fail } from 'k6';
 import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
 const MEMBERS = 100;
-const SEATS = 20; // fewer than MEMBERS, so the class session fills up
+const CAPACITY = 20; // fewer than MEMBERS, so the class session fills up
 const P95_LIMIT_MS = 2000; // TO-BE-kontekst §5: Booking answers under 2 s at peak load
 
 export const options = {
@@ -18,8 +18,8 @@ export const options = {
   },
   // A crossed threshold fails the run. count>0 also fails a run that never got as far as counting
   thresholds: {
-    reservations_made: ['count>0', `count<=${SEATS}`], // the 201 answers
-    stored_reservations: ['count>0', `count<=${SEATS}`], // what the class session holds afterwards
+    reservations_made: ['count>0', `count<=${CAPACITY}`], // the 201 answers
+    stored_reservations: ['count>0', `count<=${CAPACITY}`], // what the class session holds afterwards
     server_errors: ['count==0'], // a 5xx in setup or teardown stops that step instead, which fails the run too
     unexpected_answers: ['count==0'],
     'http_req_duration{name:reserve}': [`p(95)<${P95_LIMIT_MS}`],
@@ -62,7 +62,7 @@ const logIn = (email, password) => call('POST', '/api/identity/tokens', 200, { e
 
 const classSchedule = () => call('GET', '/api/booking/class-sessions', 200);
 
-// A class session of its own with SEATS seats, and MEMBERS new members, each signed up, logged in and joined
+// A class session of its own with CAPACITY seats, and MEMBERS new members, each signed up, logged in and joined
 export function setup() {
   const admin = logIn(demo('adminEmail'), demo('adminPassword'));
   const seeded = classSchedule()[0];
@@ -73,7 +73,7 @@ export function setup() {
     instructorName: 'Load test',
     startsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(), // inside the 4 weeks one can book
     durationMinutes: 60,
-    capacity: SEATS,
+    capacity: CAPACITY,
   }, admin);
 
   const run = Date.now();
@@ -151,7 +151,7 @@ export function handleSummary(data) {
     ['Reserve requests per second', seconds > 0 ? (calls / seconds).toFixed(1) : 'not measured'],
   ];
   const report = [
-    `### load-test: ${MEMBERS} members reserve ${SEATS} seats at the same time`,
+    `### load-test: ${MEMBERS} members reserve ${CAPACITY} seats at the same time`,
     '',
     '| Measure | Value |',
     '|---|---|',

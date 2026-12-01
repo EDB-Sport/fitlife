@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FitLife.Authentication;
+using FitLife.OpenApi;
 using IdentityService.Application;
 using IdentityService.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -47,8 +48,9 @@ public sealed class AccountRolesController : ControllerBase
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="204">The account doesn't have the role Træner, also when it never had it.</response>
     /// <response code="404">No account has the id.</response>
-    /// <response code="409">Træner is the account's only role, and an account always keeps one.</response>
+    /// <response code="409">Træner is the account's only role, and an account always keeps one (code LastRoleKept).</response>
     [HttpDelete]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(ChangeRoleOutcome.LastRoleKept))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -70,7 +72,10 @@ public sealed class AccountRolesController : ControllerBase
             case ChangeRoleOutcome.AccountNotFound:
                 return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such account.", detail: $"There is no account {id}.");
             case ChangeRoleOutcome.LastRoleKept:
-                return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Træner is the account's only role. An account always keeps one.");
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Træner is the account's only role. An account always keeps one.",
+                    extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = nameof(ChangeRoleOutcome.LastRoleKept) });
             default:
                 throw new UnreachableException($"ChangeRoleOutcome.{outcome} has no status code.");
         }

@@ -32,6 +32,7 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "409", "ClassSessionCancelled", "ClassSessionStarted", "StartNotInTheFuture", "ConcurrentChange")]
     [TestCase("bookingservice", "get", "/reservations/mine", "503", "MembershipUnavailable")]
     [TestCase("identityservice", "post", "/accounts", "409", "EmailAlreadyTaken")]
+    [TestCase("identityservice", "delete", "/accounts/{id}/roles/traener", "409", "LastRoleKept")]
     [TestCase("membershipservice", "post", "/members", "409", "AccountIsAlreadyAMember")]
     [TestCase("membershipservice", "post", "/members/me/payment", "409", "NothingIsOwed", "ChargeDeclined")]
     [TestCase("membershipservice", "put", "/members/me/pause", "409", "MembershipNotActive", "PauseStartsInThePast", "PauseEndsBeforeItStarts")]

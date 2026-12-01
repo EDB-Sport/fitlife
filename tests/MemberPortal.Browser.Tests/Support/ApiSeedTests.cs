@@ -73,6 +73,7 @@ public sealed class ApiSeedTests
             Assert.That(classSession.Id, Is.EqualTo(ScheduledClassSessionId));
             Assert.That(classSession.CenterName, Is.EqualTo("FitLife Center 1"));
             Assert.That(classSession.ClassTypeName, Is.EqualTo("Yoga"));
+            Assert.That(classSession.InstructorName, Does.StartWith("Browser Test "));
             Assert.That(classSession.StartsAt, Is.EqualTo(StartsAt));
             Assert.That(handler.Requests, Has.Count.EqualTo(3), "the log-in, the schedule and the class session");
             Assert.That(handler.Requests[0].Method, Is.EqualTo(HttpMethod.Post));
@@ -95,6 +96,7 @@ public sealed class ApiSeedTests
         using var scheduled = JsonDocument.Parse(handler.Requests[2].Body);
         Assert.Multiple(() =>
         {
+            Assert.That(classSession.InstructorName, Is.EqualTo(scheduled.RootElement.GetProperty("instructorName").GetString()));
             Assert.That(scheduled.RootElement.GetProperty("centerId").GetGuid(), Is.EqualTo(CenterId));
             Assert.That(scheduled.RootElement.GetProperty("classTypeId").GetGuid(), Is.EqualTo(ClassTypeId));
             Assert.That(scheduled.RootElement.GetProperty("instructorName").GetString(), Is.Not.Empty);

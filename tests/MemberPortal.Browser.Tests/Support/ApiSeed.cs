@@ -33,6 +33,9 @@ public sealed class ApiSeed : IDisposable
     private const int StartMinute = 17;
     private const int ClassSessionDurationMinutes = 60;
     private const int ClassSessionCapacity = 20;
+
+    // Shown in the class schedule's instructor column, so the flow can find its own row among the demo sessions and the
+    // cancelled rows a failed run left; unique per run, like the member's e-mail
     private const string ClassSessionInstructorName = "Browser Test";
 
     private readonly HttpClient _http;
@@ -88,10 +91,11 @@ public sealed class ApiSeed : IDisposable
         }
 
         JsonElement reference = schedule[0];
+        string instructorName = $"{ClassSessionInstructorName} {Guid.NewGuid():N}";
         var request = new ScheduleClassSessionRequest(
             reference.GetProperty("centerId").GetGuid(),
             reference.GetProperty("classTypeId").GetGuid(),
-            ClassSessionInstructorName,
+            instructorName,
             StartTime(),
             ClassSessionDurationMinutes,
             ClassSessionCapacity);
@@ -108,6 +112,7 @@ public sealed class ApiSeed : IDisposable
             created.GetProperty("id").GetGuid(),
             created.GetProperty("centerName").GetString() ?? "",
             created.GetProperty("classTypeName").GetString() ?? "",
+            created.GetProperty("instructorName").GetString() ?? "",
             created.GetProperty("startTime").GetDateTimeOffset());
     }
 

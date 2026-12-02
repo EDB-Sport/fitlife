@@ -28,7 +28,7 @@ public sealed class GetAccountsApiTests
     private static HttpClient ClientWithRole(IdentityApiFactory factory, string role)
     {
         HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(role));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid().ToString(), role));
         return client;
     }
 

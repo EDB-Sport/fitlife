@@ -561,7 +561,7 @@
       "bookingservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
@@ -588,8 +588,9 @@
       "fitlife.contracts.testing": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
-          "JsonSchema.Net": "[9.6.0, )"
+          "FitLife.Authentication": "[0.5.0, )",
+          "JsonSchema.Net": "[9.6.0, )",
+          "NUnit": "[4.6.1, )"
         }
       },
       "fitlife.correlation": {

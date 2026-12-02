@@ -104,21 +104,20 @@ run_step() {
   return "$status"
 }
 
-# expect <description> <pass|fail> <base sha or empty> <head sha>
-expect() {
+# expect_step <description> <pass|fail> <base sha or empty> <head sha>
+expect_step() {
   run_step "$3" "$4"
   local status=$?
   if { [ "$2" = pass ] && [ "$status" -eq 0 ]; } || { [ "$2" = fail ] && [ "$status" -ne 0 ]; }; then
-    echo "PASS  $1"
+    pass "$1"
   else
-    echo "FAIL  $1: expected the step to $2, got exit $status (shell: $step_shell)"
+    fail "$1: expected the step to $2, got exit $status (shell: $step_shell)"
     sed 's/^/      /' <<<"$step_out"
-    failures=$((failures + 1))
   fi
 }
 
-expect "pull request with a clean commit passes" pass "$base" "$clean"
-expect "pull request with a planted fake token fails" fail "$clean" "$leak"
-expect "push whose history has a planted fake token fails" fail "" "$leak"
+expect_step "pull request with a clean commit passes" pass "$base" "$clean"
+expect_step "pull request with a planted fake token fails" fail "$clean" "$leak"
+expect_step "push whose history has a planted fake token fails" fail "" "$leak"
 
 [ "$failures" -eq 0 ]

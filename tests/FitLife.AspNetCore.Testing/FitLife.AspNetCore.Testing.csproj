@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Test helper, not a test project: the cases every service's integration tests share (#1070).
+    Test helper, not a test project: the cases every service's integration tests share (#1070, #1072).
     A project under tests/ whose name does not end in .Tests or .IntegrationTests is a library the test projects reference.
   -->
   <PropertyGroup>
@@ -12,6 +12,11 @@
   <ItemGroup>
     <PackageReference Include="NUnit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- AccessTable, compared with the service's endpoints in AccessTableTestsBase (#489, #1072) -->
+    <ProjectReference Include="..\FitLife.Contracts.Testing\FitLife.Contracts.Testing.csproj" />
   </ItemGroup>
 
 </Project>

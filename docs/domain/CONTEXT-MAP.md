@@ -56,7 +56,7 @@ One context = one service in `src/<Service>/` = one database. Each context gets 
 | Context | Service | Subdomain(s) | Owns data about | Key terms (see `GLOSSARY.md`) | Phase |
 |---|---|---|---|---|---|
 | Booking | `BookingService` | Class scheduling and booking (core) | Centres, class types, class sessions, reservations, waitlist entries | Hold, Holdtype, Booking, Ventelisteplads, Instruktør | NOW |
-| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke | NEXT |
+| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke, Ledig tid, Træningsdata, Helbredsdata | NOW: the service runs since #1109; its features are the milestone v1.1.0 |
 | Membership | `MembershipService` | Membership administration | Members, memberships, membership types | Medlem, Medlemskab, Medlemstype | NOW |
 | Notification | `NotificationService` | Member communication | Notification preferences, sent notifications | Notifikation | NOW |
 | Identity | `IdentityService` | Identity and access | Accounts, roles | Konto, Rolle | NOW (minimal) |
@@ -97,7 +97,7 @@ skinparam shadowing false
 
 package "FitLife Digital" {
   [Booking (core)] as B
-  [Training (core, NEXT)] as T
+  [Training (core)] as T
   [Membership] as M
   [Notification] as N
   [Identity] as I

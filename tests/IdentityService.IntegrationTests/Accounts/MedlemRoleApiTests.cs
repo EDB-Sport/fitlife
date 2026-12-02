@@ -51,7 +51,7 @@ public sealed class MedlemRoleApiTests
         // Assert: the portal signs in again with it, so the role shows at once, not from the next log-in
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
         var token = new JsonWebToken(body.GetProperty("accessToken").GetString());
-        Assert.That(token.Claims.Where(claim => claim.Type == FitLifeJwt.RoleClaim).Select(claim => claim.Value), Is.EquivalentTo(new[] { staffRole, FitLifeRoles.Medlem }));
+        Assert.That(token.Claims.Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal)).Select(claim => claim.Value), Is.EquivalentTo(new[] { staffRole, FitLifeRoles.Medlem }));
         Assert.That(token.GetClaim(FitLifeJwt.AccountIdClaim).Value, Is.EqualTo(account.Id.ToString()));
         Assert.That(body.GetProperty("expiresAt").GetDateTimeOffset(), Is.GreaterThan(factory.Time.GetUtcNow()));
     }
@@ -112,7 +112,7 @@ public sealed class MedlemRoleApiTests
     {
         // Arrange
         using var factory = new IdentityApiFactory();
-        Account account = Account.Create("mette@fitlife.example", Hash);
+        var account = Account.Create("mette@fitlife.example", Hash);
         await factory.Repository.AddAsync(account, CancellationToken.None).ConfigureAwait(false);
         using HttpClient client = ClientFor(factory, account, FitLifeRoles.Medlem, out _);
 

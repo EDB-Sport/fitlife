@@ -51,6 +51,7 @@ services:
       Seed__MedlemPassword: ${DEMO_MEDLEM_PASSWORD:?set it in deploy/compose/.env}
       Seed__TraenerPassword: ${DEMO_TRAENER_PASSWORD:?set it in deploy/compose/.env}
       Seed__AdminPassword: ${DEMO_ADMIN_PASSWORD:?set it in deploy/compose/.env}
+      Membership__BaseUrl: http://membership-svc:8080 # whether the account has a membership, before it gets Medlem (#1101)
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

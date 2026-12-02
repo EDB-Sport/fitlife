@@ -7,6 +7,7 @@ using FitLife.Health;
 using FitLife.OpenApi;
 using IdentityService.Api;
 using IdentityService.Application;
+using IdentityService.Clients;
 using IdentityService.Domain;
 using IdentityService.Repositories;
 using Microsoft.AspNetCore.Identity;
@@ -45,6 +46,8 @@ try
     builder.Services.AddScoped<CreateAccountHandler>();
     builder.Services.AddScoped<GetAccountsHandler>();
     builder.Services.AddScoped<ChangeRoleHandler>(); // an Admin gives or takes the role Træner (#365)
+    builder.Services.AddScoped<GiveMedlemHandler>(); // an account that has joined gives itself Medlem (#1101)
+    builder.Services.AddMembershipClient(); // asks Membership whether the account has a membership (#1101)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<TokenWriter>(); // reads Jwt:SigningKey when it writes a token, so the app starts without one
     builder.Services.AddScoped<LogInHandler>();

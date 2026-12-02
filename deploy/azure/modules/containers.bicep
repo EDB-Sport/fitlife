@@ -225,6 +225,10 @@ var serviceSettings = {
     ])
   identity: [
     {
+      name: 'Membership__BaseUrl' // whether the account has a membership, before it gets Medlem (#1101)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+    {
       name: 'Seed__DemoAccounts' // one demo account per role (#237); /health waits for them
       value: 'true'
     }

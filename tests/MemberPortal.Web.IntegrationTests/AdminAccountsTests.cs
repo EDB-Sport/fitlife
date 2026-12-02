@@ -183,6 +183,11 @@ public sealed class AdminAccountsTests : IDisposable
             return Task.FromResult<IReadOnlyList<AccountResponse>>([new AccountResponse(MedlemId, "medlem@fitlife.test", roles)]);
         }
 
+        public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role Medlem.");
+        }
+
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
         {
             GivenTraener.Add(accountId);

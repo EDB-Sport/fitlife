@@ -224,6 +224,11 @@ public sealed class MyReservationsTests : IDisposable
             throw new NotSupportedException("The reservations page lists no accounts.");
         }
 
+        public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role Medlem.");
+        }
+
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The reservations page gives no role.");

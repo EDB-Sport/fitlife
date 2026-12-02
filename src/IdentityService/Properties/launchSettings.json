@@ -19,7 +19,8 @@
         "Loki__Url": "http://localhost:3100",
         "Vault__Address": "http://localhost:8200",
         "MongoDb__Host": "localhost",
-        "MongoDb__Port": "27018"
+        "MongoDb__Port": "27018",
+        "Membership__BaseUrl": "http://localhost:8080/api/membership/"
       }
     }
   }

@@ -135,6 +135,11 @@ public sealed class NotificationLogTests : IDisposable
             return Task.FromResult<IReadOnlyList<AccountResponse>>([new AccountResponse(AnnaAccount, "anna@fitlife.test", [FitLifeRoles.Medlem])]);
         }
 
+        public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role Medlem.");
+        }
+
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("This test gives no role.");

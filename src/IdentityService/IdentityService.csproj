@@ -20,6 +20,7 @@
     <PackageReference Include="NLog.Targets.Loki" />
     <!-- Used only in IdentityService.Repositories (TEAM001) -->
     <PackageReference Include="MongoDB.Driver" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
 
   <ItemGroup>

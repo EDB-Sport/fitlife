@@ -64,6 +64,11 @@ public sealed class StatusPageDemoLogInTests
             throw new NotSupportedException("The demo log-in lists no accounts.");
         }
 
+        public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test gives no role Medlem.");
+        }
+
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The demo log-in gives no role.");

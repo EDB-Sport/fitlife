@@ -21,7 +21,7 @@
 # Both outage steps run after the collections, so they can't disturb one, and each wait gives up after 60 s.
 # Last, the MongoDB backup and restore (#1150): tools/ops/mongodb-backup.sh backs the stack up, the booking database is
 # dropped, tools/ops/mongodb-restore.sh restores it, and the demo Medlem's reservation from the Membership step is there
-# again. It prints the seconds the restore took (the RTO of a lost database). It runs only on this CI stack.
+# again. It prints the milliseconds the restore took (the RTO of a lost database). It runs only on this CI stack.
 # Needs docker, curl, jq and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
@@ -39,6 +39,17 @@ shopt -s nullglob
 # which made a timing case of the tests pass at random (#989). The tests set API_TESTS_CLOCK to a fake clock.
 now() {
   if [ -n "${API_TESTS_CLOCK:-}" ]; then "$API_TESTS_CLOCK"; else echo "$SECONDS"; fi
+}
+
+# The time in milliseconds, for a step that takes less than a second (the MongoDB restore). Bash 5's EPOCHREALTIME
+# (CI); an older bash (macOS) falls back to whole seconds. The fake clock of the tests counts seconds.
+now_ms() {
+  if [ -z "${API_TESTS_CLOCK:-}" ] && [ -n "${EPOCHREALTIME:-}" ]; then
+    local t=${EPOCHREALTIME/[.,]/}
+    echo $((t / 1000))
+  else
+    echo $(($(now) * 1000))
+  fi
 }
 
 run_started=$(now)
@@ -252,20 +263,20 @@ backup_and_restore() {
 
   folder=$(mktemp -d)
   "$ops/mongodb-backup.sh" "$folder/mongodb.archive.gz" || { rm -rf "$folder"; return 1; }
-  # The root password is read inside the container, from its own environment
-  # shellcheck disable=SC2016
-  if ! (cd "$compose_dir" && docker compose exec -T mongodb sh -c \
-      'mongosh --quiet --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.getSiblingDB(\"booking\").dropDatabase()"'); then
+  # mongosh logs in from inside its script, with the root user from the container's environment (process.env), so the
+  # password is never an argument
+  if ! (cd "$compose_dir" && docker compose exec -T mongodb mongosh --quiet --nodb --eval \
+      'const admin = connect("mongodb://localhost:27017/admin"); admin.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD); admin.getSiblingDB("booking").dropDatabase()'); then
     echo "::error::api-tests: the booking database couldn't be dropped."
     rm -rf "$folder"
     return 1
   fi
 
-  started=$(now)
+  started=$(now_ms)
   "$ops/mongodb-restore.sh" --yes "$folder/mongodb.archive.gz" || { rm -rf "$folder"; return 1; }
-  took=$(($(now) - started))
+  took=$(($(now_ms) - started))
   rm -rf "$folder"
-  echo "The MongoDB restore took ${took} s."
+  echo "The MongoDB restore took ${took} ms."
 
   ask -H "Authorization: Bearer $token" "$gateway/api/booking/reservations/mine"
   if [ "$status" != 200 ] || ! jq -e --arg id "$class_session" 'any(.reservations[]; .classSessionId == $id)' <<<"$answer" >/dev/null 2>&1; then

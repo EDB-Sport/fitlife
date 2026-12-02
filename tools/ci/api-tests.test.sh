@@ -475,7 +475,7 @@ STUB_STOP_FAILS=1 run "$repo"
 outage_fails "a Membership that can't be stopped" "membership-svc couldn't be stopped"
 
 # The MongoDB backup and restore (#1150): after the outage steps the demo Medlem's reservation is backed up, the booking
-# database is dropped, the archive restored, and the reservation is there again. The step prints the restore's seconds.
+# database is dropped, the archive restored, and the reservation is there again. The step prints the restore's milliseconds.
 repo=$(fixture)
 run "$repo"
 dump='^docker compose exec -T mongodb .*mongodump'
@@ -487,7 +487,10 @@ check "it drops the booking database after the backup" before "$dump" "$drop"
 check "it restores after the drop, before the stack stops" between "$drop" "$restore" '^docker compose --profile full down'
 check "the drop names the booking database only" grep -qE "getSiblingDB\\(.{0,2}booking.{0,2}\\)\\.dropDatabase" <<<"$calls"
 check "the Medlem's reservations are asked after the restore" between "$restore" "^curl $api/booking/reservations/mine$" '^docker compose --profile full down'
-check "the log says how long the restore took" grep -qE '^The MongoDB restore took [0-9]+ s\.$' <<<"$out"
+check "the log says how long the restore took, in milliseconds" grep -qE '^The MongoDB restore took [0-9]+ ms\.$' <<<"$out"
+check "no MongoDB call passes a password argument" bash -c '! grep -E "^docker compose exec -T mongodb" <<<"$1" | grep -qF -- "--password"' _ "$calls"
+check "the dump reads the root password from a config file" bash -c 'grep -E "$1" <<<"$2" | grep -qF -- --config' _ "$dump" "$calls"
+check "the restore reads the root password from a config file" bash -c 'grep -E "$1" <<<"$2" | grep -qF -- --config' _ "$restore" "$calls"
 check "the timing summary lists the backup step" grep -qE '^  mongodb backup and restore: [0-9]+s$' <<<"$out"
 check "the archive is not left in the repo" bash -c '[ -z "$(ls "$1"/backups 2>/dev/null)" ]' _ "$repo"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for tools/ops/mongodb-backup.sh and tools/ops/mongodb-restore.sh (#1150). A stub `docker` logs its arguments
+# Tests for tools/ops/mongodb-backup.sh, tools/ops/mongodb-restore.sh and tools/ops/mongodb-as-root.sh (#1150). A stub `docker` logs its arguments
 # and what it gets on stdin, so no Docker is needed. Here because CI runs every tools/ci/*.test.sh.
 # Usage: tools/ci/mongodb-backup.test.sh   (exit code 0 = every case passes)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
@@ -8,6 +8,7 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 backup="$here/../ops/mongodb-backup.sh"
 restore="$here/../ops/mongodb-restore.sh"
+as_root="$here/../ops/mongodb-as-root.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -51,7 +52,10 @@ expect "the backup passes" test "$status" -eq 0
 expect "it runs mongodump in the compose mongodb container, from deploy/compose" grep -qE '^docker compose exec -T mongodb .*mongodump .*--archive --gzip.* \(in compose\)$' <<<"$calls"
 expect "the archive is what mongodump wrote" test "$(cat "$repo/backup.archive.gz" 2>/dev/null)" = "made-up archive"
 expect "it names the archive it wrote" grep -qF "$repo/backup.archive.gz" <<<"$out"
-expect "the password comes from the container's environment, not from an argument" grep -qF '$MONGO_INITDB_ROOT_PASSWORD' <<<"$calls"
+expect "the password comes from the container's environment" grep -qF '$MONGO_INITDB_ROOT_PASSWORD' <<<"$calls"
+expect "mongodump gets no --password argument" bash -c '! grep -qF -- --password <<<"$1"' _ "$calls"
+expect "mongodump reads the password from a config file" grep -qE -- '--config "\$config"' <<<"$calls"
+expect "the config file is made private and deleted when mongodump exits" grep -qE "umask 077.*trap 'rm -f \"\\\$config\"' EXIT" <<<"$calls"
 
 # 2. Without a path, the archive goes to backups/, which git ignores
 repo=$(fixture)
@@ -59,6 +63,7 @@ run "$repo" "$backup"
 written=$(ls "$repo"/backups/mongodb-*.archive.gz 2>/dev/null | head -1)
 expect "without a path it writes backups/mongodb-<time>.archive.gz" test -n "$written"
 expect "backups/ is in .gitignore" grep -qxF 'backups/' "$here/../../.gitignore"
+expect "an archive anywhere in the repo is ignored" git -C "$here/../.." check-ignore -q docs/mongodb.archive.gz
 
 # 3. A failed mongodump fails the backup and leaves no half archive
 repo=$(fixture)
@@ -79,11 +84,18 @@ run "$repo" "$restore" --yes "$repo/backup.archive.gz"
 expect "the restore with --yes passes" test "$status" -eq 0
 expect "it runs mongorestore --drop with the gzip archive in the compose mongodb container" grep -qE '^docker compose exec -T mongodb .*mongorestore .*--drop.*--archive --gzip.* \(in compose\)$' <<<"$calls"
 expect "mongorestore gets the archive on stdin" test "$(cat "$work/calls.restored" 2>/dev/null)" = "made-up archive"
-expect "it restores neither admin nor config, whose users mongodb/init makes" grep -qF -- "--nsExclude 'admin.*' --nsExclude 'config.*'" <<<"$calls"
+expect "it restores neither admin nor config, whose users mongodb/init makes" grep -qF -- "--nsExclude admin.* --nsExclude config.*" <<<"$calls"
+expect "mongorestore gets no --password argument" bash -c '! grep -qF -- --password <<<"$1"' _ "$calls"
 
 # 6. A missing archive fails before Docker is called
 run "$repo" "$restore" --yes "$repo/missing.archive.gz"
 expect "a missing archive fails the restore" test "$status" -ne 0
 expect "a missing archive calls no docker" test -z "$calls"
+
+# 7. mongodb-as-root.sh runs only mongodump and mongorestore
+repo=$(fixture)
+run "$repo" "$as_root" mongosh --eval 'db.dropDatabase()'
+expect "the root helper refuses another tool" test "$status" -eq 2
+expect "a refused tool calls no docker" test -z "$calls"
 
 exit "$failures"

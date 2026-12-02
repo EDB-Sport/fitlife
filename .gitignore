@@ -506,5 +506,6 @@ status/
 # Newman reports from tools/ci/api-tests.sh
 newman-reports/
 
-# MongoDB archives from tools/ops/mongodb-backup.sh (#1150)
+# MongoDB archives from tools/ops/mongodb-backup.sh (#1150): they hold member data and password hashes, wherever they are
 backups/
+*.archive.gz

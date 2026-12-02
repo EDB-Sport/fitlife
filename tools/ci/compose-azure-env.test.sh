@@ -3,6 +3,7 @@
 # container too, or on the script's local-only list. Fixture files, no Docker.
 # Usage: tools/ci/compose-azure-env.test.sh   (exit code 0 = every case passes; needs python3)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -4,6 +4,7 @@
 # never latest, never an X.Y.Z tag, and no secret but the Docker Hub credentials the release uses.
 # Usage: tools/ci/develop-images-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2

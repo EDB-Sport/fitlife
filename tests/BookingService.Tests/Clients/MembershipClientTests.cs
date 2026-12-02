@@ -223,7 +223,11 @@ public sealed partial class MembershipClientTests
     {
         // Arrange
         IConfiguration configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal) { [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test" })
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test",
+                [$"{MembershipClientRegistration.ResilienceConfigurationKey}:Retry:MaxRetryAttempts"] = "1", // #991: the settings are required
+            })
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton(configuration);

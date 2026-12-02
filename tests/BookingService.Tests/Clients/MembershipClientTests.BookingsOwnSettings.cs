@@ -58,6 +58,25 @@ public sealed partial class MembershipClientTests
         Assert.That(result, Is.EqualTo(MemberLookup.Found(MemberId, isActive: true)));
     }
 
+    [Test]
+    public void AddMembershipClient_WithoutResilienceSettings_ThrowsAndNamesTheKey()
+    {
+        // Arrange (#991): no section means the library's defaults, 28 s to give up, which nobody chose
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal) { [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test" })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton(configuration);
+        services.AddMembershipClient();
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        // Act
+        InvalidOperationException? failure = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IMembershipClient>());
+
+        // Assert
+        Assert.That(failure?.Message, Does.Contain(MembershipClientRegistration.ResilienceConfigurationKey));
+    }
+
     /// <summary>The real registration with the settings of Booking's own <c>appsettings.json</c>, copied next to the tests.</summary>
     private static ServiceProvider ServicesWithBookingsOwnSettings(StubMembership membership)
     {

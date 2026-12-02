@@ -72,6 +72,8 @@ case $url in
     if [ "$membership_stopped" = 1 ]; then
       code=${STUB_RESERVE_MEMBERSHIP_STOPPED:-503}
       body=${STUB_RESERVE_MEMBERSHIP_STOPPED_BODY:-$unavailable}
+      # A slow answer moves the fake clock on (#991)
+      [ -n "${STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS:-}" ] && echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS )) > "$CALLS.clock"
     elif [ -f "$CALLS.rabbitmq-stopped" ]; then
       code=${STUB_RESERVE_RABBITMQ_STOPPED:-201}
       body='{"classSessionId":"cs-1","memberId":"member-1"}'
@@ -405,6 +407,12 @@ check "the run's summary page lists the Membership step" grep -qE '^\| membershi
 burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
 check "the CI log-in burst also covers the step's own log-in (#556)" [ "$burst" -ge $((repo_logins + $(grep -cE "^curl POST $api/identity/tokens$" <<<"$calls"))) ]
 
+# The 503 within the limit (#991): 5 s passes, 6 s fails. The fake clock moves on where the stub would wait.
+repo=$(fixture)
+API_TESTS_CLOCK="$work/bin/clock" STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS=5 run "$repo"
+check "a 503 that takes 5 s passes" [ "$status" -eq 0 ]
+check "the log says the 503 took 5 s" grep -qF 'reserving answered 503 MembershipUnavailable after 5 s' <<<"$out"
+
 repo=$(fixture)
 STUB_JOIN=409 STUB_JOIN_BODY='{"code":"AccountIsAlreadyAMember"}' run "$repo"
 check "a demo Medlem who is already a member passes" [ "$status" -eq 0 ]
@@ -434,6 +442,8 @@ repo=$(fixture)
 STUB_SCHEDULE_STOPPED=502 run "$repo"
 outage_fails "a schedule that stops answering" "the class schedule with Membership stopped answered 502"
 check "the other checks still run after a failed one" between "$stop" "^curl $api/booking/health$" "$start"
+API_TESTS_CLOCK="$work/bin/clock" STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS=6 run "$repo"
+outage_fails "a 503 that takes 6 s" "reserving with Membership stopped answered 503 after 6 s, over the 5 s limit"
 STUB_RESERVE_MEMBERSHIP_STOPPED=201 STUB_RESERVE_MEMBERSHIP_STOPPED_BODY='{"memberId":"m"}' run "$repo"
 outage_fails "a reservation made without Membership" 'reserving with Membership stopped answered 201 {"memberId":"m"}'
 STUB_RESERVE_MEMBERSHIP_STOPPED_BODY='{"code":"Other"}' run "$repo"

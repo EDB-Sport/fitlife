@@ -42,6 +42,7 @@ The rows are in `GLOSSARY.md`; this is the part Booking uses.
 | `Capacity` | Value object | At least 1 seat |
 | `ClassSessionDetails` | Value object | Centre id, class type id, `Instructor` and a duration of more than zero. No start time: that is `ClassSession.StartTime` |
 | `Instructor` | Value object | A name that isn't empty or white space, and an account id or none |
+| `StaffAccount` | Value object | An account id and whether it is an Admin: who asks for a change |
 | `WaitlistEntry` | Entity, inside the aggregate | Made only by `ClassSession.JoinWaitlist`; becomes a `Reservation` when a seat is freed |
 
 **What happens on concurrent changes:** optimistic concurrency on a version number (`ClassSession.Version`): a save goes through only when nobody saved since the class session was read, else it throws `Application/ConcurrencyConflictException`. Reserving reads again and retries once; after that, and on every other endpoint, the answer is 409 with `code: ConcurrentChange` (`Api/ConcurrentChangeExceptionHandler`). No transactions or locks (#245).

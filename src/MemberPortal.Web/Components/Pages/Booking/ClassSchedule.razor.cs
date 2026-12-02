@@ -78,13 +78,36 @@ public partial class ClassSchedule(IBookingClient bookingClient)
             return;
         }
 
-        Centers = [.. sessions.DistinctBy(session => session.CenterId).Select(session => new ScheduleChoice(session.CenterId, session.CenterName))];
+        // In number order, Center 1 first (#1102): the answer is in time order, which put Center 1 last
+        Centers = [.. sessions
+            .DistinctBy(session => session.CenterId)
+            .Select(session => new ScheduleChoice(session.CenterId, session.CenterName))
+            .OrderBy(center => NameWithoutNumber(center.Name), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(center => NumberAtTheEnd(center.Name))];
         ClassTypes = [.. sessions.DistinctBy(session => session.ClassTypeId).Select(session => new ScheduleChoice(session.ClassTypeId, session.ClassTypeName))];
         Days = [.. sessions
             .Where(session => CenterId is null || session.CenterId == CenterId)
             .Where(session => ClassTypeId is null || session.ClassTypeId == ClassTypeId)
             .GroupBy(session => session.StartTime.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal)
             .Select(day => new ScheduleDay(day.Key, [.. day]))];
+    }
+
+    // "Center 10" without its number, "Center ". Not a culture's numeric ordering: the container runs without ICU
+    private static string NameWithoutNumber(string name)
+    {
+        return name.TrimEnd("0123456789".ToCharArray());
+    }
+
+    // 10 for "Center 10", and 0 for a name that doesn't end in a number
+    private static long NumberAtTheEnd(string name)
+    {
+        string digits = name[NameWithoutNumber(name).Length..];
+        if (digits.Length is 0 or > 18)
+        {
+            return 0;
+        }
+
+        return long.Parse(digits, CultureInfo.InvariantCulture);
     }
 
     private static string WaitlistSentence(int? position)

@@ -13,7 +13,11 @@
 #                               on its own, on both sides, and those counts decide (#923), whichever side is
 #                               short (#948: a short base list could hide a test the PR removes). A project
 #                               with no cases on one side fails as an incomplete list, naming the project,
-#                               not as removed tests.
+#                               not as removed tests. Each side also lists the projects only the other side's
+#                               list names, so a list run that loses a project's "Test run for" line (while
+#                               still counting its cases) cannot drop it from that side (#1207). A per-project
+#                               sum short of the side's own list is also an incomplete list, and when the sums
+#                               differ both sides' per-project counts are printed.
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
 #                               A test that no longer compiles on base counts as red. A run that stops before
@@ -151,16 +155,32 @@ project_dlls() { # project_dlls <dir> <solution list output>
 }
 
 # The cases of each test project, listed one project at a time (#923): each DLL is listed on its own (already
-# built, so a second or two each). Writes "<project> <cases>" lines to <counts file> and prints the sum.
-project_counts() { # project_counts <dir> <DLLs, one per line> <counts file>
+# built, so a second or two each). A DLL that only the other side's list names is listed here too, and counted
+# only when it exists here and lists cases (#1207): a parallel solution list can lose a project's "Test run
+# for" line while still counting its cases, so the other side's list recovers it. A project the PR really adds
+# or removes has no DLL here (or lists no case), and is not counted. Writes "<project> <cases>" lines to
+# <counts file> and prints the sum.
+project_counts() { # project_counts <dir> <DLLs, one per line> <counts file> [the other side's DLLs]
   local dll n sum=0 out; out=$(mktemp)
+  # This side's own projects first, then the ones only the other side's list names (#1207).
   while IFS= read -r dll; do
-    if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
+    [[ -n $dll ]] || continue
+    if grep -qxF -- "$dll" <<<"$2"; then
+      if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
+    elif ! n=$(list_tests "$1" "$out" "$dll") || (( n == 0 )); then
+      continue
+    fi
     echo "$(basename "$dll" .dll) $n" >> "$3"
     sum=$((sum + n))
-  done <<< "$2"
+  done < <(printf '%s\n' "$2" "${4:-}" | awk 'NF && !seen[$0]++')
   rm -f "$out"
   echo "$sum"
+}
+
+# The per-project cases of one side, indented, for the log (#1207).
+print_counts() { # print_counts <heading> <counts file>
+  echo "$1"
+  if [[ -s "$2" ]]; then sed 's/^/  /' "$2"; else echo "  (no test project named)"; fi
 }
 
 # Test projects that list no case on one side and cases on the other (#923): a list run that lost them, not
@@ -233,13 +253,15 @@ if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
   fi
   # Either list may be a run that lost part of its output (#923, PR #921): a short PR list looks like removed
   # tests, and a short base list hides tests the PR removes (#948). So each test project is listed once more on
-  # its own, on both sides, and those counts decide. A side whose list names no project ("Test run for" line)
-  # lists the other side's; when neither names one, the totals stay.
+  # its own, on both sides, and those counts decide. Each side also lists the projects only the other side's
+  # list names (#1207), so a lost "Test run for" line cannot drop a project from one side's sum. When neither
+  # list names one, the totals stay.
   head_dlls=$(project_dlls . "$head_list"); base_dlls=$(project_dlls "$worktree" "$base_list")
   if [[ -n "$head_tests" && -n "$base_tests" ]] && [[ -n "$head_dlls" || -n "$base_dlls" ]]; then
     echo "Tests on base: $base_tests, tests in the PR: $head_tests. Listing each test project on its own."
-    if ! { head_tests=$(project_counts . "${head_dlls:-$base_dlls}" "$head_counts") \
-           && base_tests=$(project_counts "$worktree" "${base_dlls:-$head_dlls}" "$base_counts"); }; then
+    full_head=$head_tests; full_base=$base_tests
+    if ! { head_tests=$(project_counts . "$head_dlls" "$head_counts" "$base_dlls") \
+           && base_tests=$(project_counts "$worktree" "$base_dlls" "$base_counts" "$head_dlls"); }; then
       fail "a test project could not be listed on its own ($LIST_CMD <dll> failed or printed no test list), so the test count is not proven."
       head_tests=""
     fi
@@ -252,9 +274,19 @@ rm -f "$list_error_file" "$head_list" "$base_list"
 if [[ -n "$head_tests" && -n "$base_tests" ]]; then
   echo "Tests on base: $base_tests, tests in the PR: $head_tests"
   incomplete=$(incomplete_projects "$base_counts" "$head_counts")
-  if [[ -n "$incomplete" ]]; then
-    fail "the test list is incomplete, so the test count is not proven: a test project listed no cases on one side. Re-run the job."
+  # A per-project sum below the side's own full list means a project was never listed (#1207): the count is
+  # not proven, so this is an incomplete list (re-run the job), not removed tests.
+  short=""
+  if [[ -n "${full_head:-}" ]] && (( head_tests < full_head )); then short+="head "; fi
+  if [[ -n "${full_base:-}" ]] && (( base_tests < full_base )); then short+="base "; fi
+  if (( head_tests != base_tests )) || [[ -n "$short" ]]; then
+    print_counts "Per-project cases on base (sum $base_tests${full_base:+, full list $full_base}):" "$base_counts"
+    print_counts "Per-project cases in the PR (sum $head_tests${full_head:+, full list $full_head}):" "$head_counts"
+  fi
+  if [[ -n "$incomplete" || -n "$short" ]]; then
+    fail "the test list is incomplete, so the test count is not proven: a test project listed no cases on one side or was never listed. Re-run the job."
     echo "$incomplete"
+    [[ -z "$short" ]] || echo "  the per-project sum is short of the full list on: ${short% }"
   elif (( head_tests < base_tests )); then
     fail "the PR removes tests ($base_tests on base, $head_tests in the PR)."
   fi

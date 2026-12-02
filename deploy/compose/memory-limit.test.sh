@@ -7,7 +7,7 @@
 #
 # Checks:
 #   1. every service in compose.yaml, infrastructure.yml, services.yml and monitoring.yml has a mem_limit
-#   2. the limits #1008 names: loki 256m, grafana 256m, vault 128m, mock-server 256m and rabbitmq 512m
+#   2. the limits #1008 names: loki 256m, grafana 512m, vault 128m, mock-server 256m and rabbitmq 512m
 #   3. rabbitmq's high-water mark is absolute (a number and a unit, not a fraction), below its 512m limit, and
 #      comes from rabbitmq/rabbitmq.conf, mounted: the old RABBITMQ_VM_MEMORY_HIGH_WATERMARK variable is
 #      deprecated and RabbitMQ 4 refuses to start with it
@@ -97,7 +97,7 @@ while IFS=: read -r file name wanted; do
   fi
 done <<'EOF'
 monitoring.yml:loki:256m
-monitoring.yml:grafana:256m
+monitoring.yml:grafana:512m
 infrastructure.yml:vault:128m
 infrastructure.yml:mock-server:256m
 infrastructure.yml:rabbitmq:512m

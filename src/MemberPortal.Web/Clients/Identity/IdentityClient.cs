@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Identity;
 
 /// <summary>
-/// Identity's <c>POST accounts</c>, <c>POST tokens</c>, and for the Admin <c>GET accounts</c> and <c>PUT</c>/<c>DELETE accounts/{id}/roles/traener</c>,
+/// Identity's <c>POST accounts</c>, <c>POST tokens</c>, <c>PUT accounts/me/roles/medlem</c> after joining (#1101), and for the Admin <c>GET accounts</c> and <c>PUT</c>/<c>DELETE accounts/{id}/roles/traener</c>,
 /// reached through the gateway's route <c>api/identity</c>, over a typed client. A 401 on log-in is no token, a 400 or a 409 <c>EmailAlreadyTaken</c>
 /// is an answer about the new account, and a 409 on taking Træner is the account's only role; every other failure becomes an <see cref="IdentityUnavailableException"/>.
 /// </summary>
@@ -21,6 +21,10 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
     private const string EmailAlreadyTakenCode = "EmailAlreadyTaken";
 
     private const string LastRoleKeptCode = "LastRoleKept";
+
+    private const string NoMembershipCode = "NoMembership";
+
+    private const string MyMedlemRolePath = AccountsPath + "/me/roles/medlem";
 
     /// <inheritdoc />
     public async Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
@@ -134,6 +138,27 @@ public sealed class IdentityClient(HttpClient http) : IIdentityClient
 
                 response.EnsureSuccessStatusCode();
                 return TakeTraenerAnswer.Taken;
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+    {
+        return CallAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.PutAsync(new Uri(MyMedlemRolePath, UriKind.Relative), content: null, cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.Conflict
+                    && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), NoMembershipCode, StringComparison.Ordinal))
+                {
+                    // Identity's 409 NoMembership (contracts/openapi/identityservice.json, #1101)
+                    return null;
+                }
+
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken).ConfigureAwait(false)
+                    ?? throw new JsonException("Identity answered no token.");
             },
             cancellationToken);
     }

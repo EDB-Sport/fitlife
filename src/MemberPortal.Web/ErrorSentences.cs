@@ -24,6 +24,11 @@ public static class ErrorSentences
     /// <summary>Membership's 409 on joining: the account is already a member.</summary>
     public const string AlreadyAMember = "Du er allerede medlem.";
 
+    /// <summary>
+    /// A staff account joined, but Identity couldn't give it the role Medlem (#1101): pressing Bliv medlem again gives it.
+    /// </summary>
+    public const string MedlemRoleNotGiven = "Du er meldt ind, men vi kunne ikke give dig adgang som medlem lige nu. Tryk Bliv medlem igen om lidt.";
+
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
     public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt.";
 

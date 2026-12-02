@@ -59,6 +59,14 @@ internal sealed class FakeIdentityClient : IIdentityClient
         return Task.CompletedTask;
     }
 
+    public int MedlemRoleCalls { get; private set; }
+
+    public Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken)
+    {
+        MedlemRoleCalls++;
+        return Task.FromResult<TokenResponse?>(null);
+    }
+
     public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
     {
         TakenTraener.Add(accountId);

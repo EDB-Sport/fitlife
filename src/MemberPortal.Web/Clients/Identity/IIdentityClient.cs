@@ -36,4 +36,13 @@ public interface IIdentityClient
     /// <returns>Taken (204), or the account's only role (409).</returns>
     /// <exception cref="IdentityUnavailableException">Identity answered another error, or nothing.</exception>
     Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gives the account in the cookie's token the role Medlem with <c>PUT api/identity/accounts/me/roles/medlem</c>, after it
+    /// has joined (#1101). Identity asks Membership first, with the same token.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>A fresh token with the account's roles, or <see langword="null"/> when Membership has no membership for it (409 <c>NoMembership</c>).</returns>
+    /// <exception cref="IdentityUnavailableException">Identity answered another error (503 when it couldn't ask Membership), or nothing.</exception>
+    Task<TokenResponse?> GiveMyMedlemRoleAsync(CancellationToken cancellationToken);
 }

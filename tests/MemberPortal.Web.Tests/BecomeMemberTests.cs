@@ -1,4 +1,5 @@
 using Bunit;
+using FitLife.Authentication;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages.Account;
@@ -114,7 +115,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenLoggedIn_AsksOnlyForTheName()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
 
         // Act
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
@@ -130,7 +131,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenLoggedIn_OnlyJoinsWithTheCookiesToken()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
 
         // Act
@@ -147,7 +148,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenAlreadyAMember_ShowsTheSentence()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         _membership.Answer = JoinMembershipAnswer.AlreadyAMember;
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
 
@@ -162,7 +163,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenTheFirstFeeIsNotPaid_ShowsThatPaymentIsMissing()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         _membership.Answer = JoinMembershipAnswer.PaymentMissing;
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
@@ -181,7 +182,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenTheMembershipIsActive_GoesToTheDashboard()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/bliv-medlem");
@@ -197,7 +198,7 @@ public sealed class BecomeMemberTests : BunitContext
     public void BecomeMember_WhenLoggedInAndMembershipIsUnavailable_ShowsTheGenericSentence()
     {
         // Arrange
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         _membership.Failure = new MembershipUnavailableException("Membership is not reachable.");
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
 
@@ -243,7 +244,7 @@ public sealed class BecomeMemberTests : BunitContext
     {
         // Arrange: compose, where the payment mock can decline (#901)
         _settings["DevTools:Enabled"] = "true";
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         _membership.Answer = JoinMembershipAnswer.PaymentMissing;
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
 
@@ -262,7 +263,7 @@ public sealed class BecomeMemberTests : BunitContext
     {
         // Arrange
         _settings["DevTools:Enabled"] = "true";
-        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
         IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
 
         // Act

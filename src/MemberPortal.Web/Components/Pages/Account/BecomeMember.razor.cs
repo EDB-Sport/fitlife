@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FitLife.Authentication;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
@@ -36,6 +37,12 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     // Logged in with the cookie, or just now in this request
     private bool IsLoggedIn { get; set; }
 
+    // Logged in with a cookie whose token has no Medlem, as a staff account (#1101): after joining, Identity gives the role
+    private bool NeedsMedlemRole { get; set; }
+
+    // The e-mail address of the cookie, kept when the cookie is signed again with the fresh token
+    private string? LoggedInEmail { get; set; }
+
     private string? ErrorSentence { get; set; }
 
     private bool ShowLogInLink { get; set; }
@@ -50,6 +57,8 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         {
             AuthenticationState state = await AuthenticationState.ConfigureAwait(false);
             IsLoggedIn = state.User.Identity?.IsAuthenticated == true;
+            NeedsMedlemRole = IsLoggedIn && !state.User.IsInRole(FitLifeRoles.Medlem);
+            LoggedInEmail = state.User.Identity?.Name;
         }
     }
 
@@ -73,7 +82,14 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
             accessToken = token.AccessToken;
         }
 
-        if (await JoinAsync(accessToken).ConfigureAwait(false))
+        bool joined = await JoinAsync(accessToken).ConfigureAwait(false);
+        if (NeedsMedlemRole && (joined || PaymentIsMissing))
+        {
+            // Also with the first fee missing: the account has a membership, and Booking checks that it is active
+            joined = await GiveMedlemRoleAsync().ConfigureAwait(false) && joined;
+        }
+
+        if (joined)
         {
             // The dashboard, not the front page: in compose the status page owns the front page, so the new membership
             // only showed after another click (#1100)
@@ -153,8 +169,7 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
 
         if (answer == JoinMembershipAnswer.AlreadyAMember)
         {
-            ErrorSentence = ErrorSentences.AlreadyAMember;
-            return false;
+            return AlreadyAMember();
         }
 
         if (answer == JoinMembershipAnswer.PaymentMissing)
@@ -163,6 +178,44 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
             return false;
         }
 
+        return true;
+    }
+
+    // Membership's 409: a staff account that joined before, but didn't get the role then, gets it now by pressing again (#1101)
+    private bool AlreadyAMember()
+    {
+        if (NeedsMedlemRole)
+        {
+            return true;
+        }
+
+        ErrorSentence = ErrorSentences.AlreadyAMember;
+        return false;
+    }
+
+    // Identity gives the account the role Medlem and a fresh token, and the cookie is signed again with it, so the role
+    // applies on the next page (#1101). False, with the sentence set, when Identity couldn't
+    private async Task<bool> GiveMedlemRoleAsync()
+    {
+        TokenResponse? token;
+        try
+        {
+            token = await identityClient.GiveMyMedlemRoleAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (IdentityUnavailableException)
+        {
+            token = null;
+        }
+
+        if (token is null)
+        {
+            PaymentIsMissing = false;
+            ErrorSentence = ErrorSentences.MedlemRoleNotGiven;
+            return false;
+        }
+
+        HttpContext context = HttpContext ?? throw new InvalidOperationException("Found no HttpContext. Keep /bliv-medlem statically rendered: an interactive page can't set the cookie.");
+        await PortalAuthentication.SignInAsync(context, LoggedInEmail ?? string.Empty, token).ConfigureAwait(false);
         return true;
     }
 

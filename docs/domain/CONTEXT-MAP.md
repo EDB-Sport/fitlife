@@ -67,7 +67,7 @@ One context = one service in `src/<Service>/` = one database. Each context gets 
 
 Other contexts refer to a member only by `MemberId`.
 
-**Sign-up takes two steps.** A person first creates a `Konto` in Identity, and then joins in Membership with the token. Membership keeps the account's id from the token on the `Medlem`. The password never passes through Membership, and no event is needed.
+**Sign-up takes two steps.** A person first creates a `Konto` in Identity, and then joins in Membership with the token. Membership keeps the account's id from the token on the `Medlem`. The password never passes through Membership, and no event is needed. A new account has the role Medlem already; a staff account that joins gets it in a third step, `PUT /accounts/me/roles/medlem` in Identity, which asks Membership first (#1101).
 
 **From token to member.** The token carries the account's id and roles, not the `MemberId`. A service that needs the member asks Membership by account id (section 4) and stores the `MemberId` it gets back.
 
@@ -80,6 +80,7 @@ Patterns [M4.01 p. 10]: Customer–Supplier, Open Host Service, Anticorruption L
 | Finance system and payment provider | Membership | ACL | REST + callback. A Postman Mock Server in the PoC [PB p. 9] | External systems outside FitLife Digital. Their names and data model stay outside ours |
 | Identity | All services | Open Host Service | JWT with roles as claims [M10.03]. How it works: [ADR 009](../adr/009-log-in-and-roles.md). Which role may call what: [`ACCESS.md`](ACCESS.md) | Every service checks the same token in the same way |
 | Membership | Booking; Access (NEXT) | Open Host Service | REST, when a reservation is made or a door asks: the caller sends the account id from the token, and the answer is the `MemberId` and whether the membership is active | Several contexts need the same answer. Synchronous, so nobody books on a membership that just ended (group choice, step 7 of the DDD plan) |
+| Membership | Identity | Open Host Service | REST: `GET members/me` with the caller's own token, before Identity gives an account that joined the role Medlem (`PUT /accounts/me/roles/medlem`, #1101). 200 is a membership, 404 none | An Admin or a Træner who joins must become a Medlem too. Synchronous, so the role is given only to an account Membership knows, and the portal gets the fresh token at once |
 | Membership | Booking | Customer–Supplier | Events: `MembershipPaused`, `MembershipCancelled` | Booking cancels future reservations without Membership knowing what a reservation is |
 | Booking | Notification | Customer–Supplier | Events | A reservation must not wait for a message to be sent. Notification follows what Booking publishes |
 | Membership | Notification | Customer–Supplier | Events | Same reason |
@@ -111,6 +112,7 @@ I --> B : Open Host Service (JWT)
 I --> M : Open Host Service (JWT)
 I --> T : Open Host Service (JWT)
 M --> B : Open Host Service (REST)\nCustomer/Supplier (events)
+M --> I : Open Host Service (REST)
 B --> N : Customer/Supplier (events)
 M --> N : Customer/Supplier (events)
 MSG --> N : ACL

@@ -1,13 +1,17 @@
 using System.Net;
+using FitLife.Authentication;
 using MemberPortal.Web;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 
 namespace MemberPortal.Web.IntegrationTests;
@@ -18,10 +22,11 @@ namespace MemberPortal.Web.IntegrationTests;
 /// </summary>
 [TestFixture]
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // a new portal and cookie jar per test
-public sealed class BecomeMemberTests : IDisposable
+public sealed partial class BecomeMemberTests : IDisposable
 {
     private const string Password = "hemmelig-adgangskode";
     private static readonly string[] TheThreeCallsInOrder = ["POST api/identity/accounts", "POST api/identity/tokens", "POST api/membership/members"];
+    private static readonly string[] JoinThenMedlemRole = ["POST api/membership/members", "PUT api/identity/accounts/me/roles/medlem"];
     private static readonly DateTimeOffset ExpiresAt = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly PortalFactory _factory = new();
@@ -154,6 +159,97 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(page, Does.Not.Contain(Password));
     }
 
+    [TestCase(FitLifeRoles.Admin, "Konti")]
+    [TestCase(FitLifeRoles.Traener, "Planlæg hold")]
+    public async Task BecomeMember_AsStaffLoggedIn_GivesTheRoleMedlemAndShowsTheMembershipWithTheStaffPages(string staffRole, string staffLink)
+    {
+        // Arrange: the staff token has no Medlem, so Booking answered 403 and Overblik said "Du skal være medlem" (#1101)
+        _factory.Identity.LogInToken = FakeIdentity.Jwt(staffRole);
+        _factory.Identity.MedlemRoleToken = FakeIdentity.Jwt(staffRole, FitLifeRoles.Medlem);
+        await LogInAsync().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await BecomeMemberLoggedInAsync().ConfigureAwait(false);
+        string[] callsOfTheJoin = [.. _factory.Calls];
+        string page = WebUtility.HtmlDecode(await _client.GetStringAsync(new Uri(PortalForms.RedirectPath(_client, response) ?? "/", UriKind.Relative)).ConfigureAwait(false));
+
+        // Assert
+        Assert.That(callsOfTheJoin[^2..], Is.EqualTo(JoinThenMedlemRole));
+        Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null, "The cookie wasn't signed again with the fresh token.");
+        Assert.That(page, Does.Match("id=\"dashboard-membership-status\"[^>]*>Aktiv<"), "The next page doesn't show the membership.");
+        Assert.That(page, Does.Not.Contain("Du skal være medlem"));
+        Assert.That(page, Does.Contain(staffLink), "The staff role was lost.");
+    }
+
+    [Test]
+    public async Task BecomeMember_AsStaffWhoJoinedBefore_GivesTheRoleMedlemInsteadOfSayingAlreadyAMember()
+    {
+        // Arrange: joined once, but the role wasn't given (Identity was down); pressing again must give it
+        _factory.Identity.LogInToken = FakeIdentity.Jwt(FitLifeRoles.Admin);
+        _factory.Identity.MedlemRoleToken = FakeIdentity.Jwt(FitLifeRoles.Admin, FitLifeRoles.Medlem);
+        _factory.Membership.Answer = JoinMembershipAnswer.AlreadyAMember;
+        await LogInAsync().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await BecomeMemberLoggedInAsync().ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_factory.Calls[^1], Is.EqualTo("PUT api/identity/accounts/me/roles/medlem"));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.Dashboard));
+    }
+
+    [Test]
+    public async Task BecomeMember_AsStaffWhenIdentityCantGiveTheRole_ShowsTheSentence()
+    {
+        // Arrange
+        _factory.Identity.LogInToken = FakeIdentity.Jwt(FitLifeRoles.Traener);
+        _factory.Identity.MedlemRoleFailure = new IdentityUnavailableException("Identity answered 503.");
+        await LogInAsync().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await BecomeMemberLoggedInAsync().ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(page, Does.Contain(ErrorSentences.MedlemRoleNotGiven));
+    }
+
+    [Test]
+    public async Task BecomeMember_AsAMedlemLoggedIn_AsksIdentityForNoRole()
+    {
+        // Arrange: a token with Medlem already, as every new account has
+        await LogInAsync().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await BecomeMemberLoggedInAsync().ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_factory.Calls, Does.Not.Contain("PUT api/identity/accounts/me/roles/medlem"));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.Dashboard));
+    }
+
+    private async Task LogInAsync()
+    {
+        string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["Fields.Email"] = "personale@fitlife.test";
+        fields["Fields.Password"] = Password;
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
+        Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null, "The log-in didn't set the cookie.");
+    }
+
+    // Logged in, the form asks only for the name
+    private async Task<HttpResponseMessage> BecomeMemberLoggedInAsync()
+    {
+        string page = await _client.GetStringAsync(new Uri("/bliv-medlem", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["Fields.Name"] = "Pia Personale";
+        using var form = new FormUrlEncodedContent(fields);
+        return await _client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
+    }
+
     private Task<HttpResponseMessage> BecomeMemberAsync(string name = "Mette Medlem")
     {
         return BecomeMemberAsync(_client, name);
@@ -168,183 +264,5 @@ public sealed class BecomeMemberTests : IDisposable
         fields["Fields.Password"] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
-    }
-
-    private sealed class FakeIdentity(List<string> calls) : IIdentityClient
-    {
-        public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("This test lists no accounts.");
-        }
-
-        public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("This test gives no role.");
-        }
-
-        public Task<TakeTraenerAnswer> TakeTraenerAsync(Guid accountId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("This test takes no role.");
-        }
-
-        public const string AccessToken = "header.payload.signature-for-the-test";
-
-        public CreateAccountAnswer CreateAccountAnswer { get; set; } = CreateAccountAnswer.Created;
-
-        public Task<CreateAccountAnswer> CreateAccountAsync(CreateAccountRequest request, CancellationToken cancellationToken)
-        {
-            calls.Add("POST api/identity/accounts");
-            return Task.FromResult(CreateAccountAnswer);
-        }
-
-        public Task<TokenResponse?> LogInAsync(LogInRequest request, CancellationToken cancellationToken)
-        {
-            calls.Add("POST api/identity/tokens");
-            return Task.FromResult<TokenResponse?>(new TokenResponse(AccessToken, ExpiresAt));
-        }
-    }
-
-    private sealed class FakeMembership(List<string> calls) : IMembershipClient
-    {
-        public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("This test looks up no member.");
-        }
-
-        public Exception? Failure { get; set; }
-
-        public JoinMembershipAnswer Answer { get; set; } = JoinMembershipAnswer.Joined;
-
-        public string? AccessToken { get; private set; }
-
-        // Set by a join that succeeded, as Membership would
-        private MyMembershipResponse? Membership { get; set; }
-
-        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
-        {
-            calls.Add("POST api/membership/members");
-            AccessToken = accessToken;
-            if (Failure is not null)
-            {
-                return Task.FromException<JoinMembershipAnswer>(Failure);
-            }
-
-            if (Answer == JoinMembershipAnswer.Joined)
-            {
-                Membership = new MyMembershipResponse(Guid.NewGuid(), "Standard", "Active", IsActive: true, new DateOnly(2026, 12, 2));
-            }
-
-            return Task.FromResult(Answer);
-        }
-
-        public Task<MyMembershipResponse?> GetMyMembershipAsync(CancellationToken cancellationToken)
-        {
-            calls.Add("GET api/membership/members/me");
-            return Task.FromResult(Membership);
-        }
-
-        public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member pays nothing.");
-        }
-
-        public Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member pauses nothing.");
-        }
-
-        public Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member ends no pause.");
-        }
-
-        public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member cancels nothing.");
-        }
-    }
-
-    /// <summary>A member without reservations: the dashboard after joining.</summary>
-    private sealed class FakeBooking : IBookingClient
-    {
-        public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new MyReservationsResponse([], []));
-        }
-
-        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member cancels nothing.");
-        }
-
-        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member leaves no waitlist.");
-        }
-
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member lists no class sessions.");
-        }
-
-        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member reserves nothing.");
-        }
-
-        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("Becoming a member joins no waitlist.");
-        }
-
-        public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("A member schedules no class session.");
-        }
-
-        public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("A member moves no class session.");
-        }
-
-        public Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("A member changes no capacity.");
-        }
-
-        public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
-        {
-            throw new NotSupportedException("A member cancels no class session.");
-        }
-    }
-
-    private sealed class PortalFactory : WebApplicationFactory<Program>
-    {
-        private readonly bool _devToolsEnabled;
-
-        // DevTools on puts the status page on the front page, as in compose
-        public PortalFactory(bool devToolsEnabled = false)
-        {
-            _devToolsEnabled = devToolsEnabled;
-            Identity = new FakeIdentity(Calls);
-            Membership = new FakeMembership(Calls);
-        }
-
-        public List<string> Calls { get; } = [];
-
-        public FakeIdentity Identity { get; }
-
-        public FakeMembership Membership { get; }
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseSetting("DevTools:Enabled", _devToolsEnabled.ToString());
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton<IIdentityClient>(Identity);
-                services.AddSingleton<IMembershipClient>(Membership);
-                services.AddSingleton<IBookingClient>(new FakeBooking());
-            });
-        }
     }
 }

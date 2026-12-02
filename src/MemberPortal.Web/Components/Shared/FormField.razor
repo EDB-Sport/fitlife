@@ -3,5 +3,8 @@
 <div class="mb-3">
     <label for="@Id" class="form-label">@Label</label>
     @ChildContent
-    <ValidationMessage For="@For" />
+    @if (EditContext is not null)
+    {
+        <ValidationMessage For="@For" />
+    }
 </div>

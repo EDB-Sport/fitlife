@@ -14,7 +14,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 | Booking oprettet | Booking's event: a member got a seat. Read only, Booking owns it | `ReservationMade` |
 | Booking afmeldt | Booking's event: a member's reservation is cancelled. A Sen afmelding gets the same text | `ReservationCancelled` |
 | Hold aflyst | Booking's event: a class session will not take place; everyone reserved or waitlisted is told | `ClassSessionCancelled` |
-| Hold ændret | Booking's event: a class session got a new start; everyone reserved is told and keeps the reservation | `ClassSessionChanged` |
+| Hold ændret | Booking's event: a class session got a new start; everyone reserved or waitlisted is told and keeps the reservation or waitlist entry (#1025) | `ClassSessionChanged` |
 | Medlemskab pauset | Membership's event: a membership is on pause for a period; the member is told both days | `MembershipPaused` |
 | Medlemskab opsagt | Membership's event: a member gave notice; the member is told the last training day | `MembershipCancelled` |
 | Betaling fejlet | Membership's event: a charge of the fee did not go through; the member is told, with no deadline (not in the PoC) | `PaymentFailed` |
@@ -42,7 +42,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `ReservationMade` | Queue `notification.reservation-made`. Logs one line with the member id and the correlation ID, and stores the notification with its kind (`ReservationMade`) and time |
 | Event (consumed) | `ReservationCancelled` | Queue `notification.reservation-cancelled`. One notification to the member, id `reservation-cancelled:<reservationId>` |
 | Event (consumed) | `ClassSessionCancelled` | Queue `notification.class-session-cancelled`. One notification per listed member, id `class-session-cancelled:<classSessionId>:<memberId>`; none when the list is empty |
-| Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed (reserved) member, id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; none when the list is empty |
+| Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed member, reserved (`memberIds`) or waitlisted (`waitlistedMemberIds`, optional, #1025), id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; a waitlisted member is told they are still on the waitlist; none when both lists are empty |
 | Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>:<to>` |
 | Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>` |
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |

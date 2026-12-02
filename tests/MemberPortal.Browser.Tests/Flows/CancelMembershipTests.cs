@@ -51,7 +51,7 @@ public sealed class CancelMembershipTests : TracedPageTest
             // Act: book the class session the test scheduled, before the last training day
             await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
             ILocator row = Page.GetByRole(AriaRole.Row).Filter(new() { HasText = classSession.InstructorName });
-            await row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true }).ClickAsync().ConfigureAwait(false);
+            await row.GetByRole(AriaRole.Button, new() { Name = "Book" }).ClickAsync().ConfigureAwait(false);
 
             // Assert: Booking agrees with the portal: an Opsagt member keeps the right to book until the last training day
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);

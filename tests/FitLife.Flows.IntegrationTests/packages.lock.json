@@ -31,6 +31,12 @@
         "resolved": "5.6.0",
         "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
       },
+      "Microsoft.Extensions.TimeProvider.Testing": {
+        "type": "Direct",
+        "requested": "[10.11.1, )",
+        "resolved": "10.11.1",
+        "contentHash": "+ao8Sj5oSSANi3rM1JN0u/76bTE61Afxb2idMhlLjB84Z/bFArnUQeRrXOqzqaqj8bxqPQQUKXwv3jai+IN+GA=="
+      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.12.0, )",
@@ -164,6 +170,25 @@
         "contentHash": "oBDibWezEv4hgj3RIQxI3DVcxkNV1MdrD0d/jhjUu+h3DL+qc0wlkQva15kkwMatXmC/hWp1VP0DMoFXe+BmEw==",
         "dependencies": {
           "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
+        }
+      },
+      "Humanizer.Core": {
+        "type": "Transitive",
+        "resolved": "3.0.10",
+        "contentHash": "yZIhtw8sYuvsONzQbZxWpR60tMWYHXoo0DL6nyOqSFiU5POjBTSEyWFpTQtJEZuy+oqiYTXKXY/Mjx7KnqIQFw=="
+      },
+      "Json.More.Net": {
+        "type": "Transitive",
+        "resolved": "3.0.1",
+        "contentHash": "fRctF2J2SILYG6wqP21drmeEODmCVkVQ/b3MndDu2fT1swfySyUgq7ePCk+aENGlDcIm05fyfjh9vcuqDEfv3w=="
+      },
+      "JsonPointer.Net": {
+        "type": "Transitive",
+        "resolved": "7.0.4",
+        "contentHash": "HjP+Y8HxtbMMcLgci0/iR+UQ3dDQifS6TFZgXxO2ilqHQ97DjhdCFNMcbxN+68XqzxDmyIPvU+rn2TJQl1vc5A==",
+        "dependencies": {
+          "Humanizer.Core": "3.0.10",
+          "Json.More.Net": "3.0.1"
         }
       },
       "Microsoft.ApplicationInsights": {
@@ -787,7 +812,7 @@
       "bookingservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
@@ -810,6 +835,14 @@
       },
       "fitlife.configuration": {
         "type": "Project"
+      },
+      "fitlife.contracts.testing": {
+        "type": "Project",
+        "dependencies": {
+          "FitLife.Authentication": "[0.5.0, )",
+          "JsonSchema.Net": "[9.6.0, )",
+          "NUnit": "[4.6.1, )"
+        }
       },
       "fitlife.correlation": {
         "type": "Project"
@@ -836,10 +869,26 @@
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
         }
       },
+      "membershipservice": {
+        "type": "Project",
+        "dependencies": {
+          "FitLife.Authentication": "[0.5.0, )",
+          "FitLife.Configuration": "[0.1.0, )",
+          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Health": "[0.1.0, )",
+          "FitLife.Messaging": "[0.2.0, )",
+          "FitLife.OpenApi": "[0.1.0, )",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
+          "MongoDB.Driver": "[3.14.1, )",
+          "NLog.Targets.Loki": "[2.7.1, )",
+          "NLog.Web.AspNetCore": "[6.2.2, )",
+          "Scalar.AspNetCore": "[3.1.1, )"
+        }
+      },
       "notificationservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
@@ -849,6 +898,15 @@
           "NLog.Targets.Loki": "[2.7.1, )",
           "NLog.Web.AspNetCore": "[6.2.2, )",
           "Scalar.AspNetCore": "[3.1.1, )"
+        }
+      },
+      "JsonSchema.Net": {
+        "type": "CentralTransitive",
+        "requested": "[9.6.0, )",
+        "resolved": "9.6.0",
+        "contentHash": "bwHvTUy4gsSfMwncWT4w1OeKiZJ/yw0W1mtQq4iO6vVJdX/8xj+5Kf6q180C6yDPlRm3PS9UXTB/MecXAkdEVw==",
+        "dependencies": {
+          "JsonPointer.Net": "7.0.4"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {

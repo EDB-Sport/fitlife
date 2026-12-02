@@ -228,7 +228,7 @@ public sealed class AccountRolesApiTests
         Account account = await StoredAsync(factory, Account.Create(Email, Hash)).ConfigureAwait(false);
         string adminAccountId = Guid.NewGuid().ToString();
         using HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(FitLifeRoles.Admin, adminAccountId));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(adminAccountId, FitLifeRoles.Admin));
 
         // Act
         using HttpResponseMessage response = await client.PutAsync(TraenerOf(account.Id), content: null).ConfigureAwait(false);
@@ -256,7 +256,7 @@ public sealed class AccountRolesApiTests
     private static HttpClient ClientWithRole(IdentityApiFactory factory, string role)
     {
         HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(role));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid().ToString(), role));
         return client;
     }
 

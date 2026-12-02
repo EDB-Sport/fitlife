@@ -1,5 +1,9 @@
+extern alias booking;
+
+using booking::BookingService.Repositories;
 using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.MongoDb;
 using Testcontainers.RabbitMq;
 
@@ -25,6 +29,10 @@ public sealed class FlowInfrastructure
     [OneTimeSetUp]
     public async Task StartAsync()
     {
+        // The services share one process here, and with it MongoDB's serializers. Booking registers its Guid serializer when
+        // it adds its repositories, and that throws once another service has used MongoDB. So it goes first, on a throwaway
+        // list: without this, a test that calls Membership before it starts Booking fails (#700).
+        new ServiceCollection().AddRepositories();
         Environment.SetEnvironmentVariable(SigningKeyVariable, FlowTokens.SigningKey);
         await Task.WhenAll(RabbitMq.StartAsync(), Mongo.StartAsync()).ConfigureAwait(false);
     }

@@ -37,7 +37,7 @@ Every container has `restartPolicy: Always` and a liveness and a readiness probe
 
 ### Demo data
 
-Azure seeds the same demo data as compose, so the public URL isn't empty (decision on #217). Identity seeds the three demo accounts (`Seed__DemoAccounts`, #237). Booking seeds the demo class schedule (`Seed__Enabled`, #255): the centres "FitLife Center 1" to "6", three class types, and two class sessions per centre and day for the next 4 weeks, so `/hold` has class sessions to reserve. Booking's `/health` is unhealthy until the seed has finished.
+Azure seeds the same demo data as compose, so the public URL isn't empty (decision on #217). Identity seeds the three demo accounts (`Seed__DemoAccounts`, #237). Booking seeds the demo class schedule (`Seed__Enabled`, #255): the centres "FitLife Center 1" to "6", three class types, and two class sessions per centre and day for the next 4 weeks, so `/hold` has class sessions to reserve, a few of them full with a waitlist (#1107). Booking's `/health` is unhealthy until the seed has finished.
 
 The seed runs every time `booking-svc` starts. After a container restart it tops the schedule up to 4 weeks from its own start and keeps what is stored, reservations included. A stop empties MongoDB (#650, see "Cost"), so a redeploy or a start with azure-power seeds the demo data from scratch. The demo data is made up (FitLife is fictional), and nothing in it is a real person: the public URL is open to anyone.
 

@@ -137,7 +137,7 @@ public sealed class MemberApiTests
     public async Task Join_WithATokenSignedWithAnotherKey_ReturnsUnauthorized()
     {
         // Arrange
-        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId(), TestTokens.OtherKey));
+        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId(), key: TestTokens.OtherKey));
 
         // Act
         using HttpResponseMessage response = await Join(client).ConfigureAwait(false);
@@ -290,7 +290,7 @@ public sealed class MemberApiTests
     public async Task GetMine_WithATokenSignedWithAnotherKey_ReturnsUnauthorized()
     {
         // Arrange
-        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId(), TestTokens.OtherKey));
+        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId(), key: TestTokens.OtherKey));
 
         // Act
         using HttpResponseMessage response = await GetMine(client).ConfigureAwait(false);

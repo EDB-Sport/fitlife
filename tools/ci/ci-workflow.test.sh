@@ -18,19 +18,6 @@ job_block() {
   ' "$ci"
 }
 
-# expect <description> <command...>
-expect() {
-  local description=$1
-  shift
-  if "$@"; then
-    echo "PASS  $description"
-  else
-    echo "FAIL  $description"
-    test_report_got "$@"
-    failures=$((failures + 1))
-  fi
-}
-
 # One compile error fails build only: format and test wait for it and are skipped (issue #134).
 # The job names stay the same, so required checks keep working.
 for job in build format test; do

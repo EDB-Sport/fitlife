@@ -130,7 +130,7 @@ public sealed class MedlemRoleApiTests
         // Arrange: a valid token, but its account isn't stored
         using var factory = new IdentityApiFactory();
         using HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(FitLifeRoles.Admin));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid(), FitLifeRoles.Admin));
 
         // Act
         using HttpResponseMessage response = await client.PutAsync(MyMedlemRole, content: null).ConfigureAwait(false);
@@ -162,7 +162,7 @@ public sealed class MedlemRoleApiTests
 
     private static HttpClient ClientFor(IdentityApiFactory factory, Account account, string role, out string token)
     {
-        token = TestTokens.For(role, account.Id.ToString());
+        token = TestTokens.For(account.Id, role);
         HttpClient client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;

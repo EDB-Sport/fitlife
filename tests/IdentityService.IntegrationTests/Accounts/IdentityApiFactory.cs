@@ -29,9 +29,6 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
     /// <summary>The accounts the app has stored.</summary>
     public InMemoryAccountRepository Repository { get; } = new();
 
-    /// <summary>The test signing key the app writes its tokens with (Jwt:SigningKey).</summary>
-    public const string SigningKey = "test-signing-key-for-identity-tests-only";
-
     /// <summary>Membership, as Identity asks it before it gives the role Medlem (#1101).</summary>
     public FakeMembershipClient Membership { get; } = new();
 
@@ -46,7 +43,7 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("Jwt:SigningKey", TestTokens.SigningKey);
         foreach ((string key, string value) in Settings)
         {
             builder.UseSetting(key, value);

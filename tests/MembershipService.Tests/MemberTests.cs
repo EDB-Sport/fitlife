@@ -29,4 +29,17 @@ public sealed class MemberTests
         // Act & Assert
         Assert.That(act, Throws.ArgumentException);
     }
+
+    [TestCase("Anna Holm", "Anna Holm")]
+    [TestCase("  Anna Holm ", "Anna Holm")]
+    [TestCase("   ", null)]
+    [TestCase(null, null)]
+    public void Join_WithAName_KeepsItTrimmed_AndABlankOneAsNone(string? given, string? expected)
+    {
+        // Act
+        var member = Member.Join("account-1", given);
+
+        // Assert
+        Assert.That(member.Name, Is.EqualTo(expected));
+    }
 }

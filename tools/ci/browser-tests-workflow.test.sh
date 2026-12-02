@@ -86,8 +86,6 @@ PY
 
 # 2. The script, with docker, dotnet and pwsh stubbed: each call is logged, and `dotnet test` fails the first
 # $FAIL_TESTS times.
-pass() { echo "PASS  $1"; }
-fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 if [ ! -x "$script" ]; then
   fail "$script exists and is executable"
 else

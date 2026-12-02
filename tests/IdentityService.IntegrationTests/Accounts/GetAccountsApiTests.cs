@@ -13,8 +13,8 @@ public sealed class GetAccountsApiTests
 
     private static readonly Uri Accounts = new("/accounts", UriKind.Relative);
     private static readonly string[] EmailsInOrder = ["admin@fitlife.example", "anna@fitlife.example", "bo@fitlife.example"];
-    private static readonly string[] MembersInOrder = ["anna@fitlife.example"];
-    private static readonly string[][] RolesInOrder = [["Admin"], ["Medlem"], ["Træner"]];
+    private static readonly string[] MembersInOrder = ["admin@fitlife.example", "anna@fitlife.example", "bo@fitlife.example"];
+    private static readonly string[][] RolesInOrder = [["Admin", "Medlem"], ["Medlem"], ["Træner", "Medlem"]];
 
     private static async Task<IdentityApiFactory> FactoryWithThreeAccountsAsync()
     {
@@ -28,7 +28,7 @@ public sealed class GetAccountsApiTests
     private static HttpClient ClientWithRole(IdentityApiFactory factory, string role)
     {
         HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(role));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid().ToString(), role));
         return client;
     }
 
@@ -68,7 +68,7 @@ public sealed class GetAccountsApiTests
     [Test]
     public async Task GetAccounts_AsTraener_ReturnsOnlyTheMembers()
     {
-        // Arrange: staff choose a member by e-mail address in the notification log; the owner allows a Træner the members only (#894)
+        // Arrange: staff choose a member by e-mail address in the notification log; the owner allows a Træner the members only (#894), and staff are members too (#1140)
         using IdentityApiFactory factory = await FactoryWithThreeAccountsAsync().ConfigureAwait(false);
         using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
 

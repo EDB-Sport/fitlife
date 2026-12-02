@@ -54,6 +54,24 @@ public static class StaffTexts
     /// <summary>Booking's <c>ConcurrentChange</c>: another request changed the class session at the same time (#245).</summary>
     public const string ConcurrentChange = "Holdet blev ændret samtidig. Prøv igen.";
 
+    /// <summary>Booking's <c>InstructorBusy</c>: the instructor's account leads another class session at that time (#1143).</summary>
+    public const string InstructorBusy = "Instruktøren har et andet hold på det tidspunkt.";
+
+    /// <summary>Booking's <c>NotYourClassSession</c>: another Træner leads the class session (#1143).</summary>
+    public const string NotYourClassSession = "Holdet er en anden træners. Du kan kun ændre dine egne hold.";
+
+    /// <summary>The sentence for Booking's <c>code</c> on scheduling, whose 400 and 404 carry none.</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="ScheduleRejected"/>.</returns>
+    public static string ForScheduleCode(string? code)
+    {
+        return code switch
+        {
+            "InstructorBusy" => InstructorBusy,
+            _ => ScheduleRejected,
+        };
+    }
+
     /// <summary>The sentence for Booking's <c>code</c> on moving, changing the capacity or cancelling, never its text.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="ErrorSentences.Generic"/> for a code the page has no sentence for.</returns>
@@ -68,9 +86,47 @@ public static class StaffTexts
             "CapacityUnderOne" => CapacityUnderOne,
             "CapacityUnderReservations" => CapacityUnderReservations,
             "ConcurrentChange" => ConcurrentChange,
+            "InstructorBusy" => InstructorBusy,
+            "NotYourClassSession" => NotYourClassSession,
             _ => ErrorSentences.Generic,
         };
     }
+
+    /// <summary>Opens the list of who is on a class session (#1024).</summary>
+    public const string ShowParticipants = "Vis bookinger";
+
+    /// <summary>Closes the list of who is on a class session.</summary>
+    public const string HideParticipants = "Skjul bookinger";
+
+    /// <summary>The heading over the members with a reservation.</summary>
+    public const string ReservationsHeading = "Bookinger";
+
+    /// <summary>The heading over the waitlist.</summary>
+    public const string WaitlistHeading = "Venteliste";
+
+    /// <summary>Shown when nobody has a reservation.</summary>
+    public const string NoReservations = "Ingen har booket endnu.";
+
+    /// <summary>Shown for a member who joined before names were kept.</summary>
+    public const string MemberWithoutName = "Medlem uden navn";
+
+    /// <summary>Shown when Booking or Membership can't be read for the list.</summary>
+    public const string ParticipantsUnavailable = "Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt.";
+
+    /// <summary>The schedule form's list of Træner accounts, only for an Admin (#1143).</summary>
+    public const string InstructorAccountLabel = "Trænerens konto";
+
+    /// <summary>The empty first choice in the list of Træner accounts.</summary>
+    public const string NoAccount = "Ingen konto";
+
+    /// <summary>The heading of <c>/personale/mine-tider</c> (#1143).</summary>
+    public const string MyTimesHeading = "Mine tider";
+
+    /// <summary>Shown when the Træner leads no upcoming class session.</summary>
+    public const string NoOwnClassSessions = "Du har ingen kommende hold.";
+
+    /// <summary>Shown over the times when Membership can't be read for the names.</summary>
+    public const string NamesUnavailable = "Vi kan ikke hente navnene lige nu. Prøv igen om lidt.";
 
     /// <summary>The notification log's list of members (#894), by e-mail address.</summary>
     public const string MemberLabel = "Medlem";

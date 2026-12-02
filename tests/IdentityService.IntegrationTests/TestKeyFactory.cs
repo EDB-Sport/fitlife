@@ -12,6 +12,6 @@ internal sealed class TestKeyFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("Jwt:SigningKey", IdentityApiFactory.SigningKey);
+        builder.UseSetting("Jwt:SigningKey", TestTokens.SigningKey);
     }
 }

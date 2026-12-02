@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Shared report for every tools/ci/*.test.sh (issue #375). Source it first, before the script prints anything:
-#   . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+# Shared report for the *.test.sh under tools/ (tools/ci since #375; tools/dev since #1079). Source it first, before
+# the script prints anything:
+#   . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"          (tools/ci)
+#   . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"   (tools/dev)
+# A script that keeps its own PASS lines and summary sets TEST_REPORT_RAW=1 before sourcing; the case helpers then
+# still print and count every case, and the script keeps its own summary and exit code (#1079).
 # It runs the script again with its stdout through a filter, so a run prints only what is wrong:
 #   - "PASS  …" lines and blank lines are hidden; VERBOSE=1 prints them again.
 #   - "FAIL  …" lines and the lines under them (expected, actual, captured output) are printed.
@@ -10,6 +14,14 @@
 # Under a FAIL line a case shows what it got (issue #477), with two helpers:
 #   test_report_got <command...>       the command the case ran, its arguments expanded (cut at 500 characters)
 #   test_report_tail <label> <text>    the last 20 lines of what the case captured, each line starting with "<label>: "
+# It also holds the case helpers every *.test.sh shares (issue #1077), so a case prints the same in every script:
+#   pass <description>                 a passing case: "PASS  <description>"
+#   fail <description>                 a failing case: "FAIL  <description>", counted for the summary
+#   expect <description> <command...>  runs the command: pass when it exits 0, else fail, with the command it ran
+#                                      (test_report_got), so a red run names what was checked
+# A script whose cases capture output (a stub's stdout, the calls it made) defines test_report_captured; expect calls
+# it after the command it ran, so what the case captured shows under the FAIL line too (#1079 review).
+# A script sets its own `failures=0` before its first case; the report's summary counts every PASS/FAIL line.
 
 test_report_got() {
   local ran
@@ -34,6 +46,26 @@ test_report_needs_python3() {
   fi
   echo "SKIP: $line"
   exit 0
+}
+
+pass() { echo "PASS  $1"; }
+
+fail() {
+  echo "FAIL  $1"
+  failures=$((failures + 1))
+}
+
+expect() {
+  local description=$1
+  shift
+  if "$@"; then
+    pass "$description"
+  else
+    fail "$description"
+    test_report_got "$@"
+    # The script's own captured output, when it defines the hook: the shared helper cannot know its variables.
+    if declare -F test_report_captured >/dev/null; then test_report_captured; fi
+  fi
 }
 
 if [ -z "${TEST_REPORT_RAW:-}" ]; then

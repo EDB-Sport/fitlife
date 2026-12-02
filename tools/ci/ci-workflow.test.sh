@@ -18,19 +18,6 @@ job_block() {
   ' "$ci"
 }
 
-# expect <description> <command...>
-expect() {
-  local description=$1
-  shift
-  if "$@"; then
-    echo "PASS  $description"
-  else
-    echo "FAIL  $description"
-    test_report_got "$@"
-    failures=$((failures + 1))
-  fi
-}
-
 # One compile error fails build only: format and test wait for it and are skipped (issue #134).
 # The job names stay the same, so required checks keep working.
 for job in build format test; do
@@ -112,8 +99,6 @@ done
 
 scripts_and_rules=$(job_block scripts-and-rules)
 expect "ci.yml has a scripts-and-rules job" test -n "$scripts_and_rules"
-expect "scripts-and-rules's timeout is the sum of ci-scripts's and build-rules's" \
-  test "$(timeout_of scripts-and-rules)" -eq "$(($(timeout_of ci-scripts) + $(timeout_of build-rules)))"
 expect "scripts-and-rules runs the static checks" grep -qE 'run: tools/ci/static-check\.sh$' <<<"$scripts_and_rules"
 expect "scripts-and-rules checks the build rules also when a script test fails" \
   bash -c 'grep -qF "!cancelled() && " <<<"$1"' _ "$(step_if scripts-and-rules "Check that every build rule still fails the build")"
@@ -130,6 +115,40 @@ expect "scripts-and-rules runs the same test loop as ci-scripts" \
 folded_switch=0
 grep -qE '^ +FITLIFE_MUTATION: "?1"?$' <<<"$scripts_and_rules" && folded_switch=1
 expect "scripts-and-rules sets FITLIFE_MUTATION=1 exactly when ci-scripts does" test "$folded_switch" = "$(grep -cE '^ +FITLIFE_MUTATION: "?1"?$' <<<"$(job_block ci-scripts)")"
+
+# The code style rules (#12) are checked when a file that decides them changes (#1034), in scripts-and-rules (#606)
+# rather than a job of their own. The plan says when, through style_plan in tools/ci/changes.sh, and fails open.
+style_step="Check that every code style rule still fails the build"
+# step_timeout <job> <step name>: the timeout-minutes of the named step, empty when it has none
+step_timeout() {
+  job_block "$1" | awk -v name="      - name: $2" '
+    $0 == name { inside = 1; next }
+    inside && /^      - / { exit }
+    inside && /^        timeout-minutes: / { sub(/^        timeout-minutes: /, ""); sub(/ .*/, ""); print }
+  '
+}
+expect "scripts-and-rules runs tools/ci/check-style-rules.sh through summarize.sh with a hint" \
+  grep -qE 'run: tools/ci/summarize\.sh style-rules "[^"]+" -- tools/ci/check-style-rules\.sh$' <<<"$scripts_and_rules"
+expect "scripts-and-rules checks the style rules unless the plan says skip, also when a script test fails" \
+  test "$(step_if scripts-and-rules "$style_step")" = "\${{ !cancelled() && needs.plan.outputs.style != 'skip' }}"
+# The names in each service's CONTEXT.md "In code" column are in GLOSSARY.md (#517), checked on every run in
+# scripts-and-rules (#1084): it takes a second, so it needs no plan, and it runs also when a script test fails
+context_names_step="Check that every CONTEXT.md name is in the glossary"
+expect "scripts-and-rules runs tools/ci/check-context-names.sh through summarize.sh with a hint" \
+  grep -qE 'run: tools/ci/summarize\.sh context-names "[^"]+" -- tools/ci/check-context-names\.sh$' <<<"$scripts_and_rules"
+expect "scripts-and-rules checks the CONTEXT.md names also when a script test fails" \
+  test "$(step_if scripts-and-rules "$context_names_step")" = "\${{ !cancelled() }}"
+style_timeout=$(step_timeout scripts-and-rules "$style_step")
+expect "the style rules step has its own timeout" grep -qE '^[0-9]+$' <<<"$style_timeout"
+expect "scripts-and-rules's timeout is the sum of ci-scripts's, build-rules's and the style rules step's" \
+  test "$(timeout_of scripts-and-rules)" -eq \
+  "$(($(timeout_of ci-scripts) + $(timeout_of build-rules) + ${style_timeout:-0}))"
+plan_job=$(job_block plan)
+expect "plan outputs style from its plan step" grep -qF 'style: ${{ steps.plan.outputs.style }}' <<<"$plan_job"
+expect "plan pipes the PR's diff into style_plan of tools/ci/changes.sh" \
+  grep -qE 'git diff --no-renames --name-only "\$BASE_SHA\.\.\.\$HEAD_SHA" \| bash -c '"'"'\. tools/ci/changes\.sh && style_plan'"'"'\)' <<<"$plan_job"
+expect "plan prints style=run when that pipe fails (fail open)" \
+  bash -c 'grep -qF "|| style=run" <<<"$1" && grep -qF "echo \"style=\$style\" >> \"\$GITHUB_OUTPUT\"" <<<"$1"' _ "$plan_job"
 
 # The folded jobs keep each check's summarize.sh name and hint, so a failure still says which check failed.
 # same_summarize_line <old job> <new job> <script>: both jobs run <script> through the same summarize.sh line

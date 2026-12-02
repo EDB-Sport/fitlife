@@ -26,11 +26,17 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("bookingservice", "delete", "/class-sessions/{id}/waitlist/mine", "409", "ConcurrentChange")]
     [TestCase("bookingservice", "delete", "/class-sessions/{id}/waitlist/mine", "503", "MembershipUnavailable")]
     [TestCase("bookingservice", "post", "/class-sessions", "400", "StartNotInTheFuture", "CapacityUnderOne", "DurationUnderOneMinute", "InstructorNameMissing")]
+    [TestCase("bookingservice", "post", "/class-sessions", "403", "NotYourClassSession")]
     [TestCase("bookingservice", "post", "/class-sessions", "404", "CenterNotFound", "ClassTypeNotFound")]
+    [TestCase("bookingservice", "post", "/class-sessions", "409", "InstructorBusy")]
+    [TestCase("bookingservice", "post", "/class-sessions/{id}/cancellation", "403", "NotYourClassSession")]
     [TestCase("bookingservice", "post", "/class-sessions/{id}/cancellation", "404", "ClassSessionNotFound")]
     [TestCase("bookingservice", "post", "/class-sessions/{id}/cancellation", "409", "ClassSessionAlreadyCancelled", "ClassSessionStarted", "ConcurrentChange")]
+    [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "403", "NotYourClassSession")]
     [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "404", "ClassSessionNotFound")]
-    [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "409", "ClassSessionCancelled", "ClassSessionStarted", "StartNotInTheFuture", "ConcurrentChange")]
+    [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "409", "ClassSessionCancelled", "ClassSessionStarted", "StartNotInTheFuture", "InstructorBusy", "ConcurrentChange")]
+    [TestCase("bookingservice", "put", "/class-sessions/{id}/capacity", "403", "NotYourClassSession")]
+    [TestCase("bookingservice", "get", "/class-sessions/{id}/participants", "404", "ClassSessionNotFound")]
     [TestCase("bookingservice", "get", "/reservations/mine", "503", "MembershipUnavailable")]
     [TestCase("identityservice", "post", "/accounts", "409", "EmailAlreadyTaken")]
     [TestCase("identityservice", "delete", "/accounts/{id}/roles/traener", "409", "LastRoleKept")]
@@ -38,7 +44,7 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("membershipservice", "post", "/members/me/payment", "409", "NothingIsOwed", "ChargeDeclined", "PaymentInProgress", "ConcurrentChange")]
     [TestCase("membershipservice", "put", "/members/me/pause", "409", "MembershipNotActive", "PauseStartsInThePast", "PauseEndsBeforeItStarts", "ConcurrentChange")]
     [TestCase("membershipservice", "delete", "/members/me/pause", "409", "NoPauseToEnd", "ConcurrentChange")]
-    [TestCase("membershipservice", "post", "/members/me/cancellation", "409", "MembershipAlreadyCancelled", "ConcurrentChange")]
+    [TestCase("membershipservice", "post", "/members/me/cancellation", "409", "MembershipAlreadyCancelled", "StaffMembershipKept", "ConcurrentChange")]
     public void Contract_ErrorAnswerWithACode_ListsItsValues(string service, string method, string path, string status, params string[] codes)
     {
         // Arrange

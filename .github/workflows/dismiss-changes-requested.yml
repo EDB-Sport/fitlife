@@ -1,0 +1,41 @@
+# Dismisses the earlier "changes requested" reviews of a PR when another member approves it (#1155): the dismiss
+# step of METHODOLOGY section 3 (#786), so a re-review by any member unblocks the PR. Logic and rules:
+# tools/ci/dismiss-changes-requested.sh.
+# pull_request_review runs this file from the PR's merge commit, so a PR whose branch is older than this workflow
+# needs develop merged in first, or the manual steps in METHODOLOGY section 3. A PR from a fork gets a read-only
+# token and can't dismiss; every member works in this repo.
+name: Dismiss changes requested
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Two approvals close together run one after the other; the second finds the first's dismissals done.
+concurrency:
+  group: dismiss-changes-requested-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  dismiss:
+    if: github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/ci
+      - name: Dismiss earlier changes requested reviews
+        # The logins come in through the environment, never into the script's text.
+        run: tools/ci/dismiss-changes-requested.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          REVIEWER: ${{ github.event.review.user.login }}

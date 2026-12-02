@@ -25,7 +25,7 @@ public sealed class CancelClassSessionCommandHandlerTests
     public async Task Handle_AnUnknownClassSession_IsNotFound()
     {
         // Act
-        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(Guid.NewGuid()), CancellationToken.None).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(Guid.NewGuid(), Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(outcome, Is.EqualTo(CancelClassSessionOutcome.ClassSessionNotFound));
@@ -40,7 +40,7 @@ public sealed class CancelClassSessionCommandHandlerTests
         classSession.Reserve(Guid.NewGuid(), _clock);
 
         // Act
-        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -60,7 +60,7 @@ public sealed class CancelClassSessionCommandHandlerTests
         int eventsBefore = classSession.DomainEvents.Count;
 
         // Act
-        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -80,7 +80,7 @@ public sealed class CancelClassSessionCommandHandlerTests
         _clock.SetUtcNow(classSession.StartTime);
 
         // Act
-        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await Handler().Handle(new CancelClassSessionCommand(classSession.Id, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -99,7 +99,7 @@ public sealed class CancelClassSessionCommandHandlerTests
         _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        Task Act() => Handler().Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None);
+        Task Act() => Handler().Handle(new CancelClassSessionCommand(classSession.Id, Staff.Admin), CancellationToken.None);
 
         // Assert
         Assert.ThrowsAsync<ConcurrencyConflictException>(Act);

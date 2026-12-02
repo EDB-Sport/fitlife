@@ -69,6 +69,32 @@ public sealed class MyMembershipTests : BunitContext
     }
 
     [Test]
+    public void MyMembership_ForStaff_ShowsAFreeStaffMembership()
+    {
+        // Arrange: staff are always members, free of charge (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, "#membership-type"), Is.EqualTo("Personalemedlemskab (gratis)"));
+    }
+
+    [Test]
+    public void MyMembership_ForStaff_OffersNoCancellation()
+    {
+        // Arrange: staff always have a membership while they hold the role; Membership refuses to cancel it (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(cut.FindAll("form.cancel-membership"), Is.Empty);
+    }
+
+    [Test]
     public void MyMembership_WhenTheAccountHasNotJoined_ShowsTheLinkToBlivMedlem()
     {
         // Arrange: Membership's 404, no member for the account
@@ -169,6 +195,7 @@ public sealed class MyMembershipTests : BunitContext
 
     [TestCase("ChargeDeclined", "Betalingen blev afvist. Prøv igen senere.")]
     [TestCase("NothingIsOwed", "Du skylder ikke noget.")]
+    [TestCase("PaymentInProgress", "Din betaling er allerede i gang. Vent et øjeblik, og se så om den er gået igennem.")]
     [TestCase("SomethingElse", "Det lykkedes ikke. Prøv igen om lidt.")]
     public void MyMembership_WhenTheChargeIsDeclined_ShowsTheSentenceForTheCode(string code, string sentence)
     {

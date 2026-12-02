@@ -34,6 +34,11 @@ public sealed class ChangeClassSessionCapacityCommandHandler
             return ChangeClassSessionCapacityOutcome.ClassSessionNotFound;
         }
 
+        if (!classSession.MayBeChangedBy(command.By))
+        {
+            return ChangeClassSessionCapacityOutcome.NotYourClassSession;
+        }
+
         switch (classSession.ChangeCapacity(command.NewCapacity, _clock))
         {
             case ChangeCapacityResult.ClassSessionCancelled:

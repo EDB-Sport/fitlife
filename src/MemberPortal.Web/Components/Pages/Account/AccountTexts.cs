@@ -21,6 +21,9 @@ public static class AccountTexts
     /// <summary>The form "Bliv medlem" without a name.</summary>
     public const string NameRequired = "Skriv dit navn.";
 
+    /// <summary>The form "Bliv medlem" with a name over 100 characters.</summary>
+    public const string NameTooLong = "Navnet må højst være på 100 tegn.";
+
     /// <summary>The local stack's choice on "Bliv medlem" (#901): the payment mock declines the first fee.</summary>
     public const string DeclineFirstPayment = "Lokal test: afvis den første betaling";
 }

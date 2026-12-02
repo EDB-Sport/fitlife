@@ -62,6 +62,8 @@ try
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
     builder.Services.AddScoped<ChangeClassSessionCapacityCommandHandler>(); // Træner or Admin (#1029)
+    builder.Services.AddScoped<GetParticipantsQueryHandler>(); // Træner or Admin (#1024)
+    builder.Services.AddScoped<GetMyClassSessionsQueryHandler>(); // the Træner's own (#1143)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
     builder.Services.AddScoped<EndCancelledMembershipsHandler>(); // frees the seats after a cancelled membership has ended (#913)
     builder.Services.AddMembershipEnd(builder.Configuration); // runs it once an hour, when enabled (#913)
@@ -92,6 +94,7 @@ try
 
     // First, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseMiddleware<RequestLogMiddleware>(); // one line per finished request, for Grafana's request panels (#976)
 
     // Course rule #7: the OpenAPI document and Scalar only in Development
     if (app.Environment.IsDevelopment())

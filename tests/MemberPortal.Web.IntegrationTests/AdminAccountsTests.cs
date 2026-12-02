@@ -142,8 +142,8 @@ public sealed class AdminAccountsTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = email;
-        fields["Fields.Password"] = "hemmelig-adgangskode";
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = email;
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }

@@ -35,7 +35,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
 
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped
-    builder.Services.AddNotificationRepository(builder.Configuration);
+    builder.Services.AddNotificationRepository();
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddScoped<IEventSubscriber<ReservationMade>, ReservationMadeSubscriber>();
     builder.Services.AddEventConsumer<ReservationMade>("notification");
@@ -64,6 +64,7 @@ try
 
     // First, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseMiddleware<RequestLogMiddleware>(); // one line per finished request, for Grafana's request panels (#976)
 
     // Course rule #7: the OpenAPI document and Scalar only in Development
     if (app.Environment.IsDevelopment())

@@ -11,7 +11,7 @@
         {
             <span class="chip chip-cancelled">@FreeSeats</span>
         }
-        else if (CanJoinWaitlist)
+        else if (IsFull)
         {
             <span class="chip chip-full">@FreeSeats</span>
         }
@@ -23,6 +23,10 @@
     @if (IsLoggedIn)
     {
         <td class="actions">
+            @if (HoldsSeat)
+            {
+                <span class="holds-seat">@HoldsSeatText</span>
+            }
             @* Static SSR: a POST re-renders the page first, and the posted form must still be on it. So both forms are always
                rendered and only the button that applies is shown; a class session that has filled up or freed a seat since the
                page was shown still gets Booking's answer (#845) *@
@@ -30,14 +34,14 @@
                 <AntiforgeryToken />
                 @if (CanBook)
                 {
-                    <button type="submit" class="btn btn-sm btn-primary">Book</button>
+                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Book" Row="@RowText" /></button>
                 }
             </form>
             <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
                 <AntiforgeryToken />
                 @if (CanJoinWaitlist)
                 {
-                    <button type="submit" class="btn btn-sm btn-outline-primary">Skriv på venteliste</button>
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Skriv på venteliste" Row="@RowText" /></button>
                 }
             </form>
         </td>

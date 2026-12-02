@@ -15,6 +15,8 @@ public sealed class ClassScheduleToolsTests
 {
     private static readonly Guid CenterId = Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0001");
 
+    private static readonly Guid ClassTypeId = Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0020");
+
     private static readonly ClassSession LaterSession = new(
         Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0010"),
         CenterId,
@@ -43,11 +45,11 @@ public sealed class ClassScheduleToolsTests
         // Arrange: in Booking's order, which isn't by start and has a cancelled session; the tool keeps it all as it is
         ClassSession[] fromBooking = [LaterSession, EarlierSession];
         var booking = new Mock<IBookingClient>();
-        booking.Setup(client => client.GetClassSessionsAsync(CenterId, It.IsAny<CancellationToken>())).ReturnsAsync(fromBooking);
+        booking.Setup(client => client.GetClassSessionsAsync(CenterId, null, It.IsAny<CancellationToken>())).ReturnsAsync(fromBooking);
         var tools = new ClassScheduleTools(booking.Object, NullLogger<ClassScheduleTools>.Instance);
 
         // Act
-        CallToolResult result = await tools.ListClassSessions(CenterId, CancellationToken.None).ConfigureAwait(false);
+        CallToolResult result = await tools.ListClassSessions(CenterId, classTypeId: null, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(result.IsError, Is.Not.True);
@@ -59,14 +61,47 @@ public sealed class ClassScheduleToolsTests
     {
         // Arrange
         var booking = new Mock<IBookingClient>();
-        booking.Setup(client => client.GetClassSessionsAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync([EarlierSession]);
+        booking.Setup(client => client.GetClassSessionsAsync(null, null, It.IsAny<CancellationToken>())).ReturnsAsync([EarlierSession]);
         var tools = new ClassScheduleTools(booking.Object, NullLogger<ClassScheduleTools>.Instance);
 
         // Act
-        CallToolResult result = await tools.ListClassSessions(centerId: null, CancellationToken.None).ConfigureAwait(false);
+        CallToolResult result = await tools.ListClassSessions(centerId: null, classTypeId: null, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(JsonSerializer.Deserialize<ClassSession[]>(Text(result), JsonSerializerOptions.Web), Is.EqualTo(new[] { EarlierSession }));
+        booking.Verify(client => client.GetClassSessionsAsync(null, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task ListClassSessions_WithAClassTypeId_AsksBookingForThatClassType()
+    {
+        // Arrange
+        var booking = new Mock<IBookingClient>();
+        booking.Setup(client => client.GetClassSessionsAsync(null, ClassTypeId, It.IsAny<CancellationToken>())).ReturnsAsync([EarlierSession]);
+        var tools = new ClassScheduleTools(booking.Object, NullLogger<ClassScheduleTools>.Instance);
+
+        // Act
+        CallToolResult result = await tools.ListClassSessions(centerId: null, classTypeId: ClassTypeId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(JsonSerializer.Deserialize<ClassSession[]>(Text(result), JsonSerializerOptions.Web), Is.EqualTo(new[] { EarlierSession }));
+        booking.Verify(client => client.GetClassSessionsAsync(null, ClassTypeId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task ListClassSessions_WithACenterIdAndAClassTypeId_AsksBookingWithBoth()
+    {
+        // Arrange
+        var booking = new Mock<IBookingClient>();
+        booking.Setup(client => client.GetClassSessionsAsync(CenterId, ClassTypeId, It.IsAny<CancellationToken>())).ReturnsAsync([EarlierSession]);
+        var tools = new ClassScheduleTools(booking.Object, NullLogger<ClassScheduleTools>.Instance);
+
+        // Act
+        CallToolResult result = await tools.ListClassSessions(CenterId, ClassTypeId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(JsonSerializer.Deserialize<ClassSession[]>(Text(result), JsonSerializerOptions.Web), Is.EqualTo(new[] { EarlierSession }));
+        booking.Verify(client => client.GetClassSessionsAsync(CenterId, ClassTypeId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]
@@ -75,12 +110,12 @@ public sealed class ClassScheduleToolsTests
         // Arrange: the inner exception carries details that must not reach the AI assistant
         const string Detail = "connection refused by gateway.internal:80";
         var booking = new Mock<IBookingClient>();
-        booking.Setup(client => client.GetClassSessionsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+        booking.Setup(client => client.GetClassSessionsAsync(It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new BookingUnavailableException("Booking can't be reached.", new HttpRequestException(Detail)));
         var tools = new ClassScheduleTools(booking.Object, NullLogger<ClassScheduleTools>.Instance);
 
         // Act
-        CallToolResult result = await tools.ListClassSessions(centerId: null, CancellationToken.None).ConfigureAwait(false);
+        CallToolResult result = await tools.ListClassSessions(centerId: null, classTypeId: null, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(result.IsError, Is.True);

@@ -119,6 +119,26 @@ public sealed class LogInTests : IDisposable
     }
 
     [Test]
+    public async Task LogIn_WithFieldNamesThePageDoesNotRender_DoesNotLogIn()
+    {
+        // Arrange: the names the tests posted before #892, which no browser sends
+        string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        fields["Form.Email"] = "medlem@fitlife.test";
+        fields["Form.Password"] = Password;
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert: the page reads the names it renders, so a post under another name logs nobody in (#951)
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Null);
+        string answer = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        Assert.That(answer, Does.Contain("Skriv din e-mail."));
+    }
+
+    [Test]
     public async Task LogIn_WhenIdentityIsUnavailable_NeverWritesThePasswordBackIntoThePage()
     {
         // Arrange
@@ -182,8 +202,8 @@ public sealed class LogInTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = email;
-        fields["Fields.Password"] = Password;
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = email;
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }

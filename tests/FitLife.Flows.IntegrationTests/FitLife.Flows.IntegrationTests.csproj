@@ -10,15 +10,18 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Testcontainers.MongoDb" />
     <PackageReference Include="Testcontainers.RabbitMq" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BookingService\BookingService.csproj" Aliases="booking" />
+    <ProjectReference Include="..\..\src\MembershipService\MembershipService.csproj" Aliases="membership" />
     <ProjectReference Include="..\..\src\NotificationService\NotificationService.csproj" Aliases="notification" />
     <ProjectReference Include="..\..\libs\FitLife.Authentication\FitLife.Authentication.csproj" />
     <ProjectReference Include="..\..\libs\FitLife.Messaging\FitLife.Messaging.csproj" />
+    <ProjectReference Include="..\FitLife.Contracts.Testing\FitLife.Contracts.Testing.csproj" />
     <ProjectReference Include="..\FitLife.MongoDb.Testing\FitLife.MongoDb.Testing.csproj" />
   </ItemGroup>
 

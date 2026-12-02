@@ -134,8 +134,8 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = "hemmelig-adgangskode";
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -257,9 +257,15 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             throw new NotSupportedException("A member cancels no class session.");
         }
 
+        // /hold asks which class sessions the member holds (#1049): none here
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Only /hold is under test.");
+            return Task.FromResult(new MyReservationsResponse([], []));
         }
 
         public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)

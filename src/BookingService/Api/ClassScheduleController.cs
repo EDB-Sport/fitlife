@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using BookingService.Application;
+using BookingService.Domain;
 using FitLife.Authentication;
 using FitLife.OpenApi;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,8 @@ namespace BookingService.Api;
 
 /// <summary>
 /// The class schedule over HTTP: reading it (#254, <see cref="GetClassSessionsQueryHandler"/>), scheduling a class session on it
-/// (#238, <see cref="ScheduleClassSessionCommandHandler"/>), cancelling one (#239) and moving one to a new start (#241).
+/// (#238, <see cref="ScheduleClassSessionCommandHandler"/>), cancelling one (#239), moving one to a new start (#241)
+/// and who is on one (#1024).
 /// </summary>
 [ApiController]
 [Route("class-sessions")]
@@ -36,7 +38,7 @@ public sealed class ClassScheduleController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, [FromQuery] Guid? classTypeId, CancellationToken cancellationToken)
     {
         IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId, classTypeId), cancellationToken).ConfigureAwait(false);
-        return Ok(schedule.Select(ToResponse).ToList());
+        return Ok(schedule.Select(ClassSessionResponse.Of).ToList());
     }
 
     /// <summary>Schedules a class session (#238). It then shows in the class schedule, and members can reserve a seat on it.</summary>
@@ -44,11 +46,13 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="scheduleClassSession">Checks the request and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="400">The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).</response>
-    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="403">The token has neither the role Træner nor Admin, or a Træner chose another account to lead it (code NotYourClassSession).</response>
     /// <response code="404">No such center (code CenterNotFound) or class type (code ClassTypeNotFound).</response>
+    /// <response code="409">The instructor leads another class session at that time (code InstructorBusy).</response>
     [HttpPost]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ScheduleClassSessionOutcome.NotYourClassSession))]
     [ProblemCodes(
         StatusCodes.Status400BadRequest,
         nameof(ScheduleClassSessionOutcome.StartNotInTheFuture),
@@ -56,11 +60,13 @@ public sealed class ClassScheduleController : ControllerBase
         nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute),
         nameof(ScheduleClassSessionOutcome.InstructorNameMissing))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ScheduleClassSessionOutcome.CenterNotFound), nameof(ScheduleClassSessionOutcome.ClassTypeNotFound))]
+    [ProblemCodes(StatusCodes.Status409Conflict, nameof(ScheduleClassSessionOutcome.InstructorBusy))]
     [ProducesResponseType<ClassSessionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<ClassSessionResponse>> PostClassSession(
         ScheduleClassSessionRequest request,
         [FromServices] ScheduleClassSessionCommandHandler scheduleClassSession,
@@ -74,12 +80,14 @@ public sealed class ClassScheduleController : ControllerBase
             request.InstructorName,
             request.StartsAt,
             request.DurationMinutes,
-            request.Capacity);
+            request.Capacity,
+            StaffAccountOfToken(),
+            request.InstructorAccountId);
         ScheduleClassSessionResult result = await scheduleClassSession.Handle(command, cancellationToken).ConfigureAwait(false);
         switch (result.Outcome)
         {
             case ScheduleClassSessionOutcome.Scheduled when result.ClassSession is { } classSession:
-                return StatusCode(StatusCodes.Status201Created, ToResponse(classSession));
+                return StatusCode(StatusCodes.Status201Created, ClassSessionResponse.Of(classSession));
             case ScheduleClassSessionOutcome.StartNotInTheFuture:
                 return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The start time must be after now.", nameof(ScheduleClassSessionOutcome.StartNotInTheFuture));
             case ScheduleClassSessionOutcome.CapacityUnderOne:
@@ -92,6 +100,10 @@ public sealed class ClassScheduleController : ControllerBase
                 return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such center.", nameof(ScheduleClassSessionOutcome.CenterNotFound));
             case ScheduleClassSessionOutcome.ClassTypeNotFound:
                 return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class type.", nameof(ScheduleClassSessionOutcome.ClassTypeNotFound));
+            case ScheduleClassSessionOutcome.NotYourClassSession:
+                return ReservationProblems.Create(this, StatusCodes.Status403Forbidden, "A Træner schedules only their own class sessions.", nameof(ScheduleClassSessionOutcome.NotYourClassSession));
+            case ScheduleClassSessionOutcome.InstructorBusy:
+                return ReservationProblems.Create(this, StatusCodes.Status409Conflict, "The instructor leads another class session at that time.", nameof(ScheduleClassSessionOutcome.InstructorBusy));
             default:
                 throw new UnreachableException($"ScheduleClassSessionOutcome.{result.Outcome} has no status code.");
         }
@@ -104,10 +116,11 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="id">The class session.</param>
     /// <param name="cancelClassSession">Cancels and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is already cancelled (code ClassSessionAlreadyCancelled), has started (code ClassSessionStarted), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPost("{id:guid}/cancellation")]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(CancelClassSessionOutcome.NotYourClassSession))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelClassSessionOutcome.ClassSessionNotFound))]
     [ProblemCodes(
         StatusCodes.Status409Conflict,
@@ -117,19 +130,21 @@ public sealed class ClassScheduleController : ControllerBase
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<Results<NoContent, ProblemHttpResult>> PostCancellation(Guid id, [FromServices] CancelClassSessionCommandHandler cancelClassSession, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cancelClassSession);
-        CancelClassSessionOutcome outcome = await cancelClassSession.Handle(new CancelClassSessionCommand(id), cancellationToken).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await cancelClassSession.Handle(new CancelClassSessionCommand(id, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case CancelClassSessionOutcome.Cancelled:
                 return TypedResults.NoContent();
             case CancelClassSessionOutcome.ClassSessionNotFound:
                 return CancellationProblem(StatusCodes.Status404NotFound, "No such class session.", outcome);
+            case CancelClassSessionOutcome.NotYourClassSession:
+                return CancellationProblem(StatusCodes.Status403Forbidden, "The class session is another Træner's.", outcome);
             case CancelClassSessionOutcome.ClassSessionAlreadyCancelled:
                 return CancellationProblem(StatusCodes.Status409Conflict, "The class session is already cancelled.", outcome);
             case CancelClassSessionOutcome.ClassSessionStarted:
@@ -147,22 +162,24 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">The new start time.</param>
     /// <param name="changeStart">Moves and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
-    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ConcurrentChange).</response>
+    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), the instructor leads another class session at that time (code InstructorBusy), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/start")]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ChangeClassSessionStartOutcome.NotYourClassSession))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionStartOutcome.ClassSessionNotFound))]
     [ProblemCodes(
         StatusCodes.Status409Conflict,
         nameof(ChangeClassSessionStartOutcome.ClassSessionCancelled),
         nameof(ChangeClassSessionStartOutcome.ClassSessionStarted),
         nameof(ChangeClassSessionStartOutcome.StartNotInTheFuture),
+        nameof(ChangeClassSessionStartOutcome.InstructorBusy),
         nameof(ReserveSeatOutcome.ConcurrentChange))]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<Results<NoContent, ProblemHttpResult>> PutStart(
@@ -173,19 +190,23 @@ public sealed class ClassScheduleController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(changeStart);
-        ChangeClassSessionStartOutcome outcome = await changeStart.Handle(new ChangeClassSessionStartCommand(id, request.StartsAt), cancellationToken).ConfigureAwait(false);
+        ChangeClassSessionStartOutcome outcome = await changeStart.Handle(new ChangeClassSessionStartCommand(id, request.StartsAt, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case ChangeClassSessionStartOutcome.Changed:
                 return TypedResults.NoContent();
             case ChangeClassSessionStartOutcome.ClassSessionNotFound:
                 return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case ChangeClassSessionStartOutcome.NotYourClassSession:
+                return CodedProblem(StatusCodes.Status403Forbidden, "The class session is another Træner's.", outcome.ToString());
             case ChangeClassSessionStartOutcome.ClassSessionCancelled:
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session is cancelled.", outcome.ToString());
             case ChangeClassSessionStartOutcome.ClassSessionStarted:
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
             case ChangeClassSessionStartOutcome.StartNotInTheFuture:
                 return CodedProblem(StatusCodes.Status409Conflict, "The new start time must be after now.", outcome.ToString());
+            case ChangeClassSessionStartOutcome.InstructorBusy:
+                return CodedProblem(StatusCodes.Status409Conflict, "The instructor leads another class session at that time.", outcome.ToString());
             default:
                 throw new UnreachableException($"ChangeClassSessionStartOutcome.{outcome} has no status code.");
         }
@@ -199,10 +220,11 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">The new capacity.</param>
     /// <param name="changeCapacity">Changes and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/capacity")]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ChangeClassSessionCapacityOutcome.NotYourClassSession))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionCapacityOutcome.ClassSessionNotFound))]
     [ProblemCodes(
         StatusCodes.Status409Conflict,
@@ -215,7 +237,7 @@ public sealed class ClassScheduleController : ControllerBase
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<Results<NoContent, ProblemHttpResult>> PutCapacity(
@@ -226,13 +248,15 @@ public sealed class ClassScheduleController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(changeCapacity);
-        ChangeClassSessionCapacityOutcome outcome = await changeCapacity.Handle(new ChangeClassSessionCapacityCommand(id, request.Capacity), cancellationToken).ConfigureAwait(false);
+        ChangeClassSessionCapacityOutcome outcome = await changeCapacity.Handle(new ChangeClassSessionCapacityCommand(id, request.Capacity, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case ChangeClassSessionCapacityOutcome.Changed:
                 return TypedResults.NoContent();
             case ChangeClassSessionCapacityOutcome.ClassSessionNotFound:
                 return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.NotYourClassSession:
+                return CodedProblem(StatusCodes.Status403Forbidden, "The class session is another Træner's.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.ClassSessionCancelled:
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session is cancelled.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.ClassSessionStarted:
@@ -244,6 +268,31 @@ public sealed class ClassScheduleController : ControllerBase
             default:
                 throw new UnreachableException($"ChangeClassSessionCapacityOutcome.{outcome} has no status code.");
         }
+    }
+
+    /// <summary>Who is on a class session (#1024): the members who have a reservation, and the waitlist by position. Ids only: Membership knows the names.</summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="getParticipants">Reads the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="404">No such class session (code ClassSessionNotFound).</response>
+    [HttpGet("{id:guid}/participants")]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelClassSessionOutcome.ClassSessionNotFound))]
+    [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
+    [ProducesResponseType<ParticipantsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<Results<Ok<ParticipantsResponse>, ProblemHttpResult>> GetParticipants(Guid id, [FromServices] GetParticipantsQueryHandler getParticipants, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getParticipants);
+        Participants? participants = await getParticipants.Handle(new GetParticipantsQuery(id), cancellationToken).ConfigureAwait(false);
+        if (participants is null)
+        {
+            return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", nameof(CancelClassSessionOutcome.ClassSessionNotFound));
+        }
+
+        return TypedResults.Ok(ParticipantsResponse.Of(participants));
     }
 
     private static ProblemHttpResult CancellationProblem(int status, string title, CancelClassSessionOutcome outcome)
@@ -259,19 +308,8 @@ public sealed class ClassScheduleController : ControllerBase
             extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [ReservationProblems.CodeExtension] = code });
     }
 
-    private static ClassSessionResponse ToResponse(ClassSessionSummary summary)
+    private StaffAccount StaffAccountOfToken()
     {
-        return new ClassSessionResponse(
-            summary.Id,
-            summary.CenterId,
-            summary.CenterName,
-            summary.ClassTypeId,
-            summary.ClassTypeName,
-            summary.InstructorName,
-            summary.StartTime,
-            summary.DurationMinutes,
-            summary.Capacity,
-            summary.FreeSeats,
-            summary.IsCancelled);
+        return new StaffAccount(User.GetAccountId(), User.IsInRole(FitLifeRoles.Admin));
     }
 }

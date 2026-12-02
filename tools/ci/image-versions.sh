@@ -8,7 +8,8 @@
 #   - image parameters in *.bicep and *.bicepparam (a name with "image" and not "tag"; one whose version is
 #     in a companion <name>Tag parameter is left to deploy-check step 2)
 #   - string literals given to Testcontainers builders in tests/**/*.cs:  new MongoDbBuilder("mongo:8.0.38"),
-#     also as the default of an override:  new MongoDbBuilder(env["MONGO_IMAGE"] ?? "mongo:8.0.38") (#315)
+#     also as the default of an override:  new MongoDbBuilder(env["MONGO_IMAGE"] ?? "mongo:8.0.38") (#315),
+#     and the image constant a shared helper builds from:  const string DefaultImage = "mongo:8.0.38" (#1073)
 # Rule 1: a full version X.Y.Z[-suffix], or a digest (@sha256:...).
 # Rule 2: the same image name has the same reference in all those places.
 # Not checked: the tag `develop` in deploy/compose/compose.develop.yml (#340), mcr.microsoft.com/dotnet/aspnet (the .NET runtime image restores no packages, so it may float,
@@ -131,6 +132,14 @@ if [[ -d tests ]]; then
         }
         previous = $0
       }')
+
+  # The image constant a shared Testcontainers helper builds from (#1073): const string <...>Image = "<image>".
+  while IFS= read -r hit; do
+    file=${hit%%:*} rest=${hit#*:} lineno=${rest%%:*} text=${rest#*:}
+    if [[ $text =~ const[[:space:]]+string[[:space:]]+[A-Za-z0-9_]*Image[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
+      record "$file" "$lineno" "${BASH_REMATCH[1]}"
+    fi
+  done < <(grep -rnE --include='*.cs' 'const[[:space:]]+string[[:space:]]+[A-Za-z0-9_]*Image[[:space:]]*=' tests || true)
 fi
 
 # --- Rule 2: one reference per image name

@@ -26,7 +26,7 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
     public async Task Handle_AnUnknownClassSession_IsNotFound()
     {
         // Act
-        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(Guid.NewGuid(), 3), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(Guid.NewGuid(), 3, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(outcome, Is.EqualTo(ChangeClassSessionCapacityOutcome.ClassSessionNotFound));
@@ -44,7 +44,7 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
         classSession.JoinWaitlist(second, _clock);
 
         // Act
-        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, 3), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, 3, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -83,7 +83,7 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
         }
 
         // Act
-        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, newCapacity), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, newCapacity, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -102,7 +102,7 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
         _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        Task Act() => Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, 2), CancellationToken.None);
+        Task Act() => Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, 2, Staff.Admin), CancellationToken.None);
 
         // Assert
         Assert.ThrowsAsync<ConcurrencyConflictException>(Act);

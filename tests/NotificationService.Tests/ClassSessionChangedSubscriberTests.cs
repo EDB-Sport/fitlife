@@ -43,8 +43,28 @@ public sealed class ClassSessionChangedSubscriberTests
         // Act
         await Subscriber().HandleAsync(Moved with { MemberIds = ["member-1"] }, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the new start, not the previous one, in the offset the event carries
+        // Assert: the new start, not the previous one, in Danish time
         Assert.That(_repository.Stored.Single().Text, Is.EqualTo("Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."));
+    }
+
+    [Test]
+    public async Task HandleAsync_StartInUtc_TextNamesDanishTimeAndTheIdKeepsUtc()
+    {
+        // Arrange: 18:30 UTC is 19:30 in Danish winter time; the id keeps the UTC start (#1065)
+        ClassSessionChanged inUtc = Moved with
+        {
+            MemberIds = ["member-1"],
+            PreviousStartTime = new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.Zero),
+            StartTime = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero),
+        };
+
+        // Act
+        await Subscriber().HandleAsync(inUtc, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Notification stored = _repository.Stored.Single();
+        Assert.That(stored.Text, Is.EqualTo("Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."));
+        Assert.That(stored.Id, Is.EqualTo("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-1"));
     }
 
     [Test]

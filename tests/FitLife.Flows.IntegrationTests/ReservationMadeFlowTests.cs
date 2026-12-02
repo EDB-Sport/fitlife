@@ -54,8 +54,15 @@ public sealed class ReservationMadeFlowTests
         {
             Assert.That(line, Does.Contain(correlationId));
             Assert.That(received.Id, Is.EqualTo($"reservation-made:{reservationId}"));
-            Assert.That(received.Text, Does.Contain(start.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture)));
+            Assert.That(received.Text, Does.Contain(Shown(start)));
         });
+    }
+
+    private static string Shown(DateTimeOffset start)
+    {
+        // Notification writes a start in Danish time, whatever offset the event carries (#1065)
+        DateTimeOffset danish = TimeZoneInfo.ConvertTime(start, TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen"));
+        return danish.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
     }
 
     private static async Task<Guid> StoredReservationIdAsync(BookingHost bookings, Guid classSessionId)

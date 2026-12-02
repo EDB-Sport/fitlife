@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for tools/dev/preview.sh (issue #521). Fake git, gh and docker (passed as GIT, GH and DOCKER) log their
 # calls and answer from fixtures in a temp directory, so no case needs Docker, GitHub or a real worktree.
+# The stack it starts is the light one by default (the empty COMPOSE_PROFILES) and the full one with --full (#1009).
 # Usage: tools/dev/preview.test.sh   (from anywhere in the repo; VERBOSE=1 for the PASS lines; exit 0 = all cases pass)
 . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"
 set -uo pipefail
@@ -33,10 +34,11 @@ case "$args" in
 esac
 exit 0
 FAKE
-# Fake docker: logs the folder it runs in and its arguments; exits $FAKE_DOCKER_EXIT.
+# Fake docker: logs the folder it runs in, its arguments and the COMPOSE_PROFILES it got (<unset> when unset,
+# empty when the script emptied it); exits $FAKE_DOCKER_EXIT.
 cat >"$work/docker" <<'FAKE'
 #!/usr/bin/env bash
-echo "docker $* (in $PWD)" >>"$FAKE_DIR/calls"
+echo "docker $* (in $PWD) (COMPOSE_PROFILES=${COMPOSE_PROFILES-<unset>})" >>"$FAKE_DIR/calls"
 exit "${FAKE_DOCKER_EXIT:-0}"
 FAKE
 chmod +x "$work/gh" "$work/git" "$work/docker"
@@ -49,9 +51,10 @@ new_case() {
   : >"$fx/calls"
 }
 
-# run [args...]: runs the script with the fakes; sets out, status and calls
+# run [args...]: runs the script with the fakes; sets out, status and calls. COMPOSE_PROFILES is removed from the
+# environment, so a value in the caller's shell can't stand in for what the script sets (or doesn't).
 run() {
-  out=$(cd "$fx/repo" && FAKE_DIR="$fx" GH="$work/gh" GIT="$work/git" DOCKER="$work/docker" \
+  out=$(cd "$fx/repo" && env -u COMPOSE_PROFILES FAKE_DIR="$fx" GH="$work/gh" GIT="$work/git" DOCKER="$work/docker" \
     PREVIEW_DIR="$fx/previews" "$script" "$@" 2>&1)
   status=$?
   calls=$(cat "$fx/calls")
@@ -79,6 +82,10 @@ check "makes a worktree of the head outside the caller's checkout" has_call "git
 check "says where the worktree is" has "$fx/previews/fitlife-pr-42"
 check "runs compose with --build and --wait in deploy/compose of the worktree, under its own project name" \
   has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
+check "the default is the light set: COMPOSE_PROFILES is emptied for compose, whatever .env or the shell says" \
+  has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose) (COMPOSE_PROFILES=)"
+check "the default doesn't enable the full profile" no_call "--profile full"
+check "says it starts the light stack" has "Starting the light stack"
 check "a missing .env is created from .env.example" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
 check "prints the URL" has "http://localhost:8080"
 check "prints the demo log-ins" has "medlem@fitlife.example, traener@fitlife.example, admin@fitlife.example"
@@ -98,6 +105,15 @@ check "an existing .env is kept" grep -qxF "GATEWAY_PORT=9090" "$fx/previews/fit
 check "the URL follows GATEWAY_PORT in .env" has "http://localhost:9090"
 
 new_case
+run 42 --full
+check "the --full flag: exit 0" test "$status" = 0
+check "the --full flag starts every container through the profile" \
+  has_call "docker compose --profile full -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
+check "the --full flag doesn't clear COMPOSE_PROFILES" has_call "(COMPOSE_PROFILES=<unset>)"
+check "the --full flag says it starts the full stack" has "Starting the full stack"
+check "the --full flag still creates the .env" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
+
+new_case
 rm "$fx/pr.txt"
 run 42
 check "a PR that isn't found: non-zero exit" test "$status" != 0
@@ -113,6 +129,11 @@ check "a closed or merged PR: no compose" no_call "docker"
 new_case
 FAKE_DOCKER_EXIT=1 run 42
 check "compose fails: non-zero exit" test "$status" != 0
+
+new_case
+run 42 --all
+check "a flag other than --full: usage and exit 2" test "$status" = 2
+check "a flag other than --full: no compose" no_call "docker"
 
 new_case
 run

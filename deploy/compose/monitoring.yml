@@ -1,9 +1,12 @@
 # Monitoring group: Loki (log store) and Grafana (dashboards and alerts), section 7.
 # Image versions are pinned, never :latest. The Grafana admin password comes from .env.
 # Grafana is reached only through the gateway: http://localhost:8080/grafana/ (GATEWAY_PORT in .env).
+# Both are in the compose profile `full` (#1009): .env.example enables it, so a plain `docker compose up` starts
+# them as before; `COMPOSE_PROFILES= docker compose up` leaves them out (the light stack, README.md).
 services:
   loki:
     image: grafana/loki:3.6.22
+    profiles: [full] # #1009: only the full stack; startup and requests never need Loki, only its logs
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
@@ -18,6 +21,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.1
+    profiles: [full] # #1009: reached only through the gateway's /grafana/; a missing Grafana answers 502 there
     depends_on:
       - loki
     environment:

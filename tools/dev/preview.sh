@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs a PR's head locally, so a person can try a feature by hand (issue #521): fetches the head, makes a git worktree
 # of it next to this checkout, starts the compose stack there with --build and --wait, and prints the demo log-ins.
-# Usage: tools/dev/preview.sh <pr>          (on WSL: GH=gh.exe tools/dev/preview.sh <pr>)
+# Usage: tools/dev/preview.sh <pr> [--full]   (on WSL: GH=gh.exe tools/dev/preview.sh <pr>)
 #   exit 0  the stack is up; 1  the PR isn't found or isn't open, or compose failed; 2  usage
+# The light stack by default (#1009): without loki, grafana and mock-server, which .env.example puts in the profile
+# `full`. --full starts every container, for the monitoring, the payment stand-in or api-tests-style work.
 # The worktree is <parent of this checkout>/fitlife-pr-<pr> (PREVIEW_DIR sets the parent). A second run moves it to the
 # PR's newest head. Your own checkout is not touched: no checkout, switch or stash in it.
 # The stack runs under its own compose project name, fitlife-pr-<pr>, so it doesn't replace your own stack's
@@ -16,8 +18,15 @@ gh_cmd=${GH:-gh}
 git_cmd=${GIT:-git}
 docker_cmd=${DOCKER:-docker}
 pr=${1-}
+full=0
+if [ $# -eq 2 ] && [ "$2" = "--full" ]; then
+  full=1
+elif [ $# -ne 1 ]; then
+  echo "usage: tools/dev/preview.sh <pr number> [--full]" >&2
+  exit 2
+fi
 if ! [[ $pr =~ ^[0-9]+$ ]]; then
-  echo "usage: tools/dev/preview.sh <pr number>" >&2
+  echo "usage: tools/dev/preview.sh <pr number> [--full]" >&2
   exit 2
 fi
 
@@ -55,11 +64,21 @@ if [ ! -f "$compose_dir/.env" ]; then
 fi
 port=$(sed -n 's/^GATEWAY_PORT=\([0-9]*\).*/\1/p' "$compose_dir/.env" | tail -1)
 
-echo "Starting the stack (project $project). A first start on a cold machine can take about 10 minutes (#320)."
-(cd "$compose_dir" && "$docker_cmd" compose -p "$project" up -d --build --wait) || {
-  echo "error: docker compose failed; see its output above. Stop what started: cd $compose_dir && docker compose -p $project down"
-  exit 1
-}
+if [ "$full" -eq 1 ]; then
+  echo "Starting the full stack (project $project). A first start on a cold machine can take about 10 minutes (#320)."
+  # --profile full and not the worktree's .env: an .env made before the profile (#1009) has no COMPOSE_PROFILES
+  (cd "$compose_dir" && "$docker_cmd" compose --profile full -p "$project" up -d --build --wait) || {
+    echo "error: docker compose failed; see its output above. Stop what started: cd $compose_dir && COMPOSE_PROFILES=full docker compose -p $project down"
+    exit 1
+  }
+else
+  echo "Starting the light stack (project $project). A first start on a cold machine can take about 10 minutes (#320)."
+  # The light set (#1009): an empty COMPOSE_PROFILES wins over the .env's COMPOSE_PROFILES=full
+  (cd "$compose_dir" && env COMPOSE_PROFILES= "$docker_cmd" compose -p "$project" up -d --build --wait) || {
+    echo "error: docker compose failed; see its output above. Stop what started: cd $compose_dir && docker compose -p $project down"
+    exit 1
+  }
+fi
 
 cat <<EOF
 

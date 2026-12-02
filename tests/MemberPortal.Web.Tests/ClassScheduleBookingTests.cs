@@ -248,6 +248,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
     [TestCase("MembershipUnavailable", "Vi kan ikke tjekke dit medlemskab lige nu. Prøv igen om lidt.")]
     [TestCase("ClassSessionNotFound", "Holdet findes ikke længere.")]
     [TestCase("TooFarAhead", "Du kan tidligst booke 4 uger før holdet starter.")]
+    [TestCase("ConcurrentChange", "Holdet blev ændret imens. Prøv igen.")]
     [TestCase("NoSuchCode", "Det lykkedes ikke. Prøv igen om lidt.")]
     public void ClassSchedule_WhenBookIsRejected_ShowsTheSentenceForTheCode(string code, string sentence)
     {

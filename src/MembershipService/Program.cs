@@ -67,6 +67,7 @@ try
 
     // First, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseMiddleware<RequestLogMiddleware>(); // one line per finished request, for Grafana's request panels (#976)
     // A refused save is 409 ConcurrentChange (#945); a malformed request keeps its 400; any other error is a problem-details 500
     app.UseExceptionHandler(new ExceptionHandlerOptions { StatusCodeSelector = ConcurrentChangeExceptionHandler.StatusCodeOf });
 

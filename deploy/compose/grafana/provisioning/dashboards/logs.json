@@ -327,6 +327,158 @@
         "sortOrder": "Descending",
         "dedupStrategy": "none"
       }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Requests (rate, errors, duration)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Requests per second by service",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 41
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (app) (rate({app=~\"$app\"} |= \"RequestFinished\" | json | __error__=\"\" | StatusCode!=\"\" [$__auto]))",
+          "legendFormat": "{{app}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Finished requests per second, from each service's RequestFinished line (#976). /health is not logged, so not counted."
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "5xx share by service",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 41
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(sum by (app) (count_over_time({app=~\"$app\"} |= \"RequestFinished\" | json | __error__=\"\" | StatusCode>=500 [$__auto])) or sum by (app) (count_over_time({app=~\"$app\"} |= \"RequestFinished\" | json | __error__=\"\" | StatusCode!=\"\" [$__auto])) * 0) / sum by (app) (count_over_time({app=~\"$app\"} |= \"RequestFinished\" | json | __error__=\"\" | StatusCode!=\"\" [$__auto]))",
+          "legendFormat": "{{app}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "The share of finished requests answered with status 500 or higher."
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "p95 latency by service",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 41
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {app=~\"$app\"} |= \"RequestFinished\" | json | __error__=\"\" | unwrap ElapsedMs | __error__=\"\" [$__auto]) by (app)",
+          "legendFormat": "{{app}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "95 of 100 requests finished within this time. The booking-svc latency alert fires above 2000 ms for 5 minutes (TO-BE-kontekst section 5)."
     }
   ]
 }

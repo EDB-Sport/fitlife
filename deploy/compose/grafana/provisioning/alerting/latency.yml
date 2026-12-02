@@ -1,0 +1,57 @@
+# Booking's response time: TO-BE-kontekst section 5 requires "Booking svarer under 2 sek. ved spidsbelastning"
+# (Booking answers within 2 seconds at peak load). The 2000 ms below is that number. The rule reads the p95 of the
+# last minute from the RequestFinished lines (#976), and fires when it has been over 2000 ms for 5 minutes.
+# A minute without requests gives no data, which is OK.
+# What to do when it fires: docs/RUNBOOK.md, section "Latency alert" (runbook_url).
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: latency
+    folder: FitLife
+    interval: 1m
+    rules:
+      - uid: booking-svc-p95-latency
+        title: booking-svc p95 latency
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'quantile_over_time(0.95, {app="booking-svc"} |= "RequestFinished" | json | __error__="" | unwrap ElapsedMs | __error__="" [1m]) by (app)'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [2000]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          app: booking-svc
+          severity: warning
+        annotations:
+          summary: 'booking-svc p95 latency has been over 2 seconds for 5 minutes'
+          description: 'Open the FitLife logs dashboard, pick booking-svc and see the request panels, then follow a CorrelationId of a slow request. Runbook: section "Latency alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#latency-alert'
+          __dashboardUid__: fitlife-logs
+          __panelId__: '9'

@@ -2,9 +2,9 @@
 
 What to do when a Grafana alert fires, a service or its dependency is down, or a deploy fails. It is for the local compose stack and for the demo on Azure (ACI). Where they differ, the step says which.
 
-**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml`, and their notifications go to Grafana's default contact point "until the team picks a channel" (the file's header). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the rule counts `Error` and `Fatal` log lines, and a service that logs nothing gives no data, which the rule treats as OK. Down is caught by the health probes instead (see "Service down").
+**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml` and Booking's latency rule in `latency.yml`. Notifications go to Grafana's default contact point "until the team picks a channel" (the header of `error-rate.yml`). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the error rule counts `Error` and `Fatal` log lines and the latency rule reads request lines, and a service that logs nothing gives no data, which both treat as OK. Down is caught by the health probes instead (see "Service down").
 
-**How fast?** A rule is evaluated every minute and must hold for 2 minutes over a 5-minute window, so an alert comes 2 to 3 minutes after the sixth error line at the earliest. Measured: not tried yet.
+**How fast?** Every rule is evaluated every minute. An error rule must hold for 2 minutes over a 5-minute window, so it fires 2 to 3 minutes after the sixth error line at the earliest. The latency rule must hold for 5 minutes. Measured: not tried yet.
 
 A step marked **not tried yet** is written from the files, and no person has run it.
 
@@ -30,6 +30,19 @@ An alert named `<service> error rate`: more than 5 `Error` or `Fatal` log lines 
   3. If the cause is a dependency, go to its section below ("Membership down", "RabbitMQ down", "MongoDB down"). If it is a bug, open an issue with the CorrelationId and the log line.
 - **Fixed when:** no new `Error` lines for 5 minutes and the rule is back to Normal.
 - Tried: not tried yet (no alert has been fired on purpose).
+
+## Latency alert
+
+`booking-svc p95 latency`: the p95 of Booking's answers in the last minute has been over 2 seconds for 5 minutes (`latency.yml`, #976; the case says Booking answers within 2 seconds at peak load).
+
+- **How you see it:** Grafana → Alerting → Alert rules, state Firing; the request panels in the row "Requests (rate, errors, duration)" at the bottom of the FitLife logs dashboard show the p95 per service ([`deploy/compose/README.md`](../deploy/compose/README.md), "Logging and monitoring"). The alert's `runbook_url` is this section.
+- **What members notice:** the class schedule and reservations answer slowly. Nothing is lost.
+- **What to do:**
+  1. On the request panels, pick `booking-svc` in the Service box and see whether the p95 rose with the request rate (load) or on its own.
+  2. Read the `RequestFinished` lines of Booking (level Info, with `Route` and `ElapsedMs`) to see which route is slow, and follow a CorrelationId from one of them.
+  3. If the slow route calls Membership, see "Membership down": Booking gives up on Membership in under 2 seconds. If every route is slow, see "MongoDB down". Otherwise open an issue with the route, the p95 and a CorrelationId.
+- **Fixed when:** the p95 is under 2 seconds again and the rule is back to Normal after 5 minutes.
+- Tried: not tried yet (no latency alert has been fired on purpose).
 
 ## Service down
 

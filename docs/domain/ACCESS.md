@@ -21,6 +21,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `PUT /accounts/{id}/roles/traener` | IdentityService | – | – | – | yes | [#365](https://github.com/EDB-Sport/fitlife/issues/365) |
 | `DELETE /accounts/{id}/roles/traener` | IdentityService | – | – | – | yes | [#365](https://github.com/EDB-Sport/fitlife/issues/365) |
 | `GET /class-sessions` | BookingService | yes | yes | yes | yes | [#254](https://github.com/EDB-Sport/fitlife/issues/254), stays open in [#369](https://github.com/EDB-Sport/fitlife/issues/369); filters `centerId` and `classTypeId` ([#1030](https://github.com/EDB-Sport/fitlife/issues/1030)) |
+| `GET /class-sessions/{id}/participants` | BookingService | – | – | yes | yes | [#1024](https://github.com/EDB-Sport/fitlife/issues/1024): the member ids with a reservation, and the waitlist with positions |
 | `POST /class-sessions/{id}/reservations` | BookingService | – | yes | – | – | [#260](https://github.com/EDB-Sport/fitlife/issues/260), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `POST /class-sessions/{id}/waitlist` | BookingService | – | yes | – | – | [#263](https://github.com/EDB-Sport/fitlife/issues/263), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
@@ -30,9 +31,10 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
 | `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241) |
 | `PUT /class-sessions/{id}/capacity` | BookingService | – | – | yes | yes | [#1029](https://github.com/EDB-Sport/fitlife/issues/1029) |
-| `POST /members` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
+| `POST /members` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368). The body may hold the person's name ([#1024](https://github.com/EDB-Sport/fitlife/issues/1024)) |
 | `GET /members/me` | MembershipService | – | yes | yes | yes | [#247](https://github.com/EDB-Sport/fitlife/issues/247), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `GET /members/by-account/{accountId}` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368). A Medlem gets only their own account (another answers 404); Træner and Admin get any account ([#894](https://github.com/EDB-Sport/fitlife/issues/894)) |
+| `GET /members/names` | MembershipService | – | – | yes | yes | [#1024](https://github.com/EDB-Sport/fitlife/issues/1024): the names of the members whose ids are asked for |
 | `PUT /members/me/pause` | MembershipService | – | yes | yes | yes | [#248](https://github.com/EDB-Sport/fitlife/issues/248), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `DELETE /members/me/pause` | MembershipService | – | yes | yes | yes | [#248](https://github.com/EDB-Sport/fitlife/issues/248), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `POST /members/me/cancellation` | MembershipService | – | yes | yes | yes | [#249](https://github.com/EDB-Sport/fitlife/issues/249), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |

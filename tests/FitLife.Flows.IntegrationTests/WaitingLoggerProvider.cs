@@ -9,19 +9,20 @@ internal sealed class WaitingLoggerProvider : ILoggerProvider, ILogger
     private readonly ConcurrentQueue<string> _lines = new();
     private readonly SemaphoreSlim _logged = new(0);
 
-    /// <summary>Waits for the first line that contains the text.</summary>
-    /// <param name="text">What the line contains.</param>
+    /// <summary>Waits until the given number of lines contain the text.</summary>
+    /// <param name="text">What the lines contain.</param>
     /// <param name="timeout">How long to wait.</param>
-    /// <returns>The line.</returns>
-    public async Task<string> WaitForAsync(string text, TimeSpan timeout)
+    /// <param name="count">How many lines: one by default.</param>
+    /// <returns>The first of the lines.</returns>
+    public async Task<string> WaitForAsync(string text, TimeSpan timeout, int count = 1)
     {
         using var deadline = new CancellationTokenSource(timeout);
         while (true)
         {
-            string? line = _lines.FirstOrDefault(candidate => candidate.Contains(text, StringComparison.Ordinal));
-            if (line is not null)
+            string[] lines = [.. _lines.Where(candidate => candidate.Contains(text, StringComparison.Ordinal))];
+            if (lines.Length >= count)
             {
-                return line;
+                return lines[0];
             }
 
             await _logged.WaitAsync(deadline.Token).ConfigureAwait(false);

@@ -59,11 +59,10 @@ run_script() {
   status=$?
 }
 
-pass() { echo "PASS  $1"; }
-fail() {
-  echo "FAIL  $1"
+# fail_log <description> <text>: a failing case, and the last lines of the run under it
+fail_log() {
+  fail "$1"
   [[ -n ${2:-} ]] && printf '%s\n' "$2" | tail -10
-  failures=$((failures + 1))
 }
 
 # expect_deploy <description> <booking> <membership> <identity> <ui or empty> <NotificationService> <MCP server>
@@ -74,7 +73,7 @@ expect_deploy() {
   if [[ $status -eq 0 && "$(sort "$env_file")" == "$want" ]] && grep -qx "ui_tag=$5" "$outputs"; then
     pass "$description"
   else
-    fail "$description: expected $2 $3 $4, member portal '$5', NotificationService $6 and MCP server $7, got exit $status, $(tr '\n' ' ' <"$env_file")" "$log"
+    fail_log "$description: expected $2 $3 $4, member portal '$5', NotificationService $6 and MCP server $7, got exit $status, $(tr '\n' ' ' <"$env_file")" "$log"
   fi
 }
 
@@ -83,7 +82,7 @@ expect_refused() {
   if [[ $status -ne 0 && $log == *"::error::"*"$2"* && ! -s $env_file ]]; then
     pass "$1"
   else
-    fail "$1: expected a refusal naming '$2' and nothing for the deploy, got exit $status" "$log"
+    fail_log "$1: expected a refusal naming '$2' and nothing for the deploy, got exit $status" "$log"
   fi
 }
 

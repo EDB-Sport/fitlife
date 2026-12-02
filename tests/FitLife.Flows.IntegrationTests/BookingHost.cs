@@ -38,7 +38,8 @@ internal sealed class BookingHost : WebApplicationFactory<booking::Program>
         CreateClient().Dispose(); // starts the host; the consumers bind their queues in the background
         return Task.WhenAll(
             ConsumingAsync<MembershipPaused>(),
-            ConsumingAsync<MembershipCancelled>()).WaitAsync(timeout);
+            ConsumingAsync<MembershipCancelled>(),
+            ConsumingAsync<PaymentDeadlinePassed>()).WaitAsync(timeout);
     }
 
     private TaskCompletionSource SignalOf(Guid memberId)

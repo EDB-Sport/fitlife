@@ -27,48 +27,47 @@ Y
   printf '#!/usr/bin/env bash\nset -u\nname=$1\necho "$name"\n' > "$work/$1/tools/ci/ok.sh"
 }
 
-# expect <case> <want exit> <want output pattern> <fixture>
-expect() {
+# expect_static <case> <want exit> <want output pattern> <fixture>
+expect_static() {
   local out code
   out=$("$check" "$work/$4" 2>&1)
   code=$?
   if [ "$code" -eq "$2" ] && grep -qE -- "$3" <<<"$out"; then
-    echo "PASS  $1"
+    pass "$1"
   else
-    echo "FAIL  $1 (want exit $2 and output matching: $3; got exit $code)"
+    fail "$1 (want exit $2 and output matching: $3; got exit $code)"
     echo "$out" | sed 's/^/      /'
-    failures=$((failures + 1))
   fi
 }
 
 fixture clean
-expect "a clean workflow and script pass" 0 "static-check: ok" clean
+expect_static "a clean workflow and script pass" 0 "static-check: ok" clean
 
 fixture typo
 sed 's/github.sha/github.shaa/' "$work/typo/.github/workflows/ci.yml" > "$work/typo/ci.tmp" && mv "$work/typo/ci.tmp" "$work/typo/.github/workflows/ci.yml"
-expect "an expression typo in a workflow fails" 1 "github.shaa|property" typo
+expect_static "an expression typo in a workflow fails" 1 "github.shaa|property" typo
 
 fixture scalar
 printf '      - run: echo hint: this is a plain scalar\n' >> "$work/scalar/.github/workflows/ci.yml"
-expect "a run: value with a colon-space (invalid YAML) fails" 1 "ci.yml" scalar
+expect_static "a run: value with a colon-space (invalid YAML) fails" 1 "ci.yml" scalar
 
 fixture unquoted
 printf '#!/usr/bin/env bash\nrm -rf $1/build\n' > "$work/unquoted/deploy/bad.sh"
-expect "an unquoted variable in a deploy script fails" 1 "SC2086" unquoted
+expect_static "an unquoted variable in a deploy script fails" 1 "SC2086" unquoted
 
 fixture unquoted-tools
 printf '#!/usr/bin/env bash\nrm -rf $1/build\n' > "$work/unquoted-tools/tools/ci/bad.sh"
-expect "an unquoted variable in a tools script fails" 1 "SC2086" unquoted-tools
+expect_static "an unquoted variable in a tools script fails" 1 "SC2086" unquoted-tools
 
 fixture rules
 printf '#!/usr/bin/env bash\nset -uo pipefail\necho ok\n' > "$work/rules/tools/ci/mode.sh"
 chmod 644 "$work/rules/tools/ci/mode.sh"
 git -C "$work/rules" add -- tools/ci/mode.sh
-expect "a tracked script with mode 100644 fails the script rules" 1 "tools/ci/mode.sh:1: .*100755" rules
+expect_static "a tracked script with mode 100644 fails the script rules" 1 "tools/ci/mode.sh:1: .*100755" rules
 
 fixture reasoned
 printf '#!/usr/bin/env bash\n# word splitting is wanted here\n# shellcheck disable=SC2086\nrm -rf $1/build\n' > "$work/reasoned/deploy/ok.sh"
-expect "a script with a single disable passes" 0 "static-check: ok" reasoned
+expect_static "a script with a single disable passes" 0 "static-check: ok" reasoned
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

@@ -168,7 +168,12 @@ public sealed class MyMembershipTests : IDisposable
 
         public PauseRequest? PauseRequest { get; private set; }
 
-        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This page shows no names.");
+        }
+
+        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The membership page doesn't join.");
         }

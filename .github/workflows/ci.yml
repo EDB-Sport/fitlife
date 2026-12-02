@@ -375,3 +375,8 @@ jobs:
         if: ${{ !cancelled() && needs.plan.outputs.style != 'skip' }}
         timeout-minutes: 10
         run: tools/ci/summarize.sh style-rules "A code style rule (IDE*) no longer fails the build, after a change to .editorconfig, .globalconfig, Directory.Build.* or BannedSymbols.txt. Run tools/ci/check-style-rules.sh locally." -- tools/ci/check-style-rules.sh
+      # Every name in a service CONTEXT.md "In code" column has its GLOSSARY.md row (#517, #1084). It takes a second,
+      # so it runs on every run, also when a script test failed.
+      - name: Check that every CONTEXT.md name is in the glossary
+        if: ${{ !cancelled() }}
+        run: tools/ci/summarize.sh context-names "A name in the In code column of a CONTEXT.md has no row in GLOSSARY.md. Add the row, or fix the name. Run tools/ci/check-context-names.sh locally." -- tools/ci/check-context-names.sh

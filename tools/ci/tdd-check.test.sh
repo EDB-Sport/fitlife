@@ -66,19 +66,18 @@ EOF
 
 commit() { git -C "$1" add -A && git -C "$1" commit --quiet -m "$2"; }
 
-# expect <description> <pass|fail> <repo> [text the output must contain] [labels] [production dirs, default src/]
-expect() {
+# expect_tdd <description> <pass|fail> <repo> [text the output must contain] [labels] [production dirs, default src/]
+expect_tdd() {
   local out status
   out=$(cd "$3" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" PR_LABELS="${5:-}" SRC_DIR="${6:-src/}" "$check" 2>&1)
   status=$?
   if [ "$2" = pass ] && [ "$status" -eq 0 ]; then
-    echo "PASS  $1"
+    pass "$1"
   elif [ "$2" = fail ] && [ "$status" -ne 0 ] && grep -qF -- "${4:-}" <<<"$out"; then
-    echo "PASS  $1"
+    pass "$1"
   else
-    echo "FAIL  $1: expected $2${4:+ with '$4'}, got exit $status"
+    fail "$1: expected $2${4:+ with '$4'}, got exit $status"
     echo "$out" | sed 's/^/      /'
-    failures=$((failures + 1))
   fi
 }
 
@@ -113,15 +112,15 @@ EOF
 }
 
 # 1. Feature PRs
-expect "feature PR passes" pass "$(feature_pr)"
-expect "feature PR with a refactor label is still checked as a refactor" fail "$(feature_pr)" "changes files under tests/" refactor
+expect_tdd "feature PR passes" pass "$(feature_pr)"
+expect_tdd "feature PR with a refactor label is still checked as a refactor" fail "$(feature_pr)" "changes files under tests/" refactor
 
 # 1b. libs/ is production code (issue #379): the workflow's SRC_DIR lists src/ and libs/ together.
 prod_dirs="src/ libs/"
 repo=$(fixture)
 echo 'public static class Clock { public static int Ticks() => 2; }' > "$repo/libs/Clock.cs"
 commit "$repo" "change libs without a test"
-expect "a libs/ change without a test fails check 1" fail "$repo" "no test under tests/ was added or changed" "" "$prod_dirs"
+expect_tdd "a libs/ change without a test fails check 1" fail "$repo" "no test under tests/ was added or changed" "" "$prod_dirs"
 
 # The tests depend on the libs/ change; src/ only has the wiring that uses it.
 repo=$(fixture)
@@ -135,31 +134,31 @@ public class StopwatchTests
 }
 EOF
 commit "$repo" "libs change, src wiring, and a test that depends on libs"
-expect "libs/ and src/ wiring with tests that depend on libs/ passes check 4" pass "$repo" "" "" "$prod_dirs"
-expect "the same PR fails when only src/ counts as production (the #98 case)" fail "$repo" "also pass without the production change"
+expect_tdd "libs/ and src/ wiring with tests that depend on libs/ passes check 4" pass "$repo" "" "" "$prod_dirs"
+expect_tdd "the same PR fails when only src/ counts as production (the #98 case)" fail "$repo" "also pass without the production change"
 
 # A test that depends on neither directory's change is red on nothing: both are reset together.
 repo=$(fixture)
 echo 'public static class Clock { public static int Ticks() => 2; }' > "$repo/libs/Clock.cs"
 echo '// a test that passes on base' >> "$repo/tests/CalculatorTests.cs"
 commit "$repo" "libs change with a test that doesn't depend on it"
-expect "a libs/ change whose tests also pass on base fails check 4" fail "$repo" "also pass without the production change" "" "$prod_dirs"
+expect_tdd "a libs/ change whose tests also pass on base fails check 4" fail "$repo" "also pass without the production change" "" "$prod_dirs"
 
 # 2. Refactor PRs (METHODOLOGY section 8)
-expect "refactor PR with the refactor label passes" pass "$(refactor_pr)" "" refactor
-expect "refactor label among other labels passes" pass "$(refactor_pr)" "" "setup,refactor"
-expect "refactor PR without the label fails" fail "$(refactor_pr)" "no test under tests/ was added or changed"
+expect_tdd "refactor PR with the refactor label passes" pass "$(refactor_pr)" "" refactor
+expect_tdd "refactor label among other labels passes" pass "$(refactor_pr)" "" "setup,refactor"
+expect_tdd "refactor PR without the label fails" fail "$(refactor_pr)" "no test under tests/ was added or changed"
 
 repo=$(refactor_pr)
 echo "// a note" >> "$repo/tests/CalculatorTests.cs"
 commit "$repo" "touch a test"
-expect "refactor PR that changes a test fails" fail "$repo" "changes files under tests/" refactor
+expect_tdd "refactor PR that changes a test fails" fail "$repo" "changes files under tests/" refactor
 
 # A refactor that breaks behaviour: tests unchanged, but the suite goes red.
 repo=$(fixture)
 echo 'public static class Calculator { public static int Sum(int a, int b) => a + b; }' > "$repo/src/Calculator.cs"
 commit "$repo" "refactor that breaks the suite"
-expect "refactor PR with a red suite fails" fail "$repo" "the tests fail" refactor
+expect_tdd "refactor PR with a red suite fails" fail "$repo" "the tests fail" refactor
 
 # edit <file> <sed script>: in-place edit that works with GNU and BSD sed (macOS, #87).
 # GNU and BSD disagree on "sed -i" and on "\n" in a replacement; a backslash-newline works in both.
@@ -173,13 +172,13 @@ for marker in '[Ignore("later")]' '[TestCase(3, 4, IgnoreReason = "later")]' '[E
   edit "$repo/tests/CalculatorTests.cs" "s|    \[Test\] // needs: Subtract|    $marker\\
     [Test] // needs: Subtract|"
   git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-  expect "added $marker fails" fail "$repo" "adds skipped tests"
+  expect_tdd "added $marker fails" fail "$repo" "adds skipped tests"
 done
 
 repo=$(feature_pr)
 edit "$repo/tests/CalculatorTests.cs" 's|Subtract_TwoNumbers_ReturnsDifference() { }|Subtract_TwoNumbers_ReturnsDifference() { Assume.That(false); }|'
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "added Assume.That fails" fail "$repo" "adds skipped tests"
+expect_tdd "added Assume.That fails" fail "$repo" "adds skipped tests"
 
 # 3b. A skip marker inside a string literal is test data, not a skipped test (issue #380).
 repo=$(feature_pr)
@@ -191,29 +190,29 @@ public class MarkerDataTests
 }
 EOF2
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "added [TestCase(\"Assert.Ignore(...)\")] passes" pass "$repo"
+expect_tdd "added [TestCase(\"Assert.Ignore(...)\")] passes" pass "$repo"
 
 repo=$(feature_pr)
 edit "$repo/tests/CalculatorTests.cs" 's|Subtract_TwoNumbers_ReturnsDifference() { }|Subtract_TwoNumbers_ReturnsDifference() { Assert.Ignore("x"); }|'
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "added Assert.Ignore(\"x\"); statement fails" fail "$repo" "adds skipped tests"
+expect_tdd "added Assert.Ignore(\"x\"); statement fails" fail "$repo" "adds skipped tests"
 
 repo=$(feature_pr)
 edit "$repo/tests/CalculatorTests.cs" "s|    \[Test\] // needs: Subtract|    [Ignore(\"x\")]\\
     [Test] // needs: Subtract|"
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "added [Ignore(\"x\")] attribute fails" fail "$repo" "adds skipped tests"
+expect_tdd "added [Ignore(\"x\")] attribute fails" fail "$repo" "adds skipped tests"
 
 # 4. Removed tests
 repo=$(fixture)
 edit "$repo/tests/CalculatorTests.cs" '/\[TestCase(2, 3)\]/d'
 commit "$repo" "delete a test case"
-expect "deleted test fails" fail "$repo" "removes tests"
+expect_tdd "deleted test fails" fail "$repo" "removes tests"
 
 repo=$(fixture)
 edit "$repo/tests/CalculatorTests.cs" 's|    \[Test\] // needs: Add|    // [Test] // needs: Add|'
 commit "$repo" "comment out a test"
-expect "commented-out [Test] fails" fail "$repo" "removes tests"
+expect_tdd "commented-out [Test] fails" fail "$repo" "removes tests"
 
 # 4e. The count comes from the test run, not from the attributes (#46). Merging several [TestCase] lines into
 # one [TestCaseSource] with the same cases keeps the count, so check 3 passes; the attribute count drops from
@@ -250,7 +249,7 @@ public class CalculatorTests
 }
 EOF
 commit "$repo" "merge the cases into one TestCaseSource"
-expect "a [TestCase] to [TestCaseSource] cleanup passes check 3" pass "$repo"
+expect_tdd "a [TestCase] to [TestCaseSource] cleanup passes check 3" pass "$repo"
 
 # The same list still catches a case really deleted from the source.
 repo=$(fixture)
@@ -274,7 +273,7 @@ EOF
 commit "$repo" "three cases from a source"
 edit "$repo/tests/CalculatorTests.cs" '/new TestCaseData(3, 4),/d'
 commit "$repo" "delete a case from the source"
-expect "deleting a case from a TestCaseSource still fails check 3" fail "$repo" "removes tests"
+expect_tdd "deleting a case from a TestCaseSource still fails check 3" fail "$repo" "removes tests"
 
 # 4b. The run without the change fails before any test runs (issue #49).
 # pr_with_runner <repo> <error line>: a feature PR whose test runner prints <error line> and exits 1
@@ -296,7 +295,7 @@ for error in 'MSBUILD : error MSB1003: Specify a project or solution file.' \
              '/repo/Test.csproj : error NU1101: Unable to find package NUnit.'; do
   repo=$(feature_pr)
   pr_with_runner "$repo" "$error"
-  expect "setup failure on base is not red: ${error#*error }" fail "$repo" "failed before any test ran"
+  expect_tdd "setup failure on base is not red: ${error#*error }" fail "$repo" "failed before any test ran"
 done
 
 # A compile error caused by the missing production code is still red.
@@ -304,7 +303,7 @@ repo=$(feature_pr)
 runner=$(cat "$repo/run-tests.sh")
 echo "${runner//echo \"red: \$word\"/echo \"Calc.cs(1,1): error CS0103: The name '\$word' does not exist\"}" > "$repo/run-tests.sh"
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "compile error from missing production code is red" pass "$repo"
+expect_tdd "compile error from missing production code is red" pass "$repo"
 
 # 4c. Annotations (issue #133). setup-dotnet's csc problem matcher turns a line like
 # "File.cs(1,1): error CS0103: ..." into an ##[error] annotation. The base run is expected to fail to
@@ -409,16 +408,16 @@ removed_comment_pr() {
   echo "$repo"
 }
 changed_code='public static class Calculator { public static int Add(int a, int b) => b + a; }'
-expect "a // comment added under src/ passes without a test" pass "$(comment_pr '// Stryker disable once Boolean')"
-expect "///, /* */ and blank lines added under src/ pass" pass "$(comment_pr '/// <summary>x</summary>\n\n/* note\n * more\n */')"
-expect "a removed comment line passes" pass "$(removed_comment_pr)"
-expect "a comment next to a code change still needs a test" fail "$(comment_pr '// Stryker disable once Boolean' "$changed_code")" "no test under tests/ was added or changed"
+expect_tdd "a // comment added under src/ passes without a test" pass "$(comment_pr '// Stryker disable once Boolean')"
+expect_tdd "///, /* */ and blank lines added under src/ pass" pass "$(comment_pr '/// <summary>x</summary>\n\n/* note\n * more\n */')"
+expect_tdd "a removed comment line passes" pass "$(removed_comment_pr)"
+expect_tdd "a comment next to a code change still needs a test" fail "$(comment_pr '// Stryker disable once Boolean' "$changed_code")" "no test under tests/ was added or changed"
 repo=$(comment_pr '// Stryker disable once Boolean' "$changed_code")
 echo '// a note' >> "$repo/tests/CalculatorTests.cs"
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
-expect "a comment next to a code change still needs red on base" fail "$repo" "also pass without the production change"
-expect "a #pragma line is not a comment" fail "$(comment_pr '#pragma warning disable CS1591')" "no test under tests/ was added or changed"
-expect "a trailing // comment after code is a code change" fail "$(comment_pr '' 'public static class Calculator { public static int Add(int a, int b) => a + b; } // x')" "no test under tests/ was added or changed"
+expect_tdd "a comment next to a code change still needs red on base" fail "$repo" "also pass without the production change"
+expect_tdd "a #pragma line is not a comment" fail "$(comment_pr '#pragma warning disable CS1591')" "no test under tests/ was added or changed"
+expect_tdd "a trailing // comment after code is a code change" fail "$(comment_pr '' 'public static class Calculator { public static int Add(int a, int b) => a + b; } // x')" "no test under tests/ was added or changed"
 # A comment-looking diff line that is code (review of #401). Each is red against the line-by-line pattern.
 operand_pr() { # a base file with a wrapped operator line, and the PR changing only that line
   local repo; repo=$(fixture)
@@ -426,11 +425,11 @@ operand_pr() { # a base file with a wrapped operator line, and the PR changing o
   sed 's/\* rate;/* discountRate;/' "$repo/src/Calculator.cs" > "$repo/src/Calculator.tmp" && mv "$repo/src/Calculator.tmp" "$repo/src/Calculator.cs"; commit "$repo" "change operand"
   echo "$repo"
 }
-expect "a changed wrapped '* operand;' line is code" fail "$(operand_pr)" "no test under tests/ was added or changed"
-expect "code after a one-line block comment is code" fail "$(comment_pr '/* x */ return 1;')" "no test under tests/ was added or changed"
-expect "code after a closing */ is code" fail "$(comment_pr '/* x\n*/ return 1;')" "no test under tests/ was added or changed"
-expect "an unindented ++x; line is code" fail "$(comment_pr '++x;')" "no test under tests/ was added or changed"
-expect "a // inside a string is not a comment" fail "$(comment_pr 'var u = "http://x";')" "no test under tests/ was added or changed"
+expect_tdd "a changed wrapped '* operand;' line is code" fail "$(operand_pr)" "no test under tests/ was added or changed"
+expect_tdd "code after a one-line block comment is code" fail "$(comment_pr '/* x */ return 1;')" "no test under tests/ was added or changed"
+expect_tdd "code after a closing */ is code" fail "$(comment_pr '/* x\n*/ return 1;')" "no test under tests/ was added or changed"
+expect_tdd "an unindented ++x; line is code" fail "$(comment_pr '++x;')" "no test under tests/ was added or changed"
+expect_tdd "a // inside a string is not a comment" fail "$(comment_pr 'var u = "http://x";')" "no test under tests/ was added or changed"
 # A multi-line string (#484): a line inside it that starts with // is string content, not a comment.
 string_pr() { # string_pr <opening of the string> <closing>: a base file with a multi-line string, the PR changing a //-line inside it
   local repo; repo=$(fixture)
@@ -438,15 +437,15 @@ string_pr() { # string_pr <opening of the string> <closing>: a base file with a 
   sed 's|^// old$|// new|' "$repo/src/Calculator.cs" > "$repo/src/Calculator.tmp" && mv "$repo/src/Calculator.tmp" "$repo/src/Calculator.cs"; commit "$repo" "change the string"
   echo "$repo"
 }
-expect "a changed // line inside a raw string is a code change" fail "$(string_pr '"""' '"""')" "no test under tests/ was added or changed"
-expect "a changed // line inside a verbatim string is a code change" fail "$(string_pr '@"' '"')" "no test under tests/ was added or changed"
-expect "a changed // line inside an interpolated verbatim string is a code change" fail "$(string_pr '@$"' '"')" "no test under tests/ was added or changed"
+expect_tdd "a changed // line inside a raw string is a code change" fail "$(string_pr '"""' '"""')" "no test under tests/ was added or changed"
+expect_tdd "a changed // line inside a verbatim string is a code change" fail "$(string_pr '@"' '"')" "no test under tests/ was added or changed"
+expect_tdd "a changed // line inside an interpolated verbatim string is a code change" fail "$(string_pr '@$"' '"')" "no test under tests/ was added or changed"
 libs_comment_pr() { # a comment added to libs/Clock.cs, which is production code since #379
   local repo; repo=$(fixture)
   { echo '// Stryker disable once Boolean'; cat "$repo/libs/Clock.cs"; } > "$repo/libs/Clock.tmp" && mv "$repo/libs/Clock.tmp" "$repo/libs/Clock.cs"; commit "$repo" "comment"
   echo "$repo"
 }
-expect "a // comment added under libs/ passes without a test" pass "$(libs_comment_pr)" "" "" "src/ libs/"
+expect_tdd "a // comment added under libs/ passes without a test" pass "$(libs_comment_pr)" "" "" "src/ libs/"
 
 # 3b. A list run that loses part of a project's cases is not a removed test (#923). The runner lists each test
 # file as a project. `--list-tests <dll>` lists that one project, the way `dotnet test <dll> --list-tests` does.
@@ -502,21 +501,21 @@ RUNNER
   commit "$repo" "pr"
   echo "$repo"
 }
-expect "interleaved list output of parallel projects passes a PR that removes no test" pass "$(project_pr false)"
-expect "a project that lists no cases in the PR is an incomplete list, not a removed test" \
+expect_tdd "interleaved list output of parallel projects passes a PR that removes no test" pass "$(project_pr false)"
+expect_tdd "a project that lists no cases in the PR is an incomplete list, not a removed test" \
   fail "$(project_pr '[ -f pr.marker ]')" "the test list is incomplete"
-expect "the incomplete list names the project" \
+expect_tdd "the incomplete list names the project" \
   fail "$(project_pr '[ -f pr.marker ]')" "CalculatorTests listed 3 cases on base and 0 in the PR"
-expect "a short base list run that is full per project passes" pass "$(project_pr '[ ! -f pr.marker ] && [ "$(cat "$lists")" -le 2 ]')"
-expect "a short base list run doesn't hide a test the PR removes (#948)" \
+expect_tdd "a short base list run that is full per project passes" pass "$(project_pr '[ ! -f pr.marker ] && [ "$(cat "$lists")" -le 2 ]')"
+expect_tdd "a short base list run doesn't hide a test the PR removes (#948)" \
   fail "$(project_pr '[ ! -f pr.marker ] && [ "$(cat "$lists")" -le 2 ]' 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')" \
   "the PR removes tests (4 on base, 3 in the PR)"
-expect "a project with no cases on base and some in the PR is an incomplete list (#948)" \
+expect_tdd "a project with no cases on base and some in the PR is an incomplete list (#948)" \
   fail "$(project_pr '[ ! -f pr.marker ]')" "CalculatorTests listed 0 cases on base and 3 in the PR"
-expect "a short first list run that is full the second time passes" pass "$(project_pr '[ -f pr.marker ] && [ "$(cat "$lists")" -le 1 ]')"
-expect "a case deleted from a project that still lists cases removes tests" \
+expect_tdd "a short first list run that is full the second time passes" pass "$(project_pr '[ -f pr.marker ] && [ "$(cat "$lists")" -le 1 ]')"
+expect_tdd "a case deleted from a project that still lists cases removes tests" \
   fail "$(project_pr false 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')" "the PR removes tests (4 on base, 3 in the PR)"
-expect "a deleted test project removes tests" \
+expect_tdd "a deleted test project removes tests" \
   fail "$(project_pr false 'git -C "$repo" rm --quiet tests/ClockTests.cs')" "the PR removes tests (4 on base, 3 in the PR)"
 
 # 4d. The red-on-base worktree is removed on exit and on interrupt (#479).
@@ -529,7 +528,7 @@ git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
 (cd "$repo" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" bash -c 'echo $$ > "$0"; exec "$1"' "$repo.pid" "$check" >/dev/null 2>&1)
 if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  an interrupted check leaves no worktree"; else echo "FAIL  an interrupted check leaves no worktree"; git -C "$repo" worktree list | sed 's/^/      /'; failures=$((failures + 1)); fi
 repo=$(feature_pr)
-expect "a finished check leaves no worktree" pass "$repo"
+expect_tdd "a finished check leaves no worktree" pass "$repo"
 if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  a finished check leaves no worktree (list)"; else echo "FAIL  a finished check leaves no worktree (list)"; git -C "$repo" worktree list | sed 's/^/      /'; failures=$((failures + 1)); fi
 
 # 5. The workflow (finding 1 and 3)

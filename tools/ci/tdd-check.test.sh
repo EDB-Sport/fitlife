@@ -508,7 +508,7 @@ expect "a project that lists no cases in the PR is an incomplete list, not a rem
 expect "the incomplete list names the project" \
   fail "$(project_pr '[ -f pr.marker ]')" "CalculatorTests listed 3 cases on base and 0 in the PR"
 expect "a short base list run that is full per project passes" pass "$(project_pr '[ ! -f pr.marker ] && [ "$(cat "$lists")" -le 2 ]')"
-expect "a short base list run doesn't hide a test removed from another project (#948)" \
+expect "a short base list run doesn't hide a test the PR removes (#948)" \
   fail "$(project_pr '[ ! -f pr.marker ] && [ "$(cat "$lists")" -le 2 ]' 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')" \
   "the PR removes tests (4 on base, 3 in the PR)"
 expect "a project with no cases on base and some in the PR is an incomplete list (#948)" \

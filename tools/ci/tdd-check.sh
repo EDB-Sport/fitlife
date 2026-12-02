@@ -9,9 +9,11 @@
 #   3. No test removed          (the test run lists no fewer test cases than on the base: the cases come from
 #                               LIST_CMD, `dotnet test --list-tests` by default, not from counting attributes, so
 #                               merging [TestCase] lines into one [TestCaseSource] keeps the count, #46).
-#                               When the PR's list is short, each test project is listed once more on its
-#                               own; a project with no cases on one side fails as an incomplete list,
-#                               naming the project, not as removed tests (#923).
+#                               When a side's list names its test projects, each project is listed once more
+#                               on its own, on both sides, and those counts decide (#923), whichever side is
+#                               short (#948: a short base list could hide a test the PR removes). A project
+#                               with no cases on one side fails as an incomplete list, naming the project,
+#                               not as removed tests.
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
 #                               A test that no longer compiles on base counts as red. A run that stops before
@@ -137,17 +139,26 @@ list_tests() { # list_tests <dir> <output file> [dll]
   echo "$count"
 }
 
-# The cases of each test project, listed one project at a time (#923). A solution list run builds and lists the
-# projects in parallel, so its "Test run for <path>/<Project>.dll" lines are not next to their cases (#928):
-# the projects come from those lines, and each DLL is listed on its own (already built, so a second or two
-# each). Writes "<project> <cases>" lines to <counts file> and prints the sum.
-project_counts() { # project_counts <dir> <solution list output> <counts file>
+# The test projects a solution list run names (#923). It builds and lists the projects in parallel, so its
+# "Test run for <path>/<Project>.dll" lines are not next to their cases (#928): the projects come from those
+# lines. Prints each DLL once, relative to <dir> when it is under it, so the other side can list the same
+# project in its own copy (#948).
+project_dlls() { # project_dlls <dir> <solution list output>
+  local root; root=$(cd "$1" && pwd)
+  sed -n 's/^Test run for \(.*\.dll\) (.*$/\1/p' "$2" | awk '!seen[$0]++' | while IFS= read -r dll; do
+    echo "${dll#"$root"/}"
+  done
+}
+
+# The cases of each test project, listed one project at a time (#923): each DLL is listed on its own (already
+# built, so a second or two each). Writes "<project> <cases>" lines to <counts file> and prints the sum.
+project_counts() { # project_counts <dir> <DLLs, one per line> <counts file>
   local dll n sum=0 out; out=$(mktemp)
   while IFS= read -r dll; do
     if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
     echo "$(basename "$dll" .dll) $n" >> "$3"
     sum=$((sum + n))
-  done < <(sed -n 's/^Test run for \(.*\.dll\) (.*$/\1/p' "$2" | awk '!seen[$0]++')
+  done <<< "$2"
   rm -f "$out"
   echo "$sum"
 }
@@ -220,14 +231,15 @@ if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
     fail "the tests could not be listed on the base commit (${list_error:-$LIST_CMD failed or printed no test list}), so the test count is not proven."
     base_tests=""
   fi
-  # A short list in the PR may be a list run that lost part of its output (#923, PR #921): each test project is
-  # listed once more on its own, on both sides, and those counts decide. A list that names no project (no
-  # "Test run for" line) keeps its total.
-  if [[ -n "$head_tests" && -n "$base_tests" ]] && (( head_tests < base_tests )) \
-     && grep -q '^Test run for ' "$head_list" && grep -q '^Test run for ' "$base_list"; then
+  # Either list may be a run that lost part of its output (#923, PR #921): a short PR list looks like removed
+  # tests, and a short base list hides tests the PR removes (#948). So each test project is listed once more on
+  # its own, on both sides, and those counts decide. A side whose list names no project ("Test run for" line)
+  # lists the other side's; when neither names one, the totals stay.
+  head_dlls=$(project_dlls . "$head_list"); base_dlls=$(project_dlls "$worktree" "$base_list")
+  if [[ -n "$head_tests" && -n "$base_tests" ]] && [[ -n "$head_dlls" || -n "$base_dlls" ]]; then
     echo "Tests on base: $base_tests, tests in the PR: $head_tests. Listing each test project on its own."
-    if ! { head_tests=$(project_counts . "$head_list" "$head_counts") \
-           && base_tests=$(project_counts "$worktree" "$base_list" "$base_counts"); }; then
+    if ! { head_tests=$(project_counts . "${head_dlls:-$base_dlls}" "$head_counts") \
+           && base_tests=$(project_counts "$worktree" "${base_dlls:-$head_dlls}" "$base_counts"); }; then
       fail "a test project could not be listed on its own ($LIST_CMD <dll> failed or printed no test list), so the test count is not proven."
       head_tests=""
     fi

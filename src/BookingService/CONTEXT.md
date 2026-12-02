@@ -14,9 +14,11 @@ The rows are in `GLOSSARY.md`; this is the part Booking uses.
 | Term | Meaning here | In code |
 |---|---|---|
 | Hold | One scheduled run of a class, with a capacity | `ClassSession` |
+| Holdplan | The class schedule: the upcoming Hold of every centre, one row per class session, as the portal's "Holdplan" shows it | `ClassScheduleController`, `GetClassSessionsQuery` |
 | Kapacitet | How many members can have a reservation on one class session | `Capacity` |
 | Booking | A member's seat on one class session | `Reservation` |
 | Ventelisteplads | A member's place in the queue for a full class session | `WaitlistEntry` |
+| Venteliste | The list of Ventelisteplads entries on a full class session, first come first served; it closes 2 hours before the class session starts | `ClassSession.Waitlist` |
 | Medlem | Booking only knows the member's id | `MemberId` (a `Guid`) |
 | Center | One of the six centres. A class session knows its id; the class schedule shows its name (reference data, read-only) | `CenterId` (a `Guid`), `Models/Center` |
 | Holdtype | The kind of class a class session is a run of. A class session knows its id; the class schedule shows its name (reference data, read-only) | `ClassTypeId` (a `Guid`), `Models/ClassType` |

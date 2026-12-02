@@ -120,18 +120,17 @@ commit() {
   git -c user.name=test -c user.email=test@example.com commit -q -am "$1"
 }
 
-# expect <pass|fail> <description> [text the output must contain]
-expect() {
+# expect_mutation <pass|fail> <description> [text the output must contain]
+expect_mutation() {
   local out status
   out=$(SINCE="$base" "$script" 2>&1)
   status=$?
   if { { [ "$1" = pass ] && [ "$status" -eq 0 ]; } || { [ "$1" = fail ] && [ "$status" -ne 0 ]; }; } &&
      grep -qi "${3:-}" <<<"$out"; then
-    echo "PASS  $2"
+    pass "$2"
   else
-    echo "FAIL  $2: expected $1, got exit $status"
+    fail "$2: expected $1, got exit $status"
     tail -20 <<<"$out" | sed 's/^/      /'
-    failures=$((failures + 1))
   fi
 }
 
@@ -151,20 +150,20 @@ fi
 setup_repo
 write_calculator "$subtract"
 commit "untested Subtract"
-expect fail "a change with an untested line fails" "break threshold"
+expect_mutation fail "a change with an untested line fails" "break threshold"
 
 # 2. The same change with a test for it passes
 setup_repo
 write_calculator "$subtract"
 write_tests "$subtract_test"
 commit "Subtract with its test"
-expect pass "a change with a test for it passes" "final mutation score is 100"
+expect_mutation pass "a change with a test for it passes" "final mutation score is 100"
 
 # 3. Only the changed files are mutated, and a change without C# files has nothing to mutate
 setup_repo
 echo "Docs only." >> README.md
 commit "docs only"
-expect pass "a change without C# files passes" "nothing to mutate"
+expect_mutation pass "a change without C# files passes" "nothing to mutate"
 
 # 3b. ConfigureAwait(false) -> true is an equivalent mutant: ASP.NET Core has no SynchronizationContext, so no
 #     test can kill it (issue #270). A tested async method must score 100, not lose a point to it.
@@ -187,7 +186,7 @@ setup_repo
 write_calculator "$add_async"
 write_tests "$add_async_test"
 commit "AddAsync with its test"
-expect pass "a ConfigureAwait(false) mutant isn't counted" "final mutation score is 100"
+expect_mutation pass "a ConfigureAwait(false) mutant isn't counted" "final mutation score is 100"
 
 # 3c. The arithmetic mutant in Task.FromResult(left + right).ConfigureAwait(false) must still be counted (#322):
 #     a test with a weak assertion leaves it alive. Ignoring the whole ConfigureAwait(...) call would hide it.
@@ -201,13 +200,13 @@ setup_repo
 write_calculator "$add_async"
 write_tests "$add_async_weak_test"
 commit "AddAsync with a weak test"
-expect fail "the arithmetic mutant inside ConfigureAwait is still counted" "break threshold"
+expect_mutation fail "the arithmetic mutant inside ConfigureAwait is still counted" "break threshold"
 
 # 3d. A comment-only or whitespace-only change to a .cs file mutates 0 mutants: Stryker isn't run (#382).
 setup_repo
 sed -i 's|Adds and subtracts numbers|Adds numbers|; s|^        return left + right;|            return left + right;|' src/MutationCheck/Calculator.cs
 commit "comment and indentation only"
-expect pass "a comment-only change mutates nothing" "nothing to mutate"
+expect_mutation pass "a comment-only change mutates nothing" "nothing to mutate"
 
 # 3e. Only the changed lines are mutated (#382): the base has an untested Subtract, so mutating the whole file
 #     would fail the threshold. The non-ASCII comment checks that the span counts characters, not bytes.
@@ -218,7 +217,7 @@ commit "base with an untested Subtract"
 base=$(git rev-parse HEAD)
 sed -i 's|return left + right;|return right + left;|' src/MutationCheck/Calculator.cs
 commit "change Add only"
-expect pass "a one-method change leaves the other methods unmutated" "final mutation score is 100"
+expect_mutation pass "a one-method change leaves the other methods unmutated" "final mutation score is 100"
 
 # 3f. A change that only removes lines is still a code change: the whole file is mutated, so the job doesn't skip it.
 setup_repo
@@ -227,7 +226,7 @@ commit "base with an extra line"
 base=$(git rev-parse HEAD)
 sed -i '/left += 0;/d' src/MutationCheck/Calculator.cs
 commit "remove the line"
-expect pass "a change that only removes code is still mutated" "final mutation score is 100"
+expect_mutation pass "a change that only removes code is still mutated" "final mutation score is 100"
 
 # 4. Without a base to compare with, the script refuses to run
 cd "$work" || exit 1

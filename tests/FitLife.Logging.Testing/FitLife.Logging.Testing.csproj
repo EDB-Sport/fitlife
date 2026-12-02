@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Test helper, not a test project: the nlog.config cases every service's unit tests share (#1071).
+    A project under tests/ whose name does not end in .Tests or .IntegrationTests is a library the test projects reference.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NLog.Targets.Loki" />
+  </ItemGroup>
+
+</Project>

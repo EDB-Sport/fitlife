@@ -91,21 +91,25 @@ internal sealed class FakeBookingClient : IBookingClient
     /// <summary>The answers to the next class sessions staff schedule, first to first; <see cref="StaffAnswer"/> when there are no more (#1144).</summary>
     public Queue<ClientResult<int?>> ScheduleAnswers { get; } = new();
 
+    // Booking answers a schedule request when this is done, so a test can let the answer come later, as over HTTP
+    public Task ScheduleDelay { get; set; } = Task.CompletedTask;
+
     public List<(Guid ClassSessionId, DateTimeOffset StartsAt)> Moved { get; } = [];
 
     public List<Guid> CancelledClassSessions { get; } = [];
 
     public List<(Guid ClassSessionId, int Capacity)> CapacityChanges { get; } = [];
 
-    public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    public async Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
     {
+        await ScheduleDelay.ConfigureAwait(false);
         Scheduled.Add(request);
         if (ScheduleAnswers.TryDequeue(out ClientResult<int?>? next))
         {
-            return Answer(next);
+            return await Answer(next).ConfigureAwait(false);
         }
 
-        return Answer(StaffAnswer);
+        return await Answer(StaffAnswer).ConfigureAwait(false);
     }
 
     public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)

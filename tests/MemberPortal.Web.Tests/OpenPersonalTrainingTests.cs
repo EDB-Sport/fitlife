@@ -79,6 +79,29 @@ public sealed class OpenPersonalTrainingTests : BunitContext
     }
 
     [Test]
+    public async Task Open_WhenBookingAnswersLater_ShowsTheNewTimes()
+    {
+        // Arrange: over HTTP the answer comes on another thread, outside the renderer's
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _booking.ScheduleDelay = answered.Task;
+        IRenderedComponent<MyClassSessions> cut = Render<MyClassSessions>();
+        FillIn(cut, "09:00", "09:30");
+        Task submitted = cut.Find("form.open-times").SubmitAsync();
+        _mine.Answer = [new MyClassSessionResponse(Free, new ParticipantsResponse([], []))];
+
+        // Act
+        answered.SetResult();
+        await submitted.ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("1 tid er åbnet."));
+            Assert.That(cut.FindAll(".my-personal-training"), Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
     public void Open_WithAnOddEnd_LeavesOutTheTimeThatDoesNotFit()
     {
         // Arrange

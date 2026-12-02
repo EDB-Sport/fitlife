@@ -87,9 +87,9 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(MembershipPaused membershipPaused, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(membershipPaused);
-        // The schema's key is the member and the pause's first day
+        // The schema's key is the member and both days: a pause still to come can be replaced by one with the same first day (#1035)
         return new Notification(
-            $"{MembershipPaused.RoutingKey}:{membershipPaused.MemberId}:{membershipPaused.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            $"{MembershipPaused.RoutingKey}:{membershipPaused.MemberId}:{membershipPaused.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}:{membershipPaused.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             membershipPaused.MemberId,
             nameof(MembershipPaused),
             $"Dit medlemskab er sat på pause fra {DayText(membershipPaused.From)} til {DayText(membershipPaused.To)}.",

@@ -6,6 +6,9 @@ public sealed class Membership
     /// <summary>How many days after payment went missing the payment deadline passes (#754, option 1).</summary>
     public const int PaymentDeadlineDays = 7;
 
+    /// <summary>How long a started payment blocks another (#946).</summary>
+    public static readonly TimeSpan PaymentStartedFor = TimeSpan.FromMinutes(1);
+
     private Membership(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
     {
         Id = id;
@@ -62,6 +65,9 @@ public sealed class Membership
 
     /// <summary>The day the membership became Betaling mangler; null when it isn't (#863).</summary>
     public DateOnly? PaymentMissingSince { get; private set; }
+
+    /// <summary>When a payment of a missing fee started (Betaling i gang, #946); null when none is in progress.</summary>
+    public DateTimeOffset? PaymentStartedAt { get; private set; }
 
     /// <summary>Whether the passed payment deadline of this Betaling mangler was announced; false again once it is paid (#863).</summary>
     public bool PaymentDeadlineAnnounced { get; private set; }
@@ -323,6 +329,36 @@ public sealed class Membership
     }
 
     /// <summary>
+    /// Starts a payment of a missing fee (Betaling i gang, #946): when a fee is owed (<see cref="OwesFee"/>) and no other
+    /// payment started less than <see cref="PaymentStartedFor"/> ago, <see cref="PaymentStartedAt"/> becomes
+    /// <paramref name="now"/>. Save the membership before the charge, so a second request reads the mark and isn't charged.
+    /// The mark expires, so a payment that never got an answer doesn't block the member for good.
+    /// </summary>
+    /// <param name="now">Now.</param>
+    /// <returns><see cref="PaymentStart.Started"/>, or why nothing may be charged.</returns>
+    public PaymentStart StartPayment(DateTimeOffset now)
+    {
+        if (!OwesFee)
+        {
+            return PaymentStart.NothingIsOwed;
+        }
+
+        if (PaymentStartedAt is { } started && now < started + PaymentStartedFor)
+        {
+            return PaymentStart.PaymentInProgress;
+        }
+
+        PaymentStartedAt = now;
+        return PaymentStart.Started;
+    }
+
+    /// <summary>The charge of a started payment was declined: the mark is removed, so the member can try again (#946).</summary>
+    public void EndPaymentAttempt()
+    {
+        PaymentStartedAt = null;
+    }
+
+    /// <summary>
     /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
     /// one fee less, with nothing else changed, also after its last training day (#920). When no fee is owed
     /// (<see cref="OwesFee"/>), nothing changes.
@@ -344,6 +380,7 @@ public sealed class Membership
             OwedFees--;
         }
 
+        PaymentStartedAt = null;
         return PaymentResult.Paid;
     }
 
@@ -367,6 +404,13 @@ public sealed class Membership
     internal void RestoreLastCharge(MembershipCharge? lastCharge)
     {
         LastCharge = lastCharge;
+    }
+
+    /// <summary>Gives a restored membership back its stored <see cref="PaymentStartedAt"/> (#946). Only the repository calls it.</summary>
+    /// <param name="paymentStartedAt">The stored moment, or null.</param>
+    internal void RestorePaymentStarted(DateTimeOffset? paymentStartedAt)
+    {
+        PaymentStartedAt = paymentStartedAt;
     }
 
     /// <summary>Gives a restored membership back its stored <see cref="OwedFees"/>. Only the repository calls it.</summary>

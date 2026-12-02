@@ -159,6 +159,7 @@
                           "enum": [
                             "NothingIsOwed",
                             "ChargeDeclined",
+                            "PaymentInProgress",
                             "ConcurrentChange"
                           ],
                           "type": "string",

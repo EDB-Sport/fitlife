@@ -40,7 +40,7 @@ public static class MemberEndpoints
             .WithName("PayMembership")
             .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), ConcurrentChangeExceptionHandler.Code));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), nameof(PayMembershipResult.PaymentInProgress), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
             .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
@@ -117,6 +117,8 @@ public static class MemberEndpoints
                 return Conflict("The membership owes no fee", nameof(PayMembershipResult.NothingIsOwed));
             case PayMembershipResult.ChargeDeclined:
                 return Conflict("The payment provider did not accept the charge", nameof(PayMembershipResult.ChargeDeclined));
+            case PayMembershipResult.PaymentInProgress:
+                return Conflict("Another payment of the fee is in progress", nameof(PayMembershipResult.PaymentInProgress));
             default:
                 break;
         }

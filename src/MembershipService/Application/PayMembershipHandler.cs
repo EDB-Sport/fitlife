@@ -1,5 +1,4 @@
 using MembershipService.Domain;
-using Microsoft.Extensions.Options;
 
 namespace MembershipService.Application;
 
@@ -10,13 +9,15 @@ namespace MembershipService.Application;
 /// </summary>
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
-/// <param name="payments">The payment provider, behind its anticorruption layer.</param>
-/// <param name="fee">The monthly fee.</param>
+/// <param name="fee">The monthly fee and the payment provider that charges it.</param>
+/// <param name="clock">When a payment starts.</param>
+/// <param name="logger">Logs a charge that found nothing left to pay.</param>
 public sealed class PayMembershipHandler(
     IMemberRepository members,
     IMembershipRepository memberships,
-    IPaymentProvider payments,
-    IOptions<MembershipFeeSettings> fee)
+    MembershipFee fee,
+    TimeProvider clock,
+    ILogger<PayMembershipHandler> logger)
 {
     /// <summary>Charges the missing fee of the account's membership.</summary>
     /// <param name="command">The account that pays.</param>
@@ -46,7 +47,8 @@ public sealed class PayMembershipHandler(
         // Once the charge starts, a cancelled request stops neither it nor the save of its result (#544): the provider's own
         // time-out still applies
         cancellationToken.ThrowIfCancellationRequested();
-        if (!await payments.ChargeMembershipFeeAsync(member.Id, fee.Value.MonthlyFeeDkk, CancellationToken.None).ConfigureAwait(false))
+        _ = (clock, logger);
+        if (!await fee.ChargeAsync(member.Id, CancellationToken.None).ConfigureAwait(false))
         {
             return PayMembershipResult.ChargeDeclined;
         }

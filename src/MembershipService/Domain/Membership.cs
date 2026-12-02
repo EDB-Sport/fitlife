@@ -6,6 +6,9 @@ public sealed class Membership
     /// <summary>How many days after payment went missing the payment deadline passes (#754, option 1).</summary>
     public const int PaymentDeadlineDays = 7;
 
+    /// <summary>How long a started payment blocks another (#946).</summary>
+    public static readonly TimeSpan PaymentStartedFor = TimeSpan.FromMinutes(1);
+
     private Membership(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
     {
         Id = id;
@@ -62,6 +65,9 @@ public sealed class Membership
 
     /// <summary>The day the membership became Betaling mangler; null when it isn't (#863).</summary>
     public DateOnly? PaymentMissingSince { get; private set; }
+
+    /// <summary>When a payment of a missing fee started (Betaling i gang, #946); null when none is in progress.</summary>
+    public DateTimeOffset? PaymentStartedAt { get; private set; }
 
     /// <summary>Whether the passed payment deadline of this Betaling mangler was announced; false again once it is paid (#863).</summary>
     public bool PaymentDeadlineAnnounced { get; private set; }
@@ -322,6 +328,27 @@ public sealed class Membership
         return CancelResult.Cancelled;
     }
 
+    /// <summary>Marks a payment of a missing fee as started (#946).</summary>
+    /// <param name="now">Now.</param>
+    /// <returns>What was found.</returns>
+    public PaymentStart StartPayment(DateTimeOffset now)
+    {
+        // Red: the mark and its time are #946's
+        _ = now;
+        if (!OwesFee)
+        {
+            return PaymentStart.NothingIsOwed;
+        }
+
+        return PaymentStart.Started;
+    }
+
+    /// <summary>The charge of a started payment was declined: the mark is removed (#946).</summary>
+    public void EndPaymentAttempt()
+    {
+        // Red: nothing is removed yet (#946)
+    }
+
     /// <summary>
     /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
     /// one fee less, with nothing else changed, also after its last training day (#920). When no fee is owed
@@ -367,6 +394,13 @@ public sealed class Membership
     internal void RestoreLastCharge(MembershipCharge? lastCharge)
     {
         LastCharge = lastCharge;
+    }
+
+    /// <summary>Gives a restored membership back its stored <see cref="PaymentStartedAt"/> (#946). Only the repository calls it.</summary>
+    /// <param name="paymentStartedAt">The stored moment, or null.</param>
+    internal void RestorePaymentStarted(DateTimeOffset? paymentStartedAt)
+    {
+        PaymentStartedAt = paymentStartedAt;
     }
 
     /// <summary>Gives a restored membership back its stored <see cref="OwedFees"/>. Only the repository calls it.</summary>

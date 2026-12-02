@@ -3,6 +3,9 @@
 # milestone's title, its open and closed issue counts and its open issues (number and title); it finds gh as
 # `gh` or `gh.exe`; and it fails with a usage line when gh (or jq) is missing.
 # Run: tools/dev/feature-status.test.sh   (from the repo root, or anywhere in the repo; exit 0 = pass)
+# The case helpers from tools/ci/test-report.sh; TEST_REPORT_RAW keeps this script's own PASS lines and summary (#1079).
+export TEST_REPORT_RAW=1
+. "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
@@ -11,29 +14,6 @@ script=tools/dev/feature-status.sh
 tmp=$(cd "$(mktemp -d)" && pwd -P) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 failures=0
-
-expect_eq() { # expect_eq <label> <expected> <actual>
-  if [ "$2" = "$3" ]; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    echo "      expected: $2"
-    echo "      got:      $3"
-    failures=$((failures + 1))
-  fi
-}
-
-expect() { # expect <label> <condition exit status>
-  if [ "$2" -eq 0 ]; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    echo "      stdout: ${out:-}"
-    echo "      stderr: ${err:-}"
-    echo "      gh calls: $(cat "$tmp/log" 2>/dev/null || true)"
-    failures=$((failures + 1))
-  fi
-}
 
 [ -f "$script" ] || { echo "FAIL $script is missing"; exit 1; }
 
@@ -94,67 +74,74 @@ run() {
   err=$(cat "$tmp/err")
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail stderr "${err-}"
+  test_report_tail "gh calls" "$(cat "$tmp/log" 2>/dev/null)"
+}
+
 # json <jq filter>: that value from the file the script wrote.
 json() { jq -r "$1" "$out_file"; }
 
 run_path=$tmp/with-gh:$tmp/bin
 run "$tmp/repo/tools/dev/feature-status.sh"
-expect_eq "finds gh on PATH, writes the file and exits 0" 0 "$code"
-expect "the default output is the repo's status/features.json" "$([ -f "$out_file" ] && echo 0 || echo 1)"
-expect_eq "names the file it wrote" "wrote $out_file" "$out"
-expect_eq "one entry per milestone, in gh's order, and one for the rest" "M1,M2,M3,Uden milestone" \
-  "$(json '[.milestones[].title] | join(",")')"
-expect_eq "the first milestone's title" "M1" "$(json '.milestones[0].title')"
-expect_eq "its open count" 2 "$(json '.milestones[0].open')"
-expect_eq "its closed count" 3 "$(json '.milestones[0].closed')"
-expect_eq "its open issue numbers, in order" "10,11" "$(json '[.milestones[0].issues[].number] | join(",")')"
-expect_eq "its open issue titles" "Ten,Eleven" "$(json '[.milestones[0].issues[].title] | join(",")')"
-expect_eq "a milestone without open issues has an empty list" 0 "$(json '.milestones[1].issues | length')"
-expect_eq "an open issue without a milestone is in no milestone" "10,11,12" \
-  "$(json '[.milestones[:3][].issues[].number] | join(",")')"
-expect_eq "the last entry counts the open issues without a milestone" 1 "$(json '.milestones[-1].open')"
-expect_eq "it counts no closed issues" 0 "$(json '.milestones[-1].closed')"
-expect_eq "it lists their numbers and titles" "13 No milestone" \
-  "$(json '[.milestones[-1].issues[] | "\(.number) \(.title)"] | join(",")')"
+expect "finds gh on PATH, writes the file and exits 0" [ "$code" = 0 ]
+expect "the default output is the repo's status/features.json" test -f "$out_file"
+expect "names the file it wrote" [ "$out" = "wrote $out_file" ]
+expect "one entry per milestone, in gh's order, and one for the rest" \
+  [ "$(json '[.milestones[].title] | join(",")')" = "M1,M2,M3,Uden milestone" ]
+expect "the first milestone's title" [ "$(json '.milestones[0].title')" = "M1" ]
+expect "its open count" [ "$(json '.milestones[0].open')" = 2 ]
+expect "its closed count" [ "$(json '.milestones[0].closed')" = 3 ]
+expect "its open issue numbers, in order" [ "$(json '[.milestones[0].issues[].number] | join(",")')" = "10,11" ]
+expect "its open issue titles" [ "$(json '[.milestones[0].issues[].title] | join(",")')" = "Ten,Eleven" ]
+expect "a milestone without open issues has an empty list" [ "$(json '.milestones[1].issues | length')" = 0 ]
+expect "an open issue without a milestone is in no milestone" \
+  [ "$(json '[.milestones[:3][].issues[].number] | join(",")')" = "10,11,12" ]
+expect "the last entry counts the open issues without a milestone" [ "$(json '.milestones[-1].open')" = 1 ]
+expect "it counts no closed issues" [ "$(json '.milestones[-1].closed')" = 0 ]
+expect "it lists their numbers and titles" \
+  [ "$(json '[.milestones[-1].issues[] | "\(.number) \(.title)"] | join(",")')" = "13 No milestone" ]
 grep -q -- 'api repos/EDB-Sport/fitlife/milestones' "$tmp/log"
-expect "reads the milestones through gh api" $?
+expect "reads the milestones through gh api" [ "$?" -eq 0 ]
 grep -q -- 'issue list -R EDB-Sport/fitlife --state open' "$tmp/log"
-expect "lists the open issues of the repo with their milestone" $?
+expect "lists the open issues of the repo with their milestone" [ "$?" -eq 0 ]
 
 # Every open issue has a milestone: no "Uden milestone" entry (#821).
 cp "$tmp/issues.json" "$tmp/issues.all.json"
 jq '[.[] | select(.milestone != null)]' "$tmp/issues.all.json" >"$tmp/issues.json"
 run "$tmp/repo/tools/dev/feature-status.sh"
-expect_eq "no open issue without a milestone: only the milestones" "M1,M2,M3" "$(json '[.milestones[].title] | join(",")')"
+expect "no open issue without a milestone: only the milestones" [ "$(json '[.milestones[].title] | join(",")')" = "M1,M2,M3" ]
 cp "$tmp/issues.all.json" "$tmp/issues.json"
 
 # No gh, only gh.exe: the fallback runs and writes the file.
 rm -f "$out_file"
 run_path=$tmp/with-gh-exe:$tmp/bin
 run "$tmp/repo/tools/dev/feature-status.sh"
-expect_eq "no gh, only gh.exe: falls back to gh.exe and exits 0" 0 "$code"
-expect "the gh.exe run wrote the file" "$([ -f "$out_file" ] && echo 0 || echo 1)"
+expect "no gh, only gh.exe: falls back to gh.exe and exits 0" [ "$code" = 0 ]
+expect "the gh.exe run wrote the file" test -f "$out_file"
 
 # No gh at all: a usage line, and nothing is written.
 rm -f "$out_file"
 run_path=$tmp/bin
 run "$tmp/repo/tools/dev/feature-status.sh"
-expect_eq "no gh: exits 2" 2 "$code"
+expect "no gh: exits 2" [ "$code" = 2 ]
 printf '%s\n' "$err" | grep -q "usage"
-expect "no gh: a usage line on stderr" $?
-expect "no gh: no file is written" "$([ ! -e "$out_file" ] && echo 0 || echo 1)"
+expect "no gh: a usage line on stderr" [ "$?" -eq 0 ]
+expect "no gh: no file is written" test ! -e "$out_file"
 
 # No jq: a usage line, and nothing is written.
 run_path=$tmp/with-gh:$tmp/bin-no-jq
 run "$tmp/repo/tools/dev/feature-status.sh"
-expect_eq "no jq: exits 2" 2 "$code"
+expect "no jq: exits 2" [ "$code" = 2 ]
 printf '%s\n' "$err" | grep -q "usage"
-expect "no jq: a usage line on stderr" $?
-expect "no jq: no file is written" "$([ ! -e "$out_file" ] && echo 0 || echo 1)"
+expect "no jq: a usage line on stderr" [ "$?" -eq 0 ]
+expect "no jq: no file is written" test ! -e "$out_file"
 
 # The generated file is never committed.
 git check-ignore -q status/features.json
-expect "status/ is in .gitignore, so the generated file is never committed" $?
+expect "status/ is in .gitignore, so the generated file is never committed" [ "$?" -eq 0 ]
 
 if [ "$failures" -eq 0 ]; then echo "All feature-status checks passed."; else echo "$failures check(s) failed."; fi
 exit $((failures > 0))

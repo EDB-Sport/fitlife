@@ -2,6 +2,7 @@
 # The app label is the service's compose name. A service that logs nothing gives no data, which is OK:
 # a service that is down is caught by its /health probe instead.
 # Notifications go to Grafana's default contact point until the team picks a channel.
+# What to do when one fires: docs/RUNBOOK.md, section "Error alert" (runbook_url).
 apiVersion: 1
 
 groups:
@@ -50,8 +51,8 @@ groups:
           severity: warning
         annotations:
           summary: 'booking-svc logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick booking-svc and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick booking-svc and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'
       - uid: membership-svc-error-rate
@@ -94,8 +95,8 @@ groups:
           severity: warning
         annotations:
           summary: 'membership-svc logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick membership-svc and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick membership-svc and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'
       - uid: identity-svc-error-rate
@@ -138,8 +139,8 @@ groups:
           severity: warning
         annotations:
           summary: 'identity-svc logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick identity-svc and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick identity-svc and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'
       - uid: notification-svc-error-rate
@@ -182,8 +183,8 @@ groups:
           severity: warning
         annotations:
           summary: 'notification-svc logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick notification-svc and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick notification-svc and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'
       - uid: mcp-server-error-rate
@@ -226,8 +227,8 @@ groups:
           severity: warning
         annotations:
           summary: 'mcp-server logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick mcp-server and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick mcp-server and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'
       - uid: member-portal-error-rate
@@ -270,7 +271,7 @@ groups:
           severity: warning
         annotations:
           summary: 'member-portal logged more than 5 errors in 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick member-portal and level Error, then follow a CorrelationId.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick member-portal and level Error, then follow a CorrelationId. Runbook: section "Error alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#error-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '3'

@@ -1,0 +1,110 @@
+# Runbook: what to check and do when something fails
+
+What to do when a Grafana alert fires, a service or its dependency is down, or a deploy fails. It is for the local compose stack and for the demo on Azure (ACI). Where they differ, the step says which.
+
+**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml`, and their notifications go to Grafana's default contact point "until the team picks a channel" (the file's header). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the rule counts `Error` and `Fatal` log lines, and a service that logs nothing gives no data, which the rule treats as OK. Down is caught by the health probes instead (see "Service down").
+
+**How fast?** A rule is evaluated every minute and must hold for 2 minutes over a 5-minute window, so an alert comes 2 to 3 minutes after the sixth error line at the earliest. Measured: not tried yet.
+
+A step marked **not tried yet** is written from the files, and no person has run it.
+
+| Where | Compose (local, CI) | Azure (the demo) |
+|---|---|---|
+| Gateway | http://localhost:8080 | `https://edb-fitlife.switzerlandnorth.azurecontainer.io` |
+| Grafana | http://localhost:8080/grafana/, log in with `GRAFANA_ADMIN_*` from `deploy/compose/.env` | `/grafana/` on the public URL, user `fitlife-admin`, password `GRAFANA_ADMIN_PASSWORD` |
+| Status page | http://localhost:8080/ (one row per service with up or down, and a RabbitMQ queues section) | none (`DevTools` stays out of Azure) |
+| A service's health | `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/<context>/health`, with `<context>` `booking`, `membership`, `identity` or `notification`; 200 is healthy | the same path on the public URL |
+| A crashed container | stays down: compose has no restart policy. `docker compose ps` shows it | restarts by itself (`restartPolicy: Always`); a failing liveness probe restarts it ([`deploy/azure/README.md`](../deploy/azure/README.md)) |
+
+Compose commands run from `deploy/compose/` ([`deploy/compose/README.md`](../deploy/compose/README.md), "Start and stop").
+
+## Error alert
+
+An alert named `<service> error rate`: more than 5 `Error` or `Fatal` log lines from that service in 5 minutes.
+
+- **How you see it:** Grafana → Alerting → Alert rules, state Firing. The alert's `runbook_url` is this section.
+- **What members notice:** nothing, or failed requests for one feature. The service is still up.
+- **What to do:**
+  1. Open the FitLife logs dashboard (`/grafana/d/fitlife-logs`), pick the service and level Error.
+  2. Take a `CorrelationId` from an error line and paste it into the CorrelationId box: it shows that request's lines from every service ([`deploy/compose/README.md`](../deploy/compose/README.md), "Logging and monitoring").
+  3. If the cause is a dependency, go to its section below ("Membership down", "RabbitMQ down", "MongoDB down"). If it is a bug, open an issue with the CorrelationId and the log line.
+- **Fixed when:** no new `Error` lines for 5 minutes and the rule is back to Normal.
+- Tried: not tried yet (no alert has been fired on purpose).
+
+## Service down
+
+A service answers no `/health`, or the gateway answers 502 for its route ("A route whose service isn't running answers 502", compose README, "The gateway").
+
+- **How you see it:** the status page (compose) shows the row down; `docker compose ps`; the health URL above. In Azure the smoke test after a deploy, or the public URL answering 502 for a route. No alert (see the top).
+- **What members notice:** pages that need the service show a sentence, never the service's text: "Vi kan ikke hente dit medlemskab lige nu. Prøv igen om lidt." (Membership), "Vi kan ikke hente holdene lige nu. Prøv igen om lidt." (Booking, on `/hold`) or "Det lykkedes ikke. Prøv igen om lidt." (`src/MemberPortal.Web/ErrorSentences.cs`).
+- **What to do (compose):** `docker compose logs <service>` for why it stopped, then `docker compose start <service>`, or `docker compose up -d --wait` for all of them. After a code change add `--build`.
+- **What to do (Azure):** nothing to start by hand: the group restarts a failing container itself. If a container keeps failing, read its log lines in Grafana, then stop and start the whole group with the azure-power workflow ([`deploy/azure/README.md`](../deploy/azure/README.md), "Cost"). **That empties MongoDB** (see "How much can be lost").
+- **Fixed when:** the health URL answers 200, and on the status page the row is up.
+- Tried: `docker compose stop membership-svc` and `start` are run by CI (`tools/ci/api-tests.sh`, #979); the Azure steps and the other services: not tried yet.
+
+## Membership down
+
+Booking asks Membership over HTTP before a reservation, so this is the one outage that members see in the booking flow.
+
+- **How you see it:** the Membership health URL does not answer 200; the status page row; errors from `booking-svc` and `member-portal` on the dashboard.
+- **What members notice:** the class schedule (`/hold`) still answers, Booking's `/health` stays 200, and reserving answers 503 `MembershipUnavailable`, shown as "Vi kan ikke tjekke dit medlemskab lige nu. Prøv igen om lidt." Booking gives up in under 2 seconds (#991). `/mit-medlemskab` shows the generic sentence "Det lykkedes ikke. Prøv igen om lidt."
+- **What to do:** as "Service down" for `membership-svc`. Booking needs no restart: once Membership is started, the same reservation answers 201 (CI checks it).
+- **Fixed when:** the same reservation answers 201 again.
+- Tried: CI does it, `api-tests` stops `membership-svc`, checks the three answers and the same reservation after the start (#979, `tools/ci/api-tests.sh`). A person has not: not tried yet.
+
+## RabbitMQ down
+
+- **How you see it:** NotificationService's `/health` answers 503 while its `/health/live` answers 200 (it reads from RabbitMQ and has a readiness check on it, #303). Compose: the RabbitMQ management UI at http://localhost:15672 is part of the same container, so it is down too.
+- **What members notice:** reserving and cancelling still work. Booking keeps each event with the class session and publishes it once RabbitMQ is back, so the notification (`ReservationMade`) arrives late, not never (#980). **Membership has no outbox:** an event it publishes while RabbitMQ is down is lost (`docs/TECHNICAL_REFERENCE.md` section 8). The membership change itself is saved, but the member gets no notification of a pause, a cancellation or a failed payment, and Booking does not get the pause event it frees the member's seats from (#243).
+- **What to do (compose):** `docker compose start rabbitmq`, wait for NotificationService's `/health` to answer 200. Booking and NotificationService pick RabbitMQ up again on their own (CI checks both: the kept event is published, `/health` returns to 200). Membership's publisher after an outage: not tried yet.
+- **What to do (Azure):** the container restarts by itself (its probe is `rabbitmq-diagnostics`). If it does not, stop and start the group (azure-power), which empties MongoDB. The container has no volume in Azure, so queued events are not kept over a stop; whether a restart keeps them: not tried yet.
+- **Fixed when:** NotificationService's `/health` answers 200, and a reservation made during the outage appears in the member's notification log.
+- **Lost for good:** Membership's events from the outage. There is no replay. Membership logs each failed publish as an Error line, "The change is saved, but <routing key> wasn't published" (`MembershipEventPublisher.cs`): search the dashboard for it in that window, and tell the affected member by hand. More than 5 of them in 5 minutes also fire the `membership-svc` error alert.
+- Tried: CI does the first half (`api-tests` stops `rabbitmq`: 503, 200, a seat reserved meanwhile, the notification after the start; #698, #980). The steps above by a person on their own compose stack: **not tried yet.** A person tries them before the hand-in, and the result goes in the PR that merges this file.
+
+## MongoDB down
+
+All four services keep their data in the one MongoDB container.
+
+- **How you see it:** the `mongodb` container is not healthy (`docker compose ps`; in Azure its `mongosh` ping probe).
+- **What members notice:** pages that read or save data fail with a sentence from above. Logging in fails too, because Identity keeps its accounts there.
+- **What to do (compose):** `docker compose logs mongodb`. A MongoDB that will not start on a new Docker Desktop is the Linux kernel problem in the compose README ("MongoDB: one database per service": `MONGO_IMAGE=mongo:8.2` in `.env`). Otherwise `docker compose start mongodb`, then `docker compose up -d --wait`. **`docker compose down -v` deletes the data**: use it only when the data is meant to go.
+- **What to do (Azure):** the container restarts by itself and keeps its data, because a restart keeps the `emptyDir` volume. A stop of the group does not (see below).
+- **Fixed when:** the four health URLs answer 200 and the smoke collection's data request (Booking's class schedule is not empty) passes.
+- Tried: not tried yet.
+
+## Failed deploy
+
+A run of `deploy.yml` (Actions → deploy, started by hand from `main` with one approval) ends red.
+
+- **How you see it:** the run in the Actions tab, or `gh run list --workflow deploy.yml`. Run `gh run view <run id>` first: its annotations name the failing step and its first error (`AGENTS.md`).
+- **What members notice:** nothing, or the public URL does not answer: nothing stays up on its own, and the group stops itself 30 minutes after the deploy started, also when a step failed.
+- **What to do:** find the step in "How a deploy runs" ([`deploy/azure/README.md`](../deploy/azure/README.md)):
+  1. *Versions refused* (step 2): a service has no release tag, or an input is not `X.Y.Z`. Give the version in the run's inputs, or release first.
+  2. *Approval, Azure login or subscription* (steps 1 and 3): no subscription in `AZURE_SUBSCRIPTION_IDS` is Enabled (the Azure for Students credit is used up), or the `production` approval did not come ("Which subscription").
+  3. *what-if or create* (step 4): the Bicep or a parameter is wrong. `deploy-check` catches most of it on the PR; a fix goes through a PR.
+  4. *Smoke test* (step 5): the run log shows which request failed. A payment provider mock address that is missing gives a warning in the log and a failing join ("Payment provider").
+  Then run the workflow again (it needs one approval again). If the cause is the new release, roll back.
+- **Fixed when:** the run is green, including the smoke test.
+- Tried: not tried yet. Deploys run only on request since #653, and no failed run has been worked through with these steps.
+
+## Rollback
+
+Run `deploy` by hand with the previous release's versions: [`deploy/azure/README.md`](../deploy/azure/README.md), "How a deploy runs", **Rollback**. The steps are there and are not copied.
+
+- **How you see it:** after a deploy the smoke test fails, or the demo is wrong and the previous release was right.
+- **What members notice:** the demo is down during the run, then back on the old versions, with the demo data seeded again.
+- **Fixed when:** the run with the old versions is green and the smoke test passes.
+- Tried: **not tried yet.** #345 runs it once on a real release. Compose has no rollback: it builds the code that is checked out, so check out the previous commit and `docker compose up -d --wait --build` (also not tried yet).
+
+## How much can be lost
+
+| What | Compose | Azure |
+|---|---|---|
+| MongoDB (members, reservations, notifications) | on the volume `mongodb-data`. Kept by `docker compose down` and by a crash; **deleted** by `docker compose down -v` | on an `emptyDir` volume: kept by a container restart, **lost on every stop** (the 30-minute stop, the 12-hour sweep, azure-power, #650). Identity and Booking seed the demo data again on the next start |
+| RabbitMQ (queued events) | volume `rabbitmq-data`, kept by `down` | no volume, no file share: gone after a stop |
+| Vault | dev mode: in memory, written again from `.env` on every start | in memory, written again from the secure parameters on every start |
+| Loki and Grafana | volumes `loki-data`, `grafana-data` | file shares of the same names, kept over a stop |
+| Membership's events during a RabbitMQ outage | lost, no replay | lost, no replay |
+
+**Logs are kept for 7 days** (`retention_period: 168h` in `deploy/compose/loki/loki.yml`, the same file in Azure). After that a CorrelationId finds nothing.

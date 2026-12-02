@@ -86,6 +86,6 @@ PR #$pr runs at http://localhost:${port:-8080}
 Demo log-ins: medlem@fitlife.example, traener@fitlife.example, admin@fitlife.example
 Passwords: DEMO_MEDLEM_PASSWORD, DEMO_TRAENER_PASSWORD and DEMO_ADMIN_PASSWORD in $compose_dir/.env
 
-Stop it:              cd $compose_dir && docker compose -p $project down -v
+Stop it:              cd $compose_dir && COMPOSE_PROFILES=full docker compose -p $project down -v
 Remove the worktree:  git worktree remove $dir
 EOF

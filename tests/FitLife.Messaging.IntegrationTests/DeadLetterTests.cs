@@ -4,6 +4,7 @@ using FitLife.Messaging.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Testcontainers.RabbitMq;
@@ -125,6 +126,22 @@ public sealed class DeadLetterTests
     }
 
     [Test]
+    public async Task Consume_SubscriberAlwaysFails_LogsOneErrorThatTheMessageIsDeadLettered()
+    {
+        // Arrange: the consumer reads how many deliveries came before from RabbitMQ's x-delivery-count header
+        using var logs = new ErrorLogs();
+        using IHost host = await StartHostAsync(new FailingSubscriber(failures: int.MaxValue), new FastTimeProvider(), logs).ConfigureAwait(false);
+        Task<string> deadLetter = FirstDeadLetterAsync(ConsumerOf(host).Queue);
+
+        // Act
+        await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, CancellationToken.None).ConfigureAwait(false);
+        await deadLetter.WaitAsync(Timeout).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(logs.Lines.Count(line => line.Contains("is dead-lettered", StringComparison.Ordinal)), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Consume_ABodyThatIsNotTheEvent_PutsTheMessageInTheDeadLetterQueue()
     {
         // Arrange
@@ -139,9 +156,14 @@ public sealed class DeadLetterTests
         Assert.That(body, Is.EqualTo("not json"));
     }
 
-    private async Task<IHost> StartHostAsync(IEventSubscriber<ReservationMade> subscriber, TimeProvider? time = null)
+    private async Task<IHost> StartHostAsync(IEventSubscriber<ReservationMade> subscriber, TimeProvider? time = null, ILoggerProvider? logs = null)
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
+
         var broker = new Uri(_rabbitMq.GetConnectionString());
         string[] credentials = broker.UserInfo.Split(':');
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
@@ -242,64 +264,6 @@ public sealed class DeadLetterTests
 
             _handled.TrySetResult(integrationEvent);
             return Task.CompletedTask;
-        }
-    }
-
-    /// <summary>Throws while the outage lasts, counted from its first delivery, then records the event.</summary>
-    private sealed class OutageSubscriber(TimeSpan outage) : IEventSubscriber<ReservationMade>
-    {
-        private readonly TaskCompletionSource<ReservationMade> _handled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly List<DateTimeOffset> _calls = [];
-
-        public Task<ReservationMade> Handled => _handled.Task;
-
-        public IReadOnlyList<DateTimeOffset> Calls
-        {
-            get
-            {
-                lock (_calls)
-                {
-                    return [.. _calls];
-                }
-            }
-        }
-
-        public int Failures { get; private set; }
-
-        public Task HandleAsync(ReservationMade integrationEvent, CancellationToken cancellationToken)
-        {
-            DateTimeOffset now = TimeProvider.System.GetUtcNow();
-            lock (_calls)
-            {
-                _calls.Add(now);
-                if (now - _calls[0] < outage)
-                {
-                    Failures++;
-                    throw new InvalidOperationException("The subscriber fails on purpose.");
-                }
-            }
-
-            _handled.TrySetResult(integrationEvent);
-            return Task.CompletedTask;
-        }
-    }
-
-    /// <summary>The system clock with every timer 100 times as fast, so the half minute of redelivery waits takes 0.3 s.</summary>
-    private sealed class FastTimeProvider : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            return base.CreateTimer(callback, state, Faster(dueTime), Faster(period));
-        }
-
-        private static TimeSpan Faster(TimeSpan span)
-        {
-            if (span == global::System.Threading.Timeout.InfiniteTimeSpan)
-            {
-                return span;
-            }
-
-            return span / 100;
         }
     }
 }

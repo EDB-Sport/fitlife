@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FitLife.Correlation;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using RabbitMQ.Client.Exceptions;
 
 namespace FitLife.Messaging;
 
@@ -138,16 +140,16 @@ public sealed partial class RabbitMqEventConsumer<TEvent> : BackgroundService, I
             catch (JsonException exception)
             {
                 // Redelivering a body that can't be read only fails again: straight to the dead-letter queue
-                LogUnreadable(exception, Queue);
+                LogUnreadable(exception, Queue, delivery.BasicProperties.MessageId);
                 await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, CancellationToken.None).ConfigureAwait(false);
                 return;
             }
 
-            await HandleAsync(channel, delivery.DeliveryTag, integrationEvent).ConfigureAwait(false);
+            await HandleAsync(channel, delivery, integrationEvent).ConfigureAwait(false);
         }
     }
 
-    private async Task HandleAsync(IChannel channel, ulong deliveryTag, TEvent integrationEvent)
+    private async Task HandleAsync(IChannel channel, BasicDeliverEventArgs delivery, TEvent integrationEvent)
     {
         try
         {
@@ -159,14 +161,50 @@ public sealed partial class RabbitMqEventConsumer<TEvent> : BackgroundService, I
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // Requeued: RabbitMQ tries it again, and dead-letters it after the delivery limit. Reject, not nack:
-            // since RabbitMQ 4.3 a nack requeue doesn't count towards the limit (rabbitmq.com/docs/nack)
-            LogHandlerFailed(exception, Queue);
-            await channel.BasicRejectAsync(deliveryTag, requeue: true, CancellationToken.None).ConfigureAwait(false);
+            long deliveriesBefore = DeliveriesBefore(delivery.BasicProperties.Headers);
+            if (deliveriesBefore >= QueueTopology.DeliveryLimit)
+            {
+                LogDeadLettered(exception, Queue, delivery.BasicProperties.MessageId);
+                await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, CancellationToken.None).ConfigureAwait(false);
+                return;
+            }
+
+            // Not awaited: the wait holds only this message (unacknowledged), and the consumer goes on with the next one (#1204)
+            TimeSpan wait = QueueTopology.RedeliveryWait(deliveriesBefore);
+            LogHandlerFailed(exception, Queue, wait);
+            _ = RequeueAfterAsync(channel, delivery.DeliveryTag, wait);
             return;
         }
 
-        await channel.BasicAckAsync(deliveryTag, multiple: false, CancellationToken.None).ConfigureAwait(false);
+        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Rejects the message with requeue once the wait has passed, so RabbitMQ delivers it again and counts the delivery. Reject,
+    /// not nack: since RabbitMQ 4.3 a nack requeue doesn't count towards the limit (rabbitmq.com/docs/nack).
+    /// </summary>
+    private async Task RequeueAfterAsync(IChannel channel, ulong deliveryTag, TimeSpan wait)
+    {
+        try
+        {
+            await Task.Delay(wait, _time, _stopping).ConfigureAwait(false);
+            await channel.BasicRejectAsync(deliveryTag, requeue: true, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or AlreadyClosedException or ObjectDisposedException)
+        {
+            // Stopped, or the channel closed while it waited: RabbitMQ puts the unacknowledged message back in the queue itself
+        }
+    }
+
+    /// <summary>How many deliveries came before this one: the quorum queue's <c>x-delivery-count</c> header, missing on the first.</summary>
+    private static long DeliveriesBefore(IDictionary<string, object?>? headers)
+    {
+        if (headers is not null && headers.TryGetValue("x-delivery-count", out object? count) && count is IConvertible number)
+        {
+            return number.ToInt64(CultureInfo.InvariantCulture);
+        }
+
+        return 0;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Consuming {Queue}")]
@@ -175,9 +213,12 @@ public sealed partial class RabbitMqEventConsumer<TEvent> : BackgroundService, I
     [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ is not reachable for {Queue}; trying again in {RetryDelay}")]
     private partial void LogNotReachable(Exception exception, string queue, TimeSpan retryDelay);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A message on {Queue} is not the event; it goes to the dead-letter queue")]
-    private partial void LogUnreadable(Exception exception, string queue);
+    [LoggerMessage(Level = LogLevel.Error, Message = "A message on {Queue} is not the event; message {MessageId} is dead-lettered")]
+    private partial void LogUnreadable(Exception exception, string queue, string? messageId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The subscriber failed on {Queue}; the message is tried again, and dead-lettered after the delivery limit")]
-    private partial void LogHandlerFailed(Exception exception, string queue);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The subscriber failed on {Queue}; the message is tried again in {RedeliveryWait}")]
+    private partial void LogHandlerFailed(Exception exception, string queue, TimeSpan redeliveryWait);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The subscriber failed on {Queue} at the delivery limit; message {MessageId} is dead-lettered")]
+    private partial void LogDeadLettered(Exception exception, string queue, string? messageId);
 }

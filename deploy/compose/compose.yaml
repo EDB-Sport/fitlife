@@ -1,4 +1,6 @@
 # The local and CI stack. From this folder: `docker compose up -d --wait` starts every group.
+# The light stack leaves out the profile `full` (loki, grafana, mock-server): `COMPOSE_PROFILES= docker compose up -d --wait`.
+# .env.example enables the profile, so a plain `up` is still the full stack, as CI and tools/ci/api-tests.sh expect (#1009).
 # One group on its own: `docker compose -f infrastructure.yml up -d --wait`. See README.md.
 name: fitlife
 

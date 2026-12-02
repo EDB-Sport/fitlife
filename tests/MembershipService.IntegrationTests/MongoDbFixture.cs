@@ -40,7 +40,7 @@ public sealed class MongoDbFixture : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(forAttempt);
         string image = environment["MONGO_IMAGE"] ?? "mongo:8.0.38";
-        _mongo = new ReplaceableMongoDbContainer(attempt => forAttempt(new MongoDbBuilder(image), attempt).Build());
+        _mongo = new ReplaceableMongoDbContainer(attempt => forAttempt(new MongoDbBuilder(image).WithCappedCache(), attempt).Build());
     }
 
     /// <summary>The image the container runs, e.g. <c>mongo:8.0.38</c>.</summary>
@@ -70,13 +70,16 @@ public sealed class MongoDbFixture : IAsyncDisposable
     }
 
     /// <summary>Runs a mongosh script as the container's root user, for state the service would never write itself.</summary>
-    public async Task RunScriptAsync(string script)
+    /// <returns>What the script prints.</returns>
+    public async Task<string> RunScriptAsync(string script)
     {
         ExecResult result = await _mongo.Current.ExecScriptAsync(script).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException("The mongosh script failed: " + result.Stderr);
         }
+
+        return result.Stdout.Trim();
     }
 
     /// <inheritdoc />

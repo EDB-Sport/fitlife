@@ -10,6 +10,24 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## Light stack and full stack
+
+`loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
+`COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
+three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
+container.
+
+| Set | Containers | Start it with (from this folder) |
+|---|---|---|
+| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+
+Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
+so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
+mock server: without Loki the log lines are only in `docker logs`, `/grafana/` answers 502, and a payment ("Bliv
+medlem", "Betal nu") fails. Use the full stack for the Grafana dashboards, the payment flows, the mock-tests
+collections and `tools/ci/api-tests.sh`.
+
 ## On a Mac
 
 From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):
@@ -156,7 +174,7 @@ docker compose build && docker compose build   # both succeed: the second one pu
 cd / && rm -rf /tmp/local-build-probe && docker rmi -f probe-local:local 127.0.0.1:9/mcr/aspnet:10.0-alpine
 ```
 
-A floating tag (`aspnet:10.0-alpine`, as in `src/MemberPortal.Web/Dockerfile`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
+A floating tag (such as `aspnet:10.0-alpine`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
 
 One group on its own: `docker compose -f infrastructure.yml up -d --wait`.
 
@@ -227,6 +245,8 @@ A new secret: add it to `.env.example`, to the `vault` service's environment in 
 ## MongoDB: one database per service
 
 `mongodb/init/01-service-users.js` runs the first time MongoDB starts with an empty volume. For each name in `SERVICE_DATABASES` it creates the database `<name>` and the user `<name>-svc` with `readWrite` on that database only, so a service can't read another service's data (`docs/TECHNICAL_REFERENCE.md` section 1).
+
+The container runs mongod with `--wiredTigerCacheSizeGB 0.25` and `mem_limit: 512m` (#1007): WiredTiger's cache defaults to half of (RAM − 1 GB), so a stack or a test run could take several GB of a 10 GB WSL VM and stall the machine. The integration tests' MongoDB containers cap the cache the same way (`tests/FitLife.MongoDb.Testing`, #1007). `mongodb-cache.test.sh` checks both settings.
 
 A service's connection string inside the stack:
 

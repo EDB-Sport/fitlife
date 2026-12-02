@@ -11,6 +11,7 @@ How tests are organised. The reasons are in `docs/TECHNICAL_REFERENCE.md` sectio
 | `tests/FitLife.Flows.IntegrationTests/` | **Flow tests**: two services in one test (one `WebApplicationFactory` each, an `extern alias` per service because every `Program` is global), over one RabbitMQ and MongoDB (#192) |
 | `tests/<Name>.Web.Tests/` | bUnit component tests for a Blazor UI (issue #8) |
 | `tests/postman/` | Postman collections run by Newman (see `tests/postman/README.md`) |
+| `tests/load/` | A k6 **load test** of the reserve call, run by hand in GitHub Actions (see `tests/load/README.md`, #981) |
 
 The project name decides what kind of test project it is. `tests/Directory.Build.props` gives every project whose name ends in `.Tests` or `.IntegrationTests`:
 - NUnit, the NUnit adapter and NUnit.Analyzers

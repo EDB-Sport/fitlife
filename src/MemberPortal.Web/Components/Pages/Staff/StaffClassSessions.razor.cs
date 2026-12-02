@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Components;
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
-/// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241) and
-/// cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
+/// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241), changes
+/// its capacity (#1029) and cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
 /// each call (ADR 009); the page shows its answer. The centres and class types to choose from come from the class schedule:
 /// no endpoint lists them.
 /// </summary>
@@ -27,6 +27,10 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     // The new start from a posted "Flyt" form; every row's input has this name
     [SupplyParameterFromForm]
     private DateTime? NewStart { get; set; }
+
+    // The new capacity from a posted "Ret pladser" form (#1029); every row's input has this name
+    [SupplyParameterFromForm]
+    private int? NewCapacity { get; set; }
 
     private ScheduleForm Fields => Form ??= new ScheduleForm();
 
@@ -98,6 +102,17 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         }
 
         await ChangeAsync(token => bookingClient.ChangeStartAsync(classSessionId, StaffTime.ToBooking(newStart), token), StaffTexts.Moved, StaffTexts.ForCode).ConfigureAwait(false);
+    }
+
+    private async Task ChangeCapacityAsync(Guid classSessionId)
+    {
+        if (NewCapacity is not int newCapacity)
+        {
+            ErrorSentence = StaffTexts.CapacityUnderOne;
+            return;
+        }
+
+        await ChangeAsync(token => bookingClient.ChangeCapacityAsync(classSessionId, newCapacity, token), StaffTexts.CapacityChanged, StaffTexts.ForCode).ConfigureAwait(false);
     }
 
     private async Task CancelAsync(Guid classSessionId)

@@ -106,6 +106,28 @@ check((smoke.get("env") or {}).get("DEMO_MEDLEM_PASSWORD") == "${{ secrets.DEMO_
       "the smoke test gets the Medlem password from the secret DEMO_MEDLEM_PASSWORD")
 check("--globals" in smoke_run and "medlemPassword=" not in smoke_run and "serviceBasePath" not in smoke_run,
       "the smoke test reads the password from a globals file, not from the command line")
+
+# After thin-slice, the smoke test runs e2e/booking-flow against Azure, and a failure of it fails the deploy (#944).
+runs = {}
+for part in smoke_run.split("npx --yes newman@")[1:]:
+    command = part.split("\n\n")[0]
+    runs[command.split()[2] if len(command.split()) > 2 else ""] = (smoke_run.index(part), command)
+thin_slice = runs.get("tests/postman/smoke/thin-slice.postman_collection.json")
+booking_flow = runs.get("tests/postman/e2e/booking-flow.postman_collection.json")
+check(thin_slice is not None and booking_flow is not None and thin_slice[0] < booking_flow[0],
+      "the smoke test runs e2e/booking-flow after smoke/thin-slice")
+booking_command = booking_flow[1] if booking_flow else ""
+check("--environment tests/postman/environments/azure.postman_environment.json" in booking_command
+      and '--globals "$globals"' in booking_command and '--env-var "baseUrl=$PUBLIC_URL"' in booking_command,
+      "e2e/booking-flow runs with the azure environment, the public URL and the globals file with the password")
+check("--reporter-junit-export newman/booking-flow.xml" in booking_command,
+      "its JUnit report goes to newman/, so it is uploaded with the smoke report (newman-smoke)")
+check("set -euo pipefail" in smoke_run and "|| true" not in smoke_run and not smoke.get("continue-on-error"),
+      "a failing request or assertion of either collection fails the step")
+with open(deploy_path, encoding="utf-8") as f:
+    deploy_text = f.read()
+check("e2e/booking-flow join this step as they are written" not in deploy_text,
+      "the comment above the smoke test no longer says e2e/booking-flow is still to come")
 environment = deploy_job.get("environment")
 environment_name = environment.get("name") if isinstance(environment, dict) else environment
 check(environment_name == "production", "the deploy job still waits for the production approval")

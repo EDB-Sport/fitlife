@@ -10,13 +10,22 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Lists the upcoming class sessions of a centre, or of every centre, by start, with names and free seats. No login needed.",
+        "summary": "Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.",
         "description": "Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.",
         "parameters": [
           {
             "name": "centerId",
             "in": "query",
             "description": "The centre; leave it out for every centre.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "classTypeId",
+            "in": "query",
+            "description": "The class type; leave it out for every class type. An unknown one gives an empty list (#1030).",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -446,6 +455,148 @@
                             "ClassSessionCancelled",
                             "ClassSessionStarted",
                             "StartNotInTheFuture",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/class-sessions/{id}/capacity": {
+      "put": {
+        "tags": [
+          "ClassSchedule"
+        ],
+        "summary": "Changes how many members can have a reservation on a class session (#1029). New seats go to the first waitlist entries, in\norder, each with ReservationMade; a lower capacity keeps every reservation.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class session.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Stops the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCapacityRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCapacityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token has neither the role Træner nor Admin.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such class session (code ClassSessionNotFound).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionCancelled",
+                            "ClassSessionStarted",
+                            "CapacityUnderOne",
+                            "CapacityUnderReservations",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -1221,6 +1372,24 @@
   },
   "components": {
     "schemas": {
+      "ChangeCapacityRequest": {
+        "required": [
+          "capacity"
+        ],
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many members can have a reservation from now on; at least 1 and at least the reservations.",
+            "format": "int32"
+          }
+        },
+        "description": "The body of `PUT /class-sessions/{id}/capacity` (#1029)."
+      },
       "ChangeStartRequest": {
         "required": [
           "startsAt"

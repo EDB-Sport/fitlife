@@ -27,6 +27,22 @@ public static class MembershipTexts
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";
 
+    /// <summary>Shown with Betaling mangler before the Betalingsfrist (#1023).</summary>
+    /// <param name="paymentDeadline">The Betalingsfrist, already formatted as Danes read a date.</param>
+    /// <returns>The sentence with the day.</returns>
+    public static string PaymentDeadline(string paymentDeadline)
+    {
+        return $"Betalingen mangler. Betal inden {paymentDeadline}, ellers bliver dine bookinger og pladser på venteliste frigivet.";
+    }
+
+    /// <summary>Shown with Betaling mangler from the Betalingsfrist on, when Booking has freed the member's places (#1023).</summary>
+    /// <param name="paymentDeadline">The Betalingsfrist, already formatted as Danes read a date.</param>
+    /// <returns>The sentence with the day.</returns>
+    public static string PaymentDeadlinePassed(string paymentDeadline)
+    {
+        return $"Betalingsfristen {paymentDeadline} er overskredet. Dine bookinger og pladser på venteliste er frigivet.";
+    }
+
     /// <summary>Shown when the cancellation worked (#210).</summary>
     /// <param name="lastTrainingDay">The last training day, already formatted as Danes read a date.</param>
     /// <returns>The sentence with the day.</returns>

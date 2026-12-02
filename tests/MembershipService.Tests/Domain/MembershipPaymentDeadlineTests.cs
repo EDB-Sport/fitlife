@@ -163,6 +163,32 @@ public sealed class MembershipPaymentDeadlineTests
         Assert.That(check, Is.EqualTo(PaymentDeadlineCheck.Passed));
     }
 
+    [Test]
+    public void PaymentDeadline_WithPaymentMissing_IsSevenDaysAfterThePaymentWentMissing()
+    {
+        // Arrange: Betalingsfrist (#1023)
+        Membership membership = DeclinedOn(Declined);
+
+        // Act
+        DateOnly? deadline = membership.PaymentDeadline;
+
+        // Assert
+        Assert.That(deadline, Is.EqualTo(Declined.AddDays(7)));
+    }
+
+    [Test]
+    public void PaymentDeadline_ForAnActiveMembership_IsNull()
+    {
+        // Arrange
+        Membership membership = Active();
+
+        // Act
+        DateOnly? deadline = membership.PaymentDeadline;
+
+        // Assert
+        Assert.That(deadline, Is.Null);
+    }
+
     private static Membership Active()
     {
         var membership = Membership.Start(Guid.NewGuid(), Joined);

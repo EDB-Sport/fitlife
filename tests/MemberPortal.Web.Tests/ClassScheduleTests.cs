@@ -13,6 +13,8 @@ public sealed class ClassScheduleTests : BunitContext
 {
     private static readonly Guid Aarhus = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e01");
     private static readonly Guid Odense = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e02");
+    private static readonly Guid Spinning = new("7b1d4a5f-2c3e-4d6f-9a01-2b3c4d5e6f01");
+    private static readonly Guid Yoga = new("7b1d4a5f-2c3e-4d6f-9a01-2b3c4d5e6f02");
 
     private readonly FakeBookingClient _booking = new();
 
@@ -130,7 +132,7 @@ public sealed class ClassScheduleTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Text(cut.Find(".empty-schedule")), Is.EqualTo("Der er ingen hold at vise."));
+        Assert.That(Text(cut.Find("p.text-muted")), Is.EqualTo("Der er ingen hold at vise."));
         Assert.That(cut.FindAll("table"), Is.Empty);
     }
 
@@ -191,7 +193,90 @@ public sealed class ClassScheduleTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Text(cut.Find(".empty-schedule")), Is.EqualTo("Der er ingen hold at vise."));
+        Assert.That(Text(cut.Find("p.text-muted")), Is.EqualTo("Der er ingen hold at vise."));
+    }
+
+    [Test]
+    public void ClassSchedule_TheFilter_ListsAlleHoldtyperAndEachClassTypeInTheAnswer()
+    {
+        // Arrange: Spinning twice, so it must be listed once
+        _booking.ClassSessions =
+        [
+            OfType(Session(At(1, 7, 0)), Spinning, "Spinning"),
+            OfType(Session(At(1, 8, 0)), Yoga, "Yoga"),
+            OfType(Session(At(1, 9, 0)), Spinning, "Spinning"),
+        ];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert (#1030): the label is tied to the select, and "Alle holdtyper" comes first
+        Assert.That(Text(cut.Find("label[for=classTypeId]")), Is.EqualTo("Holdtype"));
+        Assert.That(cut.Find("form[method=get] select#classTypeId").GetAttribute("name"), Is.EqualTo("classTypeId"));
+        Assert.That(Joined(cut.FindAll("select#classTypeId option")), Is.EqualTo("Alle holdtyper | Spinning | Yoga"));
+        Assert.That(string.Join(" | ", cut.FindAll("select#classTypeId option").Select(option => option.GetAttribute("value"))), Is.EqualTo($" | {Spinning} | {Yoga}"));
+    }
+
+    [Test]
+    public void ClassSchedule_WithAClassTypeChosen_ShowsOnlyItsClassSessionsAndKeepsTheChoice()
+    {
+        // Arrange
+        _booking.ClassSessions =
+        [
+            OfType(Session(At(1, 7, 0)), Spinning, "Spinning"),
+            InOdense(OfType(Session(At(1, 8, 0)), Yoga, "Yoga")),
+            OfType(Session(At(2, 9, 0)), Spinning, "Spinning"),
+        ];
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"hold?classTypeId={Yoga}");
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert: only the Yoga class session, and Yoga chosen in the list, which still lists every class type
+        Assert.That(Rows(cut.Find("table")), Is.EqualTo("08:00 | Yoga | FitLife Odense | Louise | 5"));
+        Assert.That(Joined(cut.FindAll("h2")), Is.EqualTo("01-12-2026"));
+        Assert.That(cut.Find($"option[value='{Yoga}']").HasAttribute("selected"), Is.True);
+        Assert.That(cut.Find($"option[value='{Spinning}']").HasAttribute("selected"), Is.False);
+    }
+
+    [Test]
+    public void ClassSchedule_WithACenterAndAClassTypeChosen_ShowsOnlyTheClassSessionsOfBoth()
+    {
+        // Arrange
+        _booking.ClassSessions =
+        [
+            OfType(Session(At(1, 7, 0)), Yoga, "Yoga"),
+            InOdense(OfType(Session(At(1, 8, 0)), Yoga, "Yoga")),
+            InOdense(OfType(Session(At(1, 9, 0)), Spinning, "Spinning")),
+        ];
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"hold?centerId={Odense}&classTypeId={Yoga}");
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert: both choices are kept
+        Assert.That(Rows(cut.Find("table")), Is.EqualTo("08:00 | Yoga | FitLife Odense | Louise | 5"));
+        Assert.That(cut.Find($"select#centerId option[value='{Odense}']").HasAttribute("selected"), Is.True);
+        Assert.That(cut.Find($"select#classTypeId option[value='{Yoga}']").HasAttribute("selected"), Is.True);
+    }
+
+    [Test]
+    public void ClassSchedule_WithACenterAndAClassTypeThatHaveNoClassSessionsTogether_ShowsTheEmptyState()
+    {
+        // Arrange: Yoga only in Aarhus
+        _booking.ClassSessions =
+        [
+            OfType(Session(At(1, 7, 0)), Yoga, "Yoga"),
+            InOdense(OfType(Session(At(1, 9, 0)), Spinning, "Spinning")),
+        ];
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"hold?centerId={Odense}&classTypeId={Yoga}");
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(Text(cut.Find("p.text-muted")), Is.EqualTo("Der er ingen hold at vise."));
+        Assert.That(cut.FindAll("table"), Is.Empty);
     }
 
     [Test]
@@ -207,7 +292,7 @@ public sealed class ClassScheduleTests : BunitContext
         Assert.That(Text(cut.Find("[role=alert]")), Is.EqualTo("Vi kan ikke hente holdene lige nu. Prøv igen om lidt."));
         Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("table"), Is.Empty);
-        Assert.That(cut.FindAll(".empty-schedule"), Is.Empty);
+        Assert.That(cut.FindAll("p.text-muted"), Is.Empty);
     }
 
     [Test]
@@ -235,6 +320,11 @@ public sealed class ClassScheduleTests : BunitContext
     private static ClassSessionResponse InOdense(ClassSessionResponse session)
     {
         return session with { CenterId = Odense, CenterName = "FitLife Odense" };
+    }
+
+    private static ClassSessionResponse OfType(ClassSessionResponse session, Guid classTypeId, string classTypeName)
+    {
+        return session with { ClassTypeId = classTypeId, ClassTypeName = classTypeName };
     }
 
     // Each row's cells, " | " between cells and a new line between rows

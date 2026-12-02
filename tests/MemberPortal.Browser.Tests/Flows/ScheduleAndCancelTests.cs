@@ -44,23 +44,23 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             // Act: the Træner schedules it
             await LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
-            await traener.GetByLabel("Center").SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
-            await traener.GetByLabel("Holdtype").SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
-            await traener.GetByLabel("Instruktør").FillAsync(instructor).ConfigureAwait(false);
-            await traener.GetByLabel("Starttid").FillAsync(startsAt.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)).ConfigureAwait(false);
-            await traener.GetByLabel("Varighed (minutter)").FillAsync("60").ConfigureAwait(false);
-            await traener.GetByLabel("Pladser").FillAsync("10").ConfigureAwait(false);
+            await traener.GetByLabel("Center", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
+            await traener.GetByLabel("Holdtype", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
+            await traener.GetByLabel("Instruktør", new() { Exact = true }).FillAsync(instructor).ConfigureAwait(false);
+            await traener.GetByLabel("Starttid", new() { Exact = true }).FillAsync(startsAt.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            await traener.GetByLabel("Varighed (minutter)", new() { Exact = true }).FillAsync("60").ConfigureAwait(false);
+            await traener.GetByLabel("Pladser", new() { Exact = true }).FillAsync("10").ConfigureAwait(false);
             await traener.GetByRole(AriaRole.Button, new() { Name = "Planlæg hold", Exact = true }).ClickAsync().ConfigureAwait(false);
             await Expect(traener.GetByText(ScheduledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Assert: the Medlem sees it at /hold, bookable
             await LogInAsync(medlem, MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
             await medlem.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
-            await Expect(Row(medlem, instructor).GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
+            await Expect(Row(medlem, instructor).GetByRole(AriaRole.Button, new() { Name = "Book" })).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the Træner cancels it
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
-            await Row(traener, instructor).GetByRole(AriaRole.Button, new() { Name = "Aflys", Exact = true }).ClickAsync().ConfigureAwait(false);
+            await Row(traener, instructor).GetByRole(AriaRole.Button, new() { Name = "Aflys" }).ClickAsync().ConfigureAwait(false);
             await Expect(traener.GetByText(CancelledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
             cancelled = true;
 
@@ -68,8 +68,8 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             await medlem.ReloadAsync().ConfigureAwait(false);
             ILocator row = Row(medlem, instructor);
             await Expect(row.GetByText(CancelledWord, new() { Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
-            await Expect(row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true })).ToHaveCountAsync(0).ConfigureAwait(false);
-            Assert.That(await row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true }).CountAsync().ConfigureAwait(false), Is.Zero, "a cancelled class session can't be booked");
+            await Expect(row.GetByRole(AriaRole.Button, new() { Name = "Book" })).ToHaveCountAsync(0).ConfigureAwait(false);
+            Assert.That(await row.GetByRole(AriaRole.Button, new() { Name = "Book" }).CountAsync().ConfigureAwait(false), Is.Zero, "a cancelled class session can't be booked");
         }
         finally
         {
@@ -77,7 +77,7 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             if (!cancelled)
             {
                 await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
-                ILocator cancel = Row(traener, instructor).GetByRole(AriaRole.Button, new() { Name = "Aflys", Exact = true });
+                ILocator cancel = Row(traener, instructor).GetByRole(AriaRole.Button, new() { Name = "Aflys" });
                 if (await cancel.CountAsync().ConfigureAwait(false) > 0)
                 {
                     await cancel.ClickAsync().ConfigureAwait(false);

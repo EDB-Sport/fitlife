@@ -10,15 +10,19 @@
 # After the collections it stops the rabbitmq container: NotificationService, which consumes from it, must answer
 # /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698).
 # While it is stopped the demo Medlem reserves a seat, and once it is started the Medlem's notification log has the
-# ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980). The step runs
-# last, so it can't disturb a collection, and each wait gives up after 60 s.
+# ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980).
+# Then it stops membership-svc, which proves TO-BE-kontekst §5 "Robust" (a failure in one service doesn't stop
+# booking): through the gateway the class schedule and Booking's /health still answer 200 and reserving answers 503
+# MembershipUnavailable, and once membership-svc is started the same reservation answers 201 (#979). That step
+# reserves in the class session before the RabbitMQ step's, because a member can't hold two seats in one.
+# Both outage steps run after the collections, so they can't disturb one, and each wait gives up after 60 s.
 # Needs docker, curl, jq and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
 #        Off by default: compose then reuses the images it has, which may be older than your change (#284).
 #        API_TESTS_BUDGET_SECONDS=900 tools/ci/api-tests.sh   replaces the time budget. Building and pulling
 #        images count against it, so a local run that does either may need a higher one.
-#        API_TESTS_OUTAGE_WAIT_SECONDS=120 tools/ci/api-tests.sh   replaces the 60 s of each wait of the outage step.
+#        API_TESTS_OUTAGE_WAIT_SECONDS=120 tools/ci/api-tests.sh   replaces the 60 s of each wait of the outage steps.
 #        API_TESTS_CLOCK=<command> tools/ci/api-tests.sh   replaces the clock the run's seconds are measured with, for
 #        the tests: the command prints the seconds, and a fake clock moves on where the stubs would sleep (#989).
 set -uo pipefail
@@ -74,11 +78,17 @@ expect_status() {
 }
 
 start_rabbitmq() { (cd "$compose_dir" && docker compose start rabbitmq); }
+start_membership() { (cd "$compose_dir" && docker compose start membership-svc); }
+
+# The seconds one request may take. Booking's resilience handler gives up on Membership after 30 s in all (the
+# defaults of AddStandardResilienceHandler, MembershipClientRegistration), so a reservation that takes longer than
+# that and a margin gets no answer here (status 000) and fails the Membership step.
+request_limit=35
 
 # ask <curl arguments, the url last>: one request. Sets $status and $answer, the body.
 ask() {
   local response
-  response=$(curl --silent --max-time 10 --write-out '\n%{http_code}' "$@")
+  response=$(curl --silent --max-time "$request_limit" --write-out '\n%{http_code}' "$@")
   status=${response##*$'\n'}
   answer=${response%$'\n'*}
 }
@@ -86,7 +96,23 @@ ask() {
 # unexpected <what was asked>: the error line, with what answered
 unexpected() { echo "::error::api-tests: $1 answered $status $answer"; }
 
+problem_code() { jq -r '.code // empty' <<<"$answer" 2>/dev/null; }
+
 demo() { jq -r --arg key "$1" '.values[] | select(.key == $key).value' "$environment"; }
+
+# free_class_session <n>: prints the id of a class session with a free seat, days ahead and inside the 4 weeks one can
+# book: the one n places after the middle of the demo schedule's free ones (n may be negative). The two outage steps take different ones, because a member
+# can't hold two seats in one class session. False, with an error line, when there is none.
+free_class_session() {
+  local id
+  ask "$gateway/api/booking/class-sessions"
+  id=$(jq -r --argjson n "$1" '[.[] | select((.isCancelled | not) and .freeSeats > 0)] | .[[(length / 2 | floor) + $n, 0] | max].id // empty' <<<"$answer" 2>/dev/null)
+  if [ -z "$id" ]; then
+    echo "::error::api-tests: the class schedule has no class session with a free seat to reserve in; it answered $status." >&2
+    return 1
+  fi
+  echo "$id"
+}
 
 # log_in <e-mail key> <password key>: prints the demo account's access token; false if the log-in fails. It runs
 # inside $( ), so its error line goes to stderr, or the capture would swallow it. reservations_made too.
@@ -113,13 +139,7 @@ rabbitmq_outage() {
   # Joining gives the Medlem an active membership; the Medlem may have one already
   ask -X POST -H "Authorization: Bearer $medlem" "$gateway/api/membership/members"
   if [ "$status" != 201 ] && [ "$status" != 409 ]; then unexpected joining; return 1; fi
-  # A class session in the middle of the demo schedule with a free seat: days ahead, inside the 4 weeks one can book
-  ask "$gateway/api/booking/class-sessions"
-  class_session=$(jq -r '[.[] | select((.isCancelled | not) and .freeSeats > 0)] | .[length / 2 | floor].id // empty' <<<"$answer" 2>/dev/null)
-  if [ -z "$class_session" ]; then
-    echo "::error::api-tests: the class schedule has no class session with a free seat; it answered $status."
-    return 1
-  fi
+  class_session=$(free_class_session 0) || return 1
 
   trap 'start_rabbitmq; stop_stack' EXIT
   if (cd "$compose_dir" && docker compose stop rabbitmq); then
@@ -153,10 +173,58 @@ rabbitmq_outage() {
   return "$result"
 }
 
+# The Membership outage (#979). The demo Medlem logs in and joins while Membership is up; every check runs, and
+# membership-svc is started again whatever they say, also when the run is interrupted.
+membership_outage() {
+  local result=0 token class_session reservation started
+  token=$(log_in medlemEmail medlemPassword) || return 1
+
+  # Joining gives the Medlem an active membership; the Medlem may have one already
+  ask -X POST -H "Authorization: Bearer $token" "$gateway/api/membership/members"
+  if [ "$status" != 201 ] && { [ "$status" != 409 ] || [ "$(problem_code)" != AccountIsAlreadyAMember ]; }; then
+    unexpected joining
+    return 1
+  fi
+
+  class_session=$(free_class_session -1) || return 1
+  reservation=$gateway/api/booking/class-sessions/$class_session/reservations
+
+  trap 'start_membership; stop_stack' EXIT
+  if (cd "$compose_dir" && docker compose stop membership-svc); then
+    ask "$gateway/api/booking/class-sessions"
+    [ "$status" = 200 ] || { unexpected "the class schedule with Membership stopped"; result=1; }
+
+    started=$SECONDS
+    ask -X POST -H "Authorization: Bearer $token" "$reservation"
+    if [ "$status" = 503 ] && [ "$(problem_code)" = MembershipUnavailable ]; then
+      echo "With Membership stopped, reserving answered 503 MembershipUnavailable after $((SECONDS - started)) s."
+    else
+      unexpected "reserving with Membership stopped"
+      result=1
+    fi
+
+    ask "$gateway/api/booking/health"
+    [ "$status" = 200 ] || { unexpected "Booking's /health with Membership stopped"; result=1; }
+  else
+    echo "::error::api-tests: membership-svc couldn't be stopped."
+    result=1
+  fi
+
+  if start_membership && expect_status "$gateway/api/membership/health" 200; then
+    ask -X POST -H "Authorization: Bearer $token" "$reservation"
+    [ "$status" = 201 ] || { unexpected "reserving after Membership started"; result=1; }
+  else
+    result=1
+  fi
+  trap stop_stack EXIT
+  return "$result"
+}
+
 # The made-up passwords in .env.example are what CI uses (deploy/compose/README.md). A local .env is kept.
 # Every collection logs in, and one run makes more log-ins than .env.example's burst (10) allows: the collection
 # after the limit would get 429 (#556). So the .env CI creates gets a higher burst; production keeps .env.example's.
-ci_login_burst=30
+# The collections make 29 log-ins and the two outage steps 3 more (tools/ci/api-tests.test.sh checks the sum).
+ci_login_burst=40
 if [ ! -f "$compose_dir/.env" ]; then
   grep -v '^LOGIN_RATE_BURST=' "$compose_dir/.env.example" > "$compose_dir/.env"
   printf '\nLOGIN_RATE_BURST=%s\n' "$ci_login_burst" >> "$compose_dir/.env"
@@ -217,6 +285,13 @@ echo "::group::RabbitMQ outage"
 started=$(now)
 rabbitmq_outage || failed=1
 timing_names+=("rabbitmq outage")
+timing_seconds+=("$(( $(now) - started ))")
+echo "::endgroup::"
+
+echo "::group::Membership outage"
+started=$(now)
+membership_outage || failed=1
+timing_names+=("membership outage")
 timing_seconds+=("$(( $(now) - started ))")
 echo "::endgroup::"
 

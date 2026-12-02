@@ -157,7 +157,7 @@ Workflows in `.github/workflows/`. The `ci.yml` jobs print their first error as 
 | `security.yml` | `security` | gitleaks, hadolint |
 | `dependency-review.yml` | `dependency-review` | GitHub's Dependency Review on every PR: a new dependency with a known vulnerability fails it, NuGet included, which Dependabot doesn't watch. Not a required check (#769) |
 | `deploy-check.yml` | `deploy-check` | `tools/ci/deploy-check.sh`: `docker compose config`, no `:latest`, `nginx -t` on the rendered template, `gcx` lint of the Grafana files, `az bicep build` and `lint`, every `deploy/**/*.test.sh`, `image-versions.sh` |
-| `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts; then NotificationService's health with RabbitMQ stopped (`/health` 503, `/health/live` 200) and started again (#698), and a seat reserved while RabbitMQ is stopped whose `ReservationMade` is in the member's notification log once it is started (#980) |
+| `api-tests.yml` | `api-tests` | `tools/ci/api-tests.sh`: Newman against the compose stack, HTML reports as artifacts; then NotificationService's health with RabbitMQ stopped (`/health` 503, `/health/live` 200) and started again (#698), a seat reserved while RabbitMQ is stopped whose `ReservationMade` is in the member's notification log once it is started (#980), and booking with Membership stopped and started again (#979) |
 | `image-scan.yml` | `image-scan-plan`, `image-scan` | Trivy on the images the PR changes |
 | `release.yml`, `deploy.yml`, `prepare-release.yml` | | Sections 9 and 9a |
 | `milestone-acceptance.yml` | `commit`, `deploy` | By hand: a milestone acceptance run on Azure (section 9a, #694) |

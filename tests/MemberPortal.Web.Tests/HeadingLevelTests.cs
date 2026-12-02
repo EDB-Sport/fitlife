@@ -28,6 +28,7 @@ public sealed class HeadingLevelTests : BunitContext
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         Services.AddSingleton<IIdentityClient>(new FakeIdentityClient((TokenResponse?)null));
         Services.AddSingleton<IBookingClient>(new FakeBookingClient());
+        Services.AddSingleton<IMyClassSessionsClient>(new FakeMyClassSessionsClient());
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
         Services.AddSingleton<INotificationClient>(new FakeNotificationClient());
         Services.AddSingleton<IServiceStatusReader>(new FakeServiceStatusReader());

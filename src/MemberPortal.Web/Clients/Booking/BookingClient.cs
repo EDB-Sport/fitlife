@@ -24,11 +24,12 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private static readonly HashSet<HttpStatusCode> RejectionStatuses =
         [HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict, HttpStatusCode.ServiceUnavailable];
 
-    // The statuses Booking refuses a move or a cancellation with, each with a code (#239, #241)
-    private static readonly HashSet<HttpStatusCode> StaffRejectionStatuses = [HttpStatusCode.NotFound, HttpStatusCode.Conflict];
+    // The statuses Booking refuses a move or a cancellation with, each with a code (#239, #241); 403 is another Træner's class session (#1143)
+    private static readonly HashSet<HttpStatusCode> StaffRejectionStatuses = [HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
-    // The statuses Booking refuses to schedule a class session with: a field it doesn't accept, or no such centre or class type (#238)
-    private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound];
+    // The statuses Booking refuses to schedule a class session with: a field it doesn't accept, no such centre or class type
+    // (#238), or an instructor with another class session at that time (#1143)
+    private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
@@ -109,7 +110,7 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     }
 
     // A staff change (#739): the accepted status is ok, a rejection status a problem with Booking's code. Anything else, a 403
-    // among them (a token without Træner or Admin, which the page's policy keeps out), is a BookingUnavailableException
+    // without a code among them (a token without Træner or Admin, which the page's policy keeps out), is a BookingUnavailableException
     private async Task<ClientResult<int?>> SendStaffAsync(HttpRequestMessage message, HttpStatusCode accepted, HashSet<HttpStatusCode> rejections, CancellationToken cancellationToken)
     {
         try
@@ -120,9 +121,11 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
                 return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
-            if (rejections.Contains(response.StatusCode))
+            string code = await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false);
+            bool isRoleMissing = response.StatusCode == HttpStatusCode.Forbidden && code.Length == 0;
+            if (rejections.Contains(response.StatusCode) && !isRoleMissing)
             {
-                return ClientResult.Problem<int?>(response.StatusCode, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+                return ClientResult.Problem<int?>(response.StatusCode, code);
             }
 
             throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");

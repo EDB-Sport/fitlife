@@ -49,7 +49,8 @@ public static class ClientRegistration
     }
 
     /// <summary>
-    /// Adds <see cref="BookingClient"/> as the <see cref="IBookingClient"/>: a typed client with the gateway's address from
+    /// Adds <see cref="BookingClient"/> as the <see cref="IBookingClient"/>, and <see cref="MyClassSessionsClient"/> as the
+    /// <see cref="IMyClassSessionsClient"/> (#1143): typed clients with the gateway's address from
     /// <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>:
     /// reserving and the waitlist need the member's token (#207). The class schedule needs no log-in (#205), and without the
     /// cookie the handler sends no header.
@@ -63,6 +64,9 @@ public static class ClientRegistration
         services.AddHttpContextAccessor();
         services.AddTransient<BearerTokenHandler>();
         services.AddHttpClient<IBookingClient, BookingClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
+        services.AddHttpClient<IMyClassSessionsClient, MyClassSessionsClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
 

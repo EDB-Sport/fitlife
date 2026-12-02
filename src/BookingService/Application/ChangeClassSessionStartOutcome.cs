@@ -17,4 +17,10 @@ public enum ChangeClassSessionStartOutcome
 
     /// <summary>The class session has started, so its start can't change (#538).</summary>
     ClassSessionStarted,
+
+    /// <summary>The class session is another Træner's (#1143).</summary>
+    NotYourClassSession,
+
+    /// <summary>The instructor leads another class session at that time (#1143).</summary>
+    InstructorBusy,
 }

@@ -1,3 +1,5 @@
+using BookingService.Application;
+
 namespace BookingService.Api;
 
 /// <summary>One class session in the class schedule.</summary>
@@ -12,6 +14,7 @@ namespace BookingService.Api;
 /// <param name="Capacity">How many members can have a reservation.</param>
 /// <param name="FreeSeats">How many seats are not reserved yet; 0 when the class session is cancelled.</param>
 /// <param name="IsCancelled">The class session will not take place (Hold aflyst).</param>
+/// <param name="InstructorAccountId">The account of the Træner who leads it, or null when it isn't known (#1143).</param>
 public sealed record ClassSessionResponse(
     Guid Id,
     Guid CenterId,
@@ -23,4 +26,23 @@ public sealed record ClassSessionResponse(
     int DurationMinutes,
     int Capacity,
     int FreeSeats,
-    bool IsCancelled);
+    bool IsCancelled,
+    string? InstructorAccountId = null)
+{
+    internal static ClassSessionResponse Of(ClassSessionSummary summary)
+    {
+        return new ClassSessionResponse(
+            summary.Id,
+            summary.CenterId,
+            summary.CenterName,
+            summary.ClassTypeId,
+            summary.ClassTypeName,
+            summary.InstructorName,
+            summary.StartTime,
+            summary.DurationMinutes,
+            summary.Capacity,
+            summary.FreeSeats,
+            summary.IsCancelled,
+            summary.InstructorAccountId);
+    }
+}

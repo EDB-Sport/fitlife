@@ -64,6 +64,23 @@ public sealed class ClassSession
     /// <summary>What happened to the class session, in order, for the service to publish.</summary>
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
+    /// <summary>Whether the account may move it, change its capacity or cancel it (#1143): an Admin always, a Træner when it is their own or nobody's.</summary>
+    /// <param name="account">Who asks.</param>
+    public bool MayBeChangedBy(StaffAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        string? instructorAccountId = Details.Instructor.AccountId;
+        return account.IsAdmin || instructorAccountId is null || string.Equals(instructorAccountId, account.AccountId, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether it shares time with a stretch of time (#1143). Back to back shares none, and a cancelled class session takes no time.</summary>
+    /// <param name="start">When the stretch starts.</param>
+    /// <param name="duration">How long it lasts.</param>
+    public bool Overlaps(DateTimeOffset start, TimeSpan duration)
+    {
+        return !IsCancelled && StartTime < start + duration && start < StartTime + Details.Duration;
+    }
+
     /// <summary>
     /// Reserves a seat for the member, unless the member already has one, the class session has started or starts more than
     /// 4 weeks from now, or every seat is taken.

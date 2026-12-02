@@ -286,6 +286,11 @@ public sealed class ClassSessionSeederTests
             throw new NotSupportedException("The seeder reads no member's list.");
         }
 
+        public Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The seeder reads no instructor's list.");
+        }
+
         public Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
         {
             // MongoDB refuses a second document with the same id, so a seeder that adds twice fails here too

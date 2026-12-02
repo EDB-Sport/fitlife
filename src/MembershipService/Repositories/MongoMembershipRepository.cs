@@ -102,6 +102,9 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         public bool PaymentDeadlineAnnounced { get; init; }
 
+        /// <summary>Missing in a document stored before #946: then null, no payment in progress.</summary>
+        public DateTimeOffset? PaymentStartedAt { get; init; }
+
         /// <summary>Raised by each save (#945); missing in a document stored before, which reads as 0.</summary>
         public int Version { get; init; }
 
@@ -122,6 +125,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 LastTrainingDay = membership.LastTrainingDay,
                 PaymentMissingSince = membership.PaymentMissingSince,
                 PaymentDeadlineAnnounced = membership.PaymentDeadlineAnnounced,
+                PaymentStartedAt = membership.PaymentStartedAt,
             };
         }
 
@@ -137,6 +141,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             membership.RestorePausePeriod(PausedFrom, PausedTo);
             membership.RestoreLastTrainingDay(LastTrainingDay);
             membership.RestorePaymentDeadline(PaymentMissingSince, PaymentDeadlineAnnounced);
+            membership.RestorePaymentStarted(PaymentStartedAt);
             membership.Version = Version;
             return membership;
         }

@@ -59,7 +59,7 @@ public sealed class PayMembershipHandlerTests
     {
         // Arrange: a job saves the membership between this request's read and its save (#945)
         GivenAMembership(MembershipStatus.PaymentMissing);
-        _memberships.RefusedSaves = 1;
+        _payments.DuringCharge = () => _memberships.RefusedSaves = 1;
 
         // Act
         PayMembershipResult result = await Handler().HandleAsync(new PayMembershipCommand(AccountId), CancellationToken.None);

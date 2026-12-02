@@ -328,25 +328,34 @@ public sealed class Membership
         return CancelResult.Cancelled;
     }
 
-    /// <summary>Marks a payment of a missing fee as started (#946).</summary>
+    /// <summary>
+    /// Starts a payment of a missing fee (Betaling i gang, #946): when a fee is owed (<see cref="OwesFee"/>) and no other
+    /// payment started less than <see cref="PaymentStartedFor"/> ago, <see cref="PaymentStartedAt"/> becomes
+    /// <paramref name="now"/>. Save the membership before the charge, so a second request reads the mark and isn't charged.
+    /// The mark expires, so a payment that never got an answer doesn't block the member for good.
+    /// </summary>
     /// <param name="now">Now.</param>
-    /// <returns>What was found.</returns>
+    /// <returns><see cref="PaymentStart.Started"/>, or why nothing may be charged.</returns>
     public PaymentStart StartPayment(DateTimeOffset now)
     {
-        // Red: the mark and its time are #946's
-        _ = now;
         if (!OwesFee)
         {
             return PaymentStart.NothingIsOwed;
         }
 
+        if (PaymentStartedAt is { } started && now < started + PaymentStartedFor)
+        {
+            return PaymentStart.PaymentInProgress;
+        }
+
+        PaymentStartedAt = now;
         return PaymentStart.Started;
     }
 
-    /// <summary>The charge of a started payment was declined: the mark is removed (#946).</summary>
+    /// <summary>The charge of a started payment was declined: the mark is removed, so the member can try again (#946).</summary>
     public void EndPaymentAttempt()
     {
-        // Red: nothing is removed yet (#946)
+        PaymentStartedAt = null;
     }
 
     /// <summary>
@@ -371,6 +380,7 @@ public sealed class Membership
             OwedFees--;
         }
 
+        PaymentStartedAt = null;
         return PaymentResult.Paid;
     }
 

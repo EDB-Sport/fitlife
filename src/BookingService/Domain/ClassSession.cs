@@ -316,7 +316,8 @@ public sealed class ClassSession
         }
 
         var memberIds = _reservations.Select(reservation => reservation.MemberId).ToList();
-        _domainEvents.Add(new ClassSessionChanged(Id, memberIds.AsReadOnly(), previousStart, newStart));
+        var waitlistedMemberIds = _waitlist.Select(waitlistEntry => waitlistEntry.MemberId).ToList();
+        _domainEvents.Add(new ClassSessionChanged(Id, memberIds.AsReadOnly(), previousStart, newStart, waitlistedMemberIds.AsReadOnly()));
         return ChangeStartResult.Changed;
     }
 

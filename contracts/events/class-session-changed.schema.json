@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ClassSessionChanged",
-  "description": "Hold ændret: a class session got a new start. Its reservations are kept. Published by Booking, consumed by Notification (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "description": "Hold ændret: a class session got a new start. Its reservations and waitlist are kept. Published by Booking, consumed by Notification (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
   "type": "object",
   "properties": {
     "classSessionId": {
@@ -26,6 +26,17 @@
       "description": "When the class session starts from now on, ISO 8601 with an offset.",
       "type": "string",
       "format": "date-time"
+    },
+    "waitlistedMemberIds": {
+      "description": "The members on its waitlist (MemberId, from Membership), in waitlist order; they keep their waitlist entry. Optional: a message without it has none. May be empty.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": null
     }
   },
   "required": [
@@ -42,7 +53,8 @@
         "6741f0c2a9e1b3d4c5f6071a"
       ],
       "previousStartTime": "2026-12-01T17:00:00+00:00",
-      "startTime": "2026-12-01T18:00:00+00:00"
+      "startTime": "2026-12-01T18:00:00+00:00",
+      "waitlistedMemberIds": null
     }
   ]
 }

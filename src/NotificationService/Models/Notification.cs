@@ -62,7 +62,7 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt));
     }
 
-    /// <summary>The notice of a class session's new start, to everyone reserved on it. They keep their reservation.</summary>
+    /// <summary>The notice of a class session's new start, to everyone reserved or waitlisted on it. They keep their reservation or waitlist entry (#1025).</summary>
     /// <param name="classSessionChanged">The event from Booking.</param>
     /// <param name="occurredAt">When they are sent.</param>
     /// <returns>One notification per member the event lists; none when it lists none.</returns>
@@ -71,13 +71,17 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
         ArgumentNullException.ThrowIfNull(classSessionChanged);
         // The schema's key is the class session and the new start; as UTC, so one instant gives one id
         string change = $"{ClassSessionChanged.RoutingKey}:{classSessionChanged.ClassSessionId}:{classSessionChanged.StartTime.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}";
-        string text = $"Dit hold er flyttet til den {StartText(classSessionChanged.StartTime)}. Din booking gælder stadig, og du kan frit afmelde den.";
-        return classSessionChanged.MemberIds.Select(memberId => new Notification(
-            $"{change}:{memberId}",
-            memberId,
-            nameof(ClassSessionChanged),
-            text,
-            occurredAt));
+        string moved = $"Dit hold er flyttet til den {StartText(classSessionChanged.StartTime)}.";
+        string reservedText = $"{moved} Din booking gælder stadig, og du kan frit afmelde den.";
+        string waitlistedText = $"{moved} Du står stadig på ventelisten.";
+        return classSessionChanged.MemberIds.Select(memberId => (MemberId: memberId, Text: reservedText))
+            .Concat((classSessionChanged.WaitlistedMemberIds ?? []).Select(memberId => (MemberId: memberId, Text: waitlistedText)))
+            .Select(member => new Notification(
+                $"{change}:{member.MemberId}",
+                member.MemberId,
+                nameof(ClassSessionChanged),
+                member.Text,
+                occurredAt));
     }
 
     /// <summary>The notice of a paused membership, with the period of the pause.</summary>

@@ -50,6 +50,28 @@ public sealed class ClassSessionChangeStartTests
     }
 
     [Test]
+    public void ChangeStart_WithWaitlistEntries_RaisesClassSessionChangedWithTheWaitlistedMembers()
+    {
+        // Arrange (#1025): a waitlisted member can move up to a seat at the new start, so they are told too
+        ClassSession classSession = ClassSessionStartingAt(Now.AddDays(1));
+        var memberId = Guid.NewGuid();
+        var firstWaiting = Guid.NewGuid();
+        var secondWaiting = Guid.NewGuid();
+        classSession.Reserve(memberId, _clock);
+        classSession.JoinWaitlist(firstWaiting, _clock);
+        classSession.JoinWaitlist(secondWaiting, _clock);
+
+        // Act
+        classSession.ChangeStart(Now.AddDays(2), _clock);
+
+        // Assert
+        var classSessionChanged = (ClassSessionChanged)classSession.DomainEvents[^1];
+        Assert.That(
+            (classSessionChanged.MemberIds, classSessionChanged.WaitlistedMemberIds),
+            Is.EqualTo((new[] { memberId }, new[] { firstWaiting, secondWaiting })));
+    }
+
+    [Test]
     public void ChangeStart_WithReservationsAndWaitlistEntries_KeepsThem()
     {
         // Arrange

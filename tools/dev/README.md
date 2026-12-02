@@ -37,7 +37,8 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
 
 - **`gh`**, the GitHub CLI, signed in. On WSL there is no Linux `gh`: set `GH=gh.exe`, e.g.
   `GH=gh.exe tools/dev/review-ready.sh <pr>`.
-- **`jq`**, for `pr-gates.sh`, `review-ready.sh`, `wait-ci.sh` and `feature-status.sh`. On macOS: `brew install jq`.
+- **`jq`**, for `pr-gates.sh`, `review-ready.sh`, `wait-ci.sh` and `feature-status.sh`. On macOS: `brew install jq`;
+  on Windows: `winget install jqlang.jq`.
 - **Docker Desktop**, for `preview.sh` (its compose stack), for `browser-tests.sh` (its compose stack) and
   for `check.sh` (the test step runs the Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it
   isn't, name the Windows CLI:

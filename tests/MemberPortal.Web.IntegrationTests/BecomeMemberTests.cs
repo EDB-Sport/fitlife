@@ -1,6 +1,7 @@
 using System.Net;
 using MemberPortal.Web;
 using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using Microsoft.AspNetCore.Hosting;
@@ -39,7 +40,7 @@ public sealed class BecomeMemberTests : IDisposable
     }
 
     [Test]
-    public async Task BecomeMember_WithANewEmail_CreatesTheAccountJoinsAndRedirectsToTheFrontPageLoggedIn()
+    public async Task BecomeMember_WithANewEmail_CreatesTheAccountJoinsAndRedirectsToTheDashboardLoggedIn()
     {
         // Act
         using HttpResponseMessage response = await BecomeMemberAsync().ConfigureAwait(false);
@@ -48,10 +49,29 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(_factory.Calls, Is.EqualTo(TheThreeCallsInOrder));
         Assert.That(_factory.Membership.AccessToken, Is.EqualTo(FakeIdentity.AccessToken), "The join didn't get the fresh token.");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo("/"));
+        Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.Dashboard));
         Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null);
-        string page = await _client.GetStringAsync(new Uri("/", UriKind.Relative)).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(PortalRoutes.Dashboard, UriKind.Relative)).ConfigureAwait(false);
         Assert.That(page, Does.Contain("medlem@fitlife.test"));
+    }
+
+    [Test]
+    public async Task BecomeMember_WithTheStatusPageOnTheFrontPage_ShowsTheMembershipOnTheNextPage()
+    {
+        // Arrange: in compose the status page owns the front page (DevTools), so a redirect to "/" showed no membership (#1100)
+        using var factory = new PortalFactory(devToolsEnabled: true);
+        using HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+
+        // Act
+        using HttpResponseMessage response = await BecomeMemberAsync(client).ConfigureAwait(false);
+        string page = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri(PortalForms.RedirectPath(client, response) ?? "/", UriKind.Relative)).ConfigureAwait(false));
+
+        // Assert
+        Assert.That(page, Does.Contain("Mit overblik"));
+        // The span carries the scoped-CSS attribute, so the status is matched after the id
+        Assert.That(page, Does.Match("id=\"dashboard-membership-status\"[^>]*>Aktiv<"), "The next page doesn't show the new membership.");
+        Assert.That(page, Does.Contain("<a href=\"mit-medlemskab\""), "The next page doesn't show the member's menu.");
+        Assert.That(page, Does.Not.Contain("Systemstatus"));
     }
 
     [Test]
@@ -134,15 +154,20 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(page, Does.Not.Contain(Password));
     }
 
-    private async Task<HttpResponseMessage> BecomeMemberAsync(string name = "Mette Medlem")
+    private Task<HttpResponseMessage> BecomeMemberAsync(string name = "Mette Medlem")
     {
-        string page = await _client.GetStringAsync(new Uri("/bliv-medlem", UriKind.Relative)).ConfigureAwait(false);
+        return BecomeMemberAsync(_client, name);
+    }
+
+    private static async Task<HttpResponseMessage> BecomeMemberAsync(HttpClient client, string name = "Mette Medlem")
+    {
+        string page = await client.GetStringAsync(new Uri("/bliv-medlem", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["Fields.Name"] = name;
         fields["Fields.Email"] = "medlem@fitlife.test";
         fields["Fields.Password"] = Password;
         using var form = new FormUrlEncodedContent(fields);
-        return await _client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
+        return await client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
     }
 
     private sealed class FakeIdentity(List<string> calls) : IIdentityClient
@@ -192,6 +217,9 @@ public sealed class BecomeMemberTests : IDisposable
 
         public string? AccessToken { get; private set; }
 
+        // Set by a join that succeeded, as Membership would
+        private MyMembershipResponse? Membership { get; set; }
+
         public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
         {
             calls.Add("POST api/membership/members");
@@ -201,13 +229,18 @@ public sealed class BecomeMemberTests : IDisposable
                 return Task.FromException<JoinMembershipAnswer>(Failure);
             }
 
+            if (Answer == JoinMembershipAnswer.Joined)
+            {
+                Membership = new MyMembershipResponse(Guid.NewGuid(), "Standard", "Active", IsActive: true, new DateOnly(2026, 12, 2));
+            }
+
             return Task.FromResult(Answer);
         }
 
         public Task<MyMembershipResponse?> GetMyMembershipAsync(CancellationToken cancellationToken)
         {
             calls.Add("GET api/membership/members/me");
-            return Task.FromResult<MyMembershipResponse?>(null);
+            return Task.FromResult(Membership);
         }
 
         public Task<ClientResult<MyMembershipResponse>> PayAsync(CancellationToken cancellationToken)
@@ -231,10 +264,68 @@ public sealed class BecomeMemberTests : IDisposable
         }
     }
 
+    /// <summary>A member without reservations: the dashboard after joining.</summary>
+    private sealed class FakeBooking : IBookingClient
+    {
+        public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new MyReservationsResponse([], []));
+        }
+
+        public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member cancels nothing.");
+        }
+
+        public Task<ClientResult<int?>> LeaveWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member leaves no waitlist.");
+        }
+
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member lists no class sessions.");
+        }
+
+        public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member reserves nothing.");
+        }
+
+        public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member joins no waitlist.");
+        }
+
+        public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member schedules no class session.");
+        }
+
+        public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member moves no class session.");
+        }
+
+        public Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member changes no capacity.");
+        }
+
+        public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member cancels no class session.");
+        }
+    }
+
     private sealed class PortalFactory : WebApplicationFactory<Program>
     {
-        public PortalFactory()
+        private readonly bool _devToolsEnabled;
+
+        // DevTools on puts the status page on the front page, as in compose
+        public PortalFactory(bool devToolsEnabled = false)
         {
+            _devToolsEnabled = devToolsEnabled;
             Identity = new FakeIdentity(Calls);
             Membership = new FakeMembership(Calls);
         }
@@ -247,10 +338,12 @@ public sealed class BecomeMemberTests : IDisposable
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseSetting("DevTools:Enabled", _devToolsEnabled.ToString());
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IIdentityClient>(Identity);
                 services.AddSingleton<IMembershipClient>(Membership);
+                services.AddSingleton<IBookingClient>(new FakeBooking());
             });
         }
     }

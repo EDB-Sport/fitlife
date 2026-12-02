@@ -54,7 +54,7 @@ public sealed class PaymentDeadlineApiTests
         // Assert
         JsonElement mine = body.RootElement;
         Assert.That(mine.GetProperty("membershipStatus").GetString(), Is.EqualTo("PaymentMissing"));
-        DateOnly startDate = DateOnly.Parse(mine.GetProperty("startDate").GetString() ?? string.Empty, CultureInfo.InvariantCulture);
+        var startDate = DateOnly.Parse(mine.GetProperty("startDate").GetString() ?? string.Empty, CultureInfo.InvariantCulture);
         Assert.That(mine.GetProperty("paymentDeadline").GetString(), Is.EqualTo(startDate.AddDays(7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 

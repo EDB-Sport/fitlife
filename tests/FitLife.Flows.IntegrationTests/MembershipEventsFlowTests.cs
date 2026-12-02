@@ -74,9 +74,10 @@ public sealed class MembershipEventsFlowTests
         // Act
         await CancelAsync(member).ConfigureAwait(false);
 
-        // Assert: Booking takes the class sessions by start, so the kept one is done when the later one's event is out
+        // Assert: Booking keeps the last training day and frees the seats after it once it has passed (#913), so the clock moves on
         string message = await published.FirstAsync(Timeout).ConfigureAwait(false);
         Assert.That(EventSchemas.Validate(MembershipCancelled.RoutingKey, message), Is.Empty);
+        await EndTheMembershipAsync(bookings, memberId, lastTrainingDay).ConfigureAwait(false);
         await freed.FirstAsync(Timeout).ConfigureAwait(false);
         IReadOnlyList<Guid> onTheLastTrainingDay = await ReservedMemberIdsAsync(bookings, keptId).ConfigureAwait(false);
         IReadOnlyList<Guid> theDayAfter = await ReservedMemberIdsAsync(bookings, freedId).ConfigureAwait(false);
@@ -120,6 +121,19 @@ public sealed class MembershipEventsFlowTests
         using IServiceScope scope = bookings.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IClassSessionRepository>().AddAsync(classSession, CancellationToken.None).ConfigureAwait(false);
         return classSession.Id;
+    }
+
+    /// <summary>Runs Booking's hourly job's handler once the event is stored, with a clock on the day after the last training day.</summary>
+    private static async Task EndTheMembershipAsync(BookingHost bookings, Guid memberId, DateOnly lastTrainingDay)
+    {
+        await bookings.CancelledMembershipStoredAsync(memberId).WaitAsync(Timeout).ConfigureAwait(false);
+        var clock = new FakeTimeProvider(new DateTimeOffset(lastTrainingDay.AddDays(1).ToDateTime(new TimeOnly(8, 0)), TimeSpan.Zero));
+        using IServiceScope scope = bookings.Services.CreateScope();
+        var handler = new EndCancelledMembershipsHandler(
+            scope.ServiceProvider.GetRequiredService<ICancelledMembershipRepository>(),
+            scope.ServiceProvider.GetRequiredService<IClassSessionRepository>(),
+            clock);
+        await handler.HandleAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private static async Task<IReadOnlyList<Guid>> ReservedMemberIdsAsync(BookingHost bookings, Guid classSessionId)

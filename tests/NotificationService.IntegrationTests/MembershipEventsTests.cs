@@ -54,7 +54,7 @@ public sealed class MembershipEventsTests
         await factory.Services.GetRequiredService<RabbitMqEventConsumer<PaymentDeadlinePassed>>().Consuming.WaitAsync(Timeout).ConfigureAwait(false);
         var publisher = new RabbitMqEventPublisher(factory.Services.GetRequiredService<RabbitMqConnection>());
         var twice = new PaymentDeadlinePassed($"member-{Guid.NewGuid()}", new DateOnly(2026, 12, 1), new DateTimeOffset(2026, 12, 8, 0, 30, 0, TimeSpan.Zero));
-        var after = twice with { MemberId = $"member-{Guid.NewGuid()}" };
+        PaymentDeadlinePassed after = twice with { MemberId = $"member-{Guid.NewGuid()}" };
         await publisher.PublishAsync(twice, CancellationToken.None).ConfigureAwait(false);
 
         // Act

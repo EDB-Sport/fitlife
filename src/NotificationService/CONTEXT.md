@@ -43,7 +43,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `ReservationCancelled` | Queue `notification.reservation-cancelled`. One notification to the member, id `reservation-cancelled:<reservationId>` |
 | Event (consumed) | `ClassSessionCancelled` | Queue `notification.class-session-cancelled`. One notification per listed member, id `class-session-cancelled:<classSessionId>:<memberId>`; none when the list is empty |
 | Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed (reserved) member, id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; none when the list is empty |
-| Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>` |
+| Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>:<to>` |
 | Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>` |
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
 | Query | `GET /notifications?memberId={id}` | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md). Through the gateway at `/api/notification/notifications` |

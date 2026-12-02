@@ -21,7 +21,7 @@ public sealed class GetClassSessionsQueryHandler
     }
 
     /// <summary>The class schedule.</summary>
-    /// <param name="query">Which centre.</param>
+    /// <param name="query">Which centre and which class type.</param>
     /// <param name="cancellationToken">Stops the queries.</param>
     public async Task<IReadOnlyList<ClassSessionSummary>> Handle(GetClassSessionsQuery query, CancellationToken cancellationToken)
     {
@@ -31,7 +31,9 @@ public sealed class GetClassSessionsQueryHandler
             .ToDictionary(center => center.Id, center => center.Name);
         var classTypes = (await _referenceData.ListClassTypesAsync(cancellationToken).ConfigureAwait(false))
             .ToDictionary(classType => classType.Id, classType => classType.Name);
-        return classSessions.Select(classSession => ClassSessionSummary.Of(
+        return classSessions
+            .Where(classSession => query.ClassTypeId is not { } classTypeId || classSession.ClassTypeId == classTypeId)
+            .Select(classSession => ClassSessionSummary.Of(
             classSession,
             centers.GetValueOrDefault(classSession.CenterId, ""),
             classTypes.GetValueOrDefault(classSession.ClassTypeId, ""))).ToList();

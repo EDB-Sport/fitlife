@@ -19,6 +19,7 @@ public sealed class MyMembershipCancellationTests : BunitContext
     public MyMembershipCancellationTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Test]

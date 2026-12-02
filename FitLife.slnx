@@ -10,18 +10,21 @@
   <Folder Name="/src/">
     <Project Path="src/BookingService/BookingService.csproj" />
     <Project Path="src/NotificationService/NotificationService.csproj" />
+    <Project Path="src/TrainingService/TrainingService.csproj" />
     <Project Path="src/MembershipService/MembershipService.csproj" />
     <Project Path="src/IdentityService/IdentityService.csproj" />
     <Project Path="src/McpServer/McpServer.csproj" />
     <Project Path="src/MemberPortal.Web/MemberPortal.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FitLife.AspNetCore.Testing/FitLife.AspNetCore.Testing.csproj" />
     <Project Path="tests/FitLife.Configuration.Tests/FitLife.Configuration.Tests.csproj" />
     <Project Path="tests/FitLife.Correlation.Tests/FitLife.Correlation.Tests.csproj" />
     <Project Path="tests/FitLife.Health.Tests/FitLife.Health.Tests.csproj" />
     <Project Path="tests/FitLife.Contracts.Testing/FitLife.Contracts.Testing.csproj" />
     <Project Path="tests/FitLife.Contracts.Tests/FitLife.Contracts.Tests.csproj" />
     <Project Path="tests/FitLife.Messaging.Tests/FitLife.Messaging.Tests.csproj" />
+    <Project Path="tests/FitLife.Logging.Testing/FitLife.Logging.Testing.csproj" />
     <Project Path="tests/FitLife.MongoDb.Testing/FitLife.MongoDb.Testing.csproj" />
     <Project Path="tests/FitLife.Messaging.IntegrationTests/FitLife.Messaging.IntegrationTests.csproj" />
     <Project Path="tests/FitLife.Flows.IntegrationTests/FitLife.Flows.IntegrationTests.csproj" />
@@ -30,6 +33,8 @@
     <Project Path="tests/BookingService.Tests/BookingService.Tests.csproj" />
     <Project Path="tests/NotificationService.Tests/NotificationService.Tests.csproj" />
     <Project Path="tests/NotificationService.IntegrationTests/NotificationService.IntegrationTests.csproj" />
+    <Project Path="tests/TrainingService.Tests/TrainingService.Tests.csproj" />
+    <Project Path="tests/TrainingService.IntegrationTests/TrainingService.IntegrationTests.csproj" />
     <Project Path="tests/MembershipService.IntegrationTests/MembershipService.IntegrationTests.csproj" />
     <Project Path="tests/MembershipService.Tests/MembershipService.Tests.csproj" />
     <Project Path="tests/IdentityService.IntegrationTests/IdentityService.IntegrationTests.csproj" />

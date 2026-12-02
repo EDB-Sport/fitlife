@@ -24,6 +24,8 @@ public sealed class BookingClientTests
 
     private static readonly Guid CenterId = Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0001");
 
+    private static readonly Guid ClassTypeId = Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0020");
+
     // Every answer the stub gave in the current test, so the fake can't drift from Booking's contract (#522).
     // The 404 is the gateway's answer when Booking's route is missing, not one of Booking's own answers.
     private static readonly ConcurrentQueue<FakeAnswer> Served = new();
@@ -45,11 +47,39 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        await Get(services, CenterId).ConfigureAwait(false);
+        await Get(services, CenterId, classTypeId: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
         Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions?centerId={CenterId}")));
+    }
+
+    [Test]
+    public async Task GetClassSessionsAsync_WithAClassTypeId_AsksBookingWithIt()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Get(services, centerId: null, ClassTypeId).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions?classTypeId={ClassTypeId}")));
+    }
+
+    [Test]
+    public async Task GetClassSessionsAsync_WithACenterIdAndAClassTypeId_AsksBookingWithBoth()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Get(services, CenterId, ClassTypeId).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions?centerId={CenterId}&classTypeId={ClassTypeId}")));
     }
 
     [Test]
@@ -60,7 +90,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        await Get(services, centerId: null).ConfigureAwait(false);
+        await Get(services, centerId: null, classTypeId: null).ConfigureAwait(false);
 
         // Assert
         Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions")));
@@ -76,7 +106,7 @@ public sealed class BookingClientTests
         // Act
         using (CorrelationContext.Begin(NullLogger.Instance, "correlation-1"))
         {
-            await Get(services, centerId: null).ConfigureAwait(false);
+            await Get(services, centerId: null, classTypeId: null).ConfigureAwait(false);
         }
 
         // Assert
@@ -91,7 +121,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        IReadOnlyList<ClassSession> sessions = await Get(services, centerId: null).ConfigureAwait(false);
+        IReadOnlyList<ClassSession> sessions = await Get(services, centerId: null, classTypeId: null).ConfigureAwait(false);
 
         // Assert
         var expected = new ClassSession(
@@ -119,7 +149,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]
@@ -130,7 +160,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]
@@ -141,7 +171,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]
@@ -152,7 +182,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]
@@ -163,7 +193,7 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
     [Test]
@@ -177,7 +207,7 @@ public sealed class BookingClientTests
 
         // Act & Assert: the caller's own cancellation is not Booking's fault
         await Assert.ThatAsync(
-            () => services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId: null, cancelled.Token),
+            () => services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId: null, classTypeId: null, cancelled.Token),
             Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
     }
 
@@ -190,12 +220,12 @@ public sealed class BookingClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act & Assert
-        await Assert.ThatAsync(() => Get(services, centerId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
-    private static Task<IReadOnlyList<ClassSession>> Get(ServiceProvider services, Guid? centerId)
+    private static Task<IReadOnlyList<ClassSession>> Get(ServiceProvider services, Guid? centerId, Guid? classTypeId)
     {
-        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId, CancellationToken.None);
+        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId, classTypeId, CancellationToken.None);
     }
 
     private static ServiceProvider Services(StubGateway gateway)

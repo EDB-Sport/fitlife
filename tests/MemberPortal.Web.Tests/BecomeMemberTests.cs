@@ -141,6 +141,7 @@ public sealed class BecomeMemberTests : BunitContext
         Assert.That(_identity.Request, Is.Null);
         Assert.That(_membership.Calls, Is.EqualTo(1));
         Assert.That(_membership.AccessToken, Is.Null);
+        Assert.That(_membership.Name, Is.EqualTo("Mette Medlem"));
     }
 
     [Test]
@@ -178,7 +179,7 @@ public sealed class BecomeMemberTests : BunitContext
     }
 
     [Test]
-    public void BecomeMember_WhenTheMembershipIsActive_GoesToTheFrontPage()
+    public void BecomeMember_WhenTheMembershipIsActive_GoesToTheDashboard()
     {
         // Arrange
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -189,8 +190,8 @@ public sealed class BecomeMemberTests : BunitContext
         // Act
         SubmitName(cut);
 
-        // Assert
-        Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri));
+        // Assert: the dashboard, not the front page, which in compose is the status page (#1100)
+        Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri + "overblik"));
     }
 
     [Test]

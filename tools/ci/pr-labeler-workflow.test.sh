@@ -16,22 +16,12 @@ failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-check() { # check <description> <command...>
-  if "${@:2}"; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    test_report_got "${@:2}"
-    failures=$((failures + 1))
-  fi
-}
-
 # The workflow without its comment lines.
 code=$(grep -v '^[[:space:]]*#' "$workflow")
 
 # The one-line `run:` that downloads the script.
 download=$(sed -n -E 's/^[[:space:]]*(- )?run: (curl .*)$/\2/p' <<<"$code")
-check "one step downloads the label script" test "$(grep -c '^curl ' <<<"$download")" = 1
+expect "one step downloads the label script" test "$(grep -c '^curl ' <<<"$download")" = 1
 
 cat >"$work/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -45,16 +35,16 @@ env -i PATH="$work:$PATH" CURL_ARGS="$work/args" RUNNER_TEMP="$work" GITHUB_REPO
   GITHUB_WORKFLOW_SHA=workflow-commit BASE_SHA=pr-base-commit bash -e -c "$download" >/dev/null 2>&1
 asked=$(grep '^https://' "$work/args" 2>/dev/null)
 
-check "the script is downloaded at the workflow's own commit" \
+expect "the script is downloaded at the workflow's own commit" \
   test "$asked" = "https://raw.githubusercontent.com/example/repo/workflow-commit/tools/ci/pr-label.sh"
 
 lacks() { ! grep -qE -- "$1" <<<"$code"; }
-check "no commit comes from the PR event" lacks 'pull_request\.(base|head)'
-check "no step uses an action, so nothing checks out PR code" lacks '^[[:space:]]*(- )?uses:'
+expect "no commit comes from the PR event" lacks 'pull_request\.(base|head)'
+expect "no step uses an action, so nothing checks out PR code" lacks '^[[:space:]]*(- )?uses:'
 
 # Every permissions key in the file, with the indented lines under it.
 permissions=$(awk '/^[[:space:]]*permissions:/ { print; on = 1; next } on && /^[[:space:]]/ { print; next } { on = 0 }' <<<"$code")
-check "the only permission is pull-requests: write" \
+expect "the only permission is pull-requests: write" \
   test "$permissions" = "$(printf 'permissions:\n  pull-requests: write')"
 
 exit $((failures > 0))

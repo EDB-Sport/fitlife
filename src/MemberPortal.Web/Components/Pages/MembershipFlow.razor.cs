@@ -74,7 +74,7 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
         switch (flow)
         {
             case "join":
-                return JoinLine(await membership.JoinAsync(accessToken: null, CancellationToken.None).ConfigureAwait(false));
+                return JoinLine(await membership.JoinAsync(accessToken: null, name: null, CancellationToken.None).ConfigureAwait(false));
             case "pay":
                 return Line(await membership.PayAsync(CancellationToken.None).ConfigureAwait(false), StatusSentence);
             case "pause":
@@ -110,10 +110,10 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
 
         if (answer.Code.Length > 0)
         {
-            return Join(answer.Status, answer.Code, ErrorSentences.ForCode(answer.Code));
+            return Join(answer.Status, answer.Code, ErrorSentences.ForMembershipCode(answer.Code));
         }
 
-        return Join(answer.Status, ErrorSentences.ForCode(answer.Code));
+        return Join(answer.Status, ErrorSentences.ForMembershipCode(answer.Code));
     }
 
     private static string StatusSentence(MyMembershipResponse membership)

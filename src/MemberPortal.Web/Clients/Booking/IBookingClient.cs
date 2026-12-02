@@ -53,6 +53,13 @@ public interface IBookingClient
     /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
     Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken);
 
+    /// <summary>Who is on a class session, with <c>GET api/booking/class-sessions/{id}/participants</c> (#1024). Træner or Admin only.</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The members with a reservation, and the waitlist.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered an error, a body that can't be read, or nothing.</exception>
+    Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken);
+
     /// <summary>The logged-in member's upcoming reservations and waitlist entries, with <c>GET api/booking/reservations/mine</c> (#208).</summary>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>Both lists, by start.</returns>

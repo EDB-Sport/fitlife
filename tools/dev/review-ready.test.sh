@@ -121,80 +121,80 @@ develop_since() {
   printf '%s\n' "$@" | jq -R . | jq -s '{files: map(select(. != "") | {filename: .})}' > "$fx/compare-$sha.json"
 }
 
-# expect <case> <want exit> <output text, or -> : runs the script on PR 1 against the current fixtures
-expect() {
-  local name=$1 want=$2 text=$3 out code
+# ready <want exit> <output text, or ->: runs the script on PR 1 against the current fixtures; a mismatch says what
+# the script got, so a red run needs no re-run
+ready() {
+  local want=$1 text=$2 out code
   out=$(GH="$fake" FAKE_GH_DIR="$fx" "$check" 1 2>&1)
   code=$?
   if [ "$code" -eq "$want" ] && { [ "$text" = - ] || grep -qF -- "$text" <<<"$out"; }; then
-    echo "PASS  $name"
-  else
-    echo "FAIL  $name (want exit $want with output containing '$text'; got exit $code)"
-    sed 's/^/      /' <<<"$out"
-    failures=$((failures + 1))
+    return 0
   fi
+  echo "want exit $want with output containing '$text'; got exit $code:" >&2
+  sed 's/^/      /' <<<"$out" >&2
+  return 1
 }
 
 new_case
-expect "all green: ready (SKIPPED and a failing non-required check don't block)" 0 "ready for review"
+expect "all green: ready (SKIPPED and a failing non-required check don't block)" ready 0 "ready for review"
 [ "$(grep -c '^pr view ' "$fx/calls")" -eq 1 ] && echo "PASS  one pr view call" || { echo "FAIL  expected one pr view call"; failures=$((failures + 1)); }
 
 new_case; edit pr.json '(.statusCheckRollup[] | select(.name=="mutation") | .conclusion) = "FAILURE"'
-expect "failing mutation (not a required check) does not block" 0 "ready for review"
+expect "failing mutation (not a required check) does not block" ready 0 "ready for review"
 
 new_case; edit pr.json '.isDraft=true'
-expect "draft PR: ready (a draft can be reviewed, #470)" 0 "ready for review"
+expect "draft PR: ready (a draft can be reviewed, #470)" ready 0 "ready for review"
 
 # The rollup isn't in time order: the run that started last decides, wherever it is listed.
 new_case; edit pr.json '.statusCheckRollup |= [{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-11-26T10:05:00Z","detailsUrl":"https://run/test-new"}] + map(if .name=="test" then .startedAt="2026-11-26T10:00:00Z" else . end)'
-expect "newer failing run listed first: not ready" 1 "not ready: required check test is FAILURE on the head: https://run/test-new"
+expect "newer failing run listed first: not ready" ready 1 "not ready: required check test is FAILURE on the head: https://run/test-new"
 
 new_case; edit pr.json '.statusCheckRollup |= map(if .name=="test" then .startedAt="2026-11-26T10:00:00Z" else . end) + [{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-11-26T10:05:00Z","detailsUrl":"https://run/test-new"}]'
-expect "newer failing run listed last: not ready" 1 "not ready: required check test is FAILURE on the head: https://run/test-new"
+expect "newer failing run listed last: not ready" ready 1 "not ready: required check test is FAILURE on the head: https://run/test-new"
 
 new_case; edit pr.json '.statusCheckRollup |= [{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-11-26T09:55:00Z","detailsUrl":"https://run/test-old"}] + map(if .name=="test" then .startedAt="2026-11-26T10:00:00Z" else . end)'
-expect "older failing run listed first, newer run green: ready" 0 "ready for review"
+expect "older failing run listed first, newer run green: ready" ready 0 "ready for review"
 
 new_case; edit pr.json '.statusCheckRollup |= map(if .name=="test" then .startedAt="2026-11-26T10:00:00Z" else . end) + [{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-11-26T09:55:00Z","detailsUrl":"https://run/test-old"}]'
-expect "older failing run listed last, newer run green: ready" 0 "ready for review"
+expect "older failing run listed last, newer run green: ready" ready 0 "ready for review"
 
 new_case; edit pr.json '.statusCheckRollup |= [{"__typename":"CheckRun","name":"test","status":"QUEUED","conclusion":null,"startedAt":"0001-01-01T00:00:00Z","detailsUrl":"https://run/test-rerun"}] + map(if .name=="test" then .startedAt="2026-11-26T10:00:00Z" | .conclusion="FAILURE" else . end)'
-expect "re-run queued after a failure (not started yet): the re-run decides" 1 "not ready: required check test is QUEUED on the head: https://run/test-rerun"
+expect "re-run queued after a failure (not started yet): the re-run decides" ready 1 "not ready: required check test is QUEUED on the head: https://run/test-rerun"
 
 new_case; edit pr.json '(.statusCheckRollup[] | select(.name=="test") | .conclusion) = "FAILURE"'
-expect "failing required check: named with its run link" 1 "not ready: required check test is FAILURE on the head: https://run/test"
+expect "failing required check: named with its run link" ready 1 "not ready: required check test is FAILURE on the head: https://run/test"
 
 new_case; edit pr.json '.statusCheckRollup |= map(select(.name != "security" and .context != "security"))'
-expect "required check with no run on the head: not ready" 1 "not ready: required check security has no run on the head"
+expect "required check with no run on the head: not ready" ready 1 "not ready: required check security has no run on the head"
 
 new_case; edit pr.json '(.statusCheckRollup[] | select(.name=="build") | .status) = "IN_PROGRESS" | (.statusCheckRollup[] | select(.name=="build") | .conclusion) = null'
-expect "required check still running: not ready" 1 "not ready: required check build is IN_PROGRESS on the head"
+expect "required check still running: not ready" ready 1 "not ready: required check build is IN_PROGRESS on the head"
 
 new_case; edit pr.json '(.statusCheckRollup[] | select(.context=="security") | .state) = "FAILURE"'
-expect "failing status context counts as a required check" 1 "not ready: required check security is FAILURE on the head: https://run/security"
+expect "failing status context counts as a required check" ready 1 "not ready: required check security is FAILURE on the head: https://run/security"
 
 new_case; edit pr.json '.mergeable="CONFLICTING"'
-expect "conflict with the base: not ready" 1 "not ready: conflicts with develop"
+expect "conflict with the base: not ready" ready 1 "not ready: conflicts with develop"
 
 new_case; edit pr.json '.baseRefName="feature/parent"'
-expect "stacked on a branch with no open PR: broken stack" 1 "not ready: base feature/parent has no open PR"
+expect "stacked on a branch with no open PR: broken stack" ready 1 "not ready: base feature/parent has no open PR"
 
 new_case; edit pr.json '.baseRefName="feature/parent"'; echo '[{"headRefName":"feature/parent"}]' > "$fx/open-prs.json"
-expect "stacked on an open PR's branch: ready" 0 "ready for review"
+expect "stacked on an open PR's branch: ready" ready 0 "ready for review"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":"src/x.cs"}]'
-expect "behind develop, no workflow change: ready, with an info line" 0 "info: 3 commit(s) behind develop"
+expect "behind develop, no workflow change: ready, with an info line" ready 0 "info: 3 commit(s) behind develop"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"},{"filename":"src/x.cs"}]'
 ci_ran 11 0001d build test; develop_since 0001d .github/workflows/ci.yml src/x.cs
-expect "workflow changed after the develop CI ran on: stale, merge develop in" 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since the develop that CI ran on; update the branch from develop"
+expect "workflow changed after the develop CI ran on: stale, merge develop in" ready 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since the develop that CI ran on; update the branch from develop"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"},{"filename":"src/x.cs"}]'
 ci_ran 11 0002d build test; develop_since 0002d src/x.cs
-expect "workflow changed after the merge base, but CI ran on a develop that has the change: ready" 0 "ready for review"
+expect "workflow changed after the merge base, but CI ran on a develop that has the change: ready" ready 0 "ready for review"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":"src/x.cs"}]'; ci_ran 11 0001d build test
-expect "workflow change from before the merge base: ready" 0 "ready for review"
+expect "workflow change from before the merge base: ready" ready 0 "ready for review"
 if grep -q 'actions/jobs/' "$fx/calls"; then
   echo "FAIL  no workflow change since the merge base: no job log should be read"
   failures=$((failures + 1))
@@ -206,30 +206,30 @@ fi
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'
 ci_ran 11 0002d build test mutation; develop_since 0002d; rm "$fx/log-111.txt" "$fx/log-112.txt"
 edit pr.json '(.statusCheckRollup[] | select(.name=="build" or .name=="test") | .conclusion) = "SKIPPED"'
-expect "skipped required jobs: another job of the same run says which develop it merged" 0 "ready for review"
+expect "skipped required jobs: another job of the same run says which develop it merged" ready 0 "ready for review"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'
 ci_ran 11 0001d build test; develop_since 0001d .github/workflows/ci.yml
 edit pr.json '.statusCheckRollup |= map(if .name=="build" or .name=="test" then .startedAt="2026-11-30T09:00:00Z" else . end) + map(select(.name=="build" or .name=="test") | .startedAt="2026-11-30T10:00:00Z" | .detailsUrl |= sub("runs/11/job/11"; "runs/12/job/12"))'
 printf 'HEAD is now at 1a2b3c4 Merge abc123 into 0002d\n' > "$fx/log-121.txt"; cp "$fx/log-121.txt" "$fx/log-122.txt"; develop_since 0002d
-expect "the newest run of a check decides which develop counts" 0 "ready for review"
+expect "the newest run of a check decides which develop counts" ready 0 "ready for review"
 
 new_case; printf 'jobs:\n  contract:\n    runs-on: ubuntu-latest\n' > "$fx/workflow-contract.yml"
 edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"},{"filename":".github/workflows/contract.yml"}]'
 edit pr.json '(.statusCheckRollup[] | select(.name=="contract") | .conclusion) = "SUCCESS"'
 ci_ran 11 0002d build test; ci_ran 12 0001d contract
 develop_since 0002d; develop_since 0001d .github/workflows/ci.yml .github/workflows/contract.yml
-expect "each workflow is judged by its own run" 1 "not ready: CI on the head is stale: develop changed .github/workflows/contract.yml since"
+expect "each workflow is judged by its own run" ready 1 "not ready: CI on the head is stale: develop changed .github/workflows/contract.yml since"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'; ci_ran 11 0002d build test; develop_since 0002d
 printf 'HEAD is now at 1a2b3c4 Merge fff999 into 0002d\n' > "$fx/log-111.txt"; cp "$fx/log-111.txt" "$fx/log-112.txt"
-expect "no log line for this head: cannot tell, so stale" 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since the merge base, and no job log says which develop CI ran on; update the branch from develop"
+expect "no log line for this head: cannot tell, so stale" ready 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since the merge base, and no job log says which develop CI ran on; update the branch from develop"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'; ci_ran 11 0002d build test; rm "$fx"/log-*.txt
-expect "no job log can be read: exit 2, not ready" 2 "could not read a job log of run 11"
+expect "no job log can be read: exit 2, not ready" ready 2 "could not read a job log of run 11"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'; ci_ran 11 0002d build test
-expect "the merged develop cannot be compared: exit 2, not ready" 2 "could not compare 0002d with develop"
+expect "the merged develop cannot be compared: exit 2, not ready" ready 2 "could not compare 0002d with develop"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'; ci_ran 11 0002d build test; develop_since 0002d
 out=$(FAKE_GH_OLD=1 GH="$fake" FAKE_GH_DIR="$fx" "$check" 1 2>&1); code=$?
@@ -253,15 +253,15 @@ else
 fi
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/image-scan.yml"}]'
-expect "workflow with no required check changed on develop: not a reason" 0 "ready for review"
+expect "workflow with no required check changed on develop: not a reason" ready 0 "ready for review"
 
 new_case; printf 'jobs:\n  scan:\n    name: test\n    runs-on: ubuntu-latest\n' > "$fx/workflow-image-scan.yml"; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/image-scan.yml"}]'
 ci_ran 12 0001d test; develop_since 0001d .github/workflows/image-scan.yml
-expect "job named after a required check (name: test) counts: stale, not ready" 1 "not ready: CI on the head is stale: develop changed .github/workflows/image-scan.yml"
+expect "job named after a required check (name: test) counts: stale, not ready" ready 1 "not ready: CI on the head is stale: develop changed .github/workflows/image-scan.yml"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/image-scan.yml"},{"filename":".github/workflows/ci.yml"}]'
 ci_ran 11 0001d build test; develop_since 0001d .github/workflows/image-scan.yml .github/workflows/ci.yml
-expect "only the workflow that produces a required check is named" 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since"
+expect "only the workflow that produces a required check is named" ready 1 "not ready: CI on the head is stale: develop changed .github/workflows/ci.yml since"
 
 new_case; edit compare.json '.ahead_by=3 | .files=[{"filename":".github/workflows/ci.yml"}]'; rm "$fx/workflow-ci.yml"
 out=$(GH="$fake" FAKE_GH_DIR="$fx" "$check" 1 2>&1); code=$?
@@ -316,10 +316,10 @@ fi
 
 # develop is red (#787): an open develop-red issue is an info line, never a reason.
 new_case; echo '[{"number":42}]' > "$fx/red-issue.json"
-expect "develop is red: still ready, with an info line naming the issue" 0 \
+expect "develop is red: still ready, with an info line naming the issue" ready 0 \
   "info: develop is red (#42): merging develop in now brings the break into this PR"
 new_case; echo '[]' > "$fx/red-issue.json"
-expect "develop is green: ready" 0 "ready for review"
+expect "develop is green: ready" ready 0 "ready for review"
 if GH="$fake" FAKE_GH_DIR="$fx" "$check" 1 2>&1 | grep -qF "develop is red"; then
   echo "FAIL  develop is green: no line about it"; failures=$((failures + 1))
 else

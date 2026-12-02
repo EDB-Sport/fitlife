@@ -678,6 +678,14 @@
         "resolved": "0.7.3",
         "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
       },
+      "fitlife.aspnetcore.testing": {
+        "type": "Project",
+        "dependencies": {
+          "FitLife.Contracts.Testing": "[1.0.0, )",
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
+          "NUnit": "[4.6.1, )"
+        }
+      },
       "fitlife.authentication": {
         "type": "Project",
         "dependencies": {
@@ -686,13 +694,17 @@
         }
       },
       "fitlife.configuration": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "MongoDB.Driver": "[3.14.1, )"
+        }
       },
       "fitlife.contracts.testing": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
-          "JsonSchema.Net": "[9.6.0, )"
+          "FitLife.Authentication": "[0.5.0, )",
+          "JsonSchema.Net": "[9.6.0, )",
+          "NUnit": "[4.6.1, )"
         }
       },
       "fitlife.correlation": {
@@ -704,7 +716,7 @@
       "fitlife.messaging": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },
@@ -723,9 +735,9 @@
       "membershipservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "FitLife.Health": "[0.1.0, )",
           "FitLife.Messaging": "[0.2.0, )",
           "FitLife.OpenApi": "[0.1.0, )",

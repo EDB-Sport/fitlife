@@ -21,13 +21,11 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(ReservationMade reservationMade, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(reservationMade);
-        // In the offset the event carries, not Danish local time (#545)
-        string startTime = reservationMade.StartTime.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
         return new Notification(
             $"{ReservationMade.RoutingKey}:{reservationMade.ReservationId}",
             reservationMade.MemberId,
             nameof(ReservationMade),
-            $"Din booking på holdet den {startTime} er bekræftet.",
+            $"Din booking på holdet den {StartText(reservationMade.StartTime)} er bekræftet.",
             occurredAt);
     }
 
@@ -107,9 +105,9 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(MembershipCancelled membershipCancelled, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(membershipCancelled);
-        // The schema's key is the member: a membership is cancelled once
+        // The schema's key is the member and the last training day: a member who joins again and cancels again gets a new notification (#1041, #1059), while a redelivery of the same event carries the same day
         return new Notification(
-            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}",
+            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}:{membershipCancelled.LastTrainingDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             membershipCancelled.MemberId,
             nameof(MembershipCancelled),
             $"Dit medlemskab er opsagt. Din sidste træningsdag er {DayText(membershipCancelled.LastTrainingDay)}.",
@@ -154,9 +152,19 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
         return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
-    // In the offset the event carries, not Danish local time (#545)
+    // Danish time, whatever offset the event carries (#1065). Europe/Copenhagen is the IANA id, which .NET 10
+    // accepts on Windows and Linux; the runtime image installs tzdata for it (Dockerfile).
+    private static readonly TimeZoneInfo DanishTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
+
+    // The one place an event's time becomes Danish local time (#1065)
+    private static DateTimeOffset InDanish(DateTimeOffset time)
+    {
+        return TimeZoneInfo.ConvertTime(time, DanishTimeZone);
+    }
+
+    // A start time as dd.MM.yyyy 'kl.' HH:mm in Danish local time (#1065)
     private static string StartText(DateTimeOffset startTime)
     {
-        return startTime.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
+        return InDanish(startTime).ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
     }
 }

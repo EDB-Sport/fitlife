@@ -276,6 +276,11 @@ public sealed class PayMembershipHandlerTests
             return Task.FromResult(Stored.Find(member => string.Equals(member.AccountId, accountId, StringComparison.Ordinal)));
         }
 
+        public Task<IReadOnlyList<Member>> FindByIdsAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Paying never looks members up by id.");
+        }
+
         public Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Paying never adds a member.");

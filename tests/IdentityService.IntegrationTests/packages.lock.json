@@ -676,6 +676,7 @@
       "fitlife.aspnetcore.testing": {
         "type": "Project",
         "dependencies": {
+          "FitLife.Contracts.Testing": "[1.0.0, )",
           "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
           "NUnit": "[4.6.1, )"
         }

@@ -250,6 +250,11 @@ public sealed class MyReservationsTests : IDisposable
 
         public List<Guid> Left { get; } = [];
 
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse(Reservations, WaitlistEntries));

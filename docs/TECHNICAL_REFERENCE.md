@@ -22,7 +22,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 |---|---|
 | `src/<Service>/` | BookingService, IdentityService, MembershipService, NotificationService, McpServer; each with its Dockerfile, and a `CONTEXT.md` for the four bounded contexts |
 | `src/MemberPortal.Web/` | The Blazor member portal (section 6a) |
-| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault, and the one MongoDB registration from the `MongoDb:*` keys, #1075), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), `FitLife.OpenApi` (the problem details' `code` and its values in each contract: `[ProblemCodes]` on an endpoint, #785), and the shared `nlog.config` |
+| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault, and the one MongoDB registration from the `MongoDb:*` keys, #1075), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer, and `PeriodicJob`, the loop of the background jobs with its "MongoDB isn't ready" and "run failed" logs, #1074), `FitLife.Messaging` (RabbitMQ), `FitLife.OpenApi` (the problem details' `code` and its values in each contract: `[ProblemCodes]` on an endpoint, #785), and the shared `nlog.config` |
 | `tests/` | Unit, integration and Postman tests: [`tests/README.md`](../tests/README.md), [`tests/postman/README.md`](../tests/postman/README.md) |
 | `contracts/` | `openapi/<service>.json` (generated, committed), `events/*.schema.json`, `mcp/tools.json` |
 | `deploy/compose/`, `deploy/azure/` | Local and CI stack, and production: [`deploy/compose/README.md`](../deploy/compose/README.md), [`deploy/azure/README.md`](../deploy/azure/README.md) |

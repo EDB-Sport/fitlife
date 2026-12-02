@@ -59,17 +59,16 @@ new_repo() {
   mkdir -p "$1/contracts/events"
 }
 
-# expect <0|1> <description> [grep pattern the output has] [grep pattern it does not have]
-expect() {
+# expect_breaking <0|1> <description> [grep pattern the output has] [grep pattern it does not have]
+expect_breaking() {
   local out status
   out=$(cd "$where" && "$script" ${args[@]+"${args[@]}"} 2>&1)
   status=$?
   if [ "$status" -eq "$1" ] && { [ -z "${3:-}" ] || grep -q "$3" <<<"$out"; } && { [ -z "${4:-}" ] || ! grep -q "$4" <<<"$out"; }; then
-    echo "PASS  $2"
+    pass "$2"
   else
-    echo "FAIL  $2 (exit $status, expected $1)"
+    fail "$2 (exit $status, expected $1)"
     echo "$out" | tail -10
-    failures=$((failures + 1))
   fi
 }
 
@@ -78,40 +77,40 @@ demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$s
 schema other "$(props id "$str")" "$(names id)"
 commit "events"
 
-expect 0 "no vX.Y.Z tag yet skips every schema" "no vX.Y.Z release tag yet"
+expect_breaking 0 "no vX.Y.Z tag yet skips every schema" "no vX.Y.Z release tag yet"
 git -C "$repo" tag v1.0.0
 
-expect 0 "an unchanged schema passes" "demo.schema.json: comparing with v1.0.0"
+expect_breaking 0 "an unchanged schema passes" "demo.schema.json: comparing with v1.0.0"
 
 demo "$(props id "$str" startTime "$when" memberIds "$ids" note "$str")" "$(names id startTime memberIds)"
-expect 1 "a removed required property fails" '"count" is no longer required'
+expect_breaking 1 "a removed required property fails" '"count" is no longer required'
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$str")" "$(names id startTime memberIds)"
-expect 1 "a required property made optional fails" '"count" is no longer required'
+expect_breaking 1 "a required property made optional fails" '"count" is no longer required'
 
 demo "$(props id "$str" startTime "$when" count '{"type":"string"}' memberIds "$ids" note "$str")" "$(names id startTime count memberIds)"
-expect 1 "a retyped property fails" 'property "count" no longer has type "integer"'
+expect_breaking 1 "a retyped property fails" 'property "count" no longer has type "integer"'
 
 demo "$(props id "$str" startTime '{"type":"string","format":"date"}' count "$int" memberIds "$ids" note "$str")" "$(names id startTime count memberIds)"
-expect 1 "a changed format fails" 'property "startTime" no longer has format "date-time"'
+expect_breaking 1 "a changed format fails" 'property "startTime" no longer has format "date-time"'
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds '{"type":"array","items":{"type":"integer"}}' note "$str")" "$(names id startTime count memberIds)"
-expect 1 "a retyped list item fails" 'property "memberIds" no longer has items/type "string"'
+expect_breaking 1 "a retyped list item fails" 'property "memberIds" no longer has items/type "string"'
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$str" reservationId "$str")" "$(names id startTime count memberIds reservationId)"
-expect 1 "a new required property fails" '"reservationId" is now required'
+expect_breaking 1 "a new required property fails" '"reservationId" is now required'
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$str")" "$(names id startTime count memberIds note)"
-expect 1 "an optional property made required fails" '"note" is now required'
+expect_breaking 1 "an optional property made required fails" '"note" is now required'
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$str" extra "$str")" "$(names id startTime count memberIds)"
-expect 0 "a new optional property passes"
+expect_breaking 0 "a new optional property passes"
 
 demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids")" "$(names id startTime count memberIds)"
-expect 0 "a removed optional property passes"
+expect_breaking 0 "a removed optional property passes"
 
 schema demo "$(props id "$str" startTime "$when" count "$int" memberIds "$ids" note "$str")" "$(names id startTime count memberIds)" "Another description, so the text alone changes."
-expect 0 "a changed description passes"
+expect_breaking 0 "a changed description passes"
 
 # The same schema in another layout: 4-space indent, Windows line endings, properties and required in another order
 printf '%s\r\n' \
@@ -127,24 +126,24 @@ printf '%s\r\n' \
   '    },' \
   '    "additionalProperties": false' \
   '}' > "$repo/contracts/events/demo.schema.json"
-expect 0 "the same schema in another layout and order passes"
+expect_breaking 0 "the same schema in another layout and order passes"
 
 demo "$(props id "$str" startTime "$when" memberIds "$ids" note "$str")" "$(names id startTime memberIds)"
 schema fresh "$(props id "$str")" "$(names id)"
 args=(contracts/events/other.schema.json)
-expect 0 "only the schemas named are compared" "other.schema.json: comparing" "demo.schema.json"
+expect_breaking 0 "only the schemas named are compared" "other.schema.json: comparing" "demo.schema.json"
 args=(contracts/events/demo.schema.json)
-expect 1 "a named schema that breaks fails"
+expect_breaking 1 "a named schema that breaks fails"
 args=(contracts/events/missing.schema.json)
-expect 1 "a named schema that doesn't exist fails" "does not exist"
+expect_breaking 1 "a named schema that doesn't exist fails" "does not exist"
 args=()
-expect 1 "with no schema named, every schema is compared" "other.schema.json: comparing"
+expect_breaking 1 "with no schema named, every schema is compared" "other.schema.json: comparing"
 
 rm "$repo/contracts/events/demo.schema.json"
-expect 0 "a schema that is not at the tag yet is skipped" "fresh.schema.json: not at v1.0.0, a new schema, skipped"
+expect_breaking 0 "a schema that is not at the tag yet is skipped" "fresh.schema.json: not at v1.0.0, a new schema, skipped"
 
 printf 'not json\n' > "$repo/contracts/events/demo.schema.json"
-expect 1 "a file that is not JSON fails without claiming a break" "not compared" "breaks its contract"
+expect_breaking 1 "a file that is not JSON fails without claiming a break" "not compared" "breaks its contract"
 
 # A service tag is not the baseline: this change is not at v1.0.0 but is at zservice/v2.0.0 (a name that sorts
 # after v, so a glob of every tag would put it first)
@@ -152,12 +151,12 @@ demo "$(props id "$str" startTime "$when" memberIds "$ids" note "$str")" "$(name
 rm "$repo/contracts/events/fresh.schema.json"
 commit "remove count"
 git -C "$repo" tag zservice/v2.0.0
-expect 1 "a service tag is not the baseline" "comparing with v1.0.0"
+expect_breaking 1 "a service tag is not the baseline" "comparing with v1.0.0"
 
 # The newest tag is the baseline, by version and not by name: v1.10.0 is newer than v1.9.0
 git -C "$repo" tag v1.10.0
 git -C "$repo" tag v1.9.0 v1.0.0
-expect 0 "the newest vX.Y.Z tag is the baseline" "comparing with v1.10.0"
+expect_breaking 0 "the newest vX.Y.Z tag is the baseline" "comparing with v1.10.0"
 
 # The real schemas in contracts/events/: read without a false finding, and a real break is found
 where=$real
@@ -165,12 +164,12 @@ new_repo "$real"
 cp "$real_schemas"/*.schema.json "$real/contracts/events/"
 commit "events"
 git -C "$real" tag v1.0.0
-expect 0 "the schemas in contracts/events/ are the same as themselves" "reservation-made.schema.json: comparing with v1.0.0"
+expect_breaking 0 "the schemas in contracts/events/ are the same as themselves" "reservation-made.schema.json: comparing with v1.0.0"
 # the first name in the "required" list of a real schema goes
 awk 'drop { drop = 0; next } { print } /^  "required": \[/ { drop = 1 }' "$real_schemas/reservation-cancelled.schema.json" > "$real/contracts/events/reservation-cancelled.schema.json"
-expect 1 "a required property removed from a real schema fails" "is no longer required"
+expect_breaking 1 "a required property removed from a real schema fails" "is no longer required"
 
 rm "$real"/contracts/events/*.schema.json
-expect 0 "a tag and no schema in the working tree passes (an empty list, bash 3.2, #87)"
+expect_breaking 0 "a tag and no schema in the working tree passes (an empty list, bash 3.2, #87)"
 
 exit "$failures"

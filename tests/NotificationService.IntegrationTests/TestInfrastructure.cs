@@ -12,8 +12,8 @@ public sealed class TestInfrastructure
     /// <summary>Gets the RabbitMQ the service consumes from.</summary>
     public static RabbitMqContainer RabbitMq { get; } = new RabbitMqBuilder("rabbitmq:4.4.1-management").Build();
 
-    private static readonly ReplaceableMongoDbContainer Mongo = new(_ => new MongoDbBuilder(
-        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? "mongo:8.0.38").WithCappedCache().Build());
+    private static readonly ReplaceableMongoDbContainer Mongo = new(
+        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? ReplaceableMongoDbContainer.DefaultImage);
 
     /// <summary>
     /// Gets the MongoDB the service stores its notifications in. MONGO_IMAGE overrides the image, as in compose, for

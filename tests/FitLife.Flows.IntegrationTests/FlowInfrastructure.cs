@@ -18,8 +18,8 @@ public sealed class FlowInfrastructure
     /// <summary>The broker both services use.</summary>
     public static RabbitMqContainer RabbitMq { get; } = new RabbitMqBuilder("rabbitmq:4.4.1-management").Build();
 
-    private static readonly ReplaceableMongoDbContainer Mongo = new(_ => new MongoDbBuilder(
-        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? "mongo:8.0.38").WithCappedCache().Build());
+    private static readonly ReplaceableMongoDbContainer Mongo = new(
+        new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? ReplaceableMongoDbContainer.DefaultImage);
 
     /// <summary>One server; each service has its own database on it, as in compose.</summary>
     public static MongoDbContainer MongoDb => Mongo.Current;

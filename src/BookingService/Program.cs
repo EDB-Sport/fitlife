@@ -61,6 +61,7 @@ try
     builder.Services.AddEventConsumer<PaymentDeadlinePassed>("booking");
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
+    builder.Services.AddScoped<ChangeClassSessionCapacityCommandHandler>(); // Træner or Admin (#1029)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
     builder.Services.AddScoped<EndCancelledMembershipsHandler>(); // frees the seats after a cancelled membership has ended (#913)
     builder.Services.AddMembershipEnd(builder.Configuration); // runs it once an hour, when enabled (#913)

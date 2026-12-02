@@ -81,7 +81,7 @@
                         <td>@session.InstructorName</td>
                         <td>
                             @Seats(session)
-                            <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)">@ParticipantsLinkText(session.Id)</a>
+                            <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)"><RowLabel Text="@ParticipantsLinkText(session.Id)" Row="@RowText(session)" /></a>
                         </td>
                         <td>
                             @if (!session.IsCancelled)

@@ -42,6 +42,25 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_WhenAMembersSaveIsRefused_SkipsThatMemberAndAnnouncesTheNext()
+    {
+        // Arrange: the first member paid after it was read, so its save is refused (#945)
+        Guid changed = GivenDeclinedOn(Declined);
+        Guid next = GivenDeclinedOn(Declined);
+        _memberships.RefuseSaves(changed, 1);
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: nothing announced for it now; the next run reads it again
+        Assert.Multiple(() =>
+        {
+            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentDeadlinePassed(next.ToString(), Declined, _clock.GetUtcNow()) }));
+            Assert.That(_memberships.Get(changed).PaymentDeadlineAnnounced, Is.False);
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_TwiceOnTheSameDay_PublishesOnce()
     {
         // Arrange

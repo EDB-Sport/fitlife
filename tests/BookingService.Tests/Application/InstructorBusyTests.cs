@@ -7,6 +7,7 @@ using Moq;
 namespace BookingService.Tests.Application;
 
 /// <summary>A Træner leads one class session at a time, and changes only their own (#1143). Nothing is saved when refused.</summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh mocks for every test, so no call counts carry over
 public sealed class InstructorBusyTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
@@ -15,12 +16,11 @@ public sealed class InstructorBusyTests
     private static readonly ClassType Yoga = new(Guid.NewGuid(), "Yoga");
 
     private readonly FakeTimeProvider _clock = new(Now);
-    private Mock<IClassSessionRepository> _classSessions = null!;
+    private readonly Mock<IClassSessionRepository> _classSessions = new();
 
     [SetUp]
-    public void SetUp()
+    public void NobodyLeadsAnything()
     {
-        _classSessions = new Mock<IClassSessionRepository>();
         _classSessions.Setup(repository => repository.ListByInstructorAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
     }
 

@@ -20,4 +20,7 @@ public enum ChangeClassSessionCapacityOutcome
 
     /// <summary>The new capacity is under the number of reservations.</summary>
     CapacityUnderReservations,
+
+    /// <summary>The class session is another Træner's (#1143).</summary>
+    NotYourClassSession,
 }

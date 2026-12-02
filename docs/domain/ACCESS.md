@@ -22,15 +22,16 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `DELETE /accounts/{id}/roles/traener` | IdentityService | – | – | – | yes | [#365](https://github.com/EDB-Sport/fitlife/issues/365) |
 | `GET /class-sessions` | BookingService | yes | yes | yes | yes | [#254](https://github.com/EDB-Sport/fitlife/issues/254), stays open in [#369](https://github.com/EDB-Sport/fitlife/issues/369); filters `centerId` and `classTypeId` ([#1030](https://github.com/EDB-Sport/fitlife/issues/1030)) |
 | `GET /class-sessions/{id}/participants` | BookingService | – | – | yes | yes | [#1024](https://github.com/EDB-Sport/fitlife/issues/1024): the member ids with a reservation, and the waitlist with positions |
+| `GET /class-sessions/mine` | BookingService | – | – | yes | yes | [#1143](https://github.com/EDB-Sport/fitlife/issues/1143): the upcoming class sessions the account leads, with the member ids on them |
 | `POST /class-sessions/{id}/reservations` | BookingService | – | yes | – | – | [#260](https://github.com/EDB-Sport/fitlife/issues/260), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `POST /class-sessions/{id}/waitlist` | BookingService | – | yes | – | – | [#263](https://github.com/EDB-Sport/fitlife/issues/263), Medlem only in [#369](https://github.com/EDB-Sport/fitlife/issues/369) |
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
 | `DELETE /class-sessions/{id}/waitlist/mine` | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
 | `GET /reservations/mine` | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
-| `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238) |
-| `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239) |
-| `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241) |
-| `PUT /class-sessions/{id}/capacity` | BookingService | – | – | yes | yes | [#1029](https://github.com/EDB-Sport/fitlife/issues/1029) |
+| `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238); a Træner leads it themselves, an Admin chooses a Træner or none ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
+| `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239); a Træner only their own or one with no account ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
+| `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241); a Træner only their own or one with no account ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
+| `PUT /class-sessions/{id}/capacity` | BookingService | – | – | yes | yes | [#1029](https://github.com/EDB-Sport/fitlife/issues/1029); a Træner only their own or one with no account ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
 | `POST /members` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368). The body may hold the person's name ([#1024](https://github.com/EDB-Sport/fitlife/issues/1024)) |
 | `GET /members/me` | MembershipService | – | yes | yes | yes | [#247](https://github.com/EDB-Sport/fitlife/issues/247), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368) |
 | `GET /members/by-account/{accountId}` | MembershipService | – | yes | yes | yes | [#170](https://github.com/EDB-Sport/fitlife/issues/170), any role in [#368](https://github.com/EDB-Sport/fitlife/issues/368). A Medlem gets only their own account (another answers 404); Træner and Admin get any account ([#894](https://github.com/EDB-Sport/fitlife/issues/894)) |

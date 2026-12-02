@@ -123,8 +123,8 @@ public sealed class ScheduleOwnClassSessionApiTests
     private static async Task<ScheduleClassSessionRequest> RequestAsync(BookingApiFactory factory, HttpClient client)
     {
         await factory.SeedFinishedAsync().ConfigureAwait(false);
-        ClassSessionResponse[]? schedule = await client.GetFromJsonAsync<ClassSessionResponse[]>(ClassSessions).ConfigureAwait(false);
-        ClassSessionResponse any = schedule![0];
+        ClassSessionResponse[] schedule = await client.GetFromJsonAsync<ClassSessionResponse[]>(ClassSessions).ConfigureAwait(false) ?? [];
+        ClassSessionResponse any = schedule.First(classSession => classSession.CenterName.Length > 0);
         return new ScheduleClassSessionRequest(any.CenterId, any.ClassTypeId, "Mette", InstructorTestData.Start, 60, 10);
     }
 }

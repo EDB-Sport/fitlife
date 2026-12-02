@@ -257,9 +257,10 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             throw new NotSupportedException("A member cancels no class session.");
         }
 
+        // /hold asks which class sessions the member holds (#1049): none here
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Only /hold is under test.");
+            return Task.FromResult(new MyReservationsResponse([], []));
         }
 
         public Task<ClientResult<int?>> CancelReservationAsync(Guid classSessionId, CancellationToken cancellationToken)

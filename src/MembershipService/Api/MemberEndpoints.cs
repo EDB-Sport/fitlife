@@ -68,9 +68,9 @@ public static class MemberEndpoints
         return app;
     }
 
-    // Every route here reads the account id. A valid token without one (no `sub`) is answered 401, as before #368,
+    // Every route here, and the choice in MemberNameEndpoints, reads the account id. A valid token without one (no `sub`) is answered 401, as before #368,
     // so GetAccountId() never throws in a route
-    private static async ValueTask<object?> RequireAccountId(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> RequireAccountId(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         if (string.IsNullOrWhiteSpace(context.HttpContext.User.FindFirstValue(FitLifeJwt.AccountIdClaim)))
         {
@@ -147,7 +147,7 @@ public static class MemberEndpoints
     }
 
     private static async Task<Results<Ok<MyMembershipResponse>, NotFound, ProblemHttpResult, ValidationProblem>> Pause(
-        PauseRequest request, ClaimsPrincipal user, PauseMembershipHandler handler, TimeProvider clock, CancellationToken cancellationToken)
+        PauseRequest request, ClaimsPrincipal user, PauseMembershipHandler handler, [AsParameters] MembershipReaders readers, CancellationToken cancellationToken)
     {
         // A malformed date never reaches here: the body doesn't bind, which is a 400. A missing one is a 400 too
         if (request.From is not { } from || request.To is not { } to)
@@ -171,11 +171,17 @@ public static class MemberEndpoints
             return Conflict("The membership can't be paused for that period", result.Result.ToString());
         }
 
-        return TypedResults.Ok(Mine(result.Membership, MembershipLookup.Today(clock)));
+        MyMembershipResponse? mine = await FindMine(user.GetAccountId(), readers, cancellationToken).ConfigureAwait(false);
+        if (mine is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(mine);
     }
 
     private static async Task<Results<Ok<MyMembershipResponse>, NotFound, ProblemHttpResult>> EndPause(
-        ClaimsPrincipal user, EndPauseHandler handler, TimeProvider clock, CancellationToken cancellationToken)
+        ClaimsPrincipal user, EndPauseHandler handler, [AsParameters] MembershipReaders readers, CancellationToken cancellationToken)
     {
         MembershipCommandResult<EndPauseResult> result = await handler.HandleAsync(
             new EndPauseCommand(user.GetAccountId()), cancellationToken).ConfigureAwait(false);
@@ -189,7 +195,13 @@ public static class MemberEndpoints
             return Conflict("The membership has no pause to end", result.Result.ToString());
         }
 
-        return TypedResults.Ok(Mine(result.Membership, MembershipLookup.Today(clock)));
+        MyMembershipResponse? mine = await FindMine(user.GetAccountId(), readers, cancellationToken).ConfigureAwait(false);
+        if (mine is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(mine);
     }
 
     private static async Task<Results<Ok<MembershipCancellationResponse>, NotFound, ProblemHttpResult>> Cancel(
@@ -221,7 +233,7 @@ public static class MemberEndpoints
 
     // The body of GET /members/me, and of the pay and pause endpoints. Like the lookup by account, it names the pause period
     // only while it is running or still to come (#676)
-    private static MyMembershipResponse Mine(Membership membership, DateOnly today)
+    private static MyMembershipResponse Mine(Member member, Membership membership, DateOnly today)
     {
         bool pauseNotOver = membership.HasPauseNotOverOn(today);
         return new MyMembershipResponse(
@@ -234,7 +246,8 @@ public static class MemberEndpoints
             pauseNotOver ? membership.PausedTo : null,
             membership.LastTrainingDay,
             membership.OwesFee,
-            membership.PaymentDeadline);
+            membership.PaymentDeadline,
+            member.ShowsFirstName);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
@@ -252,7 +265,7 @@ public static class MemberEndpoints
         }
 
         DateOnly today = MembershipLookup.Today(readers.Clock);
-        return Mine(membership, today);
+        return Mine(member, membership, today);
     }
 
     private static async Task<Results<Ok<MemberResponse>, NotFound>> GetByAccount(

@@ -289,6 +289,11 @@ public sealed class JoinMembershipHandlerTests
             throw new NotSupportedException("Joining never looks members up by id.");
         }
 
+        public Task SaveAsync(Member member, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Joining never changes a member.");
+        }
+
         public Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
         {
             if (RejectNextAdd || Stored.Exists(stored => string.Equals(stored.AccountId, member.AccountId, StringComparison.Ordinal)))

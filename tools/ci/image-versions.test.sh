@@ -27,6 +27,8 @@ csharp_override_two_lines() {
   printf 'var c = new MongoDbBuilder(\n    new ConfigurationBuilder().AddEnvironmentVariables().Build()["MONGO_IMAGE"] ?? "%s").Build();\n' "$1" \
     > "$root/tests/Svc.IntegrationTests/Infrastructure.cs"
 }
+# csharp_const: the image constant a shared Testcontainers helper builds from (#1073)
+csharp_const() { printf 'public const string DefaultImage = "%s";\n' "$1" > "$root/tests/Svc.IntegrationTests/Images.cs"; }
 
 # expect_versions <0|1> <description> [grep pattern for the output]
 expect_versions() {
@@ -103,6 +105,19 @@ expect_versions 1 "an env override default on the line after the builder call is
 
 fresh; csharp_override 'mongo:8'
 expect_versions 1 "an env override default is held to rule 1 (full version) (#315)" 'SetUp.cs:1.*mongo:8'
+
+fresh; compose 'mongo:8.0.38'; csharp_const 'mongo:8.0.38'
+expect_versions 0 "an image constant on the same version passes (#1073)" 'image-versions: 2 image reference\(s\) checked'
+
+fresh; compose 'mongo:8.0.38'; csharp_const 'mongo:7.0.48'
+expect_versions 1 "an image constant against compose on another version fails, naming file, line and both versions (#1073)" \
+  'Images.cs:1.*7\.0\.48.*8\.0\.38|Images.cs:1.*8\.0\.38.*7\.0\.48'
+
+fresh; csharp_const 'mongo:8'
+expect_versions 1 "an image constant is held to rule 1 (full version) (#1073)" 'Images.cs:1.*mongo:8'
+
+fresh; printf 'public const string ServicePassword = "mongo:8";\n' > "$root/tests/Svc.IntegrationTests/Other.cs"
+expect_versions 0 "a const that is not an image is not read (#1073)" 'image-versions: 0 image reference'
 
 fresh; printf 'var name = settings["Name"] ?? "mongo:7";\n' > "$root/tests/Svc.IntegrationTests/Other.cs"
 expect_versions 0 "a ?? default outside a builder call is not an image"

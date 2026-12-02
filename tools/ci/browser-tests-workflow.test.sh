@@ -56,7 +56,7 @@ def evaluate(expression, github):
         value = github
         for part in path.split(".")[1:]:
             if part == "*":
-                return value
+                continue
             if isinstance(value, list):
                 value = [item.get(part) for item in value]
             else:

@@ -1,26 +1,23 @@
 # The browser tests (#695) in Chromium against the compose stack (#764). The logic is in tools/ci/browser-tests.sh.
 #
-# Not a required check, and it must stay that way while it has a `paths:` filter: a required check that never runs
-# blocks the merge (see security.yml). So a browser flake never blocks a merge or tools/approve-pr.sh. It runs on the
-# paths that can break the portal, nightly on develop (the default branch) and by hand. Making it required is the
-# owner's later ruleset change, and would need the plan-job pattern of image-scan.yml first.
+# Opt-in, because the job costs much CI time (#1209, owner decision 2026-12-02): on a pull request only when it has the
+# label run-browser-tests (putting the label on starts a run, and each push to the labelled PR starts another), nightly
+# on develop (the default branch) and by hand. Never on push. A merge-order clash between two PRs shows in the nightly run.
+# Not a required check (#764), and it must stay that way while it runs only on request: a required check that never
+# runs blocks the merge (see security.yml). So a browser flake never blocks a merge or tools/approve-pr.sh.
 name: browser-tests
 
 on:
   pull_request:
-    paths:
-      - src/MemberPortal.Web/**
-      - src/IdentityService/**
-      - src/BookingService/**
-      - deploy/compose/**
-      - tests/MemberPortal.Browser.Tests/**
+    types: [labeled, synchronize]
   schedule:
     - cron: "43 2 * * *" # 02:43 UTC
   workflow_dispatch:
 
-# A new push to a PR cancels its run in progress
+# A new push to a PR cancels its run in progress. Another label put on the PR gets a group of its own, so its
+# skipped run doesn't cancel the real one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'run-browser-tests') && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +25,11 @@ permissions:
 
 jobs:
   browser-tests:
+    # On a PR: when the label run-browser-tests is put on, or a push comes to a PR that has it
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.action == 'labeled' && github.event.label.name == 'run-browser-tests')
+      || (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'run-browser-tests'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

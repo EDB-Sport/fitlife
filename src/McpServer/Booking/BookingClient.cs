@@ -22,12 +22,23 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private const int FirstServerError = 500;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
     {
-        string path = ClassSessionsPath;
+        var query = new List<string>(2);
         if (centerId is Guid center)
         {
-            path = $"{ClassSessionsPath}?centerId={center}";
+            query.Add($"centerId={center}");
+        }
+
+        if (classTypeId is Guid classType)
+        {
+            query.Add($"classTypeId={classType}");
+        }
+
+        string path = ClassSessionsPath;
+        if (query.Count > 0)
+        {
+            path = $"{ClassSessionsPath}?{string.Join("&", query)}";
         }
 
         ClassSession[]? sessions;

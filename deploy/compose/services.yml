@@ -207,8 +207,8 @@ services:
       retries: 10
 
   notification-svc:
-    # NotificationService (#191): consumes ReservationMade from RabbitMQ and logs the notification. No HTTP route
-    # in the gateway, nothing calls it.
+    # NotificationService (#191): consumes the events from RabbitMQ, logs the notification, and answers the delivery log
+    # for staff and a member's own notifications (#1028) through the gateway.
     build:
       context: ../..
       dockerfile: src/NotificationService/Dockerfile
@@ -220,6 +220,7 @@ services:
       RabbitMq__Port: "5672"
       MongoDb__Host: mongodb
       MongoDb__Port: "27017"
+      Membership__BaseUrl: http://membership-svc:8080 # who the member behind an account is, for GET /notifications/mine (#1028)
       # Secrets from Vault (#259): secret/notification-svc (Vault:Path in appsettings.json) holds MongoDb:Password,
       # RabbitMq:Username and RabbitMq:Password. The service waits for Vault and the seed job itself (Vault:WaitSeconds).
       Vault__Address: http://vault:8200 # infrastructure.yml

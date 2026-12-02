@@ -21,9 +21,16 @@ unset API_TESTS_BUILD API_TESTS_CLOCK
 # For the RabbitMQ outage step (#698), `docker compose stop|start rabbitmq` keeps the file rabbitmq-stopped, and
 # the stub curl answers as NotificationService does through the gateway: /health 503 while it is stopped, else
 # 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes. It also answers the
-# log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_STOPPED while rabbitmq is stopped), and
-# the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
+# log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_RABBITMQ_STOPPED while rabbitmq is stopped),
+# and the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
 # STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200).
+# For the Membership outage step (#979), `docker compose stop|start membership-svc` keeps the file membership-stopped
+# (stop fails when STUB_STOP_FAILS=1), and the stub curl answers the step's requests as the services do: the class
+# schedule, reserving (503 MembershipUnavailable while stopped, else 201) and /health. The schedule has two class
+# sessions with a free seat, because the RabbitMQ step reserves in the second ("cs-1") and the Membership step in the
+# one before it ("open"): a member can't hold two seats in one. Each STUB_* variable in the stub replaces one status or body.
+# STUB_SERVICES is what `docker compose ps --status running --services` prints; it defaults to mock-server, the service
+# the mock-tests and payment collections need (#1087).
 mkdir -p "$work/bin"
 cat > "$work/bin/clock" <<'EOF'
 #!/usr/bin/env bash
@@ -36,8 +43,22 @@ if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; 
   echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + 2 )) > "$CALLS.clock"
 fi
 if [ "${STUB_UP_FAILS:-0}" = 1 ] && [[ " $* " == *" up "* ]]; then exit 1; fi
+if [[ " $* " == *" ps "* ]]; then echo "${STUB_SERVICES:-mock-server}"; fi
 if [[ " $* " == *" stop rabbitmq "* ]]; then : > "$CALLS.rabbitmq-stopped"; fi
 if [[ " $* " == *" start rabbitmq "* ]]; then rm -f "$CALLS.rabbitmq-stopped"; : > "$CALLS.rabbitmq-restarted"; fi
+if [[ " $* " == *" stop membership-svc "* ]]; then
+  [ "${STUB_STOP_FAILS:-0}" = 1 ] && exit 1
+  : > "$CALLS.membership-stopped"
+fi
+if [[ " $* " == *" start membership-svc "* ]]; then rm -f "$CALLS.membership-stopped"; fi
+# The backup and restore step (#1150): mongodump prints an archive, dropping the booking database keeps the file
+# booking-dropped, and mongorestore reads the archive and brings it back (STUB_RESTORE_LOSES=1: it doesn't)
+if [[ " $* " == *mongodump* ]]; then printf 'made-up archive'; fi
+if [[ " $* " == *dropDatabase* ]]; then : > "$CALLS.booking-dropped"; fi
+if [[ " $* " == *mongorestore* ]]; then
+  cat > /dev/null
+  [ "${STUB_RESTORE_LOSES:-0}" = 1 ] || rm -f "$CALLS.booking-dropped"
+fi
 exit 0
 EOF
 cat > "$work/bin/curl" <<'EOF'
@@ -47,16 +68,39 @@ method=GET
 [[ " $* " == *" -X POST "* ]] && method=POST
 if [ "$method" = POST ]; then echo "curl POST $url" >> "$CALLS"; else echo "curl $url" >> "$CALLS"; fi
 code=200 body=''
+membership_stopped=0
+[ -f "$CALLS.membership-stopped" ] && membership_stopped=1
+schedule='[{"id":"full","freeSeats":0,"isCancelled":false},{"id":"cancelled","freeSeats":5,"isCancelled":true},{"id":"open","freeSeats":5,"isCancelled":false},{"id":"cs-1","freeSeats":3,"isCancelled":false}]'
+unavailable='{"code":"MembershipUnavailable"}'
 case $url in
   */api/identity/tokens) body='{"accessToken":"stub-token"}'; code=${STUB_LOGIN:-200} ;;
-  */api/membership/members) code=201 ;;
-  */api/booking/class-sessions) body='[{"id":"cs-1","isCancelled":false,"freeSeats":3}]' ;;
-  */reservations)
-    code=${STUB_RESERVE_STOPPED:-201}
-    [ -f "$CALLS.rabbitmq-stopped" ] || code=201
-    body='{"classSessionId":"cs-1","memberId":"member-1"}'
-    [ -f "$CALLS.rabbitmq-stopped" ] && : > "$CALLS.reserved"
+  */api/membership/members) code=${STUB_JOIN:-201}; body=${STUB_JOIN_BODY:-} ;;
+  */api/booking/class-sessions)
+    body=${STUB_SCHEDULE:-$schedule}
+    [ "$membership_stopped" = 1 ] && code=${STUB_SCHEDULE_STOPPED:-200}
     ;;
+  */reservations)
+    if [ "$membership_stopped" = 1 ]; then
+      code=${STUB_RESERVE_MEMBERSHIP_STOPPED:-503}
+      body=${STUB_RESERVE_MEMBERSHIP_STOPPED_BODY:-$unavailable}
+      # A slow answer moves the fake clock on (#991)
+      [ -n "${STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS:-}" ] && echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS )) > "$CALLS.clock"
+    elif [ -f "$CALLS.rabbitmq-stopped" ]; then
+      code=${STUB_RESERVE_RABBITMQ_STOPPED:-201}
+      body='{"classSessionId":"cs-1","memberId":"member-1"}'
+      : > "$CALLS.reserved"
+    else
+      code=${STUB_RESERVE_AFTER:-201}
+    fi
+    ;;
+  */api/booking/reservations/mine)
+    # The Membership step's reservation, until the booking database is dropped (#1150)
+    if [ -f "$CALLS.booking-dropped" ]; then body='{"reservations":[]}'; else body='{"reservations":[{"classSessionId":"open"}]}'; fi
+    ;;
+  */api/booking/health)
+    [ "$membership_stopped" = 1 ] && code=${STUB_BOOKING_HEALTH_STOPPED:-200}
+    ;;
+  */api/membership/health) code=${STUB_MEMBERSHIP_HEALTH_AFTER:-200} ;;
   */notifications\?memberId=*)
     # One ReservationMade from the collections; the outage step's one is delivered once rabbitmq is back
     body='[{"kind":"ReservationMade"},{"kind":"ReservationCancelled"}'
@@ -66,7 +110,9 @@ case $url in
     body="$body]"
     ;;
 esac
-if [ -f "$CALLS.rabbitmq-stopped" ]; then
+# NotificationService's health, through the gateway; Booking's and Membership's /health are answered above
+if [[ $url == */api/booking/* || $url == */api/membership/* ]]; then :
+elif [ -f "$CALLS.rabbitmq-stopped" ]; then
   case $url in
     */health/live) code=${STUB_LIVE_STOPPED:-200} ;;
     */health) code=${STUB_HEALTH_STOPPED:-503} ;;
@@ -111,7 +157,7 @@ run() {
   : > "$work/calls"
   echo 0 > "$work/calls.clock"
   : > "$summary"
-  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved"
+  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved" "$work/calls.membership-stopped" "$work/calls.booking-dropped"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
@@ -141,9 +187,9 @@ add "$repo" integration booking-membership
 add "$repo" e2e booking-flow
 run "$repo"
 check "passes when every collection passes" [ "$status" -eq 0 ]
-check "starts the stack with up -d --wait in deploy/compose" has_call '^docker compose up -d --wait \(in compose\)$'
-check "stops the stack with down -v" has_call '^docker compose down -v \(in compose\)$'
-check "stops the stack last" bash -c '[[ "$(tail -1 <<<"$1")" == "docker compose down -v"* ]]' _ "$calls"
+check "starts the stack with up -d --wait in deploy/compose" has_call '^docker compose --profile full up -d --wait \(in compose\)$'
+check "stops the stack with down -v" has_call '^docker compose --profile full down -v \(in compose\)$'
+check "stops the stack last" bash -c '[[ "$(tail -1 <<<"$1")" == "docker compose --profile full down -v"* ]]' _ "$calls"
 check "uses .env.example as .env, changing only the CI log-in burst (#556)" bash -c 'diff <(grep -v "^LOGIN_RATE_BURST=\|^$" "$1") <(grep -v "^LOGIN_RATE_BURST=\|^$" "$2") >/dev/null' _ "$repo/deploy/compose/.env.example" "$repo/deploy/compose/.env"
 
 # 2. The collections, with the ci environment and the three reporters
@@ -165,7 +211,7 @@ add "$repo" services membership
 run "$repo"
 check "a failing collection fails the job" [ "$status" -ne 0 ]
 check "the collections after it still run" has_call 'services/membership\.postman_collection\.json'
-check "the stack is stopped after a failure" has_call '^docker compose down -v'
+check "the stack is stopped after a failure" has_call '^docker compose --profile full down -v'
 
 # 4. The stack doesn't start: no collection runs, the job fails, and the stack is stopped
 repo=$(fixture)
@@ -173,18 +219,18 @@ add "$repo" services booking
 STUB_UP_FAILS=1 run "$repo"
 check "a stack that doesn't start fails the job" [ "$status" -ne 0 ]
 check "no collection runs without the stack" no_call '^newman'
-check "the stack is stopped after a failed start" has_call '^docker compose down -v'
+check "the stack is stopped after a failed start" has_call '^docker compose --profile full down -v'
 
 # 5. API_TESTS_BUILD=1 rebuilds the fitlife/*:local images; without it the command is the same as before (#284)
 repo=$(fixture)
 add "$repo" services booking
 API_TESTS_BUILD=1 run "$repo"
-check "API_TESTS_BUILD=1 starts the stack with up -d --wait --build" has_call '^docker compose up -d --wait --build \(in compose\)$'
+check "API_TESTS_BUILD=1 starts the stack with up -d --wait --build" has_call '^docker compose --profile full up -d --wait --build \(in compose\)$'
 check "API_TESTS_BUILD=1 still passes" [ "$status" -eq 0 ]
 repo=$(fixture)
 add "$repo" services booking
 API_TESTS_BUILD=0 run "$repo"
-check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose up -d --wait \(in compose\)$'
+check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose --profile full up -d --wait \(in compose\)$'
 
 # 6. Every collection logs in, and the gateway's log-in burst (.env.example: 10) must cover all of them
 #    in one run, or the collection after the limit gets 429 (#556). 11 log-ins here, one more than .env.example allows.
@@ -279,7 +325,7 @@ repo=$(fixture)
 add "$repo" services quick
 API_TESTS_CLOCK="$work/bin/clock" STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack stop alone puts the run over the budget" [ "$status" -ne 0 ]
-check "the stack is stopped once" call_count '^docker compose down' 1
+check "the stack is stopped once" call_count '^docker compose --profile full down' 1
 
 # 12. RabbitMQ goes away (#698): after the collections, /health on NotificationService answers 503 and /health/live
 #     200 while rabbitmq is stopped, and /health 200 again once it is started. rabbitmq is started again also when
@@ -291,28 +337,28 @@ repo=$(fixture)
 add "$repo" services booking
 API_TESTS_CLOCK="$work/bin/clock" API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a stack whose health follows RabbitMQ passes" [ "$status" -eq 0 ]
-check "rabbitmq is stopped after the collections" before 'local\.postman_environment' '^docker compose stop rabbitmq \(in compose\)$'
-check "/health is asked through the gateway while it is stopped" before '^docker compose stop rabbitmq' "^curl $gateway/health$"
-check "/health/live is asked while it is stopped" before "^curl $gateway/health/live$" '^docker compose start rabbitmq'
-check "rabbitmq is started again before the stack is stopped" before '^docker compose start rabbitmq' '^docker compose down'
+check "rabbitmq is stopped after the collections" before 'local\.postman_environment' '^docker compose --profile full stop rabbitmq \(in compose\)$'
+check "/health is asked through the gateway while it is stopped" before '^docker compose --profile full stop rabbitmq' "^curl $gateway/health$"
+check "/health/live is asked while it is stopped" before "^curl $gateway/health/live$" '^docker compose --profile full start rabbitmq'
+check "rabbitmq is started again before the stack is stopped" before '^docker compose --profile full start rabbitmq' '^docker compose --profile full down'
 check "the timing summary lists the outage step" grep -qE '^  rabbitmq outage: [0-9]+s$' <<<"$out"
 
 repo=$(fixture)
 STUB_HEALTH_STOPPED=200 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "/health that stays 200 with RabbitMQ stopped fails the run" [ "$status" -ne 0 ]
 check "it says what it waited for" grep -qF "::error::api-tests: $gateway/health answered 200, not 503" <<<"$out"
-check "rabbitmq is started again after that failure" has_call '^docker compose start rabbitmq'
+check "rabbitmq is started again after that failure" has_call '^docker compose --profile full start rabbitmq'
 
 repo=$(fixture)
 STUB_LIVE_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "/health/live that fails with RabbitMQ stopped fails the run" [ "$status" -ne 0 ]
 check "it names /health/live" grep -qF "::error::api-tests: $gateway/health/live answered 503, not 200" <<<"$out"
-check "rabbitmq is started again after that failure too" has_call '^docker compose start rabbitmq'
+check "rabbitmq is started again after that failure too" has_call '^docker compose --profile full start rabbitmq'
 
 repo=$(fixture)
 STUB_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "/health that doesn't recover fails the run" [ "$status" -ne 0 ]
-check "the stack is still stopped" has_call '^docker compose down -v'
+check "the stack is still stopped" has_call '^docker compose --profile full down -v'
 
 # 13. No message is lost while RabbitMQ is down (#980): the demo Medlem reserves a seat while rabbitmq is stopped,
 #     and once it is started the Medlem's notification log, which an Admin reads through the gateway, has one
@@ -321,11 +367,11 @@ booking=http://localhost:8080/api/booking
 repo=$(fixture)
 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a reservation whose notification arrives after the outage passes" [ "$status" -eq 0 ]
-check "the Medlem reserves while rabbitmq is stopped" before '^docker compose stop rabbitmq' "^curl POST $booking/class-sessions/cs-1/reservations$"
-check "the reservation is made before rabbitmq is started" before "^curl POST $booking/class-sessions/cs-1/reservations$" '^docker compose start rabbitmq'
+check "the Medlem reserves while rabbitmq is stopped" before '^docker compose --profile full stop rabbitmq' "^curl POST $booking/class-sessions/cs-1/reservations$"
+check "the reservation is made before rabbitmq is started" before "^curl POST $booking/class-sessions/cs-1/reservations$" '^docker compose --profile full start rabbitmq'
 check "the notification log is read for the member the reservation names" has_call "^curl $gateway/notifications\\?memberId=member-1$"
 last_after() { local a b; a=$(line_of "$1"); b=$(grep -nE -- "$2" <<<"$calls" | tail -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
-check "the notification log is read again after rabbitmq is started" last_after '^docker compose start rabbitmq' "^curl $gateway/notifications\\?memberId=member-1$"
+check "the notification log is read again after rabbitmq is started" last_after '^docker compose --profile full start rabbitmq' "^curl $gateway/notifications\\?memberId=member-1$"
 
 repo=$(fixture)
 STUB_NOTIFIED=0 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
@@ -333,14 +379,146 @@ check "a notification that never arrives fails the run" [ "$status" -ne 0 ]
 check "it says the notification is missing" grep -qF "::error::api-tests: the Medlem's notification log has no new ReservationMade" <<<"$out"
 
 repo=$(fixture)
-STUB_RESERVE_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+STUB_RESERVE_RABBITMQ_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a reservation that fails while rabbitmq is stopped fails the run" [ "$status" -ne 0 ]
 check "it names the reservation" grep -qF "::error::api-tests: reserving with rabbitmq stopped answered 503" <<<"$out"
-check "rabbitmq is started again after that failure" has_call '^docker compose start rabbitmq'
+check "rabbitmq is started again after that failure" has_call '^docker compose --profile full start rabbitmq'
 
 repo=$(fixture)
 STUB_LOGIN=401 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a log-in that fails fails the run" [ "$status" -ne 0 ]
 check "it names the log-in" grep -qF "::error::api-tests: the log-in of medlemEmail answered 401" <<<"$out"
+
+# 14. Membership goes away (#979): after the RabbitMQ step, the demo Medlem logs in and joins, membership-svc is
+#     stopped, the class schedule and Booking's /health still answer 200 and reserving answers 503
+#     MembershipUnavailable; after the start the same reservation answers 201. membership-svc is started again also
+#     when a check fails.
+api=http://localhost:8080/api
+reserve="^curl POST $api/booking/class-sessions/open/reservations$"
+# between <first> <pattern> <last>: a call matching <pattern> comes after the first <first> and before the first <last>
+between() {
+  awk -v first="$1" -v pattern="$2" -v last="$3" \
+    '!inside && $0 ~ first { inside = 1; next } inside && $0 ~ last { exit } inside && $0 ~ pattern { found = 1; exit } END { exit !found }' <<<"$calls"
+}
+stop='^docker compose --profile full stop membership-svc [(]in compose[)]$'
+start='^docker compose --profile full start membership-svc [(]in compose[)]$'
+repo=$(fixture)
+add "$repo" services booking
+run "$repo"
+check "a stack where booking survives a stopped Membership passes" [ "$status" -eq 0 ]
+check "Membership is stopped after the RabbitMQ step" before '^docker compose --profile full start rabbitmq' '^docker compose --profile full stop membership-svc'
+check "the demo Medlem logs in before the stop" before "^curl POST $api/identity/tokens$" '^docker compose --profile full stop membership-svc'
+check "the demo Medlem joins before the stop" before "^curl POST $api/membership/members$" '^docker compose --profile full stop membership-svc'
+check "the class schedule is asked while Membership is stopped" between "$stop" "^curl $api/booking/class-sessions$" "$start"
+check "a class session with a free seat is reserved while Membership is stopped" between "$stop" "$reserve" "$start"
+check "the RabbitMQ step's class session is reserved only once: a member can't hold two seats in one (#979)" call_count "^curl POST $api/booking/class-sessions/cs-1/reservations$" 1
+check "the Membership step reserves in its own class session, with Membership stopped and after the start" call_count "$reserve" 2
+check "Booking's /health is asked while Membership is stopped" between "$stop" "^curl $api/booking/health$" "$start"
+check "Membership's /health is awaited after the start" between "$start" "^curl $api/membership/health$" '^docker compose --profile full down'
+check "the same reservation is made again after the start" between "$start" "$reserve" '^docker compose --profile full down'
+check "the log says how long the 503 took" grep -qE 'reserving answered 503 MembershipUnavailable after [0-9]+ s' <<<"$out"
+check "the timing summary lists the Membership step" grep -qE '^  membership outage: [0-9]+s$' <<<"$out"
+check "the run's summary page lists the Membership step" grep -qE '^\| membership outage \| [0-9]+ \|$' "$summary"
+burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
+check "the CI log-in burst also covers the step's own log-in (#556)" [ "$burst" -ge $((repo_logins + $(grep -cE "^curl POST $api/identity/tokens$" <<<"$calls"))) ]
+
+# The 503 within the limit (#991): 5 s passes, 6 s fails. The fake clock moves on where the stub would wait.
+repo=$(fixture)
+API_TESTS_CLOCK="$work/bin/clock" STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS=5 run "$repo"
+check "a 503 that takes 5 s passes" [ "$status" -eq 0 ]
+check "the log says the 503 took 5 s" grep -qF 'reserving answered 503 MembershipUnavailable after 5 s' <<<"$out"
+
+repo=$(fixture)
+STUB_JOIN=409 STUB_JOIN_BODY='{"code":"AccountIsAlreadyAMember"}' run "$repo"
+check "a demo Medlem who is already a member passes" [ "$status" -eq 0 ]
+
+# A set-up that fails: the run fails and says what answered, and Membership is left running
+setup_fails() {
+  check "$1 fails the run" [ "$status" -ne 0 ]
+  check "$1 is an error with what answered" grep -qF -- "::error::api-tests: $2" <<<"$out"
+  check "$1 leaves Membership running" no_call '^docker compose --profile full stop membership-svc'
+}
+repo=$(fixture)
+STUB_LOGIN=401 run "$repo"
+setup_fails "a refused log-in" "the log-in of medlemEmail answered 401"
+STUB_JOIN=409 STUB_JOIN_BODY='{"code":"SomethingElse"}' run "$repo"
+setup_fails "another 409 on joining" 'joining answered 409 {"code":"SomethingElse"}'
+STUB_SCHEDULE='[]' run "$repo"
+setup_fails "a schedule with no free seat" "the class schedule has no class session with a free seat"
+
+# A check that fails while Membership is stopped, or after the start
+outage_fails() {
+  check "$1 fails the run" [ "$status" -ne 0 ]
+  check "$1 is an error with what answered" grep -qF -- "::error::api-tests: $2" <<<"$out"
+  check "$1: Membership is started again" has_call '^docker compose --profile full start membership-svc'
+  check "$1: the stack is still stopped" has_call '^docker compose --profile full down -v'
+}
+repo=$(fixture)
+STUB_SCHEDULE_STOPPED=502 run "$repo"
+outage_fails "a schedule that stops answering" "the class schedule with Membership stopped answered 502"
+check "the other checks still run after a failed one" between "$stop" "^curl $api/booking/health$" "$start"
+API_TESTS_CLOCK="$work/bin/clock" STUB_RESERVE_MEMBERSHIP_STOPPED_SECONDS=6 run "$repo"
+outage_fails "a 503 that takes 6 s" "reserving with Membership stopped answered 503 after 6 s, over the 5 s limit"
+STUB_RESERVE_MEMBERSHIP_STOPPED=201 STUB_RESERVE_MEMBERSHIP_STOPPED_BODY='{"memberId":"m"}' run "$repo"
+outage_fails "a reservation made without Membership" 'reserving with Membership stopped answered 201 {"memberId":"m"}'
+STUB_RESERVE_MEMBERSHIP_STOPPED_BODY='{"code":"Other"}' run "$repo"
+outage_fails "a 503 with another code" 'reserving with Membership stopped answered 503 {"code":"Other"}'
+STUB_RESERVE_MEMBERSHIP_STOPPED=000 STUB_RESERVE_MEMBERSHIP_STOPPED_BODY=' ' run "$repo"
+outage_fails "a reservation that gets no answer" "reserving with Membership stopped answered 000"
+STUB_BOOKING_HEALTH_STOPPED=503 run "$repo"
+outage_fails "Booking turning unhealthy" "Booking's /health with Membership stopped answered 503"
+STUB_RESERVE_AFTER=503 run "$repo"
+outage_fails "no reservation after the start" "reserving after Membership started answered 503"
+STUB_MEMBERSHIP_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+outage_fails "a Membership that doesn't come back" "$api/membership/health answered 503, not 200"
+STUB_STOP_FAILS=1 run "$repo"
+outage_fails "a Membership that can't be stopped" "membership-svc couldn't be stopped"
+
+# The MongoDB backup and restore (#1150): after the outage steps the demo Medlem's reservation is backed up, the booking
+# database is dropped, the archive restored, and the reservation is there again. The step prints the restore's milliseconds.
+repo=$(fixture)
+run "$repo"
+dump='^docker compose exec -T mongodb .*mongodump'
+drop='^docker compose exec -T mongodb .*dropDatabase'
+restore='^docker compose exec -T mongodb .*mongorestore'
+check "the backup step passes" [ "$status" -eq 0 ]
+check "it backs up after the Membership step" before '^docker compose --profile full start membership-svc' "$dump"
+check "it drops the booking database after the backup" before "$dump" "$drop"
+check "it restores after the drop, before the stack stops" between "$drop" "$restore" '^docker compose --profile full down'
+check "the drop names the booking database only" grep -qE "getSiblingDB\\(.{0,2}booking.{0,2}\\)\\.dropDatabase" <<<"$calls"
+check "the Medlem's reservations are asked after the restore" between "$restore" "^curl $api/booking/reservations/mine$" '^docker compose --profile full down'
+check "the log says how long the restore took, in milliseconds" grep -qE '^The MongoDB restore took [0-9]+ ms\.$' <<<"$out"
+check "no MongoDB call passes a password argument" bash -c '! grep -E "^docker compose exec -T mongodb" <<<"$1" | grep -qF -- "--password"' _ "$calls"
+check "the dump reads the root password from a config file" bash -c 'grep -E "$1" <<<"$2" | grep -qF -- --config' _ "$dump" "$calls"
+check "the restore reads the root password from a config file" bash -c 'grep -E "$1" <<<"$2" | grep -qF -- --config' _ "$restore" "$calls"
+check "the timing summary lists the backup step" grep -qE '^  mongodb backup and restore: [0-9]+s$' <<<"$out"
+check "the archive is not left in the repo" bash -c '[ -z "$(ls "$1"/backups 2>/dev/null)" ]' _ "$repo"
+
+repo=$(fixture)
+STUB_RESTORE_LOSES=1 run "$repo"
+check "a reservation that isn't back after the restore fails the run" [ "$status" -ne 0 ]
+check "it says the reservation is missing after the restore" grep -qF '::error::api-tests: the reservation on open is not there after the restore' <<<"$out"
+check "the stack is still stopped after a failed restore" has_call '^docker compose --profile full down -v'
+
+# 15. A local .env made before #1009 has no COMPOSE_PROFILES line, so a plain up starts only the light stack,
+#     without loki, grafana and mock-server: the script asks for the full profile itself (#1087).
+repo=$(fixture)
+printf 'COMPOSE_PROFILES=full\n' >> "$repo/deploy/compose/.env.example"
+printf 'PASSWORD=made-up\n' > "$repo/deploy/compose/.env"
+add "$repo" services booking
+run "$repo"
+check "an older local .env without COMPOSE_PROFILES still starts the full stack" \
+  has_call '^docker compose --profile full up -d --wait \(in compose\)$'
+check "the stack is stopped with the full profile too" has_call '^docker compose --profile full down -v \(in compose\)$'
+check "the older local .env is kept" grep -qx 'PASSWORD=made-up' "$repo/deploy/compose/.env"
+
+# The mock-tests and payment collections need the mock server; when it isn't running, the run names it and the
+# profile it is in, not just newman's connection errors (#1087).
+repo=$(fixture)
+add "$repo" services booking
+STUB_SERVICES=rabbitmq run "$repo"
+check "a run without the mock server fails" [ "$status" -ne 0 ]
+check "it names the mock server" grep -qF "::error::api-tests: the mock-server isn't running" <<<"$out"
+check "it names the compose profile full" grep -qF 'compose profile full' <<<"$out"
 
 exit "$failures"

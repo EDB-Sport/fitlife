@@ -56,7 +56,7 @@ One context = one service in `src/<Service>/` = one database. Each context gets 
 | Context | Service | Subdomain(s) | Owns data about | Key terms (see `GLOSSARY.md`) | Phase |
 |---|---|---|---|---|---|
 | Booking | `BookingService` | Class scheduling and booking (core) | Centres, class types, class sessions, reservations, waitlist entries | Hold, Holdtype, Booking, Ventelisteplads, Instruktør | NOW |
-| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke | NEXT |
+| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke, Ledig tid, Træningsdata, Helbredsdata | NOW: the service runs since #1109; its features are the milestone v1.1.0 |
 | Membership | `MembershipService` | Membership administration | Members, memberships, membership types | Medlem, Medlemskab, Medlemstype | NOW |
 | Notification | `NotificationService` | Member communication | Notification preferences, sent notifications | Notifikation | NOW |
 | Identity | `IdentityService` | Identity and access | Accounts, roles | Konto, Rolle | NOW (minimal) |
@@ -97,7 +97,7 @@ skinparam shadowing false
 
 package "FitLife Digital" {
   [Booking (core)] as B
-  [Training (core, NEXT)] as T
+  [Training (core)] as T
   [Membership] as M
   [Notification] as N
   [Identity] as I
@@ -127,11 +127,11 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 | `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist | `contracts/events/reservation-made.schema.json` |
 | `ReservationCancelled` | BookingAfmeldt | Booking | Notification | Confirms the cancellation | `contracts/events/reservation-cancelled.schema.json` |
 | `ClassSessionCancelled` | HoldAflyst | Booking | Notification | Tells everyone reserved or waitlisted | `contracts/events/class-session-cancelled.schema.json` |
-| `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved; cancelling is free | `contracts/events/class-session-changed.schema.json` |
+| `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved (cancelling is free) or waitlisted (#1025) | `contracts/events/class-session-changed.schema.json` |
 | `MembershipPaused` | MedlemskabPauset | Membership | Booking, Notification | Booking cancels reservations and waitlist entries in the period, not as late cancellations | `contracts/events/membership-paused.schema.json` |
 | `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking keeps the member's seats, and once the last training day has passed (Afsluttet) cancels the reservations and waitlist entries after it (#913) | `contracts/events/membership-cancelled.schema.json` |
 | `PaymentFailed` | BetalingFejlet | Membership | Notification | Tells the member | `contracts/events/payment-failed.schema.json` |
-| `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1) | `contracts/events/payment-deadline-passed.schema.json` |
+| `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking, Notification | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1). Notification tells the member (#1022) | `contracts/events/payment-deadline-passed.schema.json` |
 
 `SeatReleased` (PladsFrigivet) stays inside Booking: moving the first member off the waitlist is Booking's own rule, so it is not a contract between contexts. Training's events are added when Training is modelled (its tactical model, METHODOLOGY section 11).
 

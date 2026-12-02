@@ -9,6 +9,9 @@ public static class MembershipTexts
     /// <summary>Shown when Membership has no membership for the account (404).</summary>
     public const string NotAMember = "Du er ikke medlem endnu.";
 
+    /// <summary>The Medlemstype of a Træner's or Admin's free membership, Membership's <c>Staff</c> (#1140).</summary>
+    public const string StaffMembershipType = "Personalemedlemskab (gratis)";
+
     /// <summary>Shown when "Betal nu" worked.</summary>
     public const string PaymentReceived = "Din betaling er modtaget.";
 

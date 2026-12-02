@@ -1,0 +1,26 @@
+/* Two columns beside each other on a wide screen, one under the other on a phone */
+.participant-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4);
+    padding: var(--space-3);
+    background-color: var(--fitlife-surface);
+    border-radius: var(--radius-card);
+}
+
+/* A name is one line, so the rows sit closer than on a page's main list */
+.participant-list .list-group-item {
+    padding: var(--space-1) 0;
+}
+
+.participant-list .mono {
+    color: var(--fitlife-muted);
+    margin-right: var(--space-1);
+}
+
+.participant-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-1);
+}

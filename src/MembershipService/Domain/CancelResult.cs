@@ -8,4 +8,7 @@ public enum CancelResult
 
     /// <summary>The membership is already Opsagt or Afsluttet today.</summary>
     MembershipAlreadyCancelled = 1,
+
+    /// <summary>The membership is a Personalemedlemskab: staff always have one while they hold Træner or Admin (#1140).</summary>
+    StaffMembershipKept = 2,
 }

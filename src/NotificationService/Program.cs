@@ -35,7 +35,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
 
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped
-    builder.Services.AddNotificationRepository(builder.Configuration);
+    builder.Services.AddNotificationRepository();
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddScoped<IEventSubscriber<ReservationMade>, ReservationMadeSubscriber>();
     builder.Services.AddEventConsumer<ReservationMade>("notification");
@@ -56,10 +56,15 @@ try
     builder.Services.AddScoped<IEventSubscriber<PaymentFailed>, PaymentFailedSubscriber>();
     builder.Services.AddEventConsumer<PaymentFailed>("notification");
 
+    // Betalingsfrist overskredet from Membership (#1022): one notification per missing payment
+    builder.Services.AddScoped<IEventSubscriber<PaymentDeadlinePassed>, PaymentDeadlinePassedSubscriber>();
+    builder.Services.AddEventConsumer<PaymentDeadlinePassed>("notification");
+
     WebApplication app = builder.Build();
 
     // First, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseMiddleware<RequestLogMiddleware>(); // one line per finished request, for Grafana's request panels (#976)
 
     // Course rule #7: the OpenAPI document and Scalar only in Development
     if (app.Environment.IsDevelopment())

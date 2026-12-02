@@ -1,6 +1,6 @@
 using DotNet.Testcontainers.Containers;
+using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
-using Testcontainers.MongoDb;
 
 namespace MembershipService.IntegrationTests;
 
@@ -39,11 +39,27 @@ public sealed class MongoDbFixtureTests
     }
 
     [Test]
+    public async Task StartAsync_RunsMongodWithAQuarterGbWiredTigerCache()
+    {
+        // Arrange
+        IConfiguration environment = new ConfigurationBuilder().Build();
+        await using var fixture = new MongoDbFixture(environment);
+
+        // Act
+        await fixture.StartAsync().ConfigureAwait(false);
+        string configured = await fixture.RunScriptAsync(
+            "print(db.adminCommand({ serverStatus: 1 }).wiredTiger.cache['maximum bytes configured'].valueOf())").ConfigureAwait(false);
+
+        // Assert: 0.25 GB, MongoDB's minimum, so the container can't grow into the host's RAM (#1007)
+        Assert.That(configured.Split('\n')[0].Trim(), Is.EqualTo("268435456"));
+    }
+
+    [Test]
     public async Task StartAsync_WhenTheFirstContainerExitsWhileStarting_StartsASecondOne()
     {
         // Arrange: the first container exits with mongod's "address in use" code while it starts, as in the port race (#643)
-        IConfiguration environment = new ConfigurationBuilder().Build();
-        await using var fixture = new MongoDbFixture(environment, (builder, attempt) => attempt == 1 ? ExitingAtStart(builder) : builder);
+        await using var fixture = new MongoDbFixture(
+            ReplaceableMongoDbContainer.ExitingWhileStarting(ReplaceableMongoDbContainer.DefaultImage, 1));
 
         // Act
         await fixture.StartAsync().ConfigureAwait(false);
@@ -58,18 +74,13 @@ public sealed class MongoDbFixtureTests
     public async Task StartAsync_WhenTheSecondContainerExitsToo_Throws()
     {
         // Arrange
-        IConfiguration environment = new ConfigurationBuilder().Build();
-        await using var fixture = new MongoDbFixture(environment, (builder, _) => ExitingAtStart(builder));
+        await using var fixture = new MongoDbFixture(
+            ReplaceableMongoDbContainer.ExitingWhileStarting(ReplaceableMongoDbContainer.DefaultImage, 1, 2));
 
         // Act
         Task start = fixture.StartAsync();
 
         // Assert
         await Assert.ThatAsync(() => start, Throws.TypeOf<ContainerNotRunningException>()).ConfigureAwait(false);
-    }
-
-    private static MongoDbBuilder ExitingAtStart(MongoDbBuilder builder)
-    {
-        return builder.WithEntrypoint("sh", "-c", "sleep 2; exit 48");
     }
 }

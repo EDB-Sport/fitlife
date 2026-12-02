@@ -1,0 +1,6 @@
+namespace BookingService.Application;
+
+/// <summary>Who is on a class session (#1024). Booking knows a member by id only.</summary>
+/// <param name="ReservedMemberIds">The members who have a reservation, in the order they were made.</param>
+/// <param name="WaitlistEntries">The members on the waitlist, by position.</param>
+public sealed record Participants(IReadOnlyList<Guid> ReservedMemberIds, IReadOnlyList<WaitlistPosition> WaitlistEntries);

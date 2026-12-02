@@ -20,6 +20,7 @@ public sealed class ApiSeedTests
     private static readonly Guid ClassTypeId = new("7a2b3c4d-0000-4000-8000-000000000002");
     private static readonly Guid ScheduledClassSessionId = new("22222222-2222-4222-8222-222222222222");
     private static readonly string[] MedlemRoles = ["Medlem"];
+    private static readonly string[] TwoAccounts = ["/api/identity/accounts", "/api/identity/accounts"];
 
     // The fake clock: a week ahead of it is the start the helper schedules on
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
@@ -155,6 +156,33 @@ public sealed class ApiSeedTests
                 Assert.That(handler.Requests[start + 2].Authorization, Is.EqualTo($"Bearer token-{member.Email}"), "the new account joins with its own token");
             });
         }
+    }
+
+    /// <summary>
+    /// A fresh account that hasn't joined (#939): it is created with a unique e-mail, and nothing is sent to Membership, so
+    /// the browser can go through Bliv medlem itself.
+    /// </summary>
+    /// <returns>A task that completes when the requests are proven.</returns>
+    [Test]
+    public async Task RegisterAccount_TwoRuns_CreatesTwoAccountsWithUniqueEmailsAndJoinsNeither()
+    {
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
+        {
+            (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
+            (var method, var path) => throw new InvalidOperationException($"Unexpected request: {method} {path}"),
+        });
+        using var seed = new ApiSeed(BaseAddress, handler, new FakeTimeProvider(Now), TrainerPassword);
+
+        SeededMember first = await seed.RegisterAccountAsync().ConfigureAwait(false);
+        SeededMember second = await seed.RegisterAccountAsync().ConfigureAwait(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Email, Is.Not.EqualTo(second.Email), "a fresh account per run");
+            Assert.That(first.Email, Does.EndWith("@example.test"));
+            Assert.That(handler.Requests.Select(request => request.Path), Is.EqualTo(TwoAccounts), "no log-in and no join");
+        });
     }
 
     /// <summary>

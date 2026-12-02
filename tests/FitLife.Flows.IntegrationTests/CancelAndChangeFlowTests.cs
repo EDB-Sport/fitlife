@@ -116,7 +116,9 @@ public sealed class CancelAndChangeFlowTests
 
     private static string Shown(DateTimeOffset start)
     {
-        return start.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
+        // Notification writes a start in Danish time, whatever offset the event carries (#1065)
+        DateTimeOffset danish = TimeZoneInfo.ConvertTime(start, TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen"));
+        return danish.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
     }
 
     private static async Task StoreAsync(BookingHost bookings, ClassSession classSession)

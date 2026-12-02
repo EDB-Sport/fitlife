@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using FitLife.Authentication;
 using MemberPortal.Web.Clients.Identity;
@@ -48,6 +49,23 @@ public sealed class AccountsTests : BunitContext
         // Assert
         Assert.That(Column(cut, 2), Is.EqualTo("Giv træner | Giv træner | Fjern træner"));
         Assert.That(cut.FindAll("tbody form").Select(form => form.GetAttribute("method")), Is.All.EqualTo("post"));
+    }
+
+    [Test]
+    public void Accounts_EachTraenerButton_NamesItsAccountInVisuallyHiddenText()
+    {
+        // Act
+        IRenderedComponent<Accounts> cut = Render<Accounts>();
+
+        // Assert: a screen reader reads the account's e-mail address after the button's visible text (WCAG 2.5.3)
+        IReadOnlyList<IElement> buttons = cut.FindAll("tbody button");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AccessibleName.Of(buttons[0]), Is.EqualTo("Giv træner admin@fitlife.test"));
+            Assert.That(AccessibleName.Of(buttons[1]), Is.EqualTo("Giv træner medlem@fitlife.test"));
+            Assert.That(AccessibleName.Of(buttons[2]), Is.EqualTo("Fjern træner traener@fitlife.test"));
+            Assert.That(buttons[0].FirstChild?.TextContent, Is.EqualTo("Giv træner"), "the visible text comes first");
+        });
     }
 
     [Test]
@@ -141,7 +159,19 @@ public sealed class AccountsTests : BunitContext
     // One column of the table, its cells joined with " | "
     private static string Column(IRenderedComponent<Accounts> cut, int index)
     {
-        return string.Join(" | ", cut.FindAll("tbody tr").Select(row => row.QuerySelectorAll("td")[index].TextContent.Trim()));
+        return string.Join(" | ", cut.FindAll("tbody tr").Select(row => Cell(row.QuerySelectorAll("td")[index])));
+    }
+
+    // A cell's text: for the role column, the button's visible text, without the row in hidden text
+    private static string Cell(IElement cell)
+    {
+        IElement? button = cell.QuerySelector("button");
+        if (button is null)
+        {
+            return cell.TextContent.Trim();
+        }
+
+        return AccessibleName.VisibleOf(button);
     }
 
     private static AngleSharp.Dom.IElement Form(IRenderedComponent<Accounts> cut, string email)

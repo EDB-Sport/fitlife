@@ -23,34 +23,33 @@ mkdir -p "$repo/contracts/openapi"
 contract "{\"/members\":$get_op,\"/classes\":$get_op}" > "$repo/contracts/openapi/demo.json"
 git -C "$repo" add -A && git -C "$repo" commit -qm "demo 1.0.0" && git -C "$repo" tag demo/v1.0.0
 
-# expect <0|1> <description> [grep pattern for the output]
-expect() {
+# expect_breaking <0|1> <description> [grep pattern for the output]
+expect_breaking() {
   local out status
   out=$(cd "$repo" && "$script" 2>&1)
   status=$?
   if [ "$status" -eq "$1" ] && { [ -z "${3:-}" ] || grep -q "$3" <<<"$out"; }; then
-    echo "PASS  $2"
+    pass "$2"
   else
-    echo "FAIL  $2 (exit $status, expected $1)"
+    fail "$2 (exit $status, expected $1)"
     echo "$out" | tail -10
-    failures=$((failures + 1))
   fi
 }
 
-expect 0 "an unchanged contract passes"
+expect_breaking 0 "an unchanged contract passes"
 
 contract "{\"/members\":$get_op}" > "$repo/contracts/openapi/demo.json"
-expect 1 "a removed endpoint fails" "api-path-removed"
+expect_breaking 1 "a removed endpoint fails" "api-path-removed"
 
 contract "{\"/members\":$get_op,\"/classes\":$get_op,\"/waitlist\":$get_op}" > "$repo/contracts/openapi/demo.json"
-expect 0 "an added endpoint passes"
+expect_breaking 0 "an added endpoint passes"
 
 contract "{\"/members\":$get_op}" > "$repo/contracts/openapi/fresh.json"
-expect 0 "a service with no tag is skipped" "fresh: no fresh/v\* tag yet, skipped"
+expect_breaking 0 "a service with no tag is skipped" "fresh: no fresh/v\* tag yet, skipped"
 
 # No contracts at all: an empty list of services under set -u in bash 3.2 (macOS, #87)
 rm "$repo"/contracts/openapi/*.json
-expect 0 "no contracts passes"
+expect_breaking 0 "no contracts passes"
 
 # A Docker error (pull failure, Docker missing: exit 125+) is not a break: it must not say "breaks its contract"
 fakebin=$(mktemp -d)

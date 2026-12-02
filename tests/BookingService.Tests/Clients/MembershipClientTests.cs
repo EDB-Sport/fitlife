@@ -16,7 +16,7 @@ namespace BookingService.Tests.Clients;
 /// Booking asks Membership who the member behind an account is (#256, CONTEXT-MAP section 4). The real registration, with a
 /// stub handler in place of Membership and shorter resilience delays, so no test waits seconds.
 /// </summary>
-public sealed class MembershipClientTests
+public sealed partial class MembershipClientTests
 {
     private const string BearerToken = "the-members-own-token";
     private static readonly Guid AccountId = Guid.Parse("3f2b8c1d-4e5a-4b6c-8d7e-9f0a1b2c3d4e");
@@ -223,7 +223,11 @@ public sealed class MembershipClientTests
     {
         // Arrange
         IConfiguration configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal) { [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test" })
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test",
+                [$"{MembershipClientRegistration.ResilienceConfigurationKey}:Retry:MaxRetryAttempts"] = "1", // #991: the settings are required
+            })
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton(configuration);

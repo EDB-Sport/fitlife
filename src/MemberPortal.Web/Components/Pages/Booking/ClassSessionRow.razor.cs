@@ -1,12 +1,13 @@
 using System.Globalization;
 using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
 /// One class session on <c>/hold</c> (#205), and for a logged-in member its button (#207): "Book" while a seat is free,
-/// "Skriv på venteliste" when the class session is full, none when it is cancelled. Booking decides whether it may; the page
+/// "Skriv på venteliste" when the class session is full, none when it is cancelled or the member holds a seat on it (#1049). Booking decides whether it may; the page
 /// shows its answer.
 /// </summary>
 public partial class ClassSessionRow
@@ -23,9 +24,16 @@ public partial class ClassSessionRow
     // ! Blazor sets an [EditorRequired] parameter before the first render, so it is never read as null.
     public ClassSessionResponse Session { get; set; } = null!;
 
+    /// <summary>Shown instead of a button when the member holds a seat on the class session (#1049).</summary>
+    public const string HoldsSeatText = "Du har en plads";
+
     /// <summary>Whether someone is logged in: only then the row has a button.</summary>
     [Parameter]
     public bool IsLoggedIn { get; set; }
+
+    /// <summary>Whether the logged-in member holds a seat on the class session: then the row has no button (#1049).</summary>
+    [Parameter]
+    public bool HoldsSeat { get; set; }
 
     /// <summary>"Book" was pressed, with the class session's id.</summary>
     [Parameter]
@@ -37,9 +45,14 @@ public partial class ClassSessionRow
 
     private string Time => Session.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private bool CanBook => !Session.IsCancelled && Session.FreeSeats > 0;
+    // The class type and start a button or input label names, so two rows' buttons don't both read "Book" (#1123)
+    private string RowText => ClassSessionRowText.For(Session.ClassTypeName, Session.StartTime);
 
-    private bool CanJoinWaitlist => !Session.IsCancelled && Session.FreeSeats <= 0;
+    private bool CanBook => !HoldsSeat && !Session.IsCancelled && Session.FreeSeats > 0;
+
+    private bool CanJoinWaitlist => !HoldsSeat && IsFull;
+
+    private bool IsFull => !Session.IsCancelled && Session.FreeSeats <= 0;
 
     private string FreeSeats
     {

@@ -67,17 +67,6 @@ job_block() {
     inside { print }
   ' "$ci"
 }
-# expect <description> <command...>
-expect() {
-  local description=$1
-  shift
-  if "$@"; then
-    echo "PASS  $description"
-  else
-    echo "FAIL  $description"
-    failures=$((failures + 1))
-  fi
-}
 
 plan_job=$(job_block plan)
 expect "ci.yml has a plan job" test -n "$plan_job"

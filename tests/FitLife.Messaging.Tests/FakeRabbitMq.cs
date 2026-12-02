@@ -63,10 +63,10 @@ internal sealed class FakeRabbitMq : IDisposable
     }
 
     /// <summary>Delivers a message to the consumer, as RabbitMQ does.</summary>
-    public Task DeliverAsync(ulong deliveryTag, byte[] body, IDictionary<string, object?>? headers = null)
+    public Task DeliverAsync(ulong deliveryTag, byte[] body, IDictionary<string, object?>? headers = null, string? messageId = null)
     {
         IAsyncBasicConsumer consumer = Consumer ?? throw new InvalidOperationException("Nothing consumes yet.");
-        var properties = new BasicProperties { Headers = headers };
+        var properties = new BasicProperties { Headers = headers, MessageId = messageId };
         return consumer.HandleBasicDeliverAsync("consumer-tag", deliveryTag, redelivered: false, "fitlife.events", "reservation-made", properties, body);
     }
 

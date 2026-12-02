@@ -74,6 +74,18 @@ public partial class MyReservations(IBookingClient bookingClient)
         return DanishDateTimeFormat.Format(startsAt.DateTime);
     }
 
+    // The class type and start the row's button names, so two rows' buttons don't both read "Afmeld" (#1123)
+    private static string RowText(MyReservationResponse reservation)
+    {
+        return ClassSessionRowText.For(reservation.ClassTypeName, reservation.StartsAt);
+    }
+
+    // The class type and start the row's button names, so two rows' buttons don't both read "Forlad ventelisten" (#1123)
+    private static string RowText(MyWaitlistEntryResponse entry)
+    {
+        return ClassSessionRowText.For(entry.ClassTypeName, entry.StartsAt);
+    }
+
     private async Task LoadAsync()
     {
         try

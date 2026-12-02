@@ -24,6 +24,9 @@ services:
   notification-svc:
     image: albertarnason/notificationservice:develop
     pull_policy: always
+  training-svc:
+    image: albertarnason/trainingservice:develop
+    pull_policy: always
   member-portal:
     image: albertarnason/memberportal:develop
     pull_policy: always

@@ -63,11 +63,17 @@ public static class ErrorSentences
     /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
     public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
 
+    /// <summary>Membership's <c>ConcurrentChange</c>: the save lost to another request on the same membership (#945, #1095).</summary>
+    public const string MembershipConcurrentChange = "Dit medlemskab blev ændret imens. Prøv igen.";
+
     /// <summary>Membership's <c>ChargeDeclined</c>: the payment provider did not accept the charge (#535).</summary>
     public const string ChargeDeclined = "Betalingen blev afvist. Prøv igen senere.";
 
     /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
     public const string NothingIsOwed = "Du skylder ikke noget.";
+
+    /// <summary>Membership's <c>PaymentInProgress</c>: another payment of the fee is still being charged (#946).</summary>
+    public const string PaymentInProgress = "Din betaling er allerede i gang. Vent et øjeblik, og se så om den er gået igennem.";
 
     /// <summary>Membership's <c>PauseStartsInThePast</c> (#211).</summary>
     public const string PauseStartsInThePast = "Pausen kan ikke starte før i dag.";
@@ -81,10 +87,17 @@ public static class ErrorSentences
     /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
     public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
 
+    /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
+    public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
-    /// <summary>The sentence for a service's problem-details <c>code</c>, never its text. The codes are compared exactly, as the services send them.</summary>
+    /// <summary>
+    /// The sentence for a problem-details <c>code</c> of Booking (or of Identity), never its text. The codes are compared exactly, as the
+    /// services send them. A page that shows Membership's answer uses <see cref="ForMembershipCode"/>: both services answer
+    /// <c>ConcurrentChange</c>, and each has its own sentence (#1095).
+    /// </summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
     public static string ForCode(string? code)
@@ -94,6 +107,7 @@ public static class ErrorSentences
             "ClassSessionFull" => ClassSessionFull,
             "MemberAlreadyHasReservation" => MemberAlreadyHasReservation,
             "MembershipNotActive" => MembershipNotActive,
+            "AccountIsAlreadyAMember" => AlreadyAMember,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
             "ClassSessionStarted" => ClassSessionStarted,
@@ -105,11 +119,26 @@ public static class ErrorSentences
             "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
+            "PaymentInProgress" => PaymentInProgress,
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
+            "StaffMembershipKept" => StaffMembershipKept,
             _ => Generic,
         };
+    }
+
+    /// <summary>The sentence for a problem-details <c>code</c> of Membership, never its text: <see cref="ForCode"/>, except that its <c>ConcurrentChange</c> is about the membership (#1095).</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
+    public static string ForMembershipCode(string? code)
+    {
+        if (string.Equals(code, "ConcurrentChange", StringComparison.Ordinal))
+        {
+            return MembershipConcurrentChange;
+        }
+
+        return ForCode(code);
     }
 }

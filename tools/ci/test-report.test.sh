@@ -89,8 +89,9 @@ expect "a command that exits 0" true
 expect "a command with arguments passes" test 1 = 1
 expect "a command that fails" false
 pass "a passing case"
-fail "a failing case"'
-run "$tmp/helpers.test.sh"
+fail "a failing case"
+exit $((failures > 0))'
+run VERBOSE=1 "$tmp/helpers.test.sh"
 check "expect passes a command that exits 0" has "PASS  a command that exits 0"
 check "expect passes a command with arguments" has "PASS  a command with arguments passes"
 check "expect fails a command that exits non-zero" has "FAIL  a command that fails"

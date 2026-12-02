@@ -120,7 +120,7 @@ public sealed class TokensApiTests
 
         // Act
         TokenValidationResult result = await new JsonWebTokenHandler()
-            .ValidateTokenAsync(token, SharedValidation(IdentityApiFactory.SigningKey)).ConfigureAwait(false);
+            .ValidateTokenAsync(token, SharedValidation(TestTokens.SigningKey)).ConfigureAwait(false);
 
         // Assert
         Assert.That(result.IsValid, Is.True, result.Exception?.Message);

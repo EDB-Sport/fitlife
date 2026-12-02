@@ -69,6 +69,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>NothingIsOwed</c>: the membership owes no fee (#535).</summary>
     public const string NothingIsOwed = "Du skylder ikke noget.";
 
+    /// <summary>Membership's <c>PaymentInProgress</c>: another payment of the fee is still being charged (#946).</summary>
+    public const string PaymentInProgress = "Din betaling er allerede i gang. Vent et øjeblik, og se så om den er gået igennem.";
+
     /// <summary>Membership's <c>PauseStartsInThePast</c> (#211).</summary>
     public const string PauseStartsInThePast = "Pausen kan ikke starte før i dag.";
 
@@ -94,6 +97,7 @@ public static class ErrorSentences
             "ClassSessionFull" => ClassSessionFull,
             "MemberAlreadyHasReservation" => MemberAlreadyHasReservation,
             "MembershipNotActive" => MembershipNotActive,
+            "AccountIsAlreadyAMember" => AlreadyAMember,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
             "ClassSessionStarted" => ClassSessionStarted,
@@ -105,6 +109,7 @@ public static class ErrorSentences
             "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
+            "PaymentInProgress" => PaymentInProgress,
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,

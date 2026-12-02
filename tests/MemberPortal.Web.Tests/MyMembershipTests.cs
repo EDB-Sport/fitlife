@@ -169,6 +169,7 @@ public sealed class MyMembershipTests : BunitContext
 
     [TestCase("ChargeDeclined", "Betalingen blev afvist. Prøv igen senere.")]
     [TestCase("NothingIsOwed", "Du skylder ikke noget.")]
+    [TestCase("PaymentInProgress", "Din betaling er allerede i gang. Vent et øjeblik, og se så om den er gået igennem.")]
     [TestCase("SomethingElse", "Det lykkedes ikke. Prøv igen om lidt.")]
     public void MyMembership_WhenTheChargeIsDeclined_ShowsTheSentenceForTheCode(string code, string sentence)
     {

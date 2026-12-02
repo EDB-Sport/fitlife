@@ -2,8 +2,8 @@
 
   <!--
     Test helper, not a test project: validates JSON against the event schemas in contracts/events/ (#92), checks a
-    consumer's fake against the provider's OpenAPI contract in contracts/openapi/ (#522), and compares
-    docs/domain/ACCESS.md with a service's endpoints (#489).
+    consumer's fake against the provider's OpenAPI contract in contracts/openapi/ (#522), compares
+    docs/domain/ACCESS.md with a service's endpoints (#489), and signs the integration tests' tokens (#1069).
     Producer tests (the publishing service) and consumer tests (the consuming service) reference it,
     so both sides test against exactly the same file (docs/TECHNICAL_REFERENCE.md section 6).
   -->
@@ -16,6 +16,8 @@
     <!-- AccessTable reads the endpoints of an ASP.NET Core app (#489) -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="JsonSchema.Net" />
+    <!-- JwtSigningKeySetUp is a SetUpFixture base the integration-test projects derive from (#1069) -->
+    <PackageReference Include="NUnit" />
   </ItemGroup>
 
   <ItemGroup>

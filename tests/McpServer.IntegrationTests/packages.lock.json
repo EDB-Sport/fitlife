@@ -554,6 +554,13 @@
           "Microsoft.IdentityModel.Tokens": "8.19.2"
         }
       },
+      "fitlife.aspnetcore.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
+          "NUnit": "[4.6.1, )"
+        }
+      },
       "fitlife.authentication": {
         "type": "Project",
         "dependencies": {
@@ -570,7 +577,7 @@
       "mcpserver": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
           "ModelContextProtocol.AspNetCore": "[2.4.0, )",

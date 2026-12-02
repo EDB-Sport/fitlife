@@ -1,11 +1,16 @@
-namespace BookingService.IntegrationTests;
+using NUnit.Framework;
+
+namespace FitLife.Contracts.Testing;
 
 /// <summary>
-/// Gives every BookingService the tests start the test signing key, in one place (#260): <c>AddFitLifeJwtAuthentication()</c>
+/// Gives every service the tests start the test signing key, in one place (#260, #169, #894, #1069): <c>AddFitLifeJwtAuthentication()</c>
 /// checks <c>Jwt:SigningKey</c> at start-up, so no host starts without it. Compose gets the key from Vault.
 /// </summary>
-[SetUpFixture]
-public sealed class JwtSigningKeySetUp
+/// <remarks>
+/// NUnit finds a <c>[SetUpFixture]</c> only in the assembly it runs, not in a referenced project, so each integration-test
+/// project declares a small <c>[SetUpFixture]</c> subclass of this class.
+/// </remarks>
+public class JwtSigningKeySetUp
 {
     private const string Variable = "Jwt__SigningKey";
 

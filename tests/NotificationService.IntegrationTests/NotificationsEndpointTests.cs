@@ -111,7 +111,7 @@ public sealed class NotificationsEndpointTests
     private HttpClient ClientWith(string role)
     {
         HttpClient client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(role));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid().ToString(), role));
         return client;
     }
 }

@@ -10,6 +10,12 @@
 # Under a FAIL line a case shows what it got (issue #477), with two helpers:
 #   test_report_got <command...>       the command the case ran, its arguments expanded (cut at 500 characters)
 #   test_report_tail <label> <text>    the last 20 lines of what the case captured, each line starting with "<label>: "
+# It also holds the case helpers every *.test.sh shares (issue #1077), so a case prints the same in every script:
+#   pass <description>                 a passing case: "PASS  <description>"
+#   fail <description>                 a failing case: "FAIL  <description>", counted for the summary
+#   expect <description> <command...>  runs the command: pass when it exits 0, else fail, with the command it ran
+#                                      (test_report_got), so a red run names what was checked
+# A script sets its own `failures=0` before its first case; the report's summary counts every PASS/FAIL line.
 
 test_report_got() {
   local ran
@@ -20,6 +26,24 @@ test_report_got() {
 test_report_tail() {
   [ -n "$2" ] || return 0
   tail -n 20 <<<"$2" | sed "s/^/      $1: /"
+}
+
+pass() { echo "PASS  $1"; }
+
+fail() {
+  echo "FAIL  $1"
+  failures=$((failures + 1))
+}
+
+expect() {
+  local description=$1
+  shift
+  if "$@"; then
+    pass "$description"
+  else
+    fail "$description"
+    test_report_got "$@"
+  fi
 }
 
 if [ -z "${TEST_REPORT_RAW:-}" ]; then

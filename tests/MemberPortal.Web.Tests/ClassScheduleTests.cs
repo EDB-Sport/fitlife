@@ -161,6 +161,21 @@ public sealed class ClassScheduleTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_TheCenterFilter_ListsTheCentersInNumberOrder()
+    {
+        // Arrange: the class sessions come in time order, so Center 1 came last (#1102); Center 10 shows the numbers are
+        // read as numbers, not as text
+        string[] answerOrder = ["Center 3", "Center 10", "Center 6", "Center 2", "Center 5", "Center 4", "Center 1"];
+        _booking.ClassSessions = [.. answerOrder.Select((name, index) => Session(At(1, 7 + index, 0)) with { CenterId = Guid.NewGuid(), CenterName = name })];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(Joined(cut.FindAll("select#centerId option")), Is.EqualTo("Alle centre | Center 1 | Center 2 | Center 3 | Center 4 | Center 5 | Center 6 | Center 10"));
+    }
+
+    [Test]
     public void ClassSchedule_WithACenterChosen_ShowsOnlyThatCentersClassSessions()
     {
         // Arrange

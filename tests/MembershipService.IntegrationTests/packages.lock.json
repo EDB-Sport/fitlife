@@ -678,13 +678,6 @@
         "resolved": "0.7.3",
         "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
       },
-      "fitlife.aspnetcore.testing": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
-          "NUnit": "[4.6.1, )"
-        }
-      },
       "fitlife.authentication": {
         "type": "Project",
         "dependencies": {
@@ -699,7 +692,8 @@
         "type": "Project",
         "dependencies": {
           "FitLife.Authentication": "[0.5.0, )",
-          "JsonSchema.Net": "[9.6.0, )"
+          "JsonSchema.Net": "[9.6.0, )",
+          "NUnit": "[4.6.1, )"
         }
       },
       "fitlife.correlation": {

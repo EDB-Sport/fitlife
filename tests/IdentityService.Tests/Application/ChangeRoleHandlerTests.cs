@@ -80,11 +80,11 @@ public sealed class ChangeRoleHandlerTests
     [Test]
     public async Task Handle_TakeTheLastRole_SaysSoAndDoesNotSave()
     {
-        // Arrange
-        Account account = Stored(Account.Create("bo@fitlife.example", Hash, Role.Traener));
+        // Arrange: a Medlem alone; a Træner is never down to one role, as staff are always members (#1140)
+        Account account = Stored(Account.Create("bo@fitlife.example", Hash));
 
         // Act
-        ChangeRoleOutcome outcome = await Handler().HandleAsync(new TakeRoleCommand(account.Id, Role.Traener, AdminAccountId), CancellationToken.None).ConfigureAwait(false);
+        ChangeRoleOutcome outcome = await Handler().HandleAsync(new TakeRoleCommand(account.Id, Role.Medlem, AdminAccountId), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(outcome, Is.EqualTo(ChangeRoleOutcome.LastRoleKept));

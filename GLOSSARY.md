@@ -9,7 +9,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 
 - **Add the term first.** A new domain concept gets its row in the same PR that introduces it, before or together with the code.
 - **One meaning per row.** If a word means different things in two bounded contexts, it gets two rows, one for each context. That's the language test from IT-arkitektur M4.
-- **Don't rename the columns.** The TEAM008 analyzer checks public types in `*.Models` against the **In code** column.
+- **Don't rename the columns.** The TEAM008 analyzer checks public types in `*.Models`, `*.Domain` and `FitLife.Messaging.Events` against the **In code** column.
 - **Term is the Danish word the business uses.** It is the word in the report, the user journey and conversations with FitLife. **In code** is the English name we use in C#, APIs and event names. Where a Danish Term is spelled like an English name in its own **Avoid** cell (Booking), Avoid means the name in code: the Danish text says *booking*, the code says `Reservation`.
 - **Avoid** lists the synonyms nobody may use for this concept. If an agent writes one of them, the reviewer asks for the glossary name.
 - **schema.org** is the type the English name is taken from (course rule #5). Write `–` if none fits.
@@ -21,13 +21,14 @@ People and agents use these words, and only these words, in code, tests, issues,
 |---|---|---|---|---|---|---|
 | Medlem | A person with a membership at FitLife, identified by a member id | `Member` | Person | Membership | Aggregate root | User, Customer, Client, Kunde |
 | Medlemskab | A member's agreement with FitLife: membership type, status and start date. A binding period is not in the PoC (`src/MembershipService/CONTEXT.md`) | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
-| Medlemstype | The kind of membership offered. The case has exactly one today [PB p. 3]; more are a TO-BE choice | `MembershipType` | – | Membership | Value object | Plan, Tier, Product |
+| Medlemstype | The kind of membership offered. The case has exactly one today [PB p. 3]; more are a TO-BE choice. Staff hold a Personalemedlemskab | `MembershipType` | – | Membership | Value object | Plan, Tier, Product |
+| Personalemedlemskab | The free membership of a Træner or Admin, also one who was a paying member before; it can't be cancelled: Aktiv from the start, never charged (#1140) | `MembershipType.Staff` | – | Membership | Value object | Staff discount, Employee plan |
 | Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Aktiv and Opsagt give access and the right to book: a member who has given notice keeps the membership they had until it ends after the last training day (#913, #203), so not while a fee is owed or inside a pause period | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
 | Pause | A period, both days included, in which the membership gives no access and no right to book (UC6): an Aktiv membership has the tilstand Pause inside it, while an Opsagt one stays Opsagt until its last training day. Announced by Medlemskab pauset. Membership keeps it; Booking reads it to refuse a reservation inside it | `Membership.PausedFrom`, `PausedTo` | – | Membership | Value object | Freeze, Suspension, Frys |
 | Sidste træningsdag | The last day of a Medlemskab opsagt: Opsagt keeps the right to book until and including it, unless a fee is owed or it is inside a pause period, and the membership is Afsluttet the day after (#913). A paid declined charge doesn't change it (#920). Booking keeps it to free the member's reservations and Ventelisteplads entries after it (#913) | `Membership.LastTrainingDay` | – | Membership | Term | End date, Expiry date |
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` | – | Identity | Aggregate root | User, Member, Login |
-| Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token | `Role` | Role | Identity | Value object | Permission, Group, UserType |
-| Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may | `Staff` | – | Identity | Value object | Staff role, Employee |
+| Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token. Træner and Admin bring Medlem with them | `Role` | Role | Identity | Value object | Permission, Group, UserType |
+| Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may. A staff role brings Medlem with it, so staff are always members (#1140) | `Staff` | – | Identity | Value object | Staff role, Employee |
 | Demo-konto | A test account, one per role, that Identity seeds for the demo and the Postman collections (#237) | `DemoAccountSeeder` | – | Identity | Term | Test user, Fake account |
 | Log ind | A person gives the e-mail address and the password of their account and gets a token | `LogInCommand` | – | Identity | Command | Sign in, Log on |
 | Token | The signed JWT a log-in gives: the account id (`sub`) and its roles as claims, checked by every service | `TokenWriter` | – | Identity | Term | Session token |

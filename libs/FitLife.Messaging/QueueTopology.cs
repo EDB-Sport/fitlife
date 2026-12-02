@@ -14,6 +14,27 @@ internal static class QueueTopology
     /// <summary>How many times a message is redelivered after its first delivery before it is dead-lettered (#257).</summary>
     public const int DeliveryLimit = 5;
 
+    /// <summary>
+    /// How long a message whose subscriber failed waits before it is redelivered, by how many deliveries came before it:
+    /// 1, 2, 4, 8 and 16 s, about half a minute in all, so a short outage doesn't dead-letter it (#1204). One per redelivery.
+    /// </summary>
+    private static readonly TimeSpan[] RedeliveryWaits =
+    [
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(2),
+        TimeSpan.FromSeconds(4),
+        TimeSpan.FromSeconds(8),
+        TimeSpan.FromSeconds(16),
+    ];
+
+    /// <summary>The wait before a failed message is redelivered.</summary>
+    /// <param name="deliveriesBefore">How many deliveries came before the one that failed (<c>x-delivery-count</c>), under <see cref="DeliveryLimit"/>.</param>
+    /// <returns>The wait.</returns>
+    public static TimeSpan RedeliveryWait(long deliveriesBefore)
+    {
+        return RedeliveryWaits[Math.Clamp(deliveriesBefore, 0, RedeliveryWaits.Length - 1)];
+    }
+
     /// <summary>Declares the events exchange, the consumer's queue bound to it, and the queue's dead-letter queue.</summary>
     /// <param name="channel">An open channel.</param>
     /// <param name="queue">The consumer's queue, e.g. <c>notification.reservation-made</c>.</param>

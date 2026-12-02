@@ -2,7 +2,7 @@
  "info": {
   "_postman_id": "0fdaa6de-b7c5-4864-949b-3f8948cf845c",
   "name": "FitLife MCP server",
-  "description": "API tests of the MCP server through the gateway (#630, #706): an AI assistant gets the tool list, which must be exactly the tools of contracts/mcp/tools.json, and the class schedule over /mcp; as the Medlem demo account, reserve_seat without confirm only says what it would do, and list_my_reservations afterwards has no reservation on that class session; as the Træner demo account, whose token has no write scope, reserve_seat answers a tool error that names it (#977); a wrong call is refused. Needs baseUrl, medlemEmail, medlemPassword, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Creates nothing, so nothing is removed.",
+  "description": "API tests of the MCP server through the gateway (#630, #706): an AI assistant gets the tool list, which must be exactly the tools of contracts/mcp/tools.json, and the class schedule over /mcp; as the Medlem demo account, reserve_seat without confirm only says what it would do, and list_my_reservations afterwards has no reservation on that class session; a token without the write scope is checked in McpServer.Tests (MemberToolScopeTests), as staff tokens carry it since #1140; a wrong call is refused. Needs baseUrl, medlemEmail, medlemPassword, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Creates nothing, so nothing is removed.",
   "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
  },
  "item": [
@@ -333,105 +333,6 @@
    }
   },
   {
-   "name": "Set-up: log in as the Træner demo account",
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "type": "text/javascript",
-      "exec": [
-       "pm.test(\"Status is 200\", function () {",
-       "    pm.response.to.have.status(200);",
-       "});",
-       "pm.test(\"Keeps the Træner token\", function () {",
-       "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
-       "    pm.collectionVariables.set(\"traenerToken\", pm.response.json().accessToken);",
-       "});"
-      ]
-     }
-    }
-   ],
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": {
-     "raw": "{{baseUrl}}/api/identity/tokens",
-     "host": [
-      "{{baseUrl}}"
-     ],
-     "path": [
-      "api",
-      "identity",
-      "tokens"
-     ]
-    },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"email\": \"{{traenerEmail}}\",\n  \"password\": \"{{traenerPassword}}\"\n}"
-    }
-   }
-  },
-  {
-   "name": "reserve_seat without the write scope: a tool error that names it",
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "type": "text/javascript",
-      "exec": [
-       "pm.test(\"Status is 200\", function () {",
-       "    pm.response.to.have.status(200);",
-       "});",
-       "// The server answers as Server-Sent Events: the JSON-RPC answer is the data: line",
-       "const dataLine = pm.response.text().split(\"\\n\").find(line => line.startsWith(\"data:\"));",
-       "const answer = dataLine ? JSON.parse(dataLine.slice(\"data:\".length)) : {};",
-       "pm.test(\"Is a tool error that names the missing scope, not what it would do\", function () {",
-       "    pm.expect(answer.result.isError).to.equal(true);",
-       "    const error = JSON.parse(answer.result.content[0].text);",
-       "    pm.expect(error.code).to.equal(\"MissingScope\");",
-       "    pm.expect(error.message).to.include(\"reservations:write\");",
-       "});"
-      ]
-     }
-    }
-   ],
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     },
-     {
-      "key": "Accept",
-      "value": "application/json, text/event-stream"
-     },
-     {
-      "key": "Authorization",
-      "value": "Bearer {{traenerToken}}"
-     }
-    ],
-    "url": {
-     "raw": "{{baseUrl}}/mcp",
-     "host": [
-      "{{baseUrl}}"
-     ],
-     "path": [
-      "mcp"
-     ]
-    },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 8,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"reserve_seat\",\n    \"arguments\": {\n      \"classSessionId\": \"{{classSessionId}}\"\n    }\n  }\n}"
-    }
-   }
-  },
-  {
    "name": "Unknown tool",
    "event": [
     {
@@ -535,11 +436,6 @@
   },
   {
    "key": "medlemToken",
-   "value": "",
-   "type": "string"
-  },
-  {
-   "key": "traenerToken",
    "value": "",
    "type": "string"
   }

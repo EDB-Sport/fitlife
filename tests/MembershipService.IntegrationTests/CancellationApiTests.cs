@@ -154,6 +154,34 @@ public sealed class CancellationApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
+    [Test]
+    public async Task Join_AfterTheMembershipEnded_AnswersTheNewMembershipForTheSameMember()
+    {
+        // Arrange (#1041): cancelled, and the day after the last training day the membership is Afsluttet
+        Uri mine = new("/members/me", UriKind.Relative);
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+        using HttpResponseMessage before = await client.GetAsync(mine).ConfigureAwait(false);
+        using JsonDocument first = await Body(before).ConfigureAwait(false);
+        using HttpResponseMessage cancelled = await client.PostAsync(CancellationUri, content: null).ConfigureAwait(false);
+        _clock.Advance(TimeSpan.FromDays(LastTrainingDay.DayNumber - Today.DayNumber + 1));
+
+        // Act
+        using HttpResponseMessage joined = await client.PostAsync(new Uri("/members", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Assert: GET /members/me answers the newest membership, for the member who was there before
+        using HttpResponseMessage after = await client.GetAsync(mine).ConfigureAwait(false);
+        using JsonDocument body = await Body(after).ConfigureAwait(false);
+        JsonElement now = body.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That((cancelled.StatusCode, joined.StatusCode), Is.EqualTo((HttpStatusCode.OK, HttpStatusCode.Created)));
+            Assert.That(now.GetProperty("memberId").GetString(), Is.EqualTo(first.RootElement.GetProperty("memberId").GetString()));
+            Assert.That(
+                (now.GetProperty("membershipStatus").GetString(), now.GetProperty("startDate").GetString(), now.GetProperty("lastTrainingDay").ValueKind),
+                Is.EqualTo(("Active", Iso(Today), JsonValueKind.Null)));
+        });
+    }
+
     private static string Iso(DateOnly day)
     {
         return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

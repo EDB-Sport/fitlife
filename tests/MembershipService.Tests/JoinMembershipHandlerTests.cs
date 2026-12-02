@@ -12,7 +12,7 @@ namespace MembershipService.Tests;
 
 /// <summary>Joining FitLife: one member per account, with an active membership (#170).</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh in-memory stores for every test
-public sealed class JoinMembershipHandlerTests
+public sealed partial class JoinMembershipHandlerTests
 {
     private readonly InMemoryMembers _members = new();
     private readonly InMemoryMemberships _memberships = new();
@@ -357,7 +357,9 @@ public sealed class JoinMembershipHandlerTests
         // Copies, as a database does: a change to a membership is stored only when it is saved
         private static Membership Copy(Membership membership)
         {
-            return Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            return copy;
         }
 
         public Task AddAsync(Membership membership, CancellationToken cancellationToken)
@@ -388,7 +390,9 @@ public sealed class JoinMembershipHandlerTests
 
         public Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
         {
-            return Task.FromResult(Stored.Find(membership => membership.MemberId == memberId));
+            // The newest membership is the member's current one (#1041), as MongoMembershipRepository finds it
+            Membership? newest = Stored.Where(membership => membership.MemberId == memberId).MaxBy(membership => membership.StartDate);
+            return Task.FromResult(newest);
         }
     }
 }

@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "memberId": {
-      "description": "The member whose membership is paused (MemberId). Consumers use it with from to handle the same event only once.",
+      "description": "The member whose membership is paused (MemberId). Consumers use it with from and to to handle the same event only once.",
       "type": "string",
       "minLength": 1
     },

@@ -13,7 +13,7 @@ public sealed class ScheduleClassSessionCommandHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
     private static readonly Center Center = new(Guid.NewGuid(), "FitLife Center 1");
     private static readonly ClassType Yoga = new(Guid.NewGuid(), "Yoga");
-    private static readonly ScheduleClassSessionCommand Valid = new(Center.Id, Yoga.Id, "Mette", Now.AddDays(1), DurationMinutes: 60, Capacity: 20);
+    private static readonly ScheduleClassSessionCommand Valid = new(Center.Id, Yoga.Id, "Mette", Now.AddDays(1), DurationMinutes: 60, Capacity: 20, Staff.Admin);
 
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IClassSessionRepository> _classSessions = new();

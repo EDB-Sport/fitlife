@@ -288,6 +288,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             {
                 services.AddSingleton<IIdentityClient>(Identity);
                 services.AddSingleton<IBookingClient>(Booking);
+                services.AddSingleton<IMyClassSessionsClient>(new FakeMyClassSessions());
             });
         }
     }

@@ -88,6 +88,9 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
 
+    /// <summary>The answers to the next class sessions staff schedule, first to first; <see cref="StaffAnswer"/> when there are no more (#1144).</summary>
+    public Queue<ClientResult<int?>> ScheduleAnswers { get; } = new();
+
     public List<(Guid ClassSessionId, DateTimeOffset StartsAt)> Moved { get; } = [];
 
     public List<Guid> CancelledClassSessions { get; } = [];
@@ -97,6 +100,11 @@ internal sealed class FakeBookingClient : IBookingClient
     public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
     {
         Scheduled.Add(request);
+        if (ScheduleAnswers.TryDequeue(out ClientResult<int?>? next))
+        {
+            return Answer(next);
+        }
+
         return Answer(StaffAnswer);
     }
 

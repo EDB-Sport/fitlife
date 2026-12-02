@@ -50,6 +50,22 @@ public sealed class DanishDateTimeTests : BunitContext
         Assert.That(text, Is.EqualTo("09:05"));
     }
 
+    [TestCase(7, "man")]
+    [TestCase(8, "tir")]
+    [TestCase(9, "ons")]
+    [TestCase(10, "tor")]
+    [TestCase(11, "fre")]
+    [TestCase(12, "lør")]
+    [TestCase(13, "søn")]
+    public void FormatDayOfWeek_GivesTheShortDanishName(int day, string name)
+    {
+        // Act
+        string text = DanishDateTimeFormat.FormatDayOfWeek(new DateOnly(2026, 12, day));
+
+        // Assert
+        Assert.That(text, Is.EqualTo(name));
+    }
+
     [Test]
     public void Format_DoesNotDependOnTheMachinesCulture()
     {

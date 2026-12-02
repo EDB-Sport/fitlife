@@ -164,7 +164,7 @@ public sealed class OwnClassSessionsTests : BunitContext
     private List<string> Buttons()
     {
         IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
-        return [.. cut.FindAll("tr.class-session button").Select(button => button.TextContent.Trim())];
+        return [.. cut.FindAll("tr.class-session button").Select(AccessibleName.VisibleOf)];
     }
 
     private static void FillIn(IRenderedComponent<StaffClassSessions> cut)

@@ -116,6 +116,23 @@ public sealed class ConcurrentChangeApiTests
         Assert.That(await AnswerOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", "ConcurrentChange")));
     }
 
+    [Test]
+    public async Task PutCapacity_WhenTheSaveIsRefused_Returns409ConcurrentChange()
+    {
+        // Arrange
+        using BookingApiFactory factory = Factory(everySaveIsStale: true);
+        ClassSession classSession = NewClassSession(capacity: 1);
+        await factory.AddAsync(classSession).ConfigureAwait(false);
+        using HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(Guid.NewGuid(), FitLifeRoles.Traener));
+
+        // Act
+        using HttpResponseMessage response = await client.PutAsJsonAsync(new Uri($"/class-sessions/{classSession.Id}/capacity", UriKind.Relative), new ChangeCapacityRequest(2)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(await AnswerOfAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", "ConcurrentChange")));
+    }
+
     private static HttpClient ClientOfANewMember(BookingApiFactory factory)
     {
         var accountId = Guid.NewGuid();

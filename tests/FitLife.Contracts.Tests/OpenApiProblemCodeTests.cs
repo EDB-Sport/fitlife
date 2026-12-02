@@ -47,7 +47,7 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("membershipservice", "post", "/members/me/payment", "409", "NothingIsOwed", "ChargeDeclined", "PaymentInProgress", "ConcurrentChange")]
     [TestCase("membershipservice", "put", "/members/me/pause", "409", "MembershipNotActive", "PauseStartsInThePast", "PauseEndsBeforeItStarts", "ConcurrentChange")]
     [TestCase("membershipservice", "delete", "/members/me/pause", "409", "NoPauseToEnd", "ConcurrentChange")]
-    [TestCase("membershipservice", "post", "/members/me/cancellation", "409", "MembershipAlreadyCancelled", "ConcurrentChange")]
+    [TestCase("membershipservice", "post", "/members/me/cancellation", "409", "MembershipAlreadyCancelled", "StaffMembershipKept", "ConcurrentChange")]
     public void Contract_ErrorAnswerWithACode_ListsItsValues(string service, string method, string path, string status, params string[] codes)
     {
         // Arrange

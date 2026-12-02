@@ -31,7 +31,7 @@ public sealed class AccountRoleTests
         RoleChange change = account.GiveRole(Role.Traener);
 
         // Assert
-        Assert.That((change, account.Roles), Is.EqualTo((RoleChange.NothingToChange, new[] { Role.Traener })));
+        Assert.That((change, account.Roles), Is.EqualTo((RoleChange.NothingToChange, new[] { Role.Traener, Role.Medlem })));
     }
 
     [Test]
@@ -65,13 +65,14 @@ public sealed class AccountRoleTests
     public void TakeRole_TheLastRole_IsRejected()
     {
         // Arrange
-        var account = Account.Create(Email, PasswordHash, Role.Traener);
+        // A Medlem alone: a Træner is never down to one role, as staff are always members (#1140)
+        var account = Account.Create(Email, PasswordHash);
 
         // Act
-        RoleChange change = account.TakeRole(Role.Traener);
+        RoleChange change = account.TakeRole(Role.Medlem);
 
         // Assert
-        Assert.That((change, account.Roles), Is.EqualTo((RoleChange.LastRoleKept, new[] { Role.Traener })));
+        Assert.That((change, account.Roles), Is.EqualTo((RoleChange.LastRoleKept, new[] { Role.Medlem })));
     }
 
     [Test]

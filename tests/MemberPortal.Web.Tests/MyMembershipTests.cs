@@ -70,6 +70,32 @@ public sealed class MyMembershipTests : BunitContext
     }
 
     [Test]
+    public void MyMembership_ForStaff_ShowsAFreeStaffMembership()
+    {
+        // Arrange: staff are always members, free of charge (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, "#membership-type"), Is.EqualTo("Personalemedlemskab (gratis)"));
+    }
+
+    [Test]
+    public void MyMembership_ForStaff_OffersNoCancellation()
+    {
+        // Arrange: staff always have a membership while they hold the role; Membership refuses to cancel it (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(cut.FindAll("form.cancel-membership"), Is.Empty);
+    }
+
+    [Test]
     public void MyMembership_WhenTheAccountHasNotJoined_ShowsTheLinkToBlivMedlem()
     {
         // Arrange: Membership's 404, no member for the account

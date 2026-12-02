@@ -54,6 +54,9 @@ public sealed partial class ChangeRoleHandler
                 return ChangeRoleOutcome.NothingToChange;
             case RoleChange.LastRoleKept:
                 return ChangeRoleOutcome.LastRoleKept;
+            case RoleChange.MedlemKeptForStaff:
+                // No route takes Medlem; a staff account keeps it (#1140), so nothing is stored
+                return ChangeRoleOutcome.NothingToChange;
             default:
                 break;
         }

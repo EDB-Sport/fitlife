@@ -18,10 +18,12 @@ public sealed class MongoAccountRepositoryTests
     private const string PasswordHash = "AQAAAAIAAYagAAAAEhash";
 
     private ServiceProvider? _provider;
+    private string _database = string.Empty;
 
     private async Task<IAccountRepository> RepositoryAsync()
     {
         string database = $"identity-{Guid.NewGuid():N}";
+        _database = database;
         string password = $"made-up-{Guid.NewGuid():N}";
         using (var root = new MongoClient(MongoDbContainerSetUp.RootConnectionString))
         {
@@ -90,7 +92,7 @@ public sealed class MongoAccountRepositoryTests
 
         // Assert
         Assert.That(accounts.Select(account => account.Id), Is.EquivalentTo(new[] { anna.Id, admin.Id }));
-        Assert.That(accounts.Single(account => account.Id == admin.Id).Roles, Is.EqualTo(new[] { Role.Admin }));
+        Assert.That(accounts.Single(account => account.Id == admin.Id).Roles, Is.EqualTo(new[] { Role.Admin, Role.Medlem }));
         Assert.That(accounts.Single(account => account.Id == anna.Id).Roles, Is.EqualTo(new[] { Role.Medlem }));
     }
 
@@ -191,5 +193,26 @@ public sealed class MongoAccountRepositoryTests
 
         // Assert
         Assert.That(saved, Is.False);
+    }
+
+    [Test]
+    public async Task FindByIdAsync_ForAStaffAccountStoredWithoutMedlem_HoldsMedlem()
+    {
+        // Arrange: an account stored before #1140, with Træner alone
+        IAccountRepository repository = await RepositoryAsync().ConfigureAwait(false);
+        var account = Account.Create("bo@fitlife.example", PasswordHash);
+        await repository.AddAsync(account, CancellationToken.None).ConfigureAwait(false);
+        using (var root = new MongoClient(MongoDbContainerSetUp.RootConnectionString))
+        {
+            await root.GetDatabase(_database).GetCollection<BsonDocument>("accounts").UpdateOneAsync(
+                new BsonDocument("Email", "bo@fitlife.example"),
+                new BsonDocument("$set", new BsonDocument("Roles", new BsonArray { "Træner" }))).ConfigureAwait(false);
+        }
+
+        // Act
+        Account? found = await repository.FindByIdAsync(account.Id, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: staff are always members, from the next log-in
+        Assert.That(found?.Roles, Is.EquivalentTo(new[] { Role.Traener, Role.Medlem }));
     }
 }

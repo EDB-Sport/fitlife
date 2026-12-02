@@ -79,9 +79,9 @@ public sealed class AccountRolesApiTests
     }
 
     [Test]
-    public async Task DeleteTraener_TheLastRole_Returns409()
+    public async Task DeleteTraener_FromATraener_KeepsMedlem()
     {
-        // Arrange
+        // Arrange: Træner is never the only role, staff are always members (#1140)
         using var factory = new IdentityApiFactory();
         Account account = await StoredAsync(factory, Account.Create(Email, Hash, Role.Traener)).ConfigureAwait(false);
         using HttpClient client = ClientWithRole(factory, FitLifeRoles.Admin);
@@ -90,7 +90,7 @@ public sealed class AccountRolesApiTests
         using HttpResponseMessage response = await client.DeleteAsync(TraenerOf(account.Id)).ConfigureAwait(false);
 
         // Assert
-        Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType, RolesOf(factory, account.Id)), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", new[] { Role.Traener })));
+        Assert.That((response.StatusCode, RolesOf(factory, account.Id)), Is.EqualTo((HttpStatusCode.NoContent, new[] { Role.Medlem })));
     }
 
     [Test]

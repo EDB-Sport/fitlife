@@ -35,7 +35,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
 
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped
-    builder.Services.AddNotificationRepository(builder.Configuration);
+    builder.Services.AddNotificationRepository();
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddScoped<IEventSubscriber<ReservationMade>, ReservationMadeSubscriber>();
     builder.Services.AddEventConsumer<ReservationMade>("notification");

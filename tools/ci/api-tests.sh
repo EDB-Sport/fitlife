@@ -5,6 +5,9 @@
 # against the local mock server, then once more against the public Postman Mock Server) and the
 # cli, junit and htmlextra reporters, and stops the stack again. One failing collection doesn't stop
 # the others, but it fails the run. Reports go to newman-reports/.
+# It starts the stack with the compose profile full, whatever the age of the local deploy/compose/.env: one made
+# before #1009 has no COMPOSE_PROFILES, and a plain up would start the light stack, without the mock-server that the
+# mock-tests and payment collections need (#1087).
 # Prints the seconds of the stack start and of every collection, and the whole run's total (from the top of
 # this script until the stack is stopped), and fails the run when the total goes over its time budget (#703, #809).
 # After the collections it stops the rabbitmq container: NotificationService, which consumes from it, must answer
@@ -47,6 +50,10 @@ reports=newman-reports
 # One named value; API_TESTS_BUDGET_SECONDS overrides it.
 budget_seconds=${API_TESTS_BUDGET_SECONDS:-360}
 
+# How long Booking may take to answer 503 MembershipUnavailable with Membership stopped (#991): Booking's own limit
+# is 2 s (Membership:Resilience in appsettings.json, TO-BE section 5), plus CI margin. Whole seconds, like the clock.
+membership_unavailable_max_seconds=5
+
 # Collections in the order they run. mocks/*.mock.postman_collection.json backs the mock server and isn't a test.
 collections=(
   "$postman"/services/*.postman_collection.json
@@ -55,7 +62,12 @@ collections=(
   "$postman"/mocks/*.mock-tests.postman_collection.json
 )
 
-stop_stack() { (cd "$compose_dir" && docker compose down -v); }
+# The full stack whatever the age of the local .env (#1087): a .env made before #1009 has no COMPOSE_PROFILES,
+# and a plain up would start the light stack, without loki, grafana and mock-server. --profile full, as
+# tools/dev/preview.sh <pr> --full passes it, starts every container.
+compose() { (cd "$compose_dir" && docker compose --profile full "$@"); }
+
+stop_stack() { compose down -v; }
 
 # The services through the gateway: ports.sh moves the gateway's port.
 gateway=http://localhost:${GATEWAY_PORT:-8080}
@@ -77,8 +89,8 @@ expect_status() {
   return 1
 }
 
-start_rabbitmq() { (cd "$compose_dir" && docker compose start rabbitmq); }
-start_membership() { (cd "$compose_dir" && docker compose start membership-svc); }
+start_rabbitmq() { compose start rabbitmq; }
+start_membership() { compose start membership-svc; }
 
 # The seconds one request may take. Booking's resilience handler gives up on Membership after 30 s in all (the
 # defaults of AddStandardResilienceHandler, MembershipClientRegistration), so a reservation that takes longer than
@@ -142,7 +154,7 @@ rabbitmq_outage() {
   class_session=$(free_class_session 0) || return 1
 
   trap 'start_rabbitmq; stop_stack' EXIT
-  if (cd "$compose_dir" && docker compose stop rabbitmq); then
+  if compose stop rabbitmq; then
     expect_status "$notification/health" 503 && expect_status "$notification/health/live" 200 || result=1
     ask -X POST -H "Authorization: Bearer $medlem" "$gateway/api/booking/class-sessions/$class_session/reservations"
     if [ "$status" = 201 ]; then
@@ -176,7 +188,7 @@ rabbitmq_outage() {
 # The Membership outage (#979). The demo Medlem logs in and joins while Membership is up; every check runs, and
 # membership-svc is started again whatever they say, also when the run is interrupted.
 membership_outage() {
-  local result=0 token class_session reservation started
+  local result=0 token class_session reservation started took
   token=$(log_in medlemEmail medlemPassword) || return 1
 
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -190,14 +202,19 @@ membership_outage() {
   reservation=$gateway/api/booking/class-sessions/$class_session/reservations
 
   trap 'start_membership; stop_stack' EXIT
-  if (cd "$compose_dir" && docker compose stop membership-svc); then
+  if compose stop membership-svc; then
     ask "$gateway/api/booking/class-sessions"
     [ "$status" = 200 ] || { unexpected "the class schedule with Membership stopped"; result=1; }
 
-    started=$SECONDS
+    started=$(now)
     ask -X POST -H "Authorization: Bearer $token" "$reservation"
     if [ "$status" = 503 ] && [ "$(problem_code)" = MembershipUnavailable ]; then
-      echo "With Membership stopped, reserving answered 503 MembershipUnavailable after $((SECONDS - started)) s."
+      took=$(($(now) - started))
+      echo "With Membership stopped, reserving answered 503 MembershipUnavailable after ${took} s."
+      if [ "$took" -gt "$membership_unavailable_max_seconds" ]; then
+        echo "::error::api-tests: reserving with Membership stopped answered 503 after ${took} s, over the ${membership_unavailable_max_seconds} s limit."
+        result=1
+      fi
     else
       unexpected "reserving with Membership stopped"
       result=1
@@ -230,13 +247,13 @@ if [ ! -f "$compose_dir/.env" ]; then
   printf '\nLOGIN_RATE_BURST=%s\n' "$ci_login_burst" >> "$compose_dir/.env"
 fi
 
-up=(docker compose up -d --wait)
+up=(up -d --wait)
 [ "${API_TESTS_BUILD:-0}" = 1 ] && up+=(--build)
 
 trap stop_stack EXIT
 echo "::group::Start the stack"
 stack_started=$(now)
-if ! (cd "$compose_dir" && "${up[@]}"); then
+if ! compose "${up[@]}"; then
   echo "::endgroup::"
   echo "::error::api-tests: the compose stack in $compose_dir didn't start, so no collection ran."
   exit 1
@@ -247,6 +264,14 @@ echo "::endgroup::"
 
 mkdir -p "$reports"
 failed=0
+
+# The mock-tests and the payment collections reach the mock server on its host port; it is part of the full stack,
+# so when it isn't running they fail with connection errors. Name the cause (#1087).
+if ! compose ps --status running --services | grep -qx mock-server; then
+  echo "::error::api-tests: the mock-server isn't running: the mock-tests and the payment collections need it, and it is in the compose profile full (deploy/compose/README.md, \"Light stack and full stack\")."
+  failed=1
+fi
+
 for collection in "${collections[@]}"; do
   folder=$(basename "$(dirname "$collection")")
   name="$folder-$(basename "$collection" .postman_collection.json)"

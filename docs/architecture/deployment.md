@@ -20,12 +20,13 @@ node "Docker host: compose project fitlife" {
     rectangle "membership-svc\nMembershipService" as membership
     rectangle "identity-svc\nIdentityService" as identity
     rectangle "notification-svc\nNotificationService" as notification
+    rectangle "training-svc\nTrainingService" as training
     rectangle "member-portal\nBlazor UI" as portal
     rectangle "mcp-server\nMCP server" as mcp
   }
 
   package "infrastructure.yml" {
-    database "mongodb\none database per service:\nbooking, membership,\nidentity, notification" as mongodb
+    database "mongodb\none database per service:\nbooking, membership,\nidentity, notification,\ntraining" as mongodb
     queue "rabbitmq\nexchange fitlife.events" as rabbitmq
     rectangle "vault\ndev mode, secret/<name>-svc" as vault
     rectangle "mock-server\nWireMock: the payment provider's\nstand-in (#279)" as mockserver
@@ -44,6 +45,7 @@ gateway --> booking : HTTP /api/booking/
 gateway --> membership : HTTP /api/membership/
 gateway --> identity : HTTP /api/identity/
 gateway --> notification : HTTP /api/notification/
+gateway --> training : HTTP /api/training/
 gateway --> mcp : HTTP /mcp
 gateway --> portal : HTTP other paths\n(WebSocket for Blazor)
 gateway --> grafana : HTTP /grafana/
@@ -62,16 +64,19 @@ booking --> mongodb : MongoDB: database booking
 membership --> mongodb : MongoDB: database membership
 identity --> mongodb : MongoDB: database identity
 notification --> mongodb : MongoDB: database notification
+training --> mongodb : MongoDB: database training
 
 booking --> vault : secret read at start-up\n(secret/booking-svc)
 membership --> vault : secret read at start-up\n(secret/membership-svc)
 identity --> vault : secret read at start-up\n(secret/identity-svc)
 notification --> vault : secret read at start-up\n(secret/notification-svc)
+training --> vault : secret read at start-up\n(secret/training-svc)
 
 booking --> loki : log lines (NLog, app label)
 membership --> loki : log lines
 identity --> loki : log lines
 notification --> loki : log lines
+training --> loki : log lines
 portal --> loki : log lines
 mcp --> loki : log lines
 grafana --> loki : log queries

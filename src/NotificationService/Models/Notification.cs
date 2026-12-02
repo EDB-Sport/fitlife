@@ -105,9 +105,9 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(MembershipCancelled membershipCancelled, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(membershipCancelled);
-        // The schema's key is the member: a membership is cancelled once
+        // The schema's key is the member and the last training day: a member who joins again and cancels again gets a new notification (#1041, #1059), while a redelivery of the same event carries the same day
         return new Notification(
-            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}",
+            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}:{membershipCancelled.LastTrainingDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             membershipCancelled.MemberId,
             nameof(MembershipCancelled),
             $"Dit medlemskab er opsagt. Din sidste træningsdag er {DayText(membershipCancelled.LastTrainingDay)}.",

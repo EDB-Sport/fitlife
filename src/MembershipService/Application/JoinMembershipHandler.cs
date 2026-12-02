@@ -32,7 +32,7 @@ public sealed class JoinMembershipHandler(
             return await AlreadyAMemberAsync(existing, command.IsStaff, cancellationToken).ConfigureAwait(false);
         }
 
-        var member = Member.Join(command.AccountId);
+        var member = Member.Join(command.AccountId, command.Name);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         Membership membership;
         if (command.IsStaff)

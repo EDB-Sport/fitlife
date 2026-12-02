@@ -31,6 +31,7 @@ public sealed class OpenApiProblemCodeTests
     [TestCase("bookingservice", "post", "/class-sessions/{id}/cancellation", "409", "ClassSessionAlreadyCancelled", "ClassSessionStarted", "ConcurrentChange")]
     [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "404", "ClassSessionNotFound")]
     [TestCase("bookingservice", "put", "/class-sessions/{id}/start", "409", "ClassSessionCancelled", "ClassSessionStarted", "StartNotInTheFuture", "ConcurrentChange")]
+    [TestCase("bookingservice", "get", "/class-sessions/{id}/participants", "404", "ClassSessionNotFound")]
     [TestCase("bookingservice", "get", "/reservations/mine", "503", "MembershipUnavailable")]
     [TestCase("identityservice", "post", "/accounts", "409", "EmailAlreadyTaken")]
     [TestCase("identityservice", "delete", "/accounts/{id}/roles/traener", "409", "LastRoleKept")]

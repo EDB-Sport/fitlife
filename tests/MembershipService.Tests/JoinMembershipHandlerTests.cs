@@ -332,6 +332,11 @@ public sealed class JoinMembershipHandlerTests
             return Task.FromResult(Stored.Find(member => string.Equals(member.AccountId, accountId, StringComparison.Ordinal)));
         }
 
+        public Task<IReadOnlyList<Member>> FindByIdsAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Joining never looks members up by id.");
+        }
+
         public Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
         {
             if (RejectNextAdd || Stored.Exists(stored => string.Equals(stored.AccountId, member.AccountId, StringComparison.Ordinal)))

@@ -63,7 +63,7 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
         catch (TimeoutRejectedException)
         {
-            // The resilience handler's time-out: 30 s in all by default, well within HttpClient's own 100 s. The caller's own
+            // The resilience handler's time-out: 1.5 s in all (Membership:Resilience), well within HttpClient's own 100 s. The caller's own
             // cancellation is passed on
             return MemberLookup.Unavailable;
         }

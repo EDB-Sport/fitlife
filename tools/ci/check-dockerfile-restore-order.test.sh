@@ -12,19 +12,18 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-# expect <exit status> <case name> <Dockerfile...>
-expect() {
+# expect_order <exit status> <case name> <Dockerfile...>
+expect_order() {
   local want=$1 name=$2
   shift 2
   local out status
   out=$("$script" "$@" 2>&1)
   status=$?
   if [ "$status" = "$want" ]; then
-    echo "PASS  $name"
+    pass "$name"
   else
-    echo "FAIL  $name (exit $status, want $want)"
+    fail "$name (exit $status, want $want)"
     echo "$out" | sed 's/^/      /'
-    failures=$((failures + 1))
   fi
 }
 
@@ -176,10 +175,10 @@ else
 fi
 expect_message "a lib referenced through another lib, not copied before the restore: fails, naming it and the fix (#420)" \
   'missing-lib\.Dockerfile.*libs/B/B\.csproj.*COPY libs/B/B\.csproj libs/B/packages\.lock\.json libs/B/' "$missing_lib"
-REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes first, every referenced project's csproj and lock file before it: passes (#673)" "$mounted_all_libs"
+REPO_ROOT="$repo" expect_order 0 "a restore with a cache mount that comes first, every referenced project's csproj and lock file before it: passes (#673)" "$mounted_all_libs"
 expect_message "a restore with a cache mount that comes first, a lib not copied before it: fails, naming it and the fix (#673)" \
   'mounted-missing-lib\.Dockerfile.*libs/B/B\.csproj.*COPY libs/B/B\.csproj libs/B/packages\.lock\.json libs/B/' "$mounted_missing_lib"
-REPO_ROOT="$repo" expect 0 "a restore with a cache mount that comes after the source: excused, its references aren't checked (#374)" "$late_mount"
+REPO_ROOT="$repo" expect_order 0 "a restore with a cache mount that comes after the source: excused, its references aren't checked (#374)" "$late_mount"
 expect_message "a source file copied before a restore with a cache mount, the project's folder not copied whole: fails, naming the file (#673)" \
   'stray-source\.Dockerfile:7 copies src/Svc/Program\.cs before dotnet restore' "$stray_source"
 
@@ -191,20 +190,20 @@ mkdir -p "$repo_unused/libs/C"
 printf '<Project Sdk="Microsoft.NET.Sdk" />\n' > "$repo_unused/libs/C/C.csproj"
 every_lib="$work/every-lib.Dockerfile"
 with_mount <(restore_layer A B C) > "$every_lib"
-REPO_ROOT="$repo_unused" expect 0 "every lib's csproj and lock file before the restore: passes (#788)" "$every_lib"
+REPO_ROOT="$repo_unused" expect_order 0 "every lib's csproj and lock file before the restore: passes (#788)" "$every_lib"
 REPO_ROOT="$repo_unused" expect_message "a lib nothing references, not copied before the restore: fails, naming it and the fix (#788)" \
   'mounted-all-libs\.Dockerfile.*libs/C/C\.csproj.*COPY libs/C/C\.csproj libs/C/packages\.lock\.json libs/C/' "$mounted_all_libs"
-REPO_ROOT="$repo_unused" expect 0 "a restore excused by its cache mount (#374) needs no lib lines (#788)" "$late_mount"
+REPO_ROOT="$repo_unused" expect_order 0 "a restore excused by its cache mount (#374) needs no lib lines (#788)" "$late_mount"
 expect_message "the whole tools/Analyzers/ folder copied, also with an excused restore: fails, naming the line and the fix (#709)" \
   'wide-analyzers\.Dockerfile:4 copies tools/Analyzers/.*COPY tools/Analyzers/Team\.Analyzers/ tools/Analyzers/Team\.Analyzers/' "$wide_analyzers"
-REPO_ROOT="$repo" expect 0 "only the analyzer project's folder copied: passes (#709)" "$narrow_analyzers"
+REPO_ROOT="$repo" expect_order 0 "only the analyzer project's folder copied: passes (#709)" "$narrow_analyzers"
 
-expect 0 "restore inputs first, then source: passes" "$good"
-expect 1 "source directory copied before the restore: fails" "$source_first"
-expect 0 "source copied before a restore with a cache mount: passes" "$cache_mount"
-expect 1 "analyzer source directory copied before the restore: fails" "$analyzer_dir"
-expect 1 "a .cs file in a multi-source COPY before the restore: fails" "$mixed"
-expect 1 "no dotnet restore in the Dockerfile: fails" "$no_restore"
-expect 0 "every service Dockerfile in the repo restores before it copies source" "$root"/src/*/Dockerfile
+expect_order 0 "restore inputs first, then source: passes" "$good"
+expect_order 1 "source directory copied before the restore: fails" "$source_first"
+expect_order 0 "source copied before a restore with a cache mount: passes" "$cache_mount"
+expect_order 1 "analyzer source directory copied before the restore: fails" "$analyzer_dir"
+expect_order 1 "a .cs file in a multi-source COPY before the restore: fails" "$mixed"
+expect_order 1 "no dotnet restore in the Dockerfile: fails" "$no_restore"
+expect_order 0 "every service Dockerfile in the repo restores before it copies source" "$root"/src/*/Dockerfile
 
 [ "$failures" -eq 0 ] || exit 1

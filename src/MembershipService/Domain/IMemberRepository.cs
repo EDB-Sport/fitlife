@@ -9,6 +9,12 @@ public interface IMemberRepository
     /// <returns>The member, or null.</returns>
     Task<Member?> FindByAccountIdAsync(string accountId, CancellationToken cancellationToken);
 
+    /// <summary>Finds the members with the ids. An id no member has is left out.</summary>
+    /// <param name="memberIds">The member ids.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The members found, in no particular order.</returns>
+    Task<IReadOnlyList<Member>> FindByIdsAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
+
     /// <summary>Stores a new member, unless the account is already a member.</summary>
     /// <param name="member">The new member.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

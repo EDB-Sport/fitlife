@@ -11,6 +11,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 | Term | Meaning here | In code |
 |---|---|---|
 | Notifikation | One message to one member about one event. Stored, so the same event never gives two | `Notification` |
+| Notifikationslog | The delivery log: a member's Notifikationer, newest first, that a Træner or Admin reads in the portal's Notifikationslog | `NotificationEndpoints` |
 | Booking oprettet | Booking's event: a member got a seat. Read only, Booking owns it | `ReservationMade` |
 | Booking afmeldt | Booking's event: a member's reservation is cancelled. A Sen afmelding gets the same text | `ReservationCancelled` |
 | Hold aflyst | Booking's event: a class session will not take place; everyone reserved or waitlisted is told | `ClassSessionCancelled` |
@@ -45,7 +46,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `ClassSessionCancelled` | Queue `notification.class-session-cancelled`. One notification per listed member, id `class-session-cancelled:<classSessionId>:<memberId>`; none when the list is empty |
 | Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed member, reserved (`memberIds`) or waitlisted (`waitlistedMemberIds`, optional, #1025), id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; a waitlisted member is told they are still on the waitlist; none when both lists are empty |
 | Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>:<to>` |
-| Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>` |
+| Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>:<lastTrainingDay>`; a member who joins again and cancels again gets a new one |
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
 | Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md). Through the gateway at `/api/notification/notifications` |

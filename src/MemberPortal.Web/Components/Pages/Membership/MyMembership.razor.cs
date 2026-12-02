@@ -108,7 +108,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
         if (answer is not { IsOk: true, Value: MyMembershipResponse membership })
         {
-            ErrorSentence = ErrorSentences.ForCode(answer.Code);
+            ErrorSentence = ErrorSentences.ForMembershipCode(answer.Code);
             return;
         }
 
@@ -177,7 +177,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
         if (answer is not { IsOk: true, Value: MyMembershipResponse membership })
         {
-            ErrorSentence = ErrorSentences.ForCode(answer.Code);
+            ErrorSentence = ErrorSentences.ForMembershipCode(answer.Code);
             return;
         }
 
@@ -208,7 +208,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
         if (answer is not { IsOk: true, Value: DateOnly lastTrainingDay })
         {
-            ErrorSentence = ErrorSentences.ForCode(answer.Code);
+            ErrorSentence = ErrorSentences.ForMembershipCode(answer.Code);
             return;
         }
 

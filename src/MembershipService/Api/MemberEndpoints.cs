@@ -4,6 +4,7 @@ using FitLife.OpenApi;
 using MembershipService.Application;
 using MembershipService.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.Metadata;
 
 namespace MembershipService.Api;
 
@@ -12,6 +13,9 @@ public static class MemberEndpoints
 {
     // Membership's 409 on joining; not a result name, because a join that finds a member returns no result (#785)
     private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
+
+    // Joining works without a body. Without this, a request with no content type matches the 404 fallback instead of the route
+    private static readonly AcceptsMetadata AnyContentType = new([], typeof(JoinRequest), isOptional: true);
 
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
@@ -29,7 +33,7 @@ public static class MemberEndpoints
             .WithName("JoinMembership")
             .WithSummary("The account in the token joins FitLife and gets an active membership")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
+            .WithMetadata(AnyContentType, new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
         members.MapGet("/by-account/{accountId}", GetByAccount)
             .WithName("GetMemberByAccount")
             .WithSummary("The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)");
@@ -76,11 +80,20 @@ public static class MemberEndpoints
         return await next(context).ConfigureAwait(false);
     }
 
-    private static async Task<Results<Created<MemberResponse>, ProblemHttpResult>> Join(
-        ClaimsPrincipal user, JoinMembershipHandler handler, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<Results<Created<MemberResponse>, ProblemHttpResult, ValidationProblem>> Join(
+        JoinRequest? request, ClaimsPrincipal user, JoinMembershipHandler handler, TimeProvider clock, CancellationToken cancellationToken)
     {
+        string? name = request?.Name;
+        if (name?.Length > Member.NameMaxLength)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["name"] = [$"The name may have at most {Member.NameMaxLength} characters."],
+            });
+        }
+
         string accountId = user.GetAccountId();
-        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand(accountId, IsStaff(user)), cancellationToken).ConfigureAwait(false);
+        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand(accountId, name, IsStaff(user)), cancellationToken).ConfigureAwait(false);
         if (result.Member is null || result.Membership is null)
         {
             return Conflict("The account is already a member", AccountIsAlreadyAMember);

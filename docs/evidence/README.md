@@ -18,7 +18,7 @@ Workflow runs and their job summaries expire with the Actions retention. Evidenc
 | The UI pattern: one member portal through the gateway | [ADR 010](../adr/010-ui-pattern.md) | Read on `develop` |
 | The running PoC | The public URL in the [README](../../README.md); it answers only while a deploy is up | `deploy.yml` by dispatch, with the `production` approval |
 | Logging and monitoring: NLog → Loki → Grafana | Grafana at `/grafana/` (compose and the public URL); the FitLife logs dashboard and alert rules as code in `deploy/compose/grafana/provisioning/` | Start the compose stack, or a deploy |
-| Request rate, error rate and p95 latency per service | **not yet**: #976 | |
+| Request rate, error rate and p95 latency per service | The request panels of the FitLife logs dashboard (`deploy/compose/grafana/provisioning/dashboards/logs.json`), from one `RequestFinished` line per request (#976), and the p95 alert in `alerting/latency.yml` | Start the compose stack, send some requests, open Grafana at `/grafana/` |
 
 ## Tests
 

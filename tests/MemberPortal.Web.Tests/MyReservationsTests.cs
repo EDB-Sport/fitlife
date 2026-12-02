@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Pages.Booking;
@@ -40,7 +41,33 @@ public sealed class MyReservationsTests : BunitContext
             Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine bookinger"));
             Assert.That(cut.Find(".reservation-day h3").TextContent, Is.EqualTo("01-12-2026"));
             Assert.That(row, Does.Contain("Yoga").And.Contain("Odense").And.Contain("17:30"));
-            Assert.That(cut.Find(".reservations button").TextContent.Trim(), Is.EqualTo("Afmeld"));
+            Assert.That(AccessibleName.VisibleOf(cut.Find(".reservations button")), Is.EqualTo("Afmeld"));
+        });
+    }
+
+    [Test]
+    public void MyReservations_EachButton_NamesItsRowInVisuallyHiddenText()
+    {
+        // Arrange: two reservations and a waitlist entry, so each button's row differs
+        _booking.MyReservations = new MyReservationsResponse(
+            [
+                new MyReservationResponse(Yoga, "Yoga", "Odense", Start),
+                new MyReservationResponse(Spinning, "Spinning", "Vejle", Start.AddHours(2)),
+            ],
+            [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", Start, 1)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert: a screen reader reads the row's class type and start after the button's visible text (WCAG 2.5.3)
+        IReadOnlyList<IElement> afmeld = cut.FindAll(".reservations button");
+        IElement forlad = cut.Find(".waitlist-entries button");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AccessibleName.Of(afmeld[0]), Is.EqualTo("Afmeld Yoga 01-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(afmeld[1]), Is.EqualTo("Afmeld Spinning 01-12-2026 19:30"));
+            Assert.That(AccessibleName.Of(forlad), Is.EqualTo("Forlad ventelisten Spinning 01-12-2026 17:30"));
+            Assert.That(afmeld[0].FirstChild?.TextContent, Is.EqualTo("Afmeld"), "the visible text comes first");
         });
     }
 
@@ -82,7 +109,7 @@ public sealed class MyReservationsTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find(".waitlist-entries li").TextContent, Does.Contain("Spinning").And.Contain("Nummer 2 på ventelisten"));
-            Assert.That(cut.Find(".waitlist-entries button").TextContent.Trim(), Is.EqualTo("Forlad ventelisten"));
+            Assert.That(AccessibleName.VisibleOf(cut.Find(".waitlist-entries button")), Is.EqualTo("Forlad ventelisten"));
         });
     }
 

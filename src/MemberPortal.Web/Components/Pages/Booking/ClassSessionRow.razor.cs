@@ -1,5 +1,6 @@
 using System.Globalization;
 using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages.Booking;
@@ -43,6 +44,9 @@ public partial class ClassSessionRow
     public EventCallback<Guid> OnJoinWaitlist { get; set; }
 
     private string Time => Session.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    // The class type and start a button or input label names, so two rows' buttons don't both read "Book" (#1123)
+    private string RowText => ClassSessionRowText.For(Session.ClassTypeName, Session.StartTime);
 
     private bool CanBook => !HoldsSeat && !Session.IsCancelled && Session.FreeSeats > 0;
 

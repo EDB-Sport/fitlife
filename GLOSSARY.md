@@ -37,10 +37,13 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Ventelisteplads | A member's place in the queue for a full class session, first come first served | `WaitlistEntry` | – | Booking | Entity | Queue, Standby, Waiting |
 | Sen afmelding | A cancellation less than two hours before the class session starts. Statistics only, no consequence. A seat from the waitlist is never late | `ReservationCancelled.IsLateCancellation` | – | Booking | Term | Late cancel, No-show |
 | Instruktør | The trainer who leads a class session. Booking only knows the instructor's name, which isn't blank; an id comes when a Træner needs to see their own class sessions | `Instructor` | Person | Booking | Value object | Trainer, Coach, Teacher |
-| Personlig træner | A trainer in a personal training programme with one member (NEXT) | `PersonalTrainer` | Person | Training | Entity | Instructor, Coach, PT |
-| Træningspas | One completed training session in a personal training programme (NEXT) | `TrainingSession` | ExerciseAction | Training | Entity | Session, Workout, Visit |
-| PT-forløb | A personal training programme: one member's series of training sessions with their personal trainer, with follow-up (NEXT) | `TrainingProgram` | ExercisePlan | Training | Aggregate root | Course, Plan, Package |
+| Personlig træner | A trainer in a personal training programme with one member | `PersonalTrainer` | Person | Training | Entity | Instructor, Coach, PT |
+| Træningspas | One completed training session in a personal training programme | `TrainingSession` | ExerciseAction | Training | Entity | Session, Workout, Visit |
+| PT-forløb | A personal training programme: one member's series of training sessions with their personal trainer, with follow-up | `TrainingProgram` | ExercisePlan | Training | Aggregate root | Course, Plan, Package |
 | Samtykke | A member's permission to share their training and health data with a trainer or an external app. It can be withdrawn (principle P4 in the target architecture) | `Consent` | – | Training | Aggregate root | Permission, Approval, Acceptance |
+| Ledig tid | A time in a trainer's calendar, at one centre, that a member can pick for a træningspas (#1109) | `AvailableTime` | – | Training | Entity | Slot, Opening, Availability |
+| Træningsdata | What was trained on a træningspas: exercises, sets, loads and notes (#1109) | `TrainingData` | – | Training | Value object | Workout log, Exercise data |
+| Helbredsdata | Health data on a træningspas, e.g. pulse and weight. Shared with the personlige træner only with a Samtykke (#1109) | `HealthData` | – | Training | Value object | Medical data, Vitals |
 | Adgangsbrik | The key fob a member uses to get into a centre. Today the 2012 system handles the key fobs [PB p. 4] (NEXT) | `KeyFob` | – | Access | Entity | Key card, Tag, Badge |
 | Check-in | One registered entry of a member into a centre (NEXT) | `CheckIn` | CheckInAction | Access | Entity | Visit, Entry, Scan |
 | Notifikation | One message to one member about something that happened, with its delivery log | `Notification` | – | Notification | Aggregate root | Message, Alert, Push |

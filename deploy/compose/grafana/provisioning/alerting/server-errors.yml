@@ -1,0 +1,176 @@
+# One alert rule per API service on its share of 5xx answers (#1149), read from the RequestFinished lines of #976.
+# It fires when more than 5 % of the service's answers in the last 5 minutes were 500 or higher, and has stayed so for
+# 5 minutes. With fewer than 20 requests in the window it never fires: one failed request out of three is not an outage.
+# The 5 % and the 20 are the group's choice, not numbers from the case. They catch what the error-line rules
+# (error-rate.yml) can't: a service that answers 503 because another service is down may log no error at all.
+# Not seen here: a service that gets no requests, or is stopped and so logs nothing (deploy/compose/README.md).
+# Notifications go to Grafana's default contact point until the group picks a channel (#1151).
+# What to do when one fires: docs/RUNBOOK.md, section "5xx alert" (runbook_url).
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: server-errors
+    folder: FitLife
+    interval: 1m
+    rules:
+      - uid: booking-svc-5xx-share
+        title: booking-svc 5xx share
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({app="booking-svc"} |= "RequestFinished" | json | __error__="" | StatusCode>=500 [5m])) or vector(0)'
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: B
+              queryType: instant
+              expr: 'sum(count_over_time({app="booking-svc"} |= "RequestFinished" | json | __error__="" | StatusCode!="" [5m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: '$B >= 20 && $A / $B > 0.05'
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          app: booking-svc
+          severity: warning
+        annotations:
+          summary: 'More than 5 % of booking-svc answers were 5xx for 5 minutes'
+          description: 'Open the FitLife logs dashboard, pick booking-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
+          __dashboardUid__: fitlife-logs
+          __panelId__: '8'
+      - uid: identity-svc-5xx-share
+        title: identity-svc 5xx share
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({app="identity-svc"} |= "RequestFinished" | json | __error__="" | StatusCode>=500 [5m])) or vector(0)'
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: B
+              queryType: instant
+              expr: 'sum(count_over_time({app="identity-svc"} |= "RequestFinished" | json | __error__="" | StatusCode!="" [5m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: '$B >= 20 && $A / $B > 0.05'
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          app: identity-svc
+          severity: warning
+        annotations:
+          summary: 'More than 5 % of identity-svc answers were 5xx for 5 minutes'
+          description: 'Open the FitLife logs dashboard, pick identity-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
+          __dashboardUid__: fitlife-logs
+          __panelId__: '8'
+      - uid: membership-svc-5xx-share
+        title: membership-svc 5xx share
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({app="membership-svc"} |= "RequestFinished" | json | __error__="" | StatusCode>=500 [5m])) or vector(0)'
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: B
+              queryType: instant
+              expr: 'sum(count_over_time({app="membership-svc"} |= "RequestFinished" | json | __error__="" | StatusCode!="" [5m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: '$B >= 20 && $A / $B > 0.05'
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          app: membership-svc
+          severity: warning
+        annotations:
+          summary: 'More than 5 % of membership-svc answers were 5xx for 5 minutes'
+          description: 'Open the FitLife logs dashboard, pick membership-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
+          __dashboardUid__: fitlife-logs
+          __panelId__: '8'
+      - uid: notification-svc-5xx-share
+        title: notification-svc 5xx share
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({app="notification-svc"} |= "RequestFinished" | json | __error__="" | StatusCode>=500 [5m])) or vector(0)'
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              refId: B
+              queryType: instant
+              expr: 'sum(count_over_time({app="notification-svc"} |= "RequestFinished" | json | __error__="" | StatusCode!="" [5m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: '$B >= 20 && $A / $B > 0.05'
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          app: notification-svc
+          severity: warning
+        annotations:
+          summary: 'More than 5 % of notification-svc answers were 5xx for 5 minutes'
+          description: 'Open the FitLife logs dashboard, pick notification-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
+          __dashboardUid__: fitlife-logs
+          __panelId__: '8'

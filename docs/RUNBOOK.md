@@ -2,9 +2,9 @@
 
 What to do when a Grafana alert fires, a service or its dependency is down, or a deploy fails. It is for the local compose stack and for the demo on Azure (ACI). Where they differ, the step says which.
 
-**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml` and Booking's latency rule in `latency.yml`. Notifications go to Grafana's default contact point "until the team picks a channel" (the header of `error-rate.yml`). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the error rule counts `Error` and `Fatal` log lines and the latency rule reads request lines, and a service that logs nothing gives no data, which both treat as OK. Down is caught by the health probes instead (see "Service down").
+**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml`, Booking's latency rule in `latency.yml` and the four 5xx-share rules (Booking, Identity, Membership, Notification) in `server-errors.yml`. Notifications go to Grafana's default contact point "until the team picks a channel" (the header of `error-rate.yml`). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the error rule counts `Error` and `Fatal` log lines, and the latency and 5xx rules read request lines. A service that logs nothing, or gets no requests, gives no data, which all of them treat as OK. Down is caught by the health probes instead (see "Service down").
 
-**How fast?** Every rule is evaluated every minute. An error rule must hold for 2 minutes over a 5-minute window, so it fires 2 to 3 minutes after the sixth error line at the earliest. The latency rule must hold for 5 minutes. Measured: not tried yet.
+**How fast?** Every rule is evaluated every minute. An error rule must hold for 2 minutes over a 5-minute window, so it fires 2 to 3 minutes after the sixth error line at the earliest. The latency rule and the 5xx rules must hold for 5 minutes. Measured: not tried yet.
 
 A step marked **not tried yet** is written from the files, and no person has run it.
 
@@ -30,6 +30,18 @@ An alert named `<service> error rate`: more than 5 `Error` or `Fatal` log lines 
   3. If the cause is a dependency, go to its section below ("Membership down", "RabbitMQ down", "MongoDB down"). If it is a bug, open an issue with the CorrelationId and the log line.
 - **Fixed when:** no new `Error` lines for 5 minutes and the rule is back to Normal.
 - Tried: not tried yet (no alert has been fired on purpose).
+
+## 5xx alert
+
+`<service> 5xx share` (Booking, Identity, Membership or Notification): more than 5 % of that service's answers in the last 5 minutes were 5xx, for 5 minutes, and only with at least 20 requests in the window (`server-errors.yml`, #1149; the 5 % and the 20 are the group's choice, not numbers from the case).
+
+- **How you see it:** Grafana → Alerting → Alert rules, state Firing; the 5xx share panel in the request row of the FitLife logs dashboard. The alert's `runbook_url` is this section.
+- **What members notice:** failed requests, shown as the sentences in "Service down". It sees what the error rule misses: a 503 because another service is down may log no error line.
+- **What to do:**
+  1. On the dashboard, pick the service and read its `RequestFinished` lines with `StatusCode` 500 or higher; take a CorrelationId from one.
+  2. A 503 often means a service it calls is down. For Booking: "Membership down", and "RabbitMQ down" for the events. If every service has 5xx, see "MongoDB down". Otherwise open an issue with the route and the CorrelationId.
+- **Fixed when:** the share is under 5 % again and the rule is back to Normal after 5 minutes.
+- Tried: not tried yet (no 5xx alert has been fired on purpose).
 
 ## Latency alert
 

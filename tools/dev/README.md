@@ -45,5 +45,17 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
   `GH=gh.exe DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe" tools/dev/preview.sh <pr>`.
 - **The .NET SDK named by `global.json`**, for `check.sh` and `browser-tests.sh` (they find `dotnet` or
   `dotnet.exe` themselves), and **git**, which `check.sh`, `pr-body.sh`, `preview.sh` and `browser-tests.sh` use.
+  The pin is exact (`rollForward: disable`, #47): a newer patch of the same SDK doesn't build the repo, because a lock
+  file made with one patch fails `--locked-mode` on another (#1018). Don't edit `global.json` to match your SDK;
+  install the pinned one side by side, no admin, with the script from https://dot.net/v1/ (`10.0.203` here stands
+  for the version in `global.json`):
+  - Windows: `dotnet-install.ps1 -Version 10.0.203 -InstallDir $env:LOCALAPPDATA\Microsoft\dotnet`, then put that
+    folder first on `PATH` and set `DOTNET_ROOT` to it.
+  - Linux, macOS: `dotnet-install.sh --version 10.0.203` (into `~/.dotnet`), then `export DOTNET_ROOT=$HOME/.dotnet`
+    and put it first on `PATH`.
+
+  `check.sh` checks for the pinned SDK first and, when it is missing, prints the install command instead of running.
+  A PR that moves the pin changes `global.json` and every Dockerfile's `mcr.microsoft.com/dotnet/sdk` tag together;
+  `tools/ci/check-sdk-pin.sh` fails when they differ.
 - **A GitHub token with the `project` scope**, for `board.sh`: `gh auth refresh -s project`. The FitLife
   board is a GitHub Project.

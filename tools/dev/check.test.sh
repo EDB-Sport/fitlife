@@ -13,11 +13,17 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failures=0
 mkdir "$tmp/d" # the stubs read their output and failure markers here; each case sets and clears its own
+pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
 
 # Stub dotnet: logs its arguments, prints "$STUB_DIR/<verb>.out" if there is one and fails if "$STUB_DIR/<verb>.fail" exists.
 # Every stub also moves the fake clock on by the seconds in "$STUB_DIR/<verb or name>.secs" (no file: it stands still).
+# --list-sdks (#1018) is not logged: it prints "$STUB_DIR/sdks.out" if there is one, else the SDK global.json pins.
 cat >"$tmp/dotnet" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1" = --list-sdks ]; then
+  if [ -f "$STUB_DIR/sdks.out" ]; then cat "$STUB_DIR/sdks.out"; else echo "$STUB_PINNED [/stub/sdk]"; fi
+  exit 0
+fi
 echo "dotnet $*" >>"$STUB_LOG"
 "$STUB_TICK" "$1"
 [ ! -f "$STUB_DIR/$1.out" ] || cat "$STUB_DIR/$1.out"
@@ -63,7 +69,7 @@ run() {
   out=$(
     if [ -n "$script_tests" ]; then export CHECK_SCRIPT_TESTS=$script_tests; fi
     DOTNET="$tmp/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="${changed_list:-$tmp/changed}" CHECK_CLOCK="$tmp/clock" \
-      STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" "$script" "$@" 2>"$tmp/err"
+      STUB_DIR="$tmp/d" STUB_PINNED="$pinned" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" "$script" "$@" 2>"$tmp/err"
   )
   code=$?
 }
@@ -200,6 +206,23 @@ changed_list=
 [ "$code" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "all checks green" ]
 expect "--all does not read the changed files" $?
 
+# The SDK global.json pins (#1018): rollForward is disable (#47), so without it every step fails. check.sh says so first,
+# in one line with the side-by-side install command, and runs nothing.
+printf '%s\n' "9.0.304 [C:\\Program Files\\dotnet\\sdk]" "99.9.999 [C:\\Program Files\\dotnet\\sdk]" >"$tmp/d/sdks.out"
+run src/Booking/Foo.cs --
+[ "$code" -eq 2 ] && [ -z "$out" ] && [ ! -s "$tmp/log" ]
+expect "SDK $pinned not installed: exit 2 and no step runs" $?
+[ "$(wc -l <"$tmp/err")" -eq 1 ]; expect "SDK $pinned not installed: one line on stderr" $?
+grep -q -F "dotnet-install.ps1 -Version $pinned" "$tmp/err" && grep -q -F "dotnet-install.sh --version $pinned" "$tmp/err"
+expect "SDK $pinned not installed: the line has both install commands with the pinned version" $?
+echo "$pinned.1 [/usr/share/dotnet/sdk]" >"$tmp/d/sdks.out"
+run src/Booking/Foo.cs --
+[ "$code" -eq 2 ]; expect "an SDK whose version only starts with $pinned is not the pinned one" $?
+printf '%s\r\n' "9.0.304 [C:\\Program Files\\dotnet\\sdk]" "$pinned [C:\\Program Files\\dotnet\\sdk]" >"$tmp/d/sdks.out"
+run src/Booking/Foo.cs --
+[ "$code" -eq 0 ] && [ ! -s "$tmp/err" ]; expect "SDK $pinned in dotnet.exe's CRLF list: the checks run" $?
+rm -f "$tmp/d/sdks.out"
+
 # The cases below run in a scratch repo, so the mappings are tested against folders of their own: a copy of check.sh, three stub script
 # tests and empty test project folders. Booking.Tests and BookingServiceX.Tests start like BookingService but are not tests/BookingService.*;
 # FitLife.Contracts.Tests belongs to no src/ or libs/ folder.
@@ -317,12 +340,15 @@ expect "--tests-for-changes: a shared library, other files under tests/ and a de
 
 # dotnet format loads the newest SDK of its dotnet root, not global.json's (#884): with a newer SDK there, the format step
 # runs through a temporary root that has only the pinned SDK. A fake root: its dotnet logs which SDKs its own root has.
-pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
 fake_root=$tmp/dotnet-root
 mkdir -p "$fake_root/sdk/$pinned" "$fake_root/sdk/99.9.999" "$fake_root/host" "$fake_root/shared"
 touch "$fake_root/sdk/$pinned/marker"
 cat >"$fake_root/dotnet" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1" = --list-sdks ]; then
+  for sdk in "$(dirname "$0")"/sdk/*; do echo "$(basename "$sdk") [$(dirname "$0")/sdk]"; done
+  exit 0
+fi
 echo "dotnet $*" >>"$STUB_LOG"
 if [ "$1" = format ]; then
   root=$(cd "$(dirname "$0")" && pwd)
@@ -334,7 +360,7 @@ run_with_root() {
   : >"$tmp/log"
   echo 1000 >"$tmp/now"
   out=$(DOTNET="$fake_root/dotnet" CHECK_CONTRACTS="$tmp/contracts" CHECK_CHANGED_FILES="$tmp/changed" CHECK_CLOCK="$tmp/clock" \
-    STUB_DIR="$tmp/d" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" tools/dev/check.sh 2>"$tmp/err")
+    STUB_DIR="$tmp/d" STUB_PINNED="$pinned" STUB_LOG="$tmp/log" STUB_CLOCK="$tmp/now" STUB_TICK="$tmp/tick" tools/dev/check.sh 2>"$tmp/err")
   code=$?
 }
 # This repo's check.sh, not the fixture repo's above: it reads this repo's global.json

@@ -59,8 +59,39 @@ public sealed class StaffClassSessionsTests : BunitContext
         {
             Assert.That(row.TextContent, Does.Contain("03-12-2026 17:30").And.Contain("Spinning").And.Contain("FitLife Aarhus").And.Contain("Louise"));
             Assert.That(row.QuerySelector("form.move input[name=NewStart]")?.GetAttribute("value"), Is.EqualTo("2026-12-03T17:30"));
-            Assert.That(row.QuerySelector("form.move button")?.TextContent.Trim(), Is.EqualTo("Flyt"));
-            Assert.That(row.QuerySelector("form.cancel button")?.TextContent.Trim(), Is.EqualTo("Aflys"));
+            Assert.That(AccessibleName.VisibleOf(Button(row, "form.move")), Is.EqualTo("Flyt"));
+            Assert.That(AccessibleName.VisibleOf(Button(row, "form.cancel")), Is.EqualTo("Aflys"));
+        });
+    }
+
+    [Test]
+    public void StaffClassSessions_TwoRows_EveryButtonAndInputLabel_NamesItsRow()
+    {
+        // Arrange: two class sessions, so each row's buttons read differently
+        ClassSessionResponse yoga = Spinning with
+        {
+            Id = new Guid("22222222-2222-4222-8222-222222222222"),
+            ClassTypeName = "Yoga",
+            StartTime = Start.AddHours(2),
+        };
+        _booking.ClassSessions = [Spinning, yoga];
+
+        // Act
+        IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
+
+        // Assert: a screen reader reads the row's class type and start after the button's visible text (WCAG 2.5.3)
+        IReadOnlyList<IElement> rows = cut.FindAll("tr.class-session");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AccessibleName.Of(Button(rows[0], "form.move")), Is.EqualTo("Flyt Spinning 03-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(Button(rows[0], "form.capacity")), Is.EqualTo("Ret pladser Spinning 03-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(Button(rows[0], "form.cancel")), Is.EqualTo("Aflys Spinning 03-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(Button(rows[1], "form.move")), Is.EqualTo("Flyt Yoga 03-12-2026 19:30"));
+            Assert.That(AccessibleName.Of(Button(rows[1], "form.capacity")), Is.EqualTo("Ret pladser Yoga 03-12-2026 19:30"));
+            Assert.That(AccessibleName.Of(Button(rows[1], "form.cancel")), Is.EqualTo("Aflys Yoga 03-12-2026 19:30"));
+            Assert.That(rows[0].QuerySelector("form.move label")?.TextContent.Trim(), Is.EqualTo("Ny starttid Spinning 03-12-2026 17:30"));
+            Assert.That(rows[0].QuerySelector("form.capacity label")?.TextContent.Trim(), Is.EqualTo("Nye pladser Spinning 03-12-2026 17:30"));
+            Assert.That(Button(rows[0], "form.move").FirstChild?.TextContent, Is.EqualTo("Flyt"), "the visible text comes first");
         });
     }
 
@@ -209,8 +240,8 @@ public sealed class StaffClassSessionsTests : BunitContext
         {
             Assert.That(input?.GetAttribute("value"), Is.EqualTo("20"));
             Assert.That(input?.GetAttribute("min"), Is.EqualTo("1"));
-            Assert.That(row.QuerySelector($"form.capacity label[for='{input?.Id}']")?.TextContent, Is.EqualTo("Nye pladser"));
-            Assert.That(row.QuerySelector("form.capacity button")?.TextContent.Trim(), Is.EqualTo("Ret pladser"));
+            Assert.That(row.QuerySelector($"form.capacity label[for='{input?.Id}']")?.TextContent, Is.EqualTo("Nye pladser Spinning 03-12-2026 17:30"));
+            Assert.That(AccessibleName.VisibleOf(Button(row, "form.capacity")), Is.EqualTo("Ret pladser"));
         });
     }
 
@@ -242,6 +273,12 @@ public sealed class StaffClassSessionsTests : BunitContext
 
         // Assert
         Assert.That(shown, Is.EqualTo(sentence));
+    }
+
+    // One form's button in a row
+    private static IElement Button(IElement row, string form)
+    {
+        return row.QuerySelector($"{form} button") ?? throw new InvalidOperationException($"Found no button in {form}.");
     }
 
     // The choices of a select, without its empty first option, joined with " | "

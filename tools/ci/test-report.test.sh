@@ -82,6 +82,24 @@ check "test_report_tail prints the last line the case captured" has "      out: 
 check "test_report_tail prints the last 20 lines only" lacks "out: line 5"
 check "a case with test_report_got still counts as one failed case" test "$(tail -1 <<<"$out")" = "1 cases, 1 failed"
 
+# The case helpers (#1077): pass, fail and expect print the one PASS/FAIL line every *.test.sh shares, and a
+# failed expect shows the command it ran, so a red run names what was checked.
+fake helpers.test.sh 'failures=0
+expect "a command that exits 0" true
+expect "a command with arguments passes" test 1 = 1
+expect "a command that fails" false
+pass "a passing case"
+fail "a failing case"'
+run "$tmp/helpers.test.sh"
+check "expect passes a command that exits 0" has "PASS  a command that exits 0"
+check "expect passes a command with arguments" has "PASS  a command with arguments passes"
+check "expect fails a command that exits non-zero" has "FAIL  a command that fails"
+check "expect shows the command a failed case ran" has "      ran: false"
+check "pass prints a PASS line" has "PASS  a passing case"
+check "fail prints a FAIL line" has "FAIL  a failing case"
+check "the summary counts every pass, fail and expect case" test "$(tail -1 <<<"$out")" = "5 cases, 2 failed"
+check "the failed expect and fail cases make the run exit non-zero" test "$status" != 0
+
 # planted <script> <helper>: a copy of a tools/ci/*.test.sh with one case that fails on purpose. Its FAIL line has to
 # show what the case got, so a red run needs no re-run to see the cause (#477). The case goes above the last line, the exit.
 planted() {

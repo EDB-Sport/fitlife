@@ -5,13 +5,14 @@ using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
 /// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241), changes
 /// its capacity (#1029) and cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
-/// each call (ADR 009); the page shows its answer. The centres and class types to choose from come from the class schedule:
+/// each call (ADR 009); the page shows its answer, and the buttons only where the person may change the class session (#1143). The centres and class types to choose from come from the class schedule:
 /// no endpoint lists them.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
@@ -36,6 +37,12 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     [SupplyParameterFromQuery(Name = "vis")]
     private Guid? ShownClassSessionId { get; set; }
 
+    // Null in a test without a log-in; the page's policy stops everyone else without one
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private StaffAccount Staff { get; set; } = new(AccountId: null, IsAdmin: false);
+
     private ScheduleForm Fields => Form ??= new ScheduleForm();
 
     private IReadOnlyList<ClassSessionResponse> ClassSessions { get; set; } = [];
@@ -49,9 +56,14 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     private string? ErrorSentence { get; set; }
 
     /// <inheritdoc />
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
-        return LoadAsync();
+        if (AuthenticationState is not null)
+        {
+            Staff = StaffAccount.Of((await AuthenticationState.ConfigureAwait(false)).User);
+        }
+
+        await LoadAsync().ConfigureAwait(false);
     }
 
     private static string Seats(ClassSessionResponse session)
@@ -110,8 +122,9 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
             fields.InstructorName.Trim(),
             StaffTime.ToBooking(fields.StartsAt.GetValueOrDefault()),
             fields.DurationMinutes,
-            fields.Capacity);
-        bool scheduled = await ChangeAsync(token => bookingClient.ScheduleClassSessionAsync(request, token), StaffTexts.Scheduled, _ => StaffTexts.ScheduleRejected).ConfigureAwait(false);
+            fields.Capacity,
+            fields.InstructorAccountId?.ToString());
+        bool scheduled = await ChangeAsync(token => bookingClient.ScheduleClassSessionAsync(request, token), StaffTexts.Scheduled, StaffTexts.ForScheduleCode).ConfigureAwait(false);
         if (scheduled)
         {
             Form = new ScheduleForm();
@@ -184,6 +197,8 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
 
         [Required(ErrorMessage = "Skriv instruktørens navn.", AllowEmptyStrings = false)]
         public string InstructorName { get; set; } = string.Empty;
+
+        public Guid? InstructorAccountId { get; set; }
 
         [Required(ErrorMessage = "Vælg en starttid.")]
         public DateTime? StartsAt { get; set; }

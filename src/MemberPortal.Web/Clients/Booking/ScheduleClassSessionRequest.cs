@@ -10,10 +10,12 @@ namespace MemberPortal.Web.Clients.Booking;
 /// <param name="StartsAt">When it starts; after now.</param>
 /// <param name="DurationMinutes">How long it lasts, in minutes; 1 or more.</param>
 /// <param name="Capacity">How many members can have a reservation; 1 or more.</param>
+/// <param name="InstructorAccountId">The account an Admin chose to lead it, or <see langword="null"/>. Booking writes a Træner\'s own (#1143).</param>
 public sealed record ScheduleClassSessionRequest(
     Guid CenterId,
     Guid ClassTypeId,
     string InstructorName,
     DateTimeOffset StartsAt,
     int DurationMinutes,
-    int Capacity);
+    int Capacity,
+    string? InstructorAccountId = null);

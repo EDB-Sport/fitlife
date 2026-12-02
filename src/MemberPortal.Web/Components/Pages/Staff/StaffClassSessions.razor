@@ -40,6 +40,15 @@
             <FormField Id="instructor" Label="Instruktør" For="() => Fields.InstructorName">
                 <InputText id="instructor" class="form-control" @bind-Value="Fields.InstructorName" />
             </FormField>
+            @if (Staff.IsAdmin)
+            {
+                <FormField Id="instructor-account" Label="@StaffTexts.InstructorAccountLabel" For="() => Fields.InstructorAccountId">
+                    <InputSelect id="instructor-account" class="form-select" @bind-Value="Fields.InstructorAccountId">
+                        <option value="">@StaffTexts.NoAccount</option>
+                        <TraenerAccountOptions />
+                    </InputSelect>
+                </FormField>
+            }
             <FormField Id="starts-at" Label="Starttid" For="() => Fields.StartsAt">
                 <InputDate id="starts-at" Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="Fields.StartsAt" />
             </FormField>
@@ -84,7 +93,7 @@
                             <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)">@ParticipantsLinkText(session.Id)</a>
                         </td>
                         <td>
-                            @if (!session.IsCancelled)
+                            @if (!session.IsCancelled && Staff.MayChange(session))
                             {
                                 <form class="move d-flex gap-2 mb-2" method="post" @formname="@($"flyt-{session.Id}")" @onsubmit="() => MoveAsync(session.Id)">
                                     <AntiforgeryToken />

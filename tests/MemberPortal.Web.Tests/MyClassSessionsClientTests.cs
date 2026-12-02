@@ -17,7 +17,7 @@ public sealed class MyClassSessionsClientTests
     private static readonly string Mine = $$"""
         [{"classSession":{"id":"{{SessionId}}","centerId":"{{Anna}}","centerName":"FitLife Aarhus","classTypeId":"{{Anna}}","classTypeName":"Spinning",
         "instructorName":"Louise","startTime":"2026-12-03T09:00:00+00:00","durationMinutes":60,"capacity":20,"freeSeats":19,"isCancelled":false,"instructorAccountId":"louise"},
-        "participants":{"reservations":[{"memberId":"{{Anna}}"}],"waitlistEntries":[]}}]
+        "participants":{"reservations":[{"memberId":"{{Anna}}"}],"waitlistEntries":[]} }]
         """;
 
     [Test]

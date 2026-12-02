@@ -11,17 +11,14 @@ namespace BookingService.Application;
 public sealed class CancelClassSessionCommandHandler
 {
     private readonly IClassSessionRepository _classSessions;
-    private readonly BookingEventPublisher _events;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="classSessions">Where class sessions are stored.</param>
-    /// <param name="events">Publishes ClassSessionCancelled after the save (#242).</param>
     /// <param name="clock">Tells the time now.</param>
-    public CancelClassSessionCommandHandler(IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
+    public CancelClassSessionCommandHandler(IClassSessionRepository classSessions, TimeProvider clock)
     {
         _classSessions = classSessions;
-        _events = events;
         _clock = clock;
     }
 
@@ -48,8 +45,7 @@ public sealed class CancelClassSessionCommandHandler
                 break;
         }
 
-        await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
-        await _events.PublishClassSessionCancelledAsync(classSession).ConfigureAwait(false);
+        await _classSessions.SaveAsync(classSession, BookingEvents.ClassSessionCancelled(classSession), cancellationToken).ConfigureAwait(false); // with its event (#242, #980)
         return CancelClassSessionOutcome.Cancelled;
     }
 }

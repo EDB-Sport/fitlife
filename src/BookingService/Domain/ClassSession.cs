@@ -44,7 +44,7 @@ public sealed class ClassSession
     public Guid ClassTypeId => Details.ClassTypeId;
 
     /// <summary>How many members can have a reservation.</summary>
-    public Capacity Capacity { get; }
+    public Capacity Capacity { get; private set; }
 
     /// <summary>When the class session starts.</summary>
     public DateTimeOffset StartTime { get; private set; }
@@ -316,8 +316,54 @@ public sealed class ClassSession
         }
 
         var memberIds = _reservations.Select(reservation => reservation.MemberId).ToList();
-        _domainEvents.Add(new ClassSessionChanged(Id, memberIds.AsReadOnly(), previousStart, newStart));
+        var waitlistedMemberIds = _waitlist.Select(waitlistEntry => waitlistEntry.MemberId).ToList();
+        _domainEvents.Add(new ClassSessionChanged(Id, memberIds.AsReadOnly(), previousStart, newStart, waitlistedMemberIds.AsReadOnly()));
         return ChangeStartResult.Changed;
+    }
+
+    /// <summary>
+    /// Changes how many members can have a reservation (#1029). Each new seat is handed on as a cancelled seat is: to the first
+    /// waitlist entry, with <see cref="ReservationMade"/>, while the waitlist is open; from 2 hours before start it stays free
+    /// and the waitlist expires. Lowering it keeps every reservation.
+    /// </summary>
+    /// <param name="newCapacity">How many members can have a reservation from now on.</param>
+    /// <param name="clock">Tells the time now.</param>
+    /// <returns>
+    /// <see cref="ChangeCapacityResult.ClassSessionCancelled"/>, <see cref="ChangeCapacityResult.ClassSessionStarted"/>,
+    /// <see cref="ChangeCapacityResult.CapacityUnderOne"/> or <see cref="ChangeCapacityResult.CapacityUnderReservations"/> when
+    /// the capacity doesn't change; then nothing changes and nothing is raised.
+    /// </returns>
+    public ChangeCapacityResult ChangeCapacity(int newCapacity, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsCancelled)
+        {
+            return ChangeCapacityResult.ClassSessionCancelled;
+        }
+
+        if (HasStarted(clock))
+        {
+            return ChangeCapacityResult.ClassSessionStarted;
+        }
+
+        if (newCapacity < 1)
+        {
+            return ChangeCapacityResult.CapacityUnderOne;
+        }
+
+        if (newCapacity < _reservations.Count)
+        {
+            return ChangeCapacityResult.CapacityUnderReservations;
+        }
+
+        Capacity = new Capacity(newCapacity);
+        while (FreeSeats > 0 && _waitlist.Count > 0)
+        {
+            HandOverFreedSeat(clock);
+        }
+
+        return ChangeCapacityResult.Changed;
     }
 
     /// <summary>

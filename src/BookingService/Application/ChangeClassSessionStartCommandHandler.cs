@@ -9,17 +9,14 @@ namespace BookingService.Application;
 public sealed class ChangeClassSessionStartCommandHandler
 {
     private readonly IClassSessionRepository _classSessions;
-    private readonly BookingEventPublisher _events;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the handler.</summary>
     /// <param name="classSessions">Where class sessions are stored.</param>
-    /// <param name="events">Publishes ClassSessionChanged after the save (#242).</param>
     /// <param name="clock">Tells the time now.</param>
-    public ChangeClassSessionStartCommandHandler(IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
+    public ChangeClassSessionStartCommandHandler(IClassSessionRepository classSessions, TimeProvider clock)
     {
         _classSessions = classSessions;
-        _events = events;
         _clock = clock;
     }
 
@@ -48,8 +45,8 @@ public sealed class ChangeClassSessionStartCommandHandler
                 break;
         }
 
-        await _classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false); // a refused save throws ConcurrencyConflictException: 409 ConcurrentChange (#245)
-        await _events.PublishClassSessionChangedAsync(classSession).ConfigureAwait(false);
+        // With its event (#242, #980). A refused save throws ConcurrencyConflictException: 409 ConcurrentChange (#245)
+        await _classSessions.SaveAsync(classSession, BookingEvents.ClassSessionChanged(classSession), cancellationToken).ConfigureAwait(false);
 
         return ChangeClassSessionStartOutcome.Changed;
     }

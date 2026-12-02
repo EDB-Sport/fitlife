@@ -73,6 +73,8 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public List<Guid> CancelledClassSessions { get; } = [];
 
+    public List<(Guid ClassSessionId, int Capacity)> CapacityChanges { get; } = [];
+
     public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
     {
         Scheduled.Add(request);
@@ -82,6 +84,12 @@ internal sealed class FakeBookingClient : IBookingClient
     public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
     {
         Moved.Add((classSessionId, startsAt));
+        return Answer(StaffAnswer);
+    }
+
+    public Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
+    {
+        CapacityChanges.Add((classSessionId, capacity));
         return Answer(StaffAnswer);
     }
 

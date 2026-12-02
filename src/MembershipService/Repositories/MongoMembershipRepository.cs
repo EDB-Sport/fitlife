@@ -12,10 +12,11 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     private readonly IMongoCollection<MembershipDocument> _memberships = database.GetCollection<MembershipDocument>("memberships");
 
     /// <inheritdoc />
-    public Task AddAsync(Membership membership, CancellationToken cancellationToken)
+    public async Task AddAsync(Membership membership, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
-        return _memberships.InsertOneAsync(MembershipDocument.From(membership), options: null, cancellationToken);
+        await _memberships.InsertOneAsync(MembershipDocument.From(membership, version: 1), options: null, cancellationToken).ConfigureAwait(false);
+        membership.Version = 1;
     }
 
     /// <inheritdoc />
@@ -25,10 +26,30 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     }
 
     /// <inheritdoc />
-    public Task SaveAsync(Membership membership, CancellationToken cancellationToken)
+    public async Task SaveAsync(Membership membership, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
-        return _memberships.ReplaceOneAsync(stored => stored.Id == membership.Id, MembershipDocument.From(membership), cancellationToken: cancellationToken);
+        int version = membership.Version;
+
+        // Only the document this copy was read from is replaced (#945). One stored before #945 has no Version: it reads as 0
+        FilterDefinitionBuilder<MembershipDocument> filter = Builders<MembershipDocument>.Filter;
+        FilterDefinition<MembershipDocument> sameVersion = filter.Eq(stored => stored.Version, version);
+        if (version == 0)
+        {
+            sameVersion = filter.Or(sameVersion, filter.Exists(stored => stored.Version, exists: false));
+        }
+
+        ReplaceOneResult result = await _memberships.ReplaceOneAsync(
+                filter.And(filter.Eq(stored => stored.Id, membership.Id), sameVersion),
+                MembershipDocument.From(membership, version + 1),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (result.MatchedCount == 0)
+        {
+            throw new ConcurrencyConflictException($"Membership {membership.Id} was saved by another request since version {version} was read.");
+        }
+
+        membership.Version = version + 1;
     }
 
     /// <inheritdoc />
@@ -81,11 +102,18 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         public bool PaymentDeadlineAnnounced { get; init; }
 
-        public static MembershipDocument From(Membership membership)
+        /// <summary>Missing in a document stored before #946: then null, no payment in progress.</summary>
+        public DateTimeOffset? PaymentStartedAt { get; init; }
+
+        /// <summary>Raised by each save (#945); missing in a document stored before, which reads as 0.</summary>
+        public int Version { get; init; }
+
+        public static MembershipDocument From(Membership membership, int version)
         {
             return new MembershipDocument
             {
                 Id = membership.Id,
+                Version = version,
                 MemberId = membership.MemberId,
                 Type = membership.Type,
                 Status = membership.Status,
@@ -97,6 +125,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 LastTrainingDay = membership.LastTrainingDay,
                 PaymentMissingSince = membership.PaymentMissingSince,
                 PaymentDeadlineAnnounced = membership.PaymentDeadlineAnnounced,
+                PaymentStartedAt = membership.PaymentStartedAt,
             };
         }
 
@@ -112,6 +141,8 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             membership.RestorePausePeriod(PausedFrom, PausedTo);
             membership.RestoreLastTrainingDay(LastTrainingDay);
             membership.RestorePaymentDeadline(PaymentMissingSince, PaymentDeadlineAnnounced);
+            membership.RestorePaymentStarted(PaymentStartedAt);
+            membership.Version = Version;
             return membership;
         }
     }

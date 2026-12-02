@@ -85,6 +85,24 @@ public sealed class MembershipChargeRepositoryTests
     }
 
     [Test]
+    public async Task Save_AStartedPayment_ReadsTheMarkBack()
+    {
+        // Arrange (#946)
+        IMembershipRepository memberships = _factory.Services.GetRequiredService<IMembershipRepository>();
+        var membership = Membership.Start(Guid.NewGuid(), new DateOnly(2026, 11, 24));
+        await memberships.AddAsync(membership, CancellationToken.None).ConfigureAwait(false);
+        var startedAt = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+        membership.StartPayment(startedAt);
+
+        // Act
+        await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Membership? found = await memberships.FindByMemberIdAsync(membership.MemberId, CancellationToken.None).ConfigureAwait(false);
+        Assert.That(found?.PaymentStartedAt, Is.EqualTo(startedAt));
+    }
+
+    [Test]
     public async Task Find_AMembershipThatWasNeverCharged_HasNoCharge()
     {
         // Arrange: as every membership stored before the monthly charge

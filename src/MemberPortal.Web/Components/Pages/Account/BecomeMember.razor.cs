@@ -14,7 +14,7 @@ namespace MemberPortal.Web.Components.Pages.Account;
 /// </summary>
 /// <param name="identityClient">Identity, through the gateway.</param>
 /// <param name="membershipClient">Membership, through the gateway.</param>
-/// <param name="navigation">Redirects to the front page after joining.</param>
+/// <param name="navigation">Redirects to the member's dashboard after joining.</param>
 /// <param name="configuration">Holds <c>DevTools:Enabled</c>, which offers the declined first fee (#901).</param>
 public partial class BecomeMember(IIdentityClient identityClient, IMembershipClient membershipClient, NavigationManager navigation, IConfiguration configuration)
 {
@@ -75,7 +75,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
 
         if (await JoinAsync(accessToken).ConfigureAwait(false))
         {
-            navigation.NavigateTo(PortalAuthentication.FrontPagePath);
+            // The dashboard, not the front page: in compose the status page owns the front page, so the new membership
+            // only showed after another click (#1100)
+            navigation.NavigateTo(PortalRoutes.Dashboard);
         }
     }
 

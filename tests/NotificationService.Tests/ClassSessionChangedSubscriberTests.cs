@@ -67,6 +67,41 @@ public sealed class ClassSessionChangedSubscriberTests
     }
 
     [Test]
+    public async Task HandleAsync_WaitlistedMembers_StoresOneNotificationEachSayingTheyAreStillOnTheWaitlist()
+    {
+        // Arrange (#1025)
+        ClassSessionChanged moved = Moved with { MemberIds = ["member-1"], WaitlistedMemberIds = ["member-3", "member-4"] };
+
+        // Act
+        await Subscriber().HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the same id pattern as for a reserved member, and a text that promises no seat
+        Assert.That(
+            _repository.Stored.Select(notification => (notification.Id, notification.MemberId, notification.Kind, notification.Text)),
+            Is.EquivalentTo(new[]
+            {
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-1", "member-1", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."),
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-3", "member-3", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Du står stadig på ventelisten."),
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-4", "member-4", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Du står stadig på ventelisten."),
+            }));
+    }
+
+    [Test]
+    public async Task HandleAsync_TheSameChangeTwiceWithWaitlistedMembers_StoresEachMemberOnce()
+    {
+        // Arrange (#1025)
+        ClassSessionChanged moved = Moved with { WaitlistedMemberIds = ["member-3"] };
+        ClassSessionChangedSubscriber subscriber = Subscriber();
+        await subscriber.HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        await subscriber.HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored, Has.Count.EqualTo(3));
+    }
+
+    [Test]
     public async Task HandleAsync_TheSameChangeTwice_StoresAndLogsNothingNew()
     {
         // Arrange

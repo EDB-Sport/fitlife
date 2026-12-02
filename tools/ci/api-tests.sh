@@ -8,18 +8,30 @@
 # Prints the seconds of the stack start and of every collection, and the whole run's total (from the top of
 # this script until the stack is stopped), and fails the run when the total goes over its time budget (#703, #809).
 # After the collections it stops the rabbitmq container: NotificationService, which consumes from it, must answer
-# /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698). It
-# runs last, so it can't disturb a collection, and each wait gives up after 60 s.
-# Needs docker, curl and newman (with newman-reporter-htmlextra) on PATH.
+# /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698).
+# While it is stopped the demo Medlem reserves a seat, and once it is started the Medlem's notification log has the
+# ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980). The step runs
+# last, so it can't disturb a collection, and each wait gives up after 60 s.
+# Needs docker, curl, jq and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
 #        Off by default: compose then reuses the images it has, which may be older than your change (#284).
 #        API_TESTS_BUDGET_SECONDS=900 tools/ci/api-tests.sh   replaces the time budget. Building and pulling
 #        images count against it, so a local run that does either may need a higher one.
 #        API_TESTS_OUTAGE_WAIT_SECONDS=120 tools/ci/api-tests.sh   replaces the 60 s of each wait of the outage step.
+#        API_TESTS_CLOCK=<command> tools/ci/api-tests.sh   replaces the clock the run's seconds are measured with, for
+#        the tests: the command prints the seconds, and a fake clock moves on where the stubs would sleep (#989).
 set -uo pipefail
 shopt -s nullglob
-run_started=$SECONDS
+
+# The time in whole seconds. SECONDS follows the wall clock, which can step backwards while the run is going
+# (WSL2 syncs its clock with Windows); a measured total could then come out negative and slip under its budget,
+# which made a timing case of the tests pass at random (#989). The tests set API_TESTS_CLOCK to a fake clock.
+now() {
+  if [ -n "${API_TESTS_CLOCK:-}" ]; then "$API_TESTS_CLOCK"; else echo "$SECONDS"; fi
+}
+
+run_started=$(now)
 
 compose_dir=deploy/compose
 postman=tests/postman
@@ -41,11 +53,14 @@ collections=(
 
 stop_stack() { (cd "$compose_dir" && docker compose down -v); }
 
-# NotificationService through the gateway: ports.sh moves the gateway's port.
-notification=http://localhost:${GATEWAY_PORT:-8080}/api/notification
+# The services through the gateway: ports.sh moves the gateway's port.
+gateway=http://localhost:${GATEWAY_PORT:-8080}
+notification=$gateway/api/notification
 outage_wait=${API_TESTS_OUTAGE_WAIT_SECONDS:-60}
 
 # expect_status <url> <status>: asks until the url answers that status; false after $outage_wait seconds.
+# The wait is real time (SECONDS), not the run's clock: API_TESTS_CLOCK fakes how long the run took, and a fake
+# clock would never reach the end of the wait.
 expect_status() {
   local until=$((SECONDS + outage_wait)) got
   while :; do
@@ -60,17 +75,80 @@ expect_status() {
 
 start_rabbitmq() { (cd "$compose_dir" && docker compose start rabbitmq); }
 
-# The RabbitMQ outage (#698). rabbitmq is started again whatever the checks say, also when the run is interrupted.
+# ask <curl arguments, the url last>: one request. Sets $status and $answer, the body.
+ask() {
+  local response
+  response=$(curl --silent --max-time 10 --write-out '\n%{http_code}' "$@")
+  status=${response##*$'\n'}
+  answer=${response%$'\n'*}
+}
+
+# unexpected <what was asked>: the error line, with what answered
+unexpected() { echo "::error::api-tests: $1 answered $status $answer"; }
+
+demo() { jq -r --arg key "$1" '.values[] | select(.key == $key).value' "$environment"; }
+
+# log_in <e-mail key> <password key>: prints the demo account's access token; false if the log-in fails. It runs
+# inside $( ), so its error line goes to stderr, or the capture would swallow it. reservations_made too.
+log_in() {
+  ask -X POST -H 'Content-Type: application/json' \
+    --data "$(jq -n --arg email "$(demo "$1")" --arg password "$(demo "$2")" '{$email, $password}')" "$gateway/api/identity/tokens"
+  [ "$status" = 200 ] || { unexpected "the log-in of $1" >&2; return 1; }
+  jq -r '.accessToken' <<<"$answer"
+}
+
+# reservations_made <admin token> <member id>: prints how many ReservationMade notifications the member has got
+reservations_made() {
+  ask -H "Authorization: Bearer $1" "$notification/notifications?memberId=$2"
+  [ "$status" = 200 ] || { unexpected "the notification log" >&2; return 1; }
+  jq '[.[] | select(.kind == "ReservationMade")] | length' <<<"$answer"
+}
+
+# The RabbitMQ outage (#698, #980). The demo Medlem logs in and joins, and an Admin logs in, while RabbitMQ is up.
+# rabbitmq is started again whatever the checks say, also when the run is interrupted.
 rabbitmq_outage() {
-  local result=0
+  local result=0 medlem admin class_session member before='' now until
+  medlem=$(log_in medlemEmail medlemPassword) || return 1
+  admin=$(log_in adminEmail adminPassword) || return 1
+  # Joining gives the Medlem an active membership; the Medlem may have one already
+  ask -X POST -H "Authorization: Bearer $medlem" "$gateway/api/membership/members"
+  if [ "$status" != 201 ] && [ "$status" != 409 ]; then unexpected joining; return 1; fi
+  # A class session in the middle of the demo schedule with a free seat: days ahead, inside the 4 weeks one can book
+  ask "$gateway/api/booking/class-sessions"
+  class_session=$(jq -r '[.[] | select((.isCancelled | not) and .freeSeats > 0)] | .[length / 2 | floor].id // empty' <<<"$answer" 2>/dev/null)
+  if [ -z "$class_session" ]; then
+    echo "::error::api-tests: the class schedule has no class session with a free seat; it answered $status."
+    return 1
+  fi
+
   trap 'start_rabbitmq; stop_stack' EXIT
   if (cd "$compose_dir" && docker compose stop rabbitmq); then
     expect_status "$notification/health" 503 && expect_status "$notification/health/live" 200 || result=1
+    ask -X POST -H "Authorization: Bearer $medlem" "$gateway/api/booking/class-sessions/$class_session/reservations"
+    if [ "$status" = 201 ]; then
+      member=$(jq -r '.memberId' <<<"$answer")
+      before=$(reservations_made "$admin" "$member") || before=''
+    else
+      unexpected "reserving with rabbitmq stopped"
+      result=1
+    fi
   else
     echo "::error::api-tests: rabbitmq couldn't be stopped."
     result=1
   fi
   if ! start_rabbitmq || ! expect_status "$notification/health" 200; then result=1; fi
+
+  # Booking publishes the kept event once RabbitMQ is back, and Notification logs it
+  if [ -n "$before" ]; then
+    until=$((SECONDS + outage_wait))
+    while now=$(reservations_made "$admin" "$member") && [ "$now" -le "$before" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
+    if [ -z "$now" ] || [ "$now" -le "$before" ]; then
+      echo "::error::api-tests: the Medlem's notification log has no new ReservationMade ${outage_wait} s after rabbitmq started; Booking lost the event."
+      result=1
+    fi
+  else
+    result=1
+  fi
   trap stop_stack EXIT
   return "$result"
 }
@@ -89,14 +167,14 @@ up=(docker compose up -d --wait)
 
 trap stop_stack EXIT
 echo "::group::Start the stack"
-stack_started=$SECONDS
+stack_started=$(now)
 if ! (cd "$compose_dir" && "${up[@]}"); then
   echo "::endgroup::"
   echo "::error::api-tests: the compose stack in $compose_dir didn't start, so no collection ran."
   exit 1
 fi
 timing_names=("stack start")
-timing_seconds=("$((SECONDS - stack_started))")
+timing_seconds=("$(( $(now) - stack_started ))")
 echo "::endgroup::"
 
 mkdir -p "$reports"
@@ -105,14 +183,14 @@ for collection in "${collections[@]}"; do
   folder=$(basename "$(dirname "$collection")")
   name="$folder-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection"
-  started=$SECONDS
+  started=$(now)
   if ! newman run "$collection" -e "$environment" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::error::api-tests: $collection failed."
     failed=1
   fi
-  elapsed=$((SECONDS - started))
+  elapsed=$(( $(now) - started ))
   timing_names+=("$name")
   timing_seconds+=("$elapsed")
   echo "::endgroup::"
@@ -123,29 +201,29 @@ done
 for collection in "$postman"/mocks/*.mock-tests.postman_collection.json; do
   name="mocks-public-$(basename "$collection" .postman_collection.json)"
   echo "::group::$collection (public Postman Mock Server)"
-  started=$SECONDS
+  started=$(now)
   if ! newman run "$collection" -e "$postman/environments/local.postman_environment.json" -r cli,junit,htmlextra \
       --reporter-junit-export "$reports/$name.xml" \
       --reporter-htmlextra-export "$reports/$name.html"; then
     echo "::warning::api-tests: $collection failed against the public Postman Mock Server; the local mock run decides the job."
   fi
-  elapsed=$((SECONDS - started))
+  elapsed=$(( $(now) - started ))
   timing_names+=("$name")
   timing_seconds+=("$elapsed")
   echo "::endgroup::"
 done
 
 echo "::group::RabbitMQ outage"
-started=$SECONDS
+started=$(now)
 rabbitmq_outage || failed=1
 timing_names+=("rabbitmq outage")
-timing_seconds+=("$((SECONDS - started))")
+timing_seconds+=("$(( $(now) - started ))")
 echo "::endgroup::"
 
 # Stopped here and not only on exit, so the total includes it.
 stop_stack
 trap - EXIT
-total_seconds=$((SECONDS - run_started))
+total_seconds=$(( $(now) - run_started ))
 
 # The seconds of each step and the whole run's total, on stdout and on the run's summary page (#703, #809).
 echo "Timing (seconds per step):"

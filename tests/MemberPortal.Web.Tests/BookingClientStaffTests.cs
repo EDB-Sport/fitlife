@@ -103,6 +103,41 @@ public sealed class BookingClientStaffTests
     }
 
     [Test]
+    public async Task ChangeCapacityAsync_PutsTheNewCapacity_AndIsAcceptedOn204()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NoContent, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClientResult<int?> answer = await Client(services).ChangeCapacityAsync(ClassSessionId, 25, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        using var body = JsonDocument.Parse(gateway.Body ?? "{}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer, Is.EqualTo(ClientResult.Ok<int?>(null, HttpStatusCode.NoContent)));
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Put));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{ClassSessionId}/capacity")));
+            Assert.That(body.RootElement.GetProperty("capacity").GetInt32(), Is.EqualTo(25));
+        });
+    }
+
+    [Test]
+    public async Task ChangeCapacityAsync_On409_IsRejectedWithBookingsCode()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, """{"title":"There are more reservations than seats.","code":"CapacityUnderReservations"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClientResult<int?> answer = await Client(services).ChangeCapacityAsync(ClassSessionId, 1, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<int?>(HttpStatusCode.Conflict, "CapacityUnderReservations")));
+    }
+
+    [Test]
     public async Task CancelClassSessionAsync_PostsToTheCancellation_AndIsAcceptedOn204()
     {
         // Arrange

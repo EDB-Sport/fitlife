@@ -13,6 +13,7 @@ public sealed class TokenWriterTests
     private static readonly DateTimeOffset Now = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
     private static readonly string[] OnlyFitLife = ["fitlife"];
     private static readonly string[] OnlyMedlem = ["Medlem"];
+    private static readonly string[] BothReservationScopes = ["reservations:read reservations:write"];
 
     private static TokenWriter Writer(string? signingKey)
     {
@@ -43,6 +44,50 @@ public sealed class TokenWriterTests
         Assert.That(token.Subject, Is.EqualTo(account.Id.ToString()));
         Assert.That(token.Claims.Where(claim => string.Equals(claim.Type, "role", StringComparison.Ordinal)).Select(claim => claim.Value), Is.EqualTo(OnlyMedlem));
         Assert.That(token.Alg, Is.EqualTo("HS256"));
+    }
+
+    [Test]
+    public void Write_ForAMedlem_HasTheScopesToReadAndChangeReservations()
+    {
+        // Act
+        LogInResult result = Writer(SigningKey).Write(AnAccount());
+
+        // Assert
+        Assert.That(ScopeClaims(result), Is.EqualTo(BothReservationScopes));
+    }
+
+    [Test]
+    public void Write_ForAMedlemWhoIsAlsoTraener_HasTheScopes()
+    {
+        // Arrange
+        Account account = AnAccount();
+        account.GiveRole(Role.Traener);
+
+        // Act
+        LogInResult result = Writer(SigningKey).Write(account);
+
+        // Assert
+        Assert.That(ScopeClaims(result), Is.EqualTo(BothReservationScopes));
+    }
+
+    [TestCase("Træner")]
+    [TestCase("Admin")]
+    public void Write_ForAStaffOnlyAccount_HasNoScope(string role)
+    {
+        // Arrange
+        var account = Account.Create("staff@fitlife.example", "AQAAAAIAAYagAAAAEhash", Role.FromName(role));
+
+        // Act
+        LogInResult result = Writer(SigningKey).Write(account);
+
+        // Assert
+        Assert.That(ScopeClaims(result), Is.Empty);
+    }
+
+    private static IEnumerable<string> ScopeClaims(LogInResult result)
+    {
+        var token = new JsonWebToken(result.AccessToken);
+        return token.Claims.Where(claim => string.Equals(claim.Type, "scope", StringComparison.Ordinal)).Select(claim => claim.Value);
     }
 
     [Test]

@@ -4,13 +4,17 @@ using FitLife.Messaging.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Testcontainers.RabbitMq;
 
 namespace FitLife.Messaging.IntegrationTests;
 
-/// <summary>A message the subscriber can't handle is tried again, and then kept in a dead-letter queue, never lost (#257).</summary>
+/// <summary>
+/// A message the subscriber can't handle is tried again after a growing wait (#1204), and then kept in a dead-letter queue,
+/// never lost (#257).
+/// </summary>
 public sealed class DeadLetterTests
 {
     // QueueTopology.DeliveryLimit, written out so that a changed limit fails here (#257)
@@ -55,10 +59,46 @@ public sealed class DeadLetterTests
     }
 
     [Test]
+    public async Task Consume_SubscriberFailsWhileAShortOutageLasts_HandlesTheEventAndLeavesNothingInTheDeadLetterQueue()
+    {
+        // Arrange: on the real clock, failures 1 s apart (the first wait) and then the next try after 2 s more
+        var subscriber = new OutageSubscriber(TimeSpan.FromSeconds(1.5));
+        using IHost host = await StartHostAsync(subscriber).ConfigureAwait(false);
+
+        // Act
+        await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        ReservationMade handled = await subscriber.Handled.WaitAsync(Timeout).ConfigureAwait(false);
+        uint deadLetters = await MessageCountAsync(ConsumerOf(host).Queue + ".dead-letter").ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(handled, Is.EqualTo(Sample));
+            Assert.That(subscriber.Failures, Is.EqualTo(2));
+            Assert.That(deadLetters, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Consume_SubscriberFails_TriesAgainAfterTheFirstWait()
+    {
+        // Arrange
+        var subscriber = new OutageSubscriber(TimeSpan.FromSeconds(1.5));
+        using IHost host = await StartHostAsync(subscriber).ConfigureAwait(false);
+
+        // Act
+        await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, CancellationToken.None).ConfigureAwait(false);
+        await subscriber.Handled.WaitAsync(Timeout).ConfigureAwait(false);
+
+        // Assert: 1 s on the consumer's timer, which may fire a little early on a coarse clock
+        Assert.That(subscriber.Calls[1] - subscriber.Calls[0], Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(0.95)));
+    }
+
+    [Test]
     public async Task Consume_SubscriberAlwaysFails_PutsTheMessageInTheDeadLetterQueue()
     {
         // Arrange
-        using IHost host = await StartHostAsync(new FailingSubscriber(failures: int.MaxValue)).ConfigureAwait(false);
+        using IHost host = await StartHostAsync(new FailingSubscriber(failures: int.MaxValue), new FastTimeProvider()).ConfigureAwait(false);
         Task<string> deadLetter = FirstDeadLetterAsync(ConsumerOf(host).Queue);
 
         // Act
@@ -74,7 +114,7 @@ public sealed class DeadLetterTests
     {
         // Arrange
         var subscriber = new FailingSubscriber(failures: int.MaxValue);
-        using IHost host = await StartHostAsync(subscriber).ConfigureAwait(false);
+        using IHost host = await StartHostAsync(subscriber, new FastTimeProvider()).ConfigureAwait(false);
         Task<string> deadLetter = FirstDeadLetterAsync(ConsumerOf(host).Queue);
 
         // Act
@@ -83,6 +123,22 @@ public sealed class DeadLetterTests
 
         // Assert
         Assert.That(subscriber.Calls, Is.EqualTo(1 + DeliveryLimit));
+    }
+
+    [Test]
+    public async Task Consume_SubscriberAlwaysFails_LogsOneErrorThatTheMessageIsDeadLettered()
+    {
+        // Arrange: the consumer reads how many deliveries came before from RabbitMQ's x-delivery-count header
+        using var logs = new ErrorLogs();
+        using IHost host = await StartHostAsync(new FailingSubscriber(failures: int.MaxValue), new FastTimeProvider(), logs).ConfigureAwait(false);
+        Task<string> deadLetter = FirstDeadLetterAsync(ConsumerOf(host).Queue);
+
+        // Act
+        await host.Services.GetRequiredService<IEventPublisher>().PublishAsync(Sample, CancellationToken.None).ConfigureAwait(false);
+        await deadLetter.WaitAsync(Timeout).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(logs.Lines.Count(line => line.Contains("is dead-lettered", StringComparison.Ordinal)), Is.EqualTo(1));
     }
 
     [Test]
@@ -100,9 +156,14 @@ public sealed class DeadLetterTests
         Assert.That(body, Is.EqualTo("not json"));
     }
 
-    private async Task<IHost> StartHostAsync(FailingSubscriber subscriber)
+    private async Task<IHost> StartHostAsync(IEventSubscriber<ReservationMade> subscriber, TimeProvider? time = null, ILoggerProvider? logs = null)
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
+
         var broker = new Uri(_rabbitMq.GetConnectionString());
         string[] credentials = broker.UserInfo.Split(':');
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
@@ -114,7 +175,12 @@ public sealed class DeadLetterTests
         });
         builder.Services.AddRabbitMq(builder.Configuration);
         builder.Services.AddEventPublisher();
-        builder.Services.AddSingleton<IEventSubscriber<ReservationMade>>(subscriber);
+        builder.Services.AddSingleton(subscriber);
+        if (time is not null)
+        {
+            builder.Services.AddSingleton(time);
+        }
+
         builder.Services.AddEventConsumer<ReservationMade>("test-" + Guid.NewGuid().ToString("N"));
         IHost host = builder.Build();
         await host.StartAsync().ConfigureAwait(false);
@@ -146,6 +212,21 @@ public sealed class DeadLetterTests
                 };
                 await channel.BasicConsumeAsync(queue + ".dead-letter", autoAck: true, consumer).ConfigureAwait(false);
                 return await first.Task.WaitAsync(Timeout).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<uint> MessageCountAsync(string queue)
+    {
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) };
+        IConnection connection = await factory.CreateConnectionAsync().ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            IChannel channel = await connection.CreateChannelAsync().ConfigureAwait(false);
+            await using (channel.ConfigureAwait(false))
+            {
+                QueueDeclareOk queueState = await channel.QueueDeclarePassiveAsync(queue).ConfigureAwait(false);
+                return queueState.MessageCount;
             }
         }
     }

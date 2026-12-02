@@ -82,6 +82,39 @@ public sealed class NotificationLogTests : IDisposable
         });
     }
 
+    [Test]
+    public async Task NotificationLog_AsTraener_PostingEveryFieldOfTheFormAsABrowserDoes_ShowsTheLog()
+    {
+        // Arrange: a Træner's cookie, and every hidden field of the page's own form, duplicates kept, as a browser sends them (#1046)
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
+        List<KeyValuePair<string, string>> fields = HiddenFieldsOfForm(page, "vis-notifikationer");
+        fields.Add(new KeyValuePair<string, string>("SearchFields.AccountId", AnnaAccount.ToString()));
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri("/personale/beskeder", UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert: one antiforgery token in the form, and the post is answered with the log, not 400
+        Assert.Multiple(() =>
+        {
+            Assert.That(fields.Count(field => string.Equals(field.Key, "__RequestVerificationToken", StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        });
+    }
+
+    // The hidden fields of the one form whose _handler is the form name, in page order, duplicates kept
+    private static List<KeyValuePair<string, string>> HiddenFieldsOfForm(string page, string formName)
+    {
+        int handler = page.IndexOf($"name=\"_handler\" value=\"{formName}\"", StringComparison.Ordinal);
+        Assert.That(handler, Is.GreaterThanOrEqualTo(0), $"The page has no form named {formName}.");
+        int start = page.LastIndexOf("<form", handler, StringComparison.Ordinal);
+        int end = page.IndexOf("</form>", handler, StringComparison.Ordinal);
+        string formHtml = page[start..end];
+        return [.. System.Text.RegularExpressions.Regex.Matches(formHtml, """<input type="hidden" name="(?<name>[^"]+)" value="(?<value>[^"]*)" */?>""", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1))
+            .Select(match => new KeyValuePair<string, string>(WebUtility.HtmlDecode(match.Groups["name"].Value), WebUtility.HtmlDecode(match.Groups["value"].Value)))];
+    }
+
     private async Task<HttpResponseMessage> LogInAsync(string role)
     {
         _factory.Identity.Role = role;

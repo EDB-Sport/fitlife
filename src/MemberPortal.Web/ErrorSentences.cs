@@ -60,6 +60,9 @@ public static class ErrorSentences
     /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
     public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";
 
+    /// <summary>Booking's <c>NoWaitlist</c>: personal training has one seat and no waitlist (#1144).</summary>
+    public const string NoWaitlist = "Personlig træning har ingen venteliste.";
+
     /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
     public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
 
@@ -113,6 +116,7 @@ public static class ErrorSentences
             "WaitlistClosed" => WaitlistClosed,
             "ClassSessionNotFull" => ClassSessionNotFull,
             "MemberAlreadyOnWaitlist" => MemberAlreadyOnWaitlist,
+            "NoWaitlist" => NoWaitlist,
             "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,

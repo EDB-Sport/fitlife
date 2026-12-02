@@ -4,11 +4,11 @@
     font-size: var(--text-label);
 }
 
-.my-class-session {
+.my-class-session, .day ::deep .my-personal-training {
     margin-bottom: var(--space-2);
 }
 
-.summary {
+.day ::deep .summary {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -16,12 +16,22 @@
     margin-bottom: var(--space-2);
 }
 
-.summary time {
+.day ::deep .summary time {
     min-width: 4em;
     font-size: var(--text-heading);
 }
 
-.summary .what {
+.day ::deep .summary .what {
     flex: 1;
     min-width: 10em;
+}
+
+/* A time for personal training is one row (#1144): there are many, and at most one name */
+.day ::deep .my-personal-training {
+    padding: var(--space-2) var(--space-3);
+}
+
+.day ::deep .my-personal-training .summary {
+    min-height: var(--control-height);
+    margin-bottom: 0;
 }

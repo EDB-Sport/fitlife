@@ -66,6 +66,12 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         await LoadAsync().ConfigureAwait(false);
     }
 
+    // Nobody can change a cancelled class session
+    private bool MayChange(ClassSessionResponse session)
+    {
+        return !session.IsCancelled && Staff.MayChange(session);
+    }
+
     private static string Seats(ClassSessionResponse session)
     {
         if (session.IsCancelled)

@@ -1,0 +1,19 @@
+@using MemberPortal.Web.Clients.Booking
+
+@* One time for personal training on /personale/mine-tider (#1144): free, with a button that removes it, or booked, with the member's name *@
+<article class="my-personal-training card">
+    <div class="summary">
+        <time>@DanishDateTimeFormat.FormatTime(ClassSession.StartTime.DateTime)</time>
+        <span class="what"><strong>@ClassSession.ClassTypeName</strong>, @ClassSession.CenterName</span>
+        @if (MemberName is null)
+        {
+            <span class="chip chip-full">@StaffTexts.FreeTime</span>
+            <button type="submit" form="@RemoveFormName" name="@RemoveFieldName" value="@ClassSession.Id" class="btn btn-sm btn-outline-secondary">@StaffTexts.RemoveTime</button>
+        }
+        else
+        {
+            <span class="member">@MemberName</span>
+            <span class="chip chip-booked">@StaffTexts.BookedTime</span>
+        }
+    </div>
+</article>

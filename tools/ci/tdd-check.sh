@@ -15,9 +15,11 @@
 #                               with no cases on one side fails as an incomplete list, naming the project,
 #                               not as removed tests. Each side also lists the projects only the other side's
 #                               list names, so a list run that loses a project's "Test run for" line (while
-#                               still counting its cases) cannot drop it from that side (#1207). A per-project
-#                               sum short of the side's own list is also an incomplete list, and when the sums
-#                               differ both sides' per-project counts are printed.
+#                               still counting its cases) cannot drop it from that side (#1207). A project
+#                               whose DLL is missing on that side is one the PR added or removed and is
+#                               skipped; one whose DLL exists must list, and a count of 0 is an incomplete
+#                               list. A per-project sum short of the side's own list is also an incomplete
+#                               list, and when the sums differ both sides' per-project counts are printed.
 #   4. Red on base              the PR's tests pass with the change and fail without it
 #                               (production code reset to the base branch, tests kept).
 #                               A test that no longer compiles on base counts as red. A run that stops before
@@ -155,21 +157,24 @@ project_dlls() { # project_dlls <dir> <solution list output>
 }
 
 # The cases of each test project, listed one project at a time (#923): each DLL is listed on its own (already
-# built, so a second or two each). A DLL that only the other side's list names is listed here too, and counted
-# only when it exists here and lists cases (#1207): a parallel solution list can lose a project's "Test run
-# for" line while still counting its cases, so the other side's list recovers it. A project the PR really adds
-# or removes has no DLL here (or lists no case), and is not counted. Writes "<project> <cases>" lines to
-# <counts file> and prints the sum.
+# built, so a second or two each). A DLL that only the other side's list names is listed here too (#1207): a
+# parallel solution list can lose a project's "Test run for" line while still counting its cases, so the other
+# side's list recovers it. A project the PR really adds or removes has no DLL on one side, so it is skipped
+# there; when the DLL exists, a listing error fails the count, and a project that lists no case is recorded
+# with 0 so it fails as an incomplete list rather than vanishing. Writes "<project> <cases>" lines to <counts
+# file> and prints the sum.
 project_counts() { # project_counts <dir> <DLLs, one per line> <counts file> [the other side's DLLs]
-  local dll n sum=0 out; out=$(mktemp)
+  local dll path n sum=0 out; out=$(mktemp)
   # This side's own projects first, then the ones only the other side's list names (#1207).
   while IFS= read -r dll; do
     [[ -n $dll ]] || continue
-    if grep -qxF -- "$dll" <<<"$2"; then
-      if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
-    elif ! n=$(list_tests "$1" "$out" "$dll") || (( n == 0 )); then
-      continue
+    if ! grep -qxF -- "$dll" <<<"$2"; then
+      # Only the other side's list names it: skip it when this side has no such DLL (the PR added or
+      # removed the project). The path is absolute only when it was not under the listed directory.
+      if [[ $dll == /* ]]; then path=$dll; else path=$1/$dll; fi
+      [[ -f $path ]] || continue
     fi
+    if ! n=$(list_tests "$1" "$out" "$dll"); then rm -f "$out"; return 1; fi
     echo "$(basename "$dll" .dll) $n" >> "$3"
     sum=$((sum + n))
   done < <(printf '%s\n' "$2" "${4:-}" | awk 'NF && !seen[$0]++')

@@ -453,12 +453,15 @@ expect_tdd "a // comment added under libs/ passes without a test" pass "$(libs_c
 # "Test run for <path>/<Project>.dll" lines are not next to their cases (the PR side prints every header first,
 # the base every case first; seen on #928). <drop> is a shell condition: when it holds, CalculatorTests lists no
 # case. <hide header> is one too: when it holds, the whole list run leaves out CalculatorTests' "Test run for"
-# line but still lists its cases, the way one project's header went missing in #1207. Every list run is counted
-# in $lists (<repo>.lists); the PR side is listed first, then the base.
-# project_pr <drop> [PR change] [hide header]: the base gets the runner and a second project (ClockTests), the
-# PR adds pr.marker and runs <PR change> (default: a README line).
+# line but still lists its cases, the way one project's header went missing in #1207. <fail listing> is one
+# too: when it holds, listing CalculatorTests on its own fails, the way a lost list run can produce no list.
+# A full list run also creates tests/bin/<Project>.dll for each test file present, the way the build does, so
+# a project the PR added or removed has no DLL on that side. Every list run is counted in $lists
+# (<repo>.lists); the PR side is listed first, then the base.
+# project_pr <drop> [PR change] [hide header] [fail listing]: the base gets the runner and a second project
+# (ClockTests), the PR adds pr.marker and runs <PR change> (default: a README line).
 project_pr() {
-  local repo runner hide=${3:-false}; repo=$(fixture)
+  local repo runner hide=${3:-false} fail_listing=${4:-false}; repo=$(fixture)
   runner=$(tail -n +2 "$repo/run-tests.sh")
   { echo '#!/usr/bin/env bash'
     cat <<RUNNER
@@ -478,9 +481,14 @@ if [ "\${1:-}" = --list-tests ]; then
   dll=\$(printf '%s\\n' "\$@" | grep '\\.dll\$')
   if [ -n "\$dll" ]; then
     project=\$(basename "\$dll" .dll)
+    if [ "\$project" = CalculatorTests ] && { $fail_listing; }; then
+      echo "error: the tests of \$project could not be listed" >&2; exit 1
+    fi
     header "\$project"; echo 'The following Tests are available:'; cases_of "\$project"
     exit 0
   fi
+  mkdir -p tests/bin
+  for file in tests/*.cs; do : > "tests/bin/\$(basename "\$file" .cs).dll"; done
   projects=\$(for file in tests/*.cs; do basename "\$file" .cs; done)
   if [ -f pr.marker ]; then
     for p in \$projects; do if [ "\$p" = CalculatorTests ] && { $hide; }; then continue; fi; header "\$p"; done
@@ -535,6 +543,15 @@ expect_tdd "differing per-project sums print the PR's counts (#1207)" fail "$rep
 # A project that neither list names is caught by the per-project sum against each side's own full list.
 expect_tdd "a project both list runs lost their header for is an incomplete list (#1207)" \
   fail "$(project_pr false '' 'true')" "the test list is incomplete"
+# A project that only the other side's list names is skipped only when its DLL is missing on this side, which
+# means the PR added or removed the project. When the DLL exists, a listing error fails the count, and a
+# project that lists no case is recorded as 0 so it fails as an incomplete list rather than vanishing (#1207).
+expect_tdd "a project that only the other side names and cannot be listed is not skipped (#1207)" \
+  fail "$(project_pr '[ ! -f pr.marker ]' '' '[ ! -f pr.marker ]' '[ ! -f pr.marker ]')" \
+  "could not be listed on its own"
+expect_tdd "a project that only the other side names and lists no case is an incomplete list (#1207)" \
+  fail "$(project_pr '[ ! -f pr.marker ]' '' '[ ! -f pr.marker ]')" \
+  "CalculatorTests listed 0 cases on base and 3 in the PR"
 
 # 4d. The red-on-base worktree is removed on exit and on interrupt (#479).
 # interrupted_pr <repo>: the runner stops the check itself (SIGTERM) once it runs in the base copy (no src/Subtractor.cs).

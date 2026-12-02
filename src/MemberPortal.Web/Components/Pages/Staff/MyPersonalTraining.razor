@@ -8,7 +8,7 @@
         @if (MemberName is null)
         {
             <span class="chip chip-full">@StaffTexts.FreeTime</span>
-            <button type="submit" form="@RemoveFormName" name="@RemoveFieldName" value="@ClassSession.Id" class="btn btn-sm btn-outline-secondary">@StaffTexts.RemoveTime</button>
+            <button type="submit" form="@RemoveFormName" name="@RemoveFieldName" value="@ClassSession.Id" class="btn btn-sm btn-outline-secondary"><RowLabel Text="@StaffTexts.RemoveTime" Row="@ClassSessionRowText.For(ClassSession.ClassTypeName, ClassSession.StartTime)" /></button>
         }
         else
         {

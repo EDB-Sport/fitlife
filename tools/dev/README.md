@@ -39,6 +39,11 @@ Run the commands from anywhere in the repo: they do not depend on the current fo
   `GH=gh.exe tools/dev/review-ready.sh <pr>`.
 - **`jq`**, for `pr-gates.sh`, `review-ready.sh`, `wait-ci.sh` and `feature-status.sh`. On macOS: `brew install jq`;
   on Windows: `winget install jqlang.jq`.
+- **`python3`** with **PyYAML** (`pip install pyyaml`), for the `scripts` step of `check.sh`: many `tools/ci/*.test.sh`
+  run python3, and those that read a workflow need PyYAML. Without them those tests skip on a laptop with one line
+  saying why, and fail in CI (#449, #950). On Windows the `python3` on the PATH is often the Microsoft Store alias,
+  which exits 49: install Python (python.org, or `winget install Python.Python.3.13`), or turn the alias off
+  (Settings > Apps > Advanced app settings > App execution aliases).
 - **Docker Desktop**, for `preview.sh` (its compose stack), for `browser-tests.sh` (its compose stack) and
   for `check.sh` (the test step runs the Testcontainers tests). On WSL the Docker CLI must be on the PATH; if it
   isn't, name the Windows CLI:

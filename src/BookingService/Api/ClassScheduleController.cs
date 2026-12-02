@@ -45,7 +45,7 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">Where, what, with whom, when, how long and how many seats.</param>
     /// <param name="scheduleClassSession">Checks the request and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="400">The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).</response>
+    /// <response code="400">The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), the instructor's name is missing (code InstructorNameMissing), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).</response>
     /// <response code="403">The token has neither the role Træner nor Admin, or a Træner chose another account to lead it (code NotYourClassSession).</response>
     /// <response code="404">No such center (code CenterNotFound) or class type (code ClassTypeNotFound).</response>
     /// <response code="409">The instructor leads another class session at that time (code InstructorBusy).</response>
@@ -58,7 +58,8 @@ public sealed class ClassScheduleController : ControllerBase
         nameof(ScheduleClassSessionOutcome.StartNotInTheFuture),
         nameof(ScheduleClassSessionOutcome.CapacityUnderOne),
         nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute),
-        nameof(ScheduleClassSessionOutcome.InstructorNameMissing))]
+        nameof(ScheduleClassSessionOutcome.InstructorNameMissing),
+        nameof(ScheduleClassSessionOutcome.PersonalTrainingShape))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ScheduleClassSessionOutcome.CenterNotFound), nameof(ScheduleClassSessionOutcome.ClassTypeNotFound))]
     [ProblemCodes(StatusCodes.Status409Conflict, nameof(ScheduleClassSessionOutcome.InstructorBusy))]
     [ProducesResponseType<ClassSessionResponse>(StatusCodes.Status201Created)]
@@ -96,6 +97,8 @@ public sealed class ClassScheduleController : ControllerBase
                 return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The duration must be at least 1 minute.", nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute));
             case ScheduleClassSessionOutcome.InstructorNameMissing:
                 return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The instructor's name is missing.", nameof(ScheduleClassSessionOutcome.InstructorNameMissing));
+            case ScheduleClassSessionOutcome.PersonalTrainingShape:
+                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "Personal training lasts 30 minutes and has one seat.", nameof(ScheduleClassSessionOutcome.PersonalTrainingShape));
             case ScheduleClassSessionOutcome.CenterNotFound:
                 return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such center.", nameof(ScheduleClassSessionOutcome.CenterNotFound));
             case ScheduleClassSessionOutcome.ClassTypeNotFound:
@@ -222,7 +225,7 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
-    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).</response>
+    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), it is personal training (code PersonalTrainingShape), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/capacity")]
     [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ChangeClassSessionCapacityOutcome.NotYourClassSession))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionCapacityOutcome.ClassSessionNotFound))]
@@ -232,6 +235,7 @@ public sealed class ClassScheduleController : ControllerBase
         nameof(ChangeClassSessionCapacityOutcome.ClassSessionStarted),
         nameof(ChangeClassSessionCapacityOutcome.CapacityUnderOne),
         nameof(ChangeClassSessionCapacityOutcome.CapacityUnderReservations),
+        nameof(ChangeClassSessionCapacityOutcome.PersonalTrainingShape),
         nameof(ReserveSeatOutcome.ConcurrentChange))]
     [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
     [Consumes("application/json")]
@@ -265,6 +269,8 @@ public sealed class ClassScheduleController : ControllerBase
                 return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least 1.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.CapacityUnderReservations:
                 return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least the number of reservations.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.PersonalTrainingShape:
+                return CodedProblem(StatusCodes.Status409Conflict, "Personal training always has one seat.", outcome.ToString());
             default:
                 throw new UnreachableException($"ChangeClassSessionCapacityOutcome.{outcome} has no status code.");
         }

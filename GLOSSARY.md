@@ -30,6 +30,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Center | One of FitLife's six centres [PB p. 3] | `Center` | ExerciseGym | Booking | Entity | Gym, Location, Club, Site |
 | Holdtype | A kind of class that recurs in the schedule, e.g. spinning or yoga | `ClassType` | – | Booking | Entity | Activity, Program, Course |
 | Hold | One scheduled run of a class: centre, class type, instructor, start time, duration and capacity | `ClassSession` | Event | Booking | Aggregate root | Session, Class, Lesson, Event |
+| Personlig træningstid | A Hold of the Holdtype "Personlig træning": 30 minutes with one Træner, one seat and no waitlist. The Træner opens the times and one member books each | `PersonalTraining` | – | Booking | Term | PT session, Appointment, Slot |
 | Starttid | When a class session starts: a date and a time with an offset (ISO 8601). `startTime` in JSON and event contracts | `StartTime` | DateTime | Booking | Value object | StartDate, StartsAt, Begin, Time, Date |
 | Kapacitet | How many members can have a reservation on one class session | `Capacity` | – | Booking | Value object | Seats, Size, Max, Limit |
 | Holdoplysninger | A class session's centre, class type, instructor and duration. Its start time is Starttid | `ClassSessionDetails` | – | Booking | Value object | Info, Metadata, Description |

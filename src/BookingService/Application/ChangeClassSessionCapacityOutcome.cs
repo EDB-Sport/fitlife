@@ -23,4 +23,7 @@ public enum ChangeClassSessionCapacityOutcome
 
     /// <summary>The class session is another Træner's (#1143).</summary>
     NotYourClassSession,
+
+    /// <summary>Personal training always has one seat (#1144).</summary>
+    PersonalTrainingShape,
 }

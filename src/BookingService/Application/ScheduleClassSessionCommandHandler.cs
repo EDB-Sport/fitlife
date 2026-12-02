@@ -90,6 +90,11 @@ public sealed class ScheduleClassSessionCommandHandler
             return ScheduleClassSessionOutcome.InstructorNameMissing;
         }
 
+        if (command.ClassTypeId == PersonalTraining.ClassTypeId && !PersonalTraining.HasItsShape(command.DurationMinutes, command.Capacity))
+        {
+            return ScheduleClassSessionOutcome.PersonalTrainingShape;
+        }
+
         return null;
     }
 

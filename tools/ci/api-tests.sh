@@ -47,6 +47,10 @@ reports=newman-reports
 # One named value; API_TESTS_BUDGET_SECONDS overrides it.
 budget_seconds=${API_TESTS_BUDGET_SECONDS:-360}
 
+# How long Booking may take to answer 503 MembershipUnavailable with Membership stopped (#991): Booking's own limit
+# is 2 s (Membership:Resilience in appsettings.json, TO-BE section 5), plus CI margin. Whole seconds, like the clock.
+membership_unavailable_max_seconds=5
+
 # Collections in the order they run. mocks/*.mock.postman_collection.json backs the mock server and isn't a test.
 collections=(
   "$postman"/services/*.postman_collection.json
@@ -176,7 +180,7 @@ rabbitmq_outage() {
 # The Membership outage (#979). The demo Medlem logs in and joins while Membership is up; every check runs, and
 # membership-svc is started again whatever they say, also when the run is interrupted.
 membership_outage() {
-  local result=0 token class_session reservation started
+  local result=0 token class_session reservation started took
   token=$(log_in medlemEmail medlemPassword) || return 1
 
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -194,10 +198,15 @@ membership_outage() {
     ask "$gateway/api/booking/class-sessions"
     [ "$status" = 200 ] || { unexpected "the class schedule with Membership stopped"; result=1; }
 
-    started=$SECONDS
+    started=$(now)
     ask -X POST -H "Authorization: Bearer $token" "$reservation"
     if [ "$status" = 503 ] && [ "$(problem_code)" = MembershipUnavailable ]; then
-      echo "With Membership stopped, reserving answered 503 MembershipUnavailable after $((SECONDS - started)) s."
+      took=$(($(now) - started))
+      echo "With Membership stopped, reserving answered 503 MembershipUnavailable after ${took} s."
+      if [ "$took" -gt "$membership_unavailable_max_seconds" ]; then
+        echo "::error::api-tests: reserving with Membership stopped answered 503 after ${took} s, over the ${membership_unavailable_max_seconds} s limit."
+        result=1
+      fi
     else
       unexpected "reserving with Membership stopped"
       result=1

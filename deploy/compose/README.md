@@ -15,7 +15,8 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 `loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
 `COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
 three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
-container.
+container. An existing `.env` written before #1009 has no `COMPOSE_PROFILES` line: add `COMPOSE_PROFILES=full`
+to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|

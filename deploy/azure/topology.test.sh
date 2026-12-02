@@ -576,9 +576,9 @@ for context, (name, nginx_variable, _) in SERVICES.items():
 #     ASPNETCORE_HTTP_PORTS.
 LEFT_OUT = {
     "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge, which only the local stack does (#901)",
-    # #717: compose runs the services in Development so their Scalar pages answer; the group leaves the key unset, so
-    # ASP.NET Core's default, Production, applies (the owner's decision on #717)
-    "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development so their Scalar pages answer; unset in the group is Production (#717)",
+    # #717: compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; the group
+    # leaves the key unset, so ASP.NET Core's default, Production, applies (the owner's decision on #717)
+    "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; unset in the group is Production (#717)",
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}

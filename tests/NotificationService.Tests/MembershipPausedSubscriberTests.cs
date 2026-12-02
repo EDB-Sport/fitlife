@@ -17,6 +17,12 @@ public sealed class MembershipPausedSubscriberTests
 
     private static readonly string[] CorrelatedLine = ["Notification to member member-1: Dit medlemskab er sat på pause fra 01.12.2026 til 31.12.2026. (correlation ID corr-1)"];
 
+    private static readonly string[] BothPeriods =
+    [
+        "Dit medlemskab er sat på pause fra 10.12.2026 til 20.12.2026.",
+        "Dit medlemskab er sat på pause fra 10.12.2026 til 31.12.2026.",
+    ];
+
     private readonly InMemoryNotificationRepository _repository = new();
     private readonly CapturingLogger<MembershipPausedSubscriber> _logger = new();
 
@@ -52,9 +58,9 @@ public sealed class MembershipPausedSubscriberTests
         // Act
         await new MembershipPausedSubscriber(_repository, new FixedTime(now), _logger).HandleAsync(December, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the key is the member and the pause's first day (contracts/events/README.md)
+        // Assert: the key is the member and both days of the pause (contracts/events/README.md, #1035)
         Notification stored = _repository.Stored.Single();
-        Assert.That((stored.Id, stored.MemberId, stored.Kind, stored.OccurredAt), Is.EqualTo(("membership-paused:member-1:2026-12-01", "member-1", "MembershipPaused", now)));
+        Assert.That((stored.Id, stored.MemberId, stored.Kind, stored.OccurredAt), Is.EqualTo(("membership-paused:member-1:2026-12-01:2026-12-31", "member-1", "MembershipPaused", now)));
     }
 
     [Test]
@@ -69,6 +75,20 @@ public sealed class MembershipPausedSubscriberTests
 
         // Assert
         Assert.That((_repository.Stored.Count, _logger.NotificationLines.Count()), Is.EqualTo((1, 1)));
+    }
+
+    [Test]
+    public async Task HandleAsync_APauseReplacedWithTheSameFirstDay_StoresTwoNotifications()
+    {
+        // Arrange: 10-20 December, replaced before it starts by 10-31 December (#1035)
+        MembershipPausedSubscriber subscriber = Subscriber();
+        await subscriber.HandleAsync(new MembershipPaused("member-1", new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 20)), CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        await subscriber.HandleAsync(new MembershipPaused("member-1", new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 31)), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored.Select(notification => notification.Text), Is.EquivalentTo(BothPeriods));
     }
 
     [Test]

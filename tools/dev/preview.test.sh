@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for tools/dev/preview.sh (issue #521). Fake git, gh and docker (passed as GIT, GH and DOCKER) log their
 # calls and answer from fixtures in a temp directory, so no case needs Docker, GitHub or a real worktree.
+# The stack it starts is the light one by default (the empty COMPOSE_PROFILES) and the full one with --full (#1009).
 # Usage: tools/dev/preview.test.sh   (from anywhere in the repo; VERBOSE=1 for the PASS lines; exit 0 = all cases pass)
 . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"
 set -uo pipefail
@@ -33,10 +34,18 @@ case "$args" in
 esac
 exit 0
 FAKE
-# Fake docker: logs the folder it runs in and its arguments; exits $FAKE_DOCKER_EXIT.
+# Fake docker: logs the folder it runs in, its arguments and the COMPOSE_PROFILES it got (<unset> when unset,
+# empty when the script emptied it); answers `ps` from $FAKE_DIR/stacks, one "<compose project>|<createdAt>" line
+# per running container; the other calls exit $FAKE_DOCKER_EXIT.
 cat >"$work/docker" <<'FAKE'
 #!/usr/bin/env bash
-echo "docker $* (in $PWD)" >>"$FAKE_DIR/calls"
+echo "docker $* (in $PWD) (COMPOSE_PROFILES=${COMPOSE_PROFILES-<unset>})" >>"$FAKE_DIR/calls"
+case " $* " in
+  *" ps "*)
+    [ -f "$FAKE_DIR/stacks" ] && cat "$FAKE_DIR/stacks"
+    exit 0
+    ;;
+esac
 exit "${FAKE_DOCKER_EXIT:-0}"
 FAKE
 chmod +x "$work/gh" "$work/git" "$work/docker"
@@ -49,9 +58,15 @@ new_case() {
   : >"$fx/calls"
 }
 
-# run [args...]: runs the script with the fakes; sets out, status and calls
+# stacks <line...>: what `docker ps` reports as running containers: "<compose project>|<createdAt>".
+stacks() {
+  printf '%s\n' "$@" >"$fx/stacks"
+}
+
+# run [args...]: runs the script with the fakes; sets out, status and calls. COMPOSE_PROFILES is removed from the
+# environment, so a value in the caller's shell can't stand in for what the script sets (or doesn't).
 run() {
-  out=$(cd "$fx/repo" && FAKE_DIR="$fx" GH="$work/gh" GIT="$work/git" DOCKER="$work/docker" \
+  out=$(cd "$fx/repo" && env -u COMPOSE_PROFILES FAKE_DIR="$fx" GH="$work/gh" GIT="$work/git" DOCKER="$work/docker" \
     PREVIEW_DIR="$fx/previews" "$script" "$@" 2>&1)
   status=$?
   calls=$(cat "$fx/calls")
@@ -79,13 +94,17 @@ check "makes a worktree of the head outside the caller's checkout" has_call "git
 check "says where the worktree is" has "$fx/previews/fitlife-pr-42"
 check "runs compose with --build and --wait in deploy/compose of the worktree, under its own project name" \
   has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
+check "the default is the light set: COMPOSE_PROFILES is emptied for compose, whatever .env or the shell says" \
+  has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose) (COMPOSE_PROFILES=)"
+check "the default doesn't enable the full profile" no_call "--profile full"
+check "says it starts the light stack" has "Starting the light stack"
 check "a missing .env is created from .env.example" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
 check "prints the URL" has "http://localhost:8080"
 check "prints the demo log-ins" has "medlem@fitlife.example, traener@fitlife.example, admin@fitlife.example"
 check "says where the passwords are" has "DEMO_MEDLEM_PASSWORD, DEMO_TRAENER_PASSWORD and DEMO_ADMIN_PASSWORD in $fx/previews/fitlife-pr-42/deploy/compose/.env"
 check "says a first start can take about 10 minutes" has "about 10 minutes"
 check "says how to stop it" has "docker compose -p fitlife-pr-42 down"
-check "says how to remove the worktree" has "git worktree remove $fx/previews/fitlife-pr-42"
+check "says how to remove the worktree" has "git worktree remove --force $fx/previews/fitlife-pr-42"
 check "doesn't touch the caller's checkout (no checkout, switch, reset or stash)" no_call "git checkout"
 check "doesn't switch the caller's branch" no_call "git switch"
 
@@ -96,6 +115,33 @@ run 42
 check "a second run moves the existing worktree to the new head" has_call "git -C $fx/previews/fitlife-pr-42 checkout --detach abc123"
 check "an existing .env is kept" grep -qxF "GATEWAY_PORT=9090" "$fx/previews/fitlife-pr-42/deploy/compose/.env"
 check "the URL follows GATEWAY_PORT in .env" has "http://localhost:9090"
+
+new_case
+run 42 --full
+check "the --full flag: exit 0" test "$status" = 0
+check "the --full flag starts every container through the profile" \
+  has_call "docker compose --profile full -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
+check "the --full flag doesn't clear COMPOSE_PROFILES" has_call "(COMPOSE_PROFILES=<unset>)"
+check "the --full flag says it starts the full stack" has "Starting the full stack"
+check "the --full flag still creates the .env" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
+
+new_case
+stacks "fitlife|2026-12-01 08:00:00 +0000 UTC" \
+  "fitlife-pr-41|2026-12-01 10:00:00 +0000 UTC" \
+  "fitlife-pr-42|2026-12-02 09:00:00 +0000 UTC"
+run 43
+check "two preview stacks up: exit 3, the documented refusal" test "$status" = 3
+check "two preview stacks up: names the stacks" has "fitlife-pr-41,fitlife-pr-42"
+check "two preview stacks up: prints the down -v command for the oldest" has "docker compose -p fitlife-pr-41 down -v"
+check "two preview stacks up: doesn't fetch the new PR" no_call "git fetch"
+check "two preview stacks up: doesn't make a worktree" no_call "git worktree add"
+check "two preview stacks up: doesn't start a stack" no_call "docker compose -p fitlife-pr-43 up"
+
+new_case
+stacks "fitlife-pr-41|2026-12-01 10:00:00 +0000 UTC"
+run 42
+check "one preview stack up: starts normally" test "$status" = 0
+check "one preview stack up: starts the new stack" has_call "docker compose -p fitlife-pr-42 up -d --build --wait"
 
 new_case
 rm "$fx/pr.txt"
@@ -113,9 +159,40 @@ check "a closed or merged PR: no compose" no_call "docker"
 new_case
 FAKE_DOCKER_EXIT=1 run 42
 check "compose fails: non-zero exit" test "$status" != 0
+check "compose fails: stops what started with down -v" \
+  has_call "docker compose -p fitlife-pr-42 down -v (in $fx/previews/fitlife-pr-42/deploy/compose)"
+
+new_case
+mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
+run --down 42
+check "--down: exit 0" test "$status" = 0
+check "--down: stops the stack with down -v in its worktree" \
+  has_call "docker compose -p fitlife-pr-42 down -v (in $fx/previews/fitlife-pr-42/deploy/compose)"
+check "--down: removes the worktree" has_call "git worktree remove --force $fx/previews/fitlife-pr-42"
+check "--down: doesn't ask GitHub for the PR" no_call "gh pr"
+check "--down: doesn't touch the caller's checkout" no_call "git checkout"
+check "--down: leaves the owner's own stack (project fitlife) alone" no_call "compose -p fitlife "
+check "--down: doesn't start a stack" no_call "docker compose -p fitlife-pr-42 up"
+
+new_case
+mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
+FAKE_DOCKER_EXIT=1 run --down 42
+check "--down when compose fails: exit 1" test "$status" = 1
+check "--down when compose fails: tried down -v" has_call "docker compose -p fitlife-pr-42 down -v"
+check "--down when compose fails: keeps the worktree for a retry" no_call "git worktree remove"
+
+new_case
+run 42 --all
+check "a flag other than --full: usage and exit 2" test "$status" = 2
+check "a flag other than --full: no compose" no_call "docker"
 
 new_case
 run
 check "no PR number: usage and exit 2" test "$status" = 2
+
+new_case
+run --down
+check "no PR number after --down: usage and exit 2" test "$status" = 2
+check "no PR number after --down: usage names --down" has "--down <pr number>"
 
 exit $((failures > 0))

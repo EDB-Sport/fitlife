@@ -196,6 +196,54 @@ public sealed class StaffClassSessionsTests : BunitContext
         Assert.That(cut.Find("[role=alert]").TextContent, Is.EqualTo(ErrorSentences.Generic));
     }
 
+    [Test]
+    public void StaffClassSessions_ShowsAPladserFormWithTheCapacityOnEachClassSession()
+    {
+        // Act
+        IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
+
+        // Assert
+        IElement row = cut.Find("tr.class-session");
+        IElement? input = row.QuerySelector("form.capacity input[name=NewCapacity]");
+        Assert.Multiple(() =>
+        {
+            Assert.That(input?.GetAttribute("value"), Is.EqualTo("20"));
+            Assert.That(input?.GetAttribute("min"), Is.EqualTo("1"));
+            Assert.That(row.QuerySelector($"form.capacity label[for='{input?.Id}']")?.TextContent, Is.EqualTo("Nye pladser"));
+            Assert.That(row.QuerySelector("form.capacity button")?.TextContent.Trim(), Is.EqualTo("Ret pladser"));
+        });
+    }
+
+    [Test]
+    public void ChangeCapacity_WithoutANumber_ShowsTheSentenceAndDoesNotCallBooking()
+    {
+        // Arrange
+        IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
+
+        // Act
+        cut.Find("tr.class-session form.capacity").Submit();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(_booking.CapacityChanges, Is.Empty);
+            Assert.That(cut.Find("[role=alert]").TextContent, Is.EqualTo("Pladser skal være mindst 1."));
+        });
+    }
+
+    [TestCase("CapacityUnderReservations", "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.")]
+    [TestCase("CapacityUnderOne", "Pladser skal være mindst 1.")]
+    [TestCase("ClassSessionCancelled", "Holdet er allerede aflyst.")]
+    [TestCase("ClassSessionStarted", "Holdet er gået i gang og kan ikke ændres.")]
+    public void ForCode_OfAChangedCapacity_IsTheCodesSentence(string code, string sentence)
+    {
+        // Act
+        string shown = StaffTexts.ForCode(code);
+
+        // Assert
+        Assert.That(shown, Is.EqualTo(sentence));
+    }
+
     // The choices of a select, without its empty first option, joined with " | "
     private static string Options(IRenderedComponent<StaffClassSessions> cut, string select)
     {

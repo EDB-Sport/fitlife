@@ -56,6 +56,10 @@ try
     builder.Services.AddScoped<IEventSubscriber<PaymentFailed>, PaymentFailedSubscriber>();
     builder.Services.AddEventConsumer<PaymentFailed>("notification");
 
+    // Betalingsfrist overskredet from Membership (#1022): one notification per missing payment
+    builder.Services.AddScoped<IEventSubscriber<PaymentDeadlinePassed>, PaymentDeadlinePassedSubscriber>();
+    builder.Services.AddEventConsumer<PaymentDeadlinePassed>("notification");
+
     WebApplication app = builder.Build();
 
     // First, so every log line of the request carries its X-Correlation-ID

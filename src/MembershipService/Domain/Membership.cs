@@ -69,6 +69,14 @@ public sealed class Membership
     /// <summary>When a payment of a missing fee started (Betaling i gang, #946); null when none is in progress.</summary>
     public DateTimeOffset? PaymentStartedAt { get; private set; }
 
+    /// <summary>
+    /// Betalingsfrist (#1023): the day <see cref="PaymentDeadlinePassed"/> becomes true, <see cref="PaymentDeadlineDays"/> days after
+    /// <see cref="PaymentMissingSince"/>. Null unless the membership is Betaling mangler with that day known.
+    /// </summary>
+    public DateOnly? PaymentDeadline => Status == MembershipStatus.PaymentMissing && PaymentMissingSince is { } since
+        ? since.AddDays(PaymentDeadlineDays)
+        : null;
+
     /// <summary>Whether the passed payment deadline of this Betaling mangler was announced; false again once it is paid (#863).</summary>
     public bool PaymentDeadlineAnnounced { get; private set; }
 
@@ -213,9 +221,7 @@ public sealed class Membership
     /// <returns>True from day 7 on.</returns>
     public bool PaymentDeadlinePassed(DateOnly day)
     {
-        return Status == MembershipStatus.PaymentMissing
-            && PaymentMissingSince is { } since
-            && day >= since.AddDays(PaymentDeadlineDays);
+        return PaymentDeadline is { } deadline && day >= deadline;
     }
 
     /// <summary>

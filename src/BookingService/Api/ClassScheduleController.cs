@@ -25,16 +25,17 @@ public sealed class ClassScheduleController : ControllerBase
         _classSchedule = classSchedule;
     }
 
-    /// <summary>Lists the upcoming class sessions of a centre, or of every centre, by start, with names and free seats. No login needed.</summary>
+    /// <summary>Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.</summary>
     /// <remarks>Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.</remarks>
     /// <param name="centerId">The centre; leave it out for every centre.</param>
+    /// <param name="classTypeId">The class type; leave it out for every class type. An unknown one gives an empty list (#1030).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     [HttpGet]
     [AllowAnonymous]
     [ProducesResponseType<IReadOnlyList<ClassSessionResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, [FromQuery] Guid? classTypeId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId, classTypeId), cancellationToken).ConfigureAwait(false);
         return Ok(schedule.Select(ToResponse).ToList());
     }
 
@@ -187,6 +188,61 @@ public sealed class ClassScheduleController : ControllerBase
                 return CodedProblem(StatusCodes.Status409Conflict, "The new start time must be after now.", outcome.ToString());
             default:
                 throw new UnreachableException($"ChangeClassSessionStartOutcome.{outcome} has no status code.");
+        }
+    }
+
+    /// <summary>
+    /// Changes how many members can have a reservation on a class session (#1029). New seats go to the first waitlist entries, in
+    /// order, each with ReservationMade; a lower capacity keeps every reservation.
+    /// </summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="request">The new capacity.</param>
+    /// <param name="changeCapacity">Changes and saves the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="404">No such class session (code ClassSessionNotFound).</response>
+    /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).</response>
+    [HttpPut("{id:guid}/capacity")]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionCapacityOutcome.ClassSessionNotFound))]
+    [ProblemCodes(
+        StatusCodes.Status409Conflict,
+        nameof(ChangeClassSessionCapacityOutcome.ClassSessionCancelled),
+        nameof(ChangeClassSessionCapacityOutcome.ClassSessionStarted),
+        nameof(ChangeClassSessionCapacityOutcome.CapacityUnderOne),
+        nameof(ChangeClassSessionCapacityOutcome.CapacityUnderReservations),
+        nameof(ReserveSeatOutcome.ConcurrentChange))]
+    [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<Results<NoContent, ProblemHttpResult>> PutCapacity(
+        Guid id,
+        ChangeCapacityRequest request,
+        [FromServices] ChangeClassSessionCapacityCommandHandler changeCapacity,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(changeCapacity);
+        ChangeClassSessionCapacityOutcome outcome = await changeCapacity.Handle(new ChangeClassSessionCapacityCommand(id, request.Capacity), cancellationToken).ConfigureAwait(false);
+        switch (outcome)
+        {
+            case ChangeClassSessionCapacityOutcome.Changed:
+                return TypedResults.NoContent();
+            case ChangeClassSessionCapacityOutcome.ClassSessionNotFound:
+                return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.ClassSessionCancelled:
+                return CodedProblem(StatusCodes.Status409Conflict, "The class session is cancelled.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.ClassSessionStarted:
+                return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.CapacityUnderOne:
+                return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least 1.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.CapacityUnderReservations:
+                return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least the number of reservations.", outcome.ToString());
+            default:
+                throw new UnreachableException($"ChangeClassSessionCapacityOutcome.{outcome} has no status code.");
         }
     }
 

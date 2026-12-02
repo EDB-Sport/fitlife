@@ -6,7 +6,8 @@ namespace BookingService.Seed;
 
 /// <summary>
 /// Loads the demo data in the background after start-up, when <c>Seed:Enabled</c> is true (Development and compose): six centres, three class types,
-/// and two class sessions per centre and day for the next 4 weeks (#255). Every run tops the schedule up to 4 weeks from that
+/// and two class sessions per centre and day for the next 4 weeks (#255). A few of them are full, some with a waitlist, so the
+/// waitlist can be tried (#1107). Every run tops the schedule up to 4 weeks from that
 /// run's now and keeps what is stored, reservations included, so a restart or a redeploy refreshes it (decision on #217). Until
 /// MongoDB answers it tries again, so the service can start together with it. Any other failure is logged as one error, and the
 /// service runs without the demo data. /health is unhealthy until the seed has finished (<see cref="ClassSessionSeedHealthCheck"/>).
@@ -39,6 +40,11 @@ public sealed partial class ClassSessionSeeder : BackgroundService
 
     // The last 8 bytes of every seeded class session id, so the ids can't clash with ids Guid.NewGuid() gives
     private static readonly byte[] SeededIdTail = [0x5e, 0xed, 0xde, 0x00, 0x00, 0x00, 0x02, 0x55];
+
+    // Seeded demo members, who take the seats of the full class sessions (#1107). Fixed ids with their own tail, so they are
+    // never a demo log-in's member: Membership gives those a new id, and a demo log-in can still join the waitlist
+    private static readonly byte[] DemoMemberIdTail = [0x5e, 0xed, 0xde, 0x00, 0x00, 0x00, 0x0e, 0xb0];
+    private const int DemoWaitlistEntries = 2;
 
     private static readonly Instructor[] Instructors = [new("Mette"), new("Jonas"), new("Sara")];
     private static readonly TimeSpan ClassSessionDuration = TimeSpan.FromMinutes(60);
@@ -106,14 +112,14 @@ public sealed partial class ClassSessionSeeder : BackgroundService
         int added = 0;
         for (int day = 1; day <= DaysAhead; day++)
         {
-            added += await AddMissingClassSessionsAsync(repository, today.AddDays(day), cancellationToken).ConfigureAwait(false);
+            added += await AddMissingClassSessionsAsync(repository, today.AddDays(day), _clock, cancellationToken).ConfigureAwait(false);
         }
 
         LogSeeded(added);
     }
 
     /// <summary>Adds the class sessions of one day that aren't stored yet, and says how many it added.</summary>
-    private static async Task<int> AddMissingClassSessionsAsync(IClassSessionRepository repository, DateOnly date, CancellationToken cancellationToken)
+    private static async Task<int> AddMissingClassSessionsAsync(IClassSessionRepository repository, DateOnly date, TimeProvider clock, CancellationToken cancellationToken)
     {
         int added = 0;
         for (int centerIndex = 0; centerIndex < Centers.Length; centerIndex++)
@@ -123,7 +129,9 @@ public sealed partial class ClassSessionSeeder : BackgroundService
                 Guid id = SeededId(date, centerIndex, slot);
                 if (await repository.GetByIdAsync(id, cancellationToken).ConfigureAwait(false) is null)
                 {
-                    await repository.AddAsync(ClassSessionAt(id, date, centerIndex, slot), cancellationToken).ConfigureAwait(false);
+                    ClassSession classSession = ClassSessionAt(id, date, centerIndex, slot);
+                    FillWithDemoMembers(classSession, date, centerIndex, slot, clock);
+                    await repository.AddAsync(classSession, cancellationToken).ConfigureAwait(false);
                     added++;
                 }
             }
@@ -145,6 +153,50 @@ public sealed partial class ClassSessionSeeder : BackgroundService
         var startTime = new DateTimeOffset(date.ToDateTime(new TimeOnly(17 + slot, 0)), TimeSpan.Zero);
         var details = new ClassSessionDetails(Centers[centerIndex].Id, classType.Id, Instructors[(day + slot) % Instructors.Length], ClassSessionDuration);
         return new ClassSession(id, new Capacity(20), startTime, details);
+    }
+
+    /// <summary>
+    /// Fills a few class sessions with demo members when they are added (#1107): Center 1's second class session every third day,
+    /// with a waitlist, and Center 2's second every fourth day, without one. Only when added, so a later run adds no seats, and
+    /// the rule goes by the date, so every 4 weeks ahead have some. Only the second slot: the smoke and flow tests reserve the
+    /// schedule's first class session, which starts in the first slot. Added without events: the demo members get no notifications.
+    /// </summary>
+    private static void FillWithDemoMembers(ClassSession classSession, DateOnly date, int centerIndex, int slot, TimeProvider clock)
+    {
+        if (slot != 1)
+        {
+            return;
+        }
+
+        if (centerIndex == 0 && date.DayNumber % 3 == 0)
+        {
+            int demoMember = TakeEverySeat(classSession, clock);
+            for (int entry = 0; entry < DemoWaitlistEntries; entry++)
+            {
+                classSession.JoinWaitlist(DemoMemberId(demoMember + entry), clock);
+            }
+        }
+        else if (centerIndex == 1 && date.DayNumber % 4 == 0)
+        {
+            TakeEverySeat(classSession, clock);
+        }
+    }
+
+    // Reserves every free seat for demo members 0, 1, 2, ..., and says how many it took
+    private static int TakeEverySeat(ClassSession classSession, TimeProvider clock)
+    {
+        int demoMember = 0;
+        while (classSession.FreeSeats > 0 && classSession.Reserve(DemoMemberId(demoMember), clock) == ReservationResult.Made)
+        {
+            demoMember++;
+        }
+
+        return demoMember;
+    }
+
+    private static Guid DemoMemberId(int index)
+    {
+        return new Guid(index + 1, 0, 0, DemoMemberIdTail);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "MongoDB isn't ready, so the demo class sessions aren't loaded yet. Trying again in {Seconds} s")]

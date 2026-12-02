@@ -50,7 +50,7 @@ public sealed class ClassSessionSeederTests
     }
 
     [Test]
-    public async Task SeedAsync_OnAnEmptyDatabase_StoresOnlyClassSessionsThatCanBeReserved()
+    public async Task SeedAsync_OnAnEmptyDatabase_StoresOnlyClassSessionsThatCanBeReservedOrHaveAWaitlist()
     {
         // Arrange
         using ClassSessionSeeder seeder = Seeder();
@@ -58,11 +58,56 @@ public sealed class ClassSessionSeederTests
         // Act
         await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
 
-        // Assert
+        // Assert: a class session with a free seat can be reserved; a full one can be waited for (#1107)
         Assert.Multiple(() =>
         {
             Assert.That(_classSessions.All, Is.Not.Empty);
-            Assert.That(_classSessions.All.Select(classSession => classSession.Reserve(Guid.NewGuid(), _clock)), Is.All.EqualTo(ReservationResult.Made));
+            Assert.That(_classSessions.All.Where(classSession => classSession.FreeSeats > 0).Select(classSession => classSession.Reserve(Guid.NewGuid(), _clock)), Is.All.EqualTo(ReservationResult.Made));
+            Assert.That(_classSessions.All.Where(classSession => classSession.FreeSeats == 0).Select(classSession => classSession.JoinWaitlist(Guid.NewGuid(), _clock)), Is.All.EqualTo(WaitlistResult.Joined));
+        });
+    }
+
+    [Test]
+    public async Task SeedAsync_OnAnEmptyDatabase_FillsSomeUpcomingClassSessionsAndPutsMembersOnTheWaitlist()
+    {
+        // Arrange
+        using ClassSessionSeeder seeder = Seeder();
+
+        // Act
+        await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the waitlist can be tried without filling a class session by hand (#1107), also in the first days
+        ClassSession[] full = [.. _classSessions.All.Where(classSession => classSession.FreeSeats == 0)];
+        ClassSession[] fullThisWeek = [.. full.Where(classSession => classSession.StartTime < Now.AddDays(7))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(fullThisWeek, Has.Length.GreaterThanOrEqualTo(2));
+            Assert.That(fullThisWeek.Count(classSession => classSession.Waitlist.Count > 0), Is.GreaterThanOrEqualTo(1));
+            Assert.That(full, Has.Length.LessThan(_classSessions.All.Count / 4), "Most class sessions must still have free seats.");
+            // The smoke, flow and MCP tests reserve the first class session of the schedule
+            Assert.That(_classSessions.All.MinBy(classSession => classSession.StartTime)?.FreeSeats, Is.GreaterThan(0), "The schedule's first class session is full.");
+        });
+    }
+
+    [Test]
+    public async Task SeedAsync_FullClassSessions_AreTakenByTheSameSeededDemoMembersOnEveryRun()
+    {
+        // Arrange
+        using ClassSessionSeeder seeder = Seeder();
+        await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
+        Guid[] firstRun = [.. _classSessions.All.SelectMany(classSession => classSession.Reservations.Select(reservation => reservation.MemberId).Concat(classSession.Waitlist.Select(entry => entry.MemberId))).Distinct()];
+        _classSessions = new StoredClassSessions();
+        using ClassSessionSeeder onAnotherDatabase = Seeder();
+
+        // Act: another database, so every class session is added again
+        await onAnotherDatabase.SeedAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: fixed ids, so they are never a demo log-in's member (Membership gives those a new id)
+        Guid[] secondRun = [.. _classSessions.All.SelectMany(classSession => classSession.Reservations.Select(reservation => reservation.MemberId).Concat(classSession.Waitlist.Select(entry => entry.MemberId))).Distinct()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstRun, Is.Not.Empty);
+            Assert.That(secondRun, Is.EquivalentTo(firstRun));
         });
     }
 
@@ -72,8 +117,9 @@ public sealed class ClassSessionSeederTests
         // Arrange
         using ClassSessionSeeder seeder = Seeder();
         await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
-        ClassSession reserved = _classSessions.All[0];
+        ClassSession reserved = _classSessions.All.First(classSession => classSession.FreeSeats > 0);
         reserved.Reserve(Guid.NewGuid(), _clock);
+        int seatsAndEntriesBefore = _classSessions.All.Sum(classSession => classSession.Reservations.Count + classSession.Waitlist.Count);
         Guid[] idsBefore = [.. _classSessions.All.Select(classSession => classSession.Id)];
 
         // Act
@@ -84,6 +130,7 @@ public sealed class ClassSessionSeederTests
         {
             Assert.That(_classSessions.All.Select(classSession => classSession.Id), Is.EquivalentTo(idsBefore));
             Assert.That(_classSessions.Get(reserved.Id)?.Reservations, Has.Count.EqualTo(1));
+            Assert.That(_classSessions.All.Sum(classSession => classSession.Reservations.Count + classSession.Waitlist.Count), Is.EqualTo(seatsAndEntriesBefore), "A second run added reservations or waitlist entries.");
             Assert.That(_referenceData.Centers, Has.Count.EqualTo(6));
         });
     }

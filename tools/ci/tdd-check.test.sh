@@ -60,6 +60,12 @@ public class CalculatorTests
 }
 EOF
   echo 'public static class Clock { public static int Ticks() => 1; }' > "$repo/libs/Clock.cs"
+  # A LIST_CMD that records each call, so a case can tell whether check 3 listed the tests (#1223).
+  cat > "$repo/list-marked.sh" <<'EOF'
+#!/usr/bin/env bash
+[ -z "${LIST_MARKER:-}" ] || echo listed >> "$LIST_MARKER"
+exec bash run-tests.sh --list-tests "$@"
+EOF
   commit "$repo" "base"
   echo "$repo"
 }
@@ -456,7 +462,8 @@ expect_tdd "a // comment added under libs/ passes without a test" pass "$(libs_c
 # line but still lists its cases, the way one project's header went missing in #1207. Every list run is counted
 # in $lists (<repo>.lists); the PR side is listed first, then the base.
 # project_pr <drop> [PR change] [hide header]: the base gets the runner and a second project (ClockTests), the
-# PR adds pr.marker and runs <PR change> (default: a README line).
+# PR adds pr.marker and runs <PR change> (default: a comment in tests/ClockTests.cs, so the PR touches TEST_DIR
+# and check 3 runs; #1223).
 project_pr() {
   local repo runner hide=${3:-false}; repo=$(fixture)
   runner=$(tail -n +2 "$repo/run-tests.sh")
@@ -499,7 +506,7 @@ RUNNER
   printf 'public class ClockTests\n{\n    [Test]\n    public void Ticks_IsOne() { }\n}\n' > "$repo/tests/ClockTests.cs"
   commit "$repo" "runner with projects"
   touch "$repo/pr.marker"
-  eval "${2:-echo docs >> \"\$repo/README.md\"}"
+  eval "${2:-echo '// a note' >> \"\$repo/tests/ClockTests.cs\"}"
   commit "$repo" "pr"
   echo "$repo"
 }
@@ -548,6 +555,69 @@ if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  an interrupted check 
 repo=$(feature_pr)
 expect_tdd "a finished check leaves no worktree" pass "$repo"
 if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  a finished check leaves no worktree (list)"; else echo "FAIL  a finished check leaves no worktree (list)"; git -C "$repo" worktree list | sed 's/^/      /'; failures=$((failures + 1)); fi
+
+# 4f. Check 3 (no test removed) lists the tests only when the PR changes a file under TEST_DIR (#1223): a test
+# case can only be removed through a file under TEST_DIR, so every other PR skips both list runs.
+# expect_tdd_listing <description> <pass|fail> <repo> <ran|not-ran> [text the output must contain]:
+# like expect_tdd, with a LIST_CMD that records each call in <repo>.list-ran.
+expect_tdd_listing() {
+  local out status marker="$3.list-ran" listed=not-ran
+  rm -f "$marker"
+  out=$(cd "$3" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" LIST_CMD="bash list-marked.sh" \
+    LIST_MARKER="$marker" "$check" 2>&1)
+  status=$?
+  [ ! -f "$marker" ] || listed=ran
+  if { [ "$2" = pass ] && [ "$status" -eq 0 ]; } || { [ "$2" = fail ] && [ "$status" -ne 0 ] && grep -qF -- "${5:-}" <<<"$out"; }; then
+    if [ "$listed" = "$4" ]; then
+      pass "$1"
+    else
+      fail "$1: expected the listing to be $4, but it was $listed"
+    fi
+  else
+    fail "$1: expected $2${5:+ with '$5'}, got exit $status"
+    echo "$out" | sed 's/^/      /'
+  fi
+}
+
+repo=$(fixture)
+echo 'more docs' >> "$repo/README.md"
+commit "$repo" "docs only"
+expect_tdd_listing "a docs-only PR passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(comment_pr '// Stryker disable once Boolean')
+expect_tdd_listing "a comment-only production change passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(fixture)
+echo 'public static class Subtractor { public static int Subtract(int a, int b) => a - b; }' > "$repo/src/Subtractor.cs"
+commit "$repo" "production code without a test"
+expect_tdd_listing "production code without a test fails check 1 and never lists the tests (#1223)" \
+  fail "$repo" not-ran "no test under tests/ was added or changed"
+
+repo=$(fixture)
+cat > "$repo/tests/MoreTests.cs" <<'EOF'
+public class MoreTests
+{
+    [Test]
+    public void More() { }
+}
+EOF
+commit "$repo" "add a test file"
+expect_tdd_listing "an added test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+echo '// a note' >> "$repo/tests/CalculatorTests.cs"
+commit "$repo" "modify a test file"
+expect_tdd_listing "a modified test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+git -C "$repo" rm --quiet tests/CalculatorTests.cs
+commit "$repo" "delete the test file"
+expect_tdd_listing "a deleted test file still lists the tests and fails check 3 (#1223)" fail "$repo" ran "removes tests"
+
+repo=$(fixture)
+git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
+commit "$repo" "move the test file"
+expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
 
 # 5. The workflow (finding 1 and 3)
 wf() { grep -qE "$2" "$workflow" && echo "PASS  $1" || { echo "FAIL  $1: '$2' not in $workflow"; failures=$((failures + 1)); }; }

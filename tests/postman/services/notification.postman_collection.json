@@ -398,15 +398,18 @@
       }
     },
     {
-      "name": "My notifications: as staff only",
+      "name": "My notifications: as Træner, who is a member too (#1140)",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The Træner gets a list of their own notifications\", function () {",
+              "    pm.expect(pm.response.json()).to.be.an(\"array\");",
               "});"
             ]
           }

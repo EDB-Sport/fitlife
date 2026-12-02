@@ -40,7 +40,7 @@ public static class MemberEndpoints
             .WithName("PayMembership")
             .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
             .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
@@ -49,17 +49,18 @@ public static class MemberEndpoints
                 StatusCodes.Status409Conflict,
                 nameof(PauseResult.MembershipNotActive),
                 nameof(PauseResult.PauseStartsInThePast),
-                nameof(PauseResult.PauseEndsBeforeItStarts)));
+                nameof(PauseResult.PauseEndsBeforeItStarts),
+                ConcurrentChangeExceptionHandler.Code));
         members.MapDelete("/me/pause", EndPause)
             .WithName("EndMyPause")
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd), ConcurrentChangeExceptionHandler.Code));
         members.MapPost("/me/cancellation", Cancel)
             .WithName("CancelMyMembership")
             .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), ConcurrentChangeExceptionHandler.Code));
         return app;
     }
 

@@ -51,15 +51,19 @@ public sealed class PayMembershipHandler(
             return PayMembershipResult.ChargeDeclined;
         }
 
-        // Read again: saving the copy from before the charge would undo what changed meanwhile, such as a cancellation
-        membership = await memberships.FindByMemberIdAsync(member.Id, CancellationToken.None).ConfigureAwait(false);
+        // Read again: saving the copy from before the charge would undo what changed meanwhile, such as a cancellation. A save
+        // refused because a job saved it meanwhile is made again on a fresh copy (#945)
+        membership = await ChargeResultSave.SaveAsync(memberships, member.Id, PayOneFee).ConfigureAwait(false);
         if (membership is null)
         {
             return PayMembershipResult.NotAMember;
         }
 
-        membership.RegisterPayment();
-        await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
         return PayMembershipResult.Paid;
+    }
+
+    private static void PayOneFee(Membership membership)
+    {
+        membership.RegisterPayment();
     }
 }

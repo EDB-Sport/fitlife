@@ -81,7 +81,7 @@ public sealed class ClassScheduleController : ControllerBase
             request.StartsAt,
             request.DurationMinutes,
             request.Capacity,
-            Caller(),
+            StaffAccountOfToken(),
             request.InstructorAccountId);
         ScheduleClassSessionResult result = await scheduleClassSession.Handle(command, cancellationToken).ConfigureAwait(false);
         switch (result.Outcome)
@@ -136,7 +136,7 @@ public sealed class ClassScheduleController : ControllerBase
     public async Task<Results<NoContent, ProblemHttpResult>> PostCancellation(Guid id, [FromServices] CancelClassSessionCommandHandler cancelClassSession, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cancelClassSession);
-        CancelClassSessionOutcome outcome = await cancelClassSession.Handle(new CancelClassSessionCommand(id, Caller()), cancellationToken).ConfigureAwait(false);
+        CancelClassSessionOutcome outcome = await cancelClassSession.Handle(new CancelClassSessionCommand(id, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case CancelClassSessionOutcome.Cancelled:
@@ -190,7 +190,7 @@ public sealed class ClassScheduleController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(changeStart);
-        ChangeClassSessionStartOutcome outcome = await changeStart.Handle(new ChangeClassSessionStartCommand(id, request.StartsAt, Caller()), cancellationToken).ConfigureAwait(false);
+        ChangeClassSessionStartOutcome outcome = await changeStart.Handle(new ChangeClassSessionStartCommand(id, request.StartsAt, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case ChangeClassSessionStartOutcome.Changed:
@@ -248,7 +248,7 @@ public sealed class ClassScheduleController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(changeCapacity);
-        ChangeClassSessionCapacityOutcome outcome = await changeCapacity.Handle(new ChangeClassSessionCapacityCommand(id, request.Capacity, Caller()), cancellationToken).ConfigureAwait(false);
+        ChangeClassSessionCapacityOutcome outcome = await changeCapacity.Handle(new ChangeClassSessionCapacityCommand(id, request.Capacity, StaffAccountOfToken()), cancellationToken).ConfigureAwait(false);
         switch (outcome)
         {
             case ChangeClassSessionCapacityOutcome.Changed:
@@ -308,7 +308,7 @@ public sealed class ClassScheduleController : ControllerBase
             extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [ReservationProblems.CodeExtension] = code });
     }
 
-    private StaffAccount Caller()
+    private StaffAccount StaffAccountOfToken()
     {
         return new StaffAccount(User.GetAccountId(), User.IsInRole(FitLifeRoles.Admin));
     }

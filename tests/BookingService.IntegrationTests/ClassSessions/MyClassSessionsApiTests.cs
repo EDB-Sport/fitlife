@@ -13,9 +13,9 @@ public sealed class MyClassSessionsApiTests
     private static readonly Uri Mine = new("/class-sessions/mine", UriKind.Relative);
 
     [Test]
-    public async Task GetMine_ReturnsOnlyTheCallersUpcoming_WithWhoIsOnThem()
+    public async Task GetMine_ReturnsOnlyTheTraenersUpcoming_WithWhoIsOnThem()
     {
-        // Arrange: the caller's two, one started, one cancelled, another Træner's, and nobody's
+        // Arrange: the Træner's two, one started, one cancelled, another Træner's, and nobody's
         using BookingApiFactory factory = InstructorTestData.Factory();
         var traener = Guid.NewGuid();
         var member = Guid.NewGuid();

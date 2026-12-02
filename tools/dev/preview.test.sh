@@ -97,7 +97,7 @@ check "prints the demo log-ins" has "medlem@fitlife.example, traener@fitlife.exa
 check "says where the passwords are" has "DEMO_MEDLEM_PASSWORD, DEMO_TRAENER_PASSWORD and DEMO_ADMIN_PASSWORD in $fx/previews/fitlife-pr-42/deploy/compose/.env"
 check "says a first start can take about 10 minutes" has "about 10 minutes"
 check "says how to stop it" has "docker compose -p fitlife-pr-42 down"
-check "says how to remove the worktree" has "git worktree remove $fx/previews/fitlife-pr-42"
+check "says how to remove the worktree" has "git worktree remove --force $fx/previews/fitlife-pr-42"
 check "doesn't touch the caller's checkout (no checkout, switch, reset or stash)" no_call "git checkout"
 check "doesn't switch the caller's branch" no_call "git switch"
 
@@ -155,12 +155,14 @@ check "--down: stops the stack with down -v in its worktree" \
 check "--down: removes the worktree" has_call "git worktree remove --force $fx/previews/fitlife-pr-42"
 check "--down: doesn't ask GitHub for the PR" no_call "gh pr"
 check "--down: doesn't touch the caller's checkout" no_call "git checkout"
+check "--down: leaves the owner's own stack (project fitlife) alone" no_call "compose -p fitlife "
 check "--down: doesn't start a stack" no_call "docker compose -p fitlife-pr-42 up"
 
 new_case
 mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
 FAKE_DOCKER_EXIT=1 run --down 42
 check "--down when compose fails: exit 1" test "$status" = 1
+check "--down when compose fails: tried down -v" has_call "docker compose -p fitlife-pr-42 down -v"
 check "--down when compose fails: keeps the worktree for a retry" no_call "git worktree remove"
 
 new_case

@@ -10,6 +10,24 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## Light stack and full stack
+
+`loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
+`COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
+three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
+container.
+
+| Set | Containers | Start it with (from this folder) |
+|---|---|---|
+| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+
+Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
+so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
+mock server: without Loki the log lines are only in `docker logs`, `/grafana/` answers 502, and a payment ("Bliv
+medlem", "Betal nu") fails. Use the full stack for the Grafana dashboards, the payment flows, the mock-tests
+collections and `tools/ci/api-tests.sh`.
+
 ## On a Mac
 
 From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):

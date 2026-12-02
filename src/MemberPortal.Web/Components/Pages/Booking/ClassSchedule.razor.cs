@@ -43,6 +43,9 @@ public partial class ClassSchedule(IBookingClient bookingClient)
 
     private bool IsLoggedIn { get; set; }
 
+    // The class sessions the logged-in member holds a seat on: their rows have no button (#1049)
+    private IReadOnlySet<Guid> HeldClassSessions { get; set; } = new HashSet<Guid>();
+
     private IReadOnlyList<ScheduleCenter> Centers { get; set; } = [];
 
     private IReadOnlyList<ScheduleDay> Days { get; set; } = [];
@@ -77,6 +80,26 @@ public partial class ClassSchedule(IBookingClient bookingClient)
             .Where(session => CenterId is null || session.CenterId == CenterId)
             .GroupBy(session => session.StartTime.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal)
             .Select(day => new ScheduleDay(day.Key, [.. day]))];
+
+        if (IsLoggedIn)
+        {
+            HeldClassSessions = await HeldClassSessionsAsync().ConfigureAwait(false);
+        }
+    }
+
+    // The member's seats, from the same call as /mine-bookinger. Without an answer (a staff-only account, or no answer) the
+    // rows keep their buttons: Booking still decides when one is pressed
+    private async Task<IReadOnlySet<Guid>> HeldClassSessionsAsync()
+    {
+        try
+        {
+            MyReservationsResponse mine = await bookingClient.GetMyReservationsAsync(CancellationToken.None).ConfigureAwait(false);
+            return mine.Reservations.Select(reservation => reservation.ClassSessionId).ToHashSet();
+        }
+        catch (Exception exception) when (exception is BookingForbiddenException or BookingUnavailableException)
+        {
+            return new HashSet<Guid>();
+        }
     }
 
     private static string WaitlistSentence(int? position)

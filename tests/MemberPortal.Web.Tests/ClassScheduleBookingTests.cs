@@ -53,6 +53,91 @@ public sealed class ClassScheduleBookingTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_WhenTheMemberHoldsTheSeatOfAFullClassSession_ShowsNoButtonAndSaysSo()
+    {
+        // Arrange (#1049)
+        LoggedIn();
+        ClassSessionResponse held = Session(freeSeats: 0);
+        _booking.ClassSessions = [held];
+        _booking.MyReservations = new MyReservationsResponse([Reservation(held)], []);
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.FindAll("table button"), Is.Empty);
+            Assert.That(Text(cut, "td.actions"), Is.EqualTo("Du har en plads"));
+        });
+    }
+
+    [Test]
+    public void ClassSchedule_WhenTheMemberHoldsASeatOfAClassSessionWithFreeSeats_ShowsNoBook()
+    {
+        // Arrange (#1049)
+        LoggedIn();
+        ClassSessionResponse held = Session(freeSeats: 3);
+        _booking.ClassSessions = [held];
+        _booking.MyReservations = new MyReservationsResponse([Reservation(held)], []);
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.FindAll("table button"), Is.Empty);
+            Assert.That(Text(cut, "td.actions"), Is.EqualTo("Du har en plads"));
+        });
+    }
+
+    [Test]
+    public void ClassSchedule_WhenTheMemberHoldsAnotherClassSession_StillShowsBookAndSkrivPaaVenteliste()
+    {
+        // Arrange (#1049)
+        LoggedIn();
+        ClassSessionResponse other = Session(freeSeats: 0);
+        _booking.ClassSessions = [Session(freeSeats: 3), Session(freeSeats: 0)];
+        _booking.MyReservations = new MyReservationsResponse([Reservation(other)], []);
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(Buttons(cut), Is.EqualTo("Book | Skriv på venteliste"));
+    }
+
+    [Test]
+    public void ClassSchedule_WhenTheMembersReservationsCannotBeFetched_StillShowsTheButtons()
+    {
+        // Arrange (#1049): a staff-only account (403) or no answer; Booking still decides when a button is pressed
+        LoggedIn();
+        _booking.ClassSessions = [Session(freeSeats: 3)];
+        _booking.MyReservationsFailure = new BookingForbiddenException("403");
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(Buttons(cut), Is.EqualTo("Book"));
+    }
+
+    [Test]
+    public void ClassSchedule_WhenNotLoggedIn_DoesNotFetchTheMembersReservations()
+    {
+        // Arrange (#1049)
+        AddAuthorization();
+        _booking.ClassSessions = [Session(freeSeats: 3)];
+
+        // Act
+        Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(_booking.MyReservationsCalls, Is.Zero);
+    }
+
+    [Test]
     public void ClassSchedule_WhenLoggedInOnACancelledClassSession_ShowsNoButton()
     {
         // Arrange
@@ -229,6 +314,11 @@ public sealed class ClassScheduleBookingTests : BunitContext
     {
         return new ClassSessionResponse(
             Guid.NewGuid(), Guid.NewGuid(), "FitLife Aarhus", Guid.NewGuid(), "Spinning", "Louise", Start, 60, 20, freeSeats, IsCancelled: false);
+    }
+
+    private static MyReservationResponse Reservation(ClassSessionResponse session)
+    {
+        return new MyReservationResponse(session.Id, session.ClassTypeName, session.CenterName, session.StartTime);
     }
 
     // The buttons in the schedule's rows, " | " between them

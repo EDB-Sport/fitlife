@@ -19,7 +19,7 @@ Membership, a supporting subdomain: who is a member of FitLife, and whether thei
 | Pause | A period, both days included, in which the membership gives no access and no right to book (UC6) | `Membership.PausedFrom`, `PausedTo` |
 | Opkrævning | The charge of one month's fee, on the first day of the month (UC18) | `MembershipCharge` (`Membership.LastCharge`) |
 | Skyldig opkrævning | A declined charge that a cancelled membership still has to pay (#920) | `Membership.OwedFees` |
-| Betaling i gang | A member's payment of a missing fee that has started and not been answered yet; a second one isn't charged meanwhile (#946) | `Membership.PaymentStartedAt`, `StartPayment` |
+| Betaling i gang | A member's payment of a missing fee that has started and not been answered yet; a second one isn't charged meanwhile (#946) | `Membership.PaymentStartedAt` |
 
 Words from other contexts that we do **not** use here: *user* or *login* (that is Identity's `Account`; we keep only its id), *subscription* (say `Membership`).
 

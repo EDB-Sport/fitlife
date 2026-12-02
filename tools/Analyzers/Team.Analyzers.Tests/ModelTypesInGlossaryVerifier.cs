@@ -18,6 +18,7 @@ internal static class ModelTypesInGlossaryVerifier
         |---|---|---|---|---|---|---|
         | Class session | One scheduled run of a class | `ClassSession` | Event | Booking | Aggregate root | Session, Class |
         | Reservation | A member's seat in one class session | `Reservation`, `ReservationStatus` | Reservation | Booking | Entity | Booking |
+        | Reservation made | A member got a seat | `ReservationMade` | – | Booking | Domain event | ReservationAdded |
 
         ## Words that mean different things in different contexts
 

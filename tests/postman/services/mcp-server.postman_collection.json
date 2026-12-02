@@ -87,6 +87,10 @@
        "pm.test(\"Keeps the first class session's id\", function () {",
        "    const sessions = JSON.parse(answer.result.content[0].text);",
        "    pm.collectionVariables.set(\"classSessionId\", sessions[0].id);",
+       "});",
+       "pm.test(\"Keeps the first class session's class type id\", function () {",
+       "    const sessions = JSON.parse(answer.result.content[0].text);",
+       "    pm.collectionVariables.set(\"classTypeId\", sessions[0].classTypeId);",
        "});"
       ]
      }
@@ -116,6 +120,60 @@
     "body": {
      "mode": "raw",
      "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_class_sessions\",\n    \"arguments\": {}\n  }\n}"
+    }
+   }
+  },
+  {
+   "name": "Class schedule of one Holdtype",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "// The server answers as Server-Sent Events: the JSON-RPC answer is the data: line",
+       "const dataLine = pm.response.text().split(\"\\n\").find(line => line.startsWith(\"data:\"));",
+       "const answer = dataLine ? JSON.parse(dataLine.slice(\"data:\".length)) : {};",
+       "pm.test(\"Is not a tool error, and lists only that Holdtype\", function () {",
+       "    pm.expect(answer.result.isError).to.not.equal(true);",
+       "    const sessions = JSON.parse(answer.result.content[0].text);",
+       "    const classTypeId = pm.collectionVariables.get(\"classTypeId\");",
+       "    pm.expect(sessions).to.be.an(\"array\").that.is.not.empty;",
+       "    sessions.forEach(session => {",
+       "        pm.expect(session.classTypeId).to.equal(classTypeId);",
+       "    });",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     },
+     {
+      "key": "Accept",
+      "value": "application/json, text/event-stream"
+     }
+    ],
+    "url": {
+     "raw": "{{baseUrl}}/mcp",
+     "host": [
+      "{{baseUrl}}"
+     ],
+     "path": [
+      "mcp"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 9,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_class_sessions\",\n    \"arguments\": {\n      \"classTypeId\": \"{{classTypeId}}\"\n    }\n  }\n}"
     }
    }
   },
@@ -467,6 +525,11 @@
  "variable": [
   {
    "key": "classSessionId",
+   "value": "",
+   "type": "string"
+  },
+  {
+   "key": "classTypeId",
    "value": "",
    "type": "string"
   },

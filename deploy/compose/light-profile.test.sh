@@ -67,9 +67,9 @@ fi
 # 3. The profiled set is exact: a new service with a profile, or one that loses it, fails here.
 profiled=$(
   for file in compose.yaml infrastructure.yml services.yml monitoring.yml; do
-    for name in $(services "$COMPOSE_DIR/$file"); do
+    while IFS= read -r name; do
       if [[ -n $(profile_line "$COMPOSE_DIR/$file" "$name") ]]; then printf '%s:%s\n' "$file" "$name"; fi
-    done
+    done < <(services "$COMPOSE_DIR/$file")
   done | sort
 )
 expected=$(printf '%s\n' compose.yaml:newman infrastructure.yml:mock-server monitoring.yml:grafana monitoring.yml:loki | sort)

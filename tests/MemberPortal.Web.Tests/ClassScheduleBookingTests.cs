@@ -39,6 +39,27 @@ public sealed class ClassScheduleBookingTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_TwoRows_EachButtonNamesItsRowInVisuallyHiddenText()
+    {
+        // Arrange: two class sessions with a free seat, so each row has a "Book"
+        LoggedIn();
+        ClassSessionResponse second = Session(freeSeats: 2) with { ClassTypeName = "Yoga", StartTime = Start.AddHours(2) };
+        _booking.ClassSessions = [Session(freeSeats: 3), second];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert: a screen reader reads the row's class type and start after the button's visible text (WCAG 2.5.3)
+        IReadOnlyList<IElement> buttons = cut.FindAll("form.book button");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AccessibleName.Of(buttons[0]), Is.EqualTo("Book Spinning 01-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(buttons[1]), Is.EqualTo("Book Yoga 01-12-2026 19:30"));
+            Assert.That(buttons[0].FirstChild?.TextContent, Is.EqualTo("Book"), "the visible text comes first");
+        });
+    }
+
+    [Test]
     public void ClassSchedule_WhenLoggedInOnAFullClassSession_ShowsSkrivPaaVentelisteAndNoBook()
     {
         // Arrange
@@ -322,10 +343,10 @@ public sealed class ClassScheduleBookingTests : BunitContext
         return new MyReservationResponse(session.Id, session.ClassTypeName, session.CenterName, session.StartTime);
     }
 
-    // The buttons in the schedule's rows, " | " between them
+    // The buttons in the schedule's rows, their visible text, " | " between them
     private static string Buttons(IRenderedComponent<ClassSchedule> cut)
     {
-        return string.Join(" | ", cut.FindAll("table button").Select(button => button.TextContent.Trim()));
+        return string.Join(" | ", cut.FindAll("table button").Select(AccessibleName.VisibleOf));
     }
 
     private static string Text(IRenderedComponent<ClassSchedule> cut, string selector)

@@ -131,6 +131,13 @@ expect "scripts-and-rules runs tools/ci/check-style-rules.sh through summarize.s
   grep -qE 'run: tools/ci/summarize\.sh style-rules "[^"]+" -- tools/ci/check-style-rules\.sh$' <<<"$scripts_and_rules"
 expect "scripts-and-rules checks the style rules unless the plan says skip, also when a script test fails" \
   test "$(step_if scripts-and-rules "$style_step")" = "\${{ !cancelled() && needs.plan.outputs.style != 'skip' }}"
+# The names in each service's CONTEXT.md "In code" column are in GLOSSARY.md (#517), checked on every run in
+# scripts-and-rules (#1084): it takes a second, so it needs no plan, and it runs also when a script test fails
+context_names_step="Check that every CONTEXT.md name is in the glossary"
+expect "scripts-and-rules runs tools/ci/check-context-names.sh through summarize.sh with a hint" \
+  grep -qE 'run: tools/ci/summarize\.sh context-names "[^"]+" -- tools/ci/check-context-names\.sh$' <<<"$scripts_and_rules"
+expect "scripts-and-rules checks the CONTEXT.md names also when a script test fails" \
+  test "$(step_if scripts-and-rules "$context_names_step")" = "\${{ !cancelled() }}"
 style_timeout=$(step_timeout scripts-and-rules "$style_step")
 expect "the style rules step has its own timeout" grep -qE '^[0-9]+$' <<<"$style_timeout"
 expect "scripts-and-rules's timeout is the sum of ci-scripts's, build-rules's and the style rules step's" \

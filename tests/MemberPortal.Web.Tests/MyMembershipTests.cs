@@ -19,6 +19,7 @@ public sealed class MyMembershipTests : BunitContext
     public MyMembershipTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [TestCase("Active", "Aktiv")]

@@ -32,7 +32,16 @@ public sealed class JoinMembershipHandler(
         }
 
         var member = Member.Join(command.AccountId);
-        var membership = Membership.Start(member.Id, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        Membership membership;
+        if (command.IsStaff)
+        {
+            membership = Membership.StartForStaff(member.Id, today);
+        }
+        else
+        {
+            membership = Membership.Start(member.Id, today);
+        }
 
         // The membership first: a lookup goes through the member, so a membership without one is never seen
         await memberships.AddAsync(membership, cancellationToken).ConfigureAwait(false);
@@ -41,6 +50,12 @@ public sealed class JoinMembershipHandler(
             // Another join for the same account got there first
             await memberships.RemoveAsync(membership.Id, cancellationToken).ConfigureAwait(false);
             return JoinResult.AlreadyAMember();
+        }
+
+        if (command.IsStaff)
+        {
+            // Staff pay no membership fee (#1140)
+            return JoinResult.Success(member, membership);
         }
 
         // Charged once the membership is stored, so a paid fee always has a membership. It is stored with Betaling mangler and

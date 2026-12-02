@@ -12,6 +12,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 - Paths are the service's own. The gateway adds `/api/<service>/` in front (for example `/api/booking/class-sessions`). Roles are the glossary's values: Medlem, Træner, Admin (`FitLifeRoles`).
 - Staff is Træner or Admin: Admin may do everything Træner may, so a staff action has `yes` for both, and a new one uses `TraenerOrAdmin`, never Træner alone ([ADR 009](../adr/009-log-in-and-roles.md)).
 - Roles add up: one account may hold Medlem and Træner at once, and may do what either role may ([ADR 009](../adr/009-log-in-and-roles.md) on the roles; [#710](https://github.com/EDB-Sport/fitlife/issues/710)).
+- A staff role brings Medlem with it: an account with Træner or Admin also holds Medlem, so every Medlem `yes` below is open to staff too, on their free Personalemedlemskab ([ADR 009](../adr/009-log-in-and-roles.md); [#1140](https://github.com/EDB-Sport/fitlife/issues/1140)).
 
 | Endpoint or page | Service | Open | Medlem | Træner | Admin | Issue |
 |---|---|---|---|---|---|---|

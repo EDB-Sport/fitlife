@@ -98,6 +98,17 @@ public sealed class Membership
         };
     }
 
+    /// <summary>
+    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged.
+    /// </summary>
+    /// <param name="memberId">The member, an account with Træner or Admin.</param>
+    /// <param name="startDate">Today.</param>
+    /// <returns>The new membership.</returns>
+    public static Membership StartForStaff(Guid memberId, DateOnly startDate)
+    {
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, startDate);
+    }
+
     /// <summary>The membership fee was paid: the membership gives access and the right to book.</summary>
     public void MarkPaid()
     {
@@ -184,7 +195,8 @@ public sealed class Membership
     public bool TryStartMonthlyCharge(DateOnly today)
     {
         var charge = new MembershipCharge(today);
-        bool isCharged = StatusOn(today) is MembershipStatus.Active or MembershipStatus.Cancelled;
+        // Staff pay no membership fee (#1140)
+        bool isCharged = Type != MembershipType.Staff && (StatusOn(today) is MembershipStatus.Active or MembershipStatus.Cancelled);
         if (!IsChargeDay(today) || StartDate == today || !isCharged || LastCharge == charge)
         {
             return false;

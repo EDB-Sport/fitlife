@@ -46,6 +46,28 @@ public sealed class JoinMembershipHandlerTests
         Assert.That(result.Membership?.IsActive, Is.True);
     }
 
+    // Staff are always members, free of charge (#1140): a Træner or Admin gets an active Personalemedlemskab with no fee
+    [Test]
+    public async Task Join_AsStaff_GetsAnActiveStaffMembershipWithoutACharge()
+    {
+        // Arrange
+        _payments.Paid = false;
+        JoinMembershipHandler handler = Handler();
+
+        // Act
+        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("staff-1", IsStaff: true), CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Membership?.Type, Is.EqualTo(MembershipType.Staff));
+            Assert.That(result.Membership?.IsActive, Is.True);
+            Assert.That(result.Membership?.OwesFee, Is.False);
+            Assert.That(_payments.Charges, Is.Empty);
+            Assert.That(_events.Published, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Join_NewAccount_StartsTheMembershipToday()
     {

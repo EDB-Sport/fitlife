@@ -198,6 +198,46 @@ public sealed class MemberApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
+    // Staff are always members, free of charge (#1140): Booking's lookup with a Træner's or Admin's own token finds an active
+    // membership, so staff reserve without joining through Bliv medlem
+    [TestCase(FitLifeRoles.Traener)]
+    [TestCase(FitLifeRoles.Admin)]
+    public async Task GetByAccount_AsStaffForTheirOwnAccount_ReturnsAnActiveMembership(string role)
+    {
+        // Arrange
+        string accountId = TestTokens.NewAccountId();
+        using HttpClient staff = ClientFor(TestTokens.ForStaff(accountId, role));
+
+        // Act
+        using HttpResponseMessage response = await staff.GetAsync(new Uri($"/members/by-account/{accountId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.That(body.RootElement.GetProperty("isActive").GetBoolean(), Is.True);
+    }
+
+    [TestCase(FitLifeRoles.Traener)]
+    [TestCase(FitLifeRoles.Admin)]
+    public async Task GetMine_AsStaff_IsAFreeStaffMembership(string role)
+    {
+        // Arrange
+        using HttpClient staff = ClientFor(TestTokens.ForStaff(TestTokens.NewAccountId(), role));
+
+        // Act
+        using HttpResponseMessage response = await staff.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.RootElement.GetProperty("membershipType").GetString(), Is.EqualTo("Staff"));
+            Assert.That(body.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Active"));
+            Assert.That(body.RootElement.GetProperty("owesFee").GetBoolean(), Is.False);
+        });
+    }
+
     [TestCase(FitLifeRoles.Traener)]
     [TestCase(FitLifeRoles.Admin)]
     public async Task GetByAccount_AsStaffForAMembersAccount_ReturnsTheMemberId(string role)

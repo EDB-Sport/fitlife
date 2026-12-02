@@ -14,7 +14,7 @@ The rows are in `GLOSSARY.md`; this is the part Identity uses.
 | Term | Meaning here | In code |
 |---|---|---|
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` |
-| Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token | `Role` |
+| Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token. Træner and Admin bring Medlem with them: staff are always members (#1140, `Account.IsStaff`) | `Role` |
 | Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may. Policy in code: `TraenerOrAdmin` (see GLOSSARY.md) | `Staff` |
 
 Words from other contexts that we do **not** use here:

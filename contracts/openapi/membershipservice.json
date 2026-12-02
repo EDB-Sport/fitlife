@@ -475,9 +475,10 @@
       },
       "MembershipType": {
         "enum": [
-          "Standard"
+          "Standard",
+          "Staff"
         ],
-        "description": "Medlemstype: the kind of membership offered. The case has exactly one today [PB p. 3]."
+        "description": "Medlemstype: the kind of membership. The case offers exactly one [PB p. 3]; staff hold a free one of their own (#1140)."
       },
       "MyMembershipResponse": {
         "required": [

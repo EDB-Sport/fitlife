@@ -412,6 +412,12 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.notification}'
         }
         {
+          // TrainingService (#1109) isn't deployed to Azure yet: the gateway template needs the name, and nothing listens on
+          // port 1, so /api/training/ answers 502 until it is
+          name: 'TRAINING_URL'
+          value: 'http://127.0.0.1:1'
+        }
+        {
           name: 'MCP_SERVER_URL'
           value: 'http://127.0.0.1:${servicePorts.mcp}'
         }

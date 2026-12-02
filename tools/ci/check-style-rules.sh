@@ -2,7 +2,8 @@
 # Executable acceptance check for the code style rules (issue #12, docs/TECHNICAL_REFERENCE.md section 5).
 # Builds small throwaway projects inside src/, so the root Directory.Build.* files, .editorconfig and
 # .globalconfig apply, and checks that each style rule fails the build, and that clean code still builds.
-# Also checks the repo-level criteria: dotnet format is clean, README and CODEOWNERS are updated.
+# Also checks the repo-level criteria: README and CODEOWNERS are updated.
+# CI runs it in scripts-and-rules when a style rule file changes (#1034, style_plan in tools/ci/changes.sh).
 # Usage: tools/ci/check-style-rules.sh   (exit code 0 = every style rule works)
 set -uo pipefail
 
@@ -369,13 +370,8 @@ expect_text ".editorconfig is code-owned" .github/CODEOWNERS '^/\.editorconfig[[
 expect_text "README names the format fixer" README.md 'dotnet format style --diagnostics'
 expect_text "README names the analyzer fixer" README.md 'dotnet format analyzers --diagnostics'
 
+# dotnet format --verify-no-changes is ci.yml's required format check, so this script doesn't repeat it (#1034)
 rm -rf "$a"
-if (cd "$root" && dotnet format --verify-no-changes --no-restore >/dev/null 2>&1); then
-  echo "PASS  dotnet format --verify-no-changes passes"
-else
-  echo "FAIL  dotnet format --verify-no-changes should pass"
-  failures=$((failures + 1))
-fi
 
 echo
 if [ "$failures" -eq 0 ]; then

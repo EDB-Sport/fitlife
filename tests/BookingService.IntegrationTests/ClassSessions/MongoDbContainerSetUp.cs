@@ -21,7 +21,7 @@ public sealed class MongoDbContainerSetUp
     public async Task StartAsync()
     {
         IConfiguration environment = new ConfigurationBuilder().AddEnvironmentVariables().Build();
-        Container = new ReplaceableMongoDbContainer(_ => new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").Build());
+        Container = new ReplaceableMongoDbContainer(_ => new MongoDbBuilder(environment["MONGO_IMAGE"] ?? "mongo:8.0.38").WithCappedCache().Build());
         await Container.StartAsync().ConfigureAwait(false);
     }
 

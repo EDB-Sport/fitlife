@@ -26,6 +26,12 @@ run() {
   err=$(cat "$tmp/err")
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail out "${out-}"
+  test_report_tail err "${err-}"
+}
+
 has() { grep -qxF -- "$1" <<<"$out"; }
 
 run "$tmp/no-domain.txt" 523

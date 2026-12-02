@@ -74,6 +74,13 @@ run() {
   err=$(cat "$tmp/err")
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail stderr "${err-}"
+  test_report_tail "gh calls" "$(cat "$tmp/log" 2>/dev/null)"
+}
+
 # json <jq filter>: that value from the file the script wrote.
 json() { jq -r "$1" "$out_file"; }
 

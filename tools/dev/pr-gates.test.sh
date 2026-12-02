@@ -45,6 +45,12 @@ JSON
 # field <pr> <column>: the column of that PR's output line
 field() { awk -F'\t' -v pr="$1" -v col="$2" '$1 == pr { print $col }' <<<"$out"; }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail "gh calls" "$(cat "$tmp/log" 2>/dev/null)"
+}
+
 out=$(PR_GATES_ISSUES="$tmp/issues.json" PR_GATES_PRS="$tmp/prs.json" bash "$script")
 status=$?
 expect "exits 0" [ "$status" = 0 ]

@@ -19,6 +19,8 @@
 #   fail <description>                 a failing case: "FAIL  <description>", counted for the summary
 #   expect <description> <command...>  runs the command: pass when it exits 0, else fail, with the command it ran
 #                                      (test_report_got), so a red run names what was checked
+# A script whose cases capture output (a stub's stdout, the calls it made) defines test_report_captured; expect calls
+# it after the command it ran, so what the case captured shows under the FAIL line too (#1079 review).
 # A script sets its own `failures=0` before its first case; the report's summary counts every PASS/FAIL line.
 
 test_report_got() {
@@ -47,6 +49,8 @@ expect() {
   else
     fail "$description"
     test_report_got "$@"
+    # The script's own captured output, when it defines the hook: the shared helper cannot know its variables.
+    if declare -F test_report_captured >/dev/null; then test_report_captured; fi
   fi
 }
 

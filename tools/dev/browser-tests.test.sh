@@ -156,6 +156,12 @@ run() {
   calls=$(cat "$fx/calls")
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail out "${out-}"
+  test_report_tail call "${calls-}"
+}
+
 has() { grep -qF -- "$1" <<<"$out"; }
 has_call() { grep -qF -- "$1" <<<"$calls"; }
 no_call() { ! grep -qF -- "$1" <<<"$calls"; }

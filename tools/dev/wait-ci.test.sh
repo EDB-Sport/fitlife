@@ -57,6 +57,12 @@ run() {
   code=$?
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail stderr "$(cat "$tmp/err" 2>/dev/null)"
+}
+
 green='[{"name":"tdd-check","state":"SUCCESS","link":"https://example.test/1"},
         {"name":"docs","state":"SKIPPED","link":"https://example.test/2"}]'
 red='[{"name":"tdd-check","state":"SUCCESS","link":"https://example.test/1"},

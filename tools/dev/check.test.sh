@@ -77,6 +77,12 @@ run() {
   code=$?
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail stderr "$(cat "$tmp/err" 2>/dev/null)"
+}
+
 ran() { grep -q -- "$1" "$tmp/log"; }
 
 run src/Booking/Foo.cs --

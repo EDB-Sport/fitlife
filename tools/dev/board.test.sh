@@ -48,6 +48,13 @@ run() {
   log=$(cat "$tmp/log")
 }
 
+# test_report_captured: what a red case shows under its FAIL line; the shared expect calls this hook (#1079 review).
+test_report_captured() {
+  test_report_tail stdout "${out-}"
+  test_report_tail stderr "${err-}"
+  test_report_tail "gh calls" "${log-}"
+}
+
 # Moves to each column: the option id for the column reaches item-edit, and the output names the issue and column.
 for pair in "To Do:19acc3ab" "In Progress:1301f667" "Review:c569c303"; do
   column=${pair%%:*}

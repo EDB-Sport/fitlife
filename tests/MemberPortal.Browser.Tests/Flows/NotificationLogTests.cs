@@ -48,7 +48,7 @@ public sealed class NotificationLogTests : TracedPageTest
             await LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
             await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
             ILocator row = Page.GetByRole(AriaRole.Row).Filter(new() { HasText = classSession.InstructorName });
-            await row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true }).ClickAsync().ConfigureAwait(false);
+            await row.GetByRole(AriaRole.Button, new() { Name = "Book" }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the Træner chooses the member in the notification log, and asks until the event has arrived

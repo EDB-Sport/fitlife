@@ -163,9 +163,9 @@ public sealed class BecomeMemberTests : IDisposable
     {
         string page = await client.GetStringAsync(new Uri("/bliv-medlem", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Name"] = name;
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = Password;
+        fields[PortalForms.FieldName(page, "bliv-medlem", "name")] = name;
+        fields[PortalForms.FieldName(page, "bliv-medlem", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "bliv-medlem", "password")] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
     }

@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Mine bookinger", "Mit medlemskab"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Mine bookinger", "Mit medlemskab", "Mine beskeder"];
 
     public NavMenuTests()
     {
@@ -178,6 +178,32 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMineBeskeder()
+    {
+        // Arrange: the member's own notifications (#1028), hidden by log-in state like the other member pages
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=mine-beskeder]").TextContent.Trim(), Is.EqualTo("Mine beskeder"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoMineBeskeder()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=mine-beskeder]"), Is.Empty);
     }
 
     [Test]

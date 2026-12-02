@@ -173,6 +173,11 @@ public sealed class NotificationLogTests : IDisposable
             MemberId = memberId;
             return Task.FromResult<IReadOnlyList<NotificationResponse>>([]);
         }
+
+        public Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page reads a chosen member's log, not the caller's own.");
+        }
     }
 
     /// <summary>Membership: maps Anna's account to her member id, as <c>GET members/by-account/{accountId}</c> does for staff.</summary>

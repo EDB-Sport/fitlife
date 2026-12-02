@@ -135,6 +135,7 @@ Run one service from your IDE or with `dotnet watch`, against the rest of the st
 | `member-portal` | `src/MemberPortal.Web` | 5066 | `MEMBER_PORTAL_URL` |
 | `membership-svc` | `src/MembershipService` | 5082 | `MEMBERSHIP_URL` |
 | `notification-svc` | `src/NotificationService` | 5083 | `NOTIFICATION_URL` |
+| `training-svc` | `src/TrainingService` | 5084 | `TRAINING_URL` |
 
 Booking, here. From this folder, with the stack up:
 
@@ -301,6 +302,7 @@ Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioni
 | `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId; below them the request panels (#976). |
 | `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to Grafana's default contact point until the team picks a channel. |
 | `alerting/latency.yml` | One rule: Booking's p95 latency over 2 seconds for 5 minutes (#976). |
+| `alerting/server-errors.yml` | One rule per API service (Booking, Identity, Membership, Notification): more than 5 % of its answers in 5 minutes were 5xx, for 5 minutes, and only with at least 20 requests in the window (#1149). It sees what error lines miss, such as a 503 because another service is down. It can't see a service that gets no requests, or one that is stopped and so logs nothing: Azure's liveness probes restart those, and in compose `docker compose ps` shows them. |
 
 Provisioned dashboards and rules can't be saved from the Grafana UI. To change one, edit it in the UI, export the JSON (dashboard: Share → Export; rule: More → Export), put it in the file and open a PR. Grafana reloads dashboards within 30 seconds; datasources and alert rules on restart (`docker compose restart grafana`).
 

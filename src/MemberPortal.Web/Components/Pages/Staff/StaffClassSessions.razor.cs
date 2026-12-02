@@ -3,6 +3,7 @@ using System.Globalization;
 using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -70,6 +71,12 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     private bool MayChange(ClassSessionResponse session)
     {
         return !session.IsCancelled && Staff.MayChange(session);
+    }
+
+    // The class type and start a row's buttons and input labels name, so two rows don't both read "Flyt" (#1123)
+    private static string RowText(ClassSessionResponse session)
+    {
+        return ClassSessionRowText.For(session.ClassTypeName, session.StartTime);
     }
 
     private static string Seats(ClassSessionResponse session)

@@ -79,6 +79,13 @@ server {
         proxy_pass $notification_upstream;
     }
 
+    # Personal training (#1109): /health only until its features are built. In Azure it answers 502 until Training runs there.
+    location /api/training/ {
+        set $training_upstream ${TRAINING_URL};
+        rewrite ^/api/training/(.*)$ /$1 break;
+        proxy_pass $training_upstream;
+    }
+
     # Log-in (POST /tokens, #235), limited per client address (limit_req_zone above). Otherwise routed as
     # /api/identity/ is. No proxy_set_header here: it would drop the server-level ones.
     location = /api/identity/tokens {

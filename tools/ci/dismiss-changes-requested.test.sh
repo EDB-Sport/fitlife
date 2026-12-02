@@ -26,8 +26,13 @@ exit 0
 GH
 chmod +x "$work/bin/gh"
 
-# review <id> <login> <STATE>: one review as the reviews API returns it
-review() { printf '{"id":%s,"user":{"login":"%s"},"state":"%s"}' "$1" "$2" "$3"; }
+# review <id> <login> <STATE> [commit]: one review as the reviews API returns it. The commit defaults to "head"
+# for an approval and "older" for any other review, so the author has pushed after it unless a case says otherwise.
+review() {
+  local commit=older
+  [ "$3" = APPROVED ] && commit=head
+  printf '{"id":%s,"user":{"login":"%s"},"state":"%s","commit_id":"%s"}' "$1" "$2" "$3" "${4-$commit}"
+}
 
 # run <review id> <review state> <reviewer> <reviews json>: runs the script on PR 7 by "author";
 # its output in $out, its exit code in $status, and the reviews it dismissed in $dismissed ("<id> <message>" lines)
@@ -63,6 +68,9 @@ check "an approval dismisses every earlier changes requested" \
 
 run 20 approved bob "[$(review 20 bob APPROVED),$(review 30 alice CHANGES_REQUESTED)]"
 check "a changes requested after the approval stays" ""
+
+run 20 approved bob "[$(review 10 alice CHANGES_REQUESTED head),$(review 20 bob APPROVED)]"
+check "a changes requested on the commit the approval is on stays (nothing was pushed since, #1178)" ""
 
 run 20 approved bob "[$(review 10 alice CHANGES_REQUESTED),$(review 15 alice COMMENTED),$(review 20 bob APPROVED)]"
 check "a comment after changes requested doesn't replace it, so it is dismissed" \

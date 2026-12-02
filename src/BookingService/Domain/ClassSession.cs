@@ -43,6 +43,9 @@ public sealed class ClassSession
     /// <summary>The kind of class (Holdtype) this is a run of.</summary>
     public Guid ClassTypeId => Details.ClassTypeId;
 
+    /// <summary>Whether this is personal training: 30 minutes, one seat and no waitlist (#1144).</summary>
+    public bool IsPersonalTraining => ClassTypeId == PersonalTraining.ClassTypeId;
+
     /// <summary>How many members can have a reservation.</summary>
     public Capacity Capacity { get; private set; }
 
@@ -133,6 +136,7 @@ public sealed class ClassSession
     /// <param name="memberId">The member who wants a seat.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="WaitlistResult.NoWaitlist"/> for personal training,
     /// <see cref="WaitlistResult.ClassSessionCancelled"/>, <see cref="WaitlistResult.MemberAlreadyHasReservation"/>,
     /// <see cref="WaitlistResult.MemberAlreadyOnWaitlist"/>,
     /// <see cref="WaitlistResult.ClassSessionNotFull"/> when a seat is free, or <see cref="WaitlistResult.WaitlistClosed"/>
@@ -141,6 +145,11 @@ public sealed class ClassSession
     public WaitlistResult JoinWaitlist(Guid memberId, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return WaitlistResult.NoWaitlist;
+        }
 
         if (IsCancelled)
         {
@@ -346,6 +355,7 @@ public sealed class ClassSession
     /// <param name="newCapacity">How many members can have a reservation from now on.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="ChangeCapacityResult.PersonalTrainingShape"/> for personal training,
     /// <see cref="ChangeCapacityResult.ClassSessionCancelled"/>, <see cref="ChangeCapacityResult.ClassSessionStarted"/>,
     /// <see cref="ChangeCapacityResult.CapacityUnderOne"/> or <see cref="ChangeCapacityResult.CapacityUnderReservations"/> when
     /// the capacity doesn't change; then nothing changes and nothing is raised.
@@ -353,6 +363,11 @@ public sealed class ClassSession
     public ChangeCapacityResult ChangeCapacity(int newCapacity, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return ChangeCapacityResult.PersonalTrainingShape;
+        }
 
         if (IsCancelled)
         {

@@ -29,4 +29,7 @@ public enum ScheduleClassSessionOutcome
 
     /// <summary>The instructor leads another class session at that time (#1143).</summary>
     InstructorBusy,
+
+    /// <summary>Personal training lasts 30 minutes and has one seat (#1144).</summary>
+    PersonalTrainingShape,
 }

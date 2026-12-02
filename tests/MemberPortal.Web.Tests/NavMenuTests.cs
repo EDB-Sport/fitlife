@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Mine bookinger", "Mit medlemskab"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine bookinger", "Mit medlemskab"];
 
     public NavMenuTests()
     {
@@ -84,6 +84,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Holdplan"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_ShowsPersonligTraening()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=personlig-traening]").TextContent.Trim(), Is.EqualTo("Personlig træning"));
     }
 
     [Test]

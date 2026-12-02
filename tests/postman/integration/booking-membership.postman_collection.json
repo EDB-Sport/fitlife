@@ -208,7 +208,7 @@
               "pm.test(\"The schedule has a class session (demo data, #255)\", function () {",
               "    pm.expect(pm.response.json(), \"the schedule is empty: seed the demo data first\").to.be.an(\"array\").that.is.not.empty;",
               "});",
-              "const first = pm.response.json()[0];",
+              "const first = pm.response.json().find((classSession) => !classSession.isPersonalTraining);",
               "pm.collectionVariables.set(\"centerId\", first.centerId);",
               "pm.collectionVariables.set(\"classTypeId\", first.classTypeId);"
             ]

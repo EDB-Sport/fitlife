@@ -16,6 +16,7 @@ namespace MemberPortal.Web.Clients.Booking;
 /// <param name="FreeSeats">How many seats are not reserved yet; 0 when the class session is cancelled.</param>
 /// <param name="IsCancelled">The class session will not take place (Hold aflyst).</param>
 /// <param name="InstructorAccountId">The account of the Træner who leads it, or <see langword="null"/> when it isn't known (#1143).</param>
+/// <param name="IsPersonalTraining">Whether it is a time for personal training: one seat and no waitlist (#1144).</param>
 public sealed record ClassSessionResponse(
     Guid Id,
     Guid CenterId,
@@ -28,4 +29,5 @@ public sealed record ClassSessionResponse(
     int Capacity,
     int FreeSeats,
     bool IsCancelled,
-    string? InstructorAccountId = null);
+    string? InstructorAccountId = null,
+    bool IsPersonalTraining = false);

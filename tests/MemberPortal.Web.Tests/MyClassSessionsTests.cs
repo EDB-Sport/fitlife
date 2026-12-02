@@ -22,6 +22,7 @@ public sealed class MyClassSessionsTests : BunitContext
 
     public MyClassSessionsTests()
     {
+        Services.AddSingleton<IBookingClient>(new FakeBookingClient());
         Services.AddSingleton<IMyClassSessionsClient>(_mine);
         Services.AddSingleton<IMembershipClient>(_membership);
         _membership.Names[Anna] = "Anna Holm";

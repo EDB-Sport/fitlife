@@ -107,7 +107,7 @@
             }
           },
           "400": {
-            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).",
+            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), the instructor's name is missing (code InstructorNameMissing), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -123,7 +123,8 @@
                             "StartNotInTheFuture",
                             "CapacityUnderOne",
                             "DurationUnderOneMinute",
-                            "InstructorNameMissing"
+                            "InstructorNameMissing",
+                            "PersonalTrainingShape"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -631,7 +632,7 @@
             }
           },
           "409": {
-            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).",
+            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), it is personal training (code PersonalTrainingShape), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -648,6 +649,7 @@
                             "ClassSessionStarted",
                             "CapacityUnderOne",
                             "CapacityUnderReservations",
+                            "PersonalTrainingShape",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -1550,7 +1552,7 @@
             }
           },
           "409": {
-            "description": "The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull or WaitlistClosed.",
+            "description": "The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull, WaitlistClosed or NoWaitlist (personal training).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1567,6 +1569,7 @@
                             "ClassSessionNotFull",
                             "MemberAlreadyHasReservation",
                             "MemberAlreadyOnWaitlist",
+                            "NoWaitlist",
                             "WaitlistClosed",
                             "ConcurrentChange"
                           ],
@@ -1883,6 +1886,11 @@
               "string"
             ],
             "description": "The account of the Træner who leads it, or null when it isn't known (#1143)."
+          },
+          "isPersonalTraining": {
+            "type": "boolean",
+            "description": "Whether it is personal training: 30 minutes, one seat and no waitlist (#1144).",
+            "default": false
           }
         },
         "description": "One class session in the class schedule."

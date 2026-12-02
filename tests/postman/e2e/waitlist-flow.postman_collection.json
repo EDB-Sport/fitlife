@@ -331,8 +331,9 @@
               "pm.test(\"The schedule has a class session, whose centre and class type are kept\", function () {",
               "    const schedule = pm.response.json();",
               "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
-              "    pm.collectionVariables.set(\"centerId\", schedule[0].centerId);",
-              "    pm.collectionVariables.set(\"classTypeId\", schedule[0].classTypeId);",
+              "    const first = schedule.find((classSession) => !classSession.isPersonalTraining);",
+              "    pm.collectionVariables.set(\"centerId\", first.centerId);",
+              "    pm.collectionVariables.set(\"classTypeId\", first.classTypeId);",
               "});"
             ]
           }

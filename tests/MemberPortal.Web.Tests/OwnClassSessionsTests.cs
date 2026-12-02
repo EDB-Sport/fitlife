@@ -48,6 +48,16 @@ public sealed class OwnClassSessionsTests : BunitContext
     }
 
     [Test]
+    public void PersonalTraining_HasNoRetPladser()
+    {
+        // Arrange: it always has one seat (#1144)
+        _booking.ClassSessions = [Own with { IsPersonalTraining = true }];
+
+        // Act and Assert
+        Assert.That(Buttons(), Is.EqualTo<string[]>(["Flyt", "Aflys"]));
+    }
+
+    [Test]
     public void ATraener_HasNoButtonsOnAnothersClassSession()
     {
         // Arrange
@@ -132,6 +142,7 @@ public sealed class OwnClassSessionsTests : BunitContext
     }
 
     [TestCase("InstructorBusy", "Instruktøren har et andet hold på det tidspunkt.")]
+    [TestCase("PersonalTrainingShape", "Personlig træning varer 30 minutter og har 1 plads.")]
     [TestCase("", StaffTexts.ScheduleRejected)]
     public void Schedule_WhenBookingRejects_ShowsTheCodesSentence(string code, string sentence)
     {

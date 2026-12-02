@@ -67,6 +67,12 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         await LoadAsync().ConfigureAwait(false);
     }
 
+    // Nobody can change a cancelled class session
+    private bool MayChange(ClassSessionResponse session)
+    {
+        return !session.IsCancelled && Staff.MayChange(session);
+    }
+
     // The class type and start a row's buttons and input labels name, so two rows don't both read "Flyt" (#1123)
     private static string RowText(ClassSessionResponse session)
     {

@@ -44,4 +44,21 @@ public static class DanishDateTimeFormat
     {
         return value.ToString(TimePattern, CultureInfo.InvariantCulture);
     }
+
+    /// <summary>Formats a date's day of the week in short Danish, for a strip of days (#1144). Not from a culture: the runtime image has none.</summary>
+    /// <param name="value">The date.</param>
+    /// <returns>The text, for example <c>tir</c>.</returns>
+    public static string FormatDayOfWeek(DateOnly value)
+    {
+        return value.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "man",
+            DayOfWeek.Tuesday => "tir",
+            DayOfWeek.Wednesday => "ons",
+            DayOfWeek.Thursday => "tor",
+            DayOfWeek.Friday => "fre",
+            DayOfWeek.Saturday => "lør",
+            _ => "søn",
+        };
+    }
 }

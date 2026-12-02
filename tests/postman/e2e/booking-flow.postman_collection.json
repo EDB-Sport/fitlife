@@ -134,7 +134,7 @@
               "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
               "    const now = Date.now();",
               "    const chosen = schedule.find((classSession) =>",
-              "        !classSession.isCancelled && classSession.freeSeats > 0 && new Date(classSession.startTime).getTime() > now);",
+              "        !classSession.isCancelled && !classSession.isPersonalTraining && classSession.freeSeats > 0 && new Date(classSession.startTime).getTime() > now);",
               "    pm.expect(chosen, \"a class session that hasn't started and has a free seat\").to.exist;",
               "    pm.expect(chosen.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
               "    pm.expect(chosen.capacity).to.be.above(0);",

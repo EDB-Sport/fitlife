@@ -1,0 +1,123 @@
+/* Personlig træning (#1144): the days in a strip, the day's times as tiles, and the chosen time on a dark card beside them */
+.choose {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.days {
+    display: flex;
+    gap: var(--space-1);
+    padding: 4px;
+    margin: -4px;
+    overflow-x: auto;
+}
+
+.days a {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 64px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius);
+    text-decoration: none;
+    background-color: var(--fitlife-surface);
+}
+
+.days .number {
+    font-family: var(--font-heading);
+    font-size: var(--text-heading);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.times a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-height);
+    border: 1px solid var(--fitlife-line);
+    border-radius: var(--radius);
+    text-decoration: none;
+    background-color: var(--fitlife-surface);
+}
+
+.days a:hover, .times a:hover {
+    background-color: var(--fitlife-quiet);
+}
+
+/* The chosen day and time: black, as the page's main action */
+.days a[aria-current], .times a[aria-current] {
+    color: var(--fitlife-surface);
+    background-color: var(--fitlife-text);
+    border-color: var(--fitlife-text);
+}
+
+.days a[aria-current] .label {
+    color: var(--fitlife-edge);
+}
+
+h2.day {
+    margin-top: var(--space-3);
+}
+
+.trainer h3 {
+    margin: var(--space-2) 0 var(--space-1);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    font-weight: 600;
+}
+
+.times {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: var(--space-1);
+}
+
+/* The dark card of the dashboard's next class session */
+.chosen {
+    align-self: start;
+    padding: var(--space-3);
+    border-radius: var(--radius-card);
+    color: var(--fitlife-surface);
+    background-color: var(--fitlife-text);
+    scroll-margin-top: var(--space-4);
+}
+
+.chosen h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-label);
+    color: var(--fitlife-edge);
+}
+
+.chosen-time {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-title);
+    line-height: 1;
+}
+
+.chosen .btn {
+    width: 100%;
+    color: var(--fitlife-text);
+    background-color: var(--fitlife-surface);
+    border-color: var(--fitlife-surface);
+}
+
+.chosen .btn:hover {
+    background-color: var(--fitlife-quiet);
+}
+
+.chosen .btn:focus-visible {
+    outline-color: var(--fitlife-surface);
+}
+
+@media (min-width: 900px) {
+    .choose {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .chosen {
+        position: sticky;
+        top: var(--space-3);
+    }
+}

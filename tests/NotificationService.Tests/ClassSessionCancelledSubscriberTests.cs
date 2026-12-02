@@ -83,6 +83,23 @@ public sealed class ClassSessionCancelledSubscriberTests
     }
 
     [Test]
+    public async Task HandleAsync_StartInUtc_TextNamesDanishTime()
+    {
+        // Arrange: 16:00 UTC is 17:00 in Danish winter time (#1065)
+        ClassSessionCancelled inUtc = ForThreeMembers with
+        {
+            MemberIds = ["member-1"],
+            StartTime = new DateTimeOffset(2026, 12, 1, 16, 0, 0, TimeSpan.Zero),
+        };
+
+        // Act
+        await Subscriber().HandleAsync(inUtc, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored.Single().Text, Is.EqualTo("Dit hold den 01.12.2026 kl. 17:00 er aflyst. Din booking eller ventelisteplads er fjernet."));
+    }
+
+    [Test]
     public async Task HandleAsync_ClassSessionCancelledTwice_StoresNothingNew()
     {
         // Arrange

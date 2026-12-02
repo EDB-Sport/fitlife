@@ -25,16 +25,17 @@ public sealed class ClassScheduleController : ControllerBase
         _classSchedule = classSchedule;
     }
 
-    /// <summary>Lists the upcoming class sessions of a centre, or of every centre, by start, with names and free seats. No login needed.</summary>
+    /// <summary>Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.</summary>
     /// <remarks>Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.</remarks>
     /// <param name="centerId">The centre; leave it out for every centre.</param>
+    /// <param name="classTypeId">The class type; leave it out for every class type. An unknown one gives an empty list (#1030).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     [HttpGet]
     [AllowAnonymous]
     [ProducesResponseType<IReadOnlyList<ClassSessionResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, [FromQuery] Guid? classTypeId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId, classTypeId), cancellationToken).ConfigureAwait(false);
         return Ok(schedule.Select(ToResponse).ToList());
     }
 

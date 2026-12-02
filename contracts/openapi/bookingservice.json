@@ -10,13 +10,22 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Lists the upcoming class sessions of a centre, or of every centre, by start, with names and free seats. No login needed.",
+        "summary": "Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.",
         "description": "Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.",
         "parameters": [
           {
             "name": "centerId",
             "in": "query",
             "description": "The centre; leave it out for every centre.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "classTypeId",
+            "in": "query",
+            "description": "The class type; leave it out for every class type. An unknown one gives an empty list (#1030).",
             "schema": {
               "type": "string",
               "format": "uuid"

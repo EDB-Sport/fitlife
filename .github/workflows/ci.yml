@@ -36,12 +36,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       dotnet: ${{ steps.plan.outputs.dotnet }}
+      style: ${{ steps.plan.outputs.style }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the diff needs the base commit
           filter: blob:none # commits and trees only: the diff needs no file contents
           persist-credentials: false
+      # The style rules step of scripts-and-rules runs only when a style rule file changes (#1034, tools/ci/changes.sh)
       - name: Run the .NET jobs unless only Markdown changed
         id: plan
         shell: bash
@@ -53,6 +55,9 @@ jobs:
           dotnet=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" | tools/ci/dotnet-plan.sh) || dotnet=run
           echo ".NET jobs: $dotnet"
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
+          style=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" | bash -c '. tools/ci/changes.sh && style_plan') || style=run
+          echo "Style rules check: $style"
+          echo "style=$style" >> "$GITHUB_OUTPUT"
 
   restore:
     needs: plan
@@ -333,14 +338,15 @@ jobs:
         if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: tools/ci/summarize.sh contract "A contract breaks its service's last release. Keep the old shape, or release a new major version." -- tools/ci/oasdiff-breaking.sh
 
-  # ci-scripts + build-rules. The script tests run on every PR; only the build-rules step skips a Markdown-only PR (#568),
+  # ci-scripts + build-rules + the style rules. The script tests run on every PR; only the build-rules step skips a
+  # Markdown-only PR (#568), and the style rules step runs only when a file that decides them changes (#1034),
   # so the job waits for plan (about 10 s, as build does) and runs whatever plan says.
   scripts-and-rules:
     needs: plan
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    # timeout: ci-scripts 15 + build-rules 10
-    timeout-minutes: 25
+    # timeout: ci-scripts 15 + build-rules 10 + style rules 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0; mutation.test.sh and the build rules build throwaway projects
@@ -363,3 +369,9 @@ jobs:
       - name: Check that every build rule still fails the build
         if: ${{ !cancelled() && needs.plan.outputs.dotnet != 'skip' }}
         run: tools/ci/summarize.sh build-rules "A build rule in Directory.Build.* no longer fails the build. Run tools/ci/check-build-rules.sh locally." -- tools/ci/check-build-rules.sh
+      # The executable acceptance check for the code style rules (#12): each IDE* rule still fails a throwaway build.
+      # Unless the plan says skip, so also on push runs and when the plan failed (fail open).
+      - name: Check that every code style rule still fails the build
+        if: ${{ !cancelled() && needs.plan.outputs.style != 'skip' }}
+        timeout-minutes: 10
+        run: tools/ci/summarize.sh style-rules "A code style rule (IDE*) no longer fails the build, after a change to .editorconfig, .globalconfig, Directory.Build.* or BannedSymbols.txt. Run tools/ci/check-style-rules.sh locally." -- tools/ci/check-style-rules.sh

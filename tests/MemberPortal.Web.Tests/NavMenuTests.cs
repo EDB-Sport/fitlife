@@ -288,6 +288,19 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_ForStaff_ShowsMineTider()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/mine-tider\"]").TextContent.Trim(), Is.EqualTo("Mine tider"));
+    }
+
+    [Test]
     public void NavMenu_ForAMember_HasNoPlanlaegHold()
     {
         // Arrange

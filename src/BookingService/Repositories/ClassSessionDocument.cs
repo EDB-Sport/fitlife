@@ -14,6 +14,9 @@ internal sealed class ClassSessionDocument
 
     public string InstructorName { get; init; } = "";
 
+    /// <summary>Missing in a document stored before #1143: nobody's account.</summary>
+    public string? InstructorAccountId { get; init; }
+
     public TimeSpan Duration { get; init; }
 
     public int Capacity { get; init; }

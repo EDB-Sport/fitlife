@@ -64,6 +64,17 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
+    {
+        DateTime after = startsAfter.UtcDateTime;
+        List<ClassSessionDocument> documents = await _collection.Find(document => document.InstructorAccountId == instructorAccountId && document.StartTime > after)
+            .SortBy(document => document.StartTime)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return documents.ConvertAll(Read);
+    }
+
+    /// <inheritdoc />
     public async Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         ClassSessionDocument? document = await _collection.Find(candidate => candidate.Id == id)
@@ -138,7 +149,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
             document.Id,
             new Capacity(document.Capacity),
             new DateTimeOffset(DateTime.SpecifyKind(document.StartTime, DateTimeKind.Utc)),
-            new ClassSessionDetails(document.CenterId, document.ClassTypeId, new Instructor(instructorName), duration))
+            new ClassSessionDetails(document.CenterId, document.ClassTypeId, new Instructor(instructorName, document.InstructorAccountId), duration))
         {
             Version = document.Version,
         };
@@ -169,6 +180,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
             CenterId = classSession.CenterId,
             ClassTypeId = classSession.ClassTypeId,
             InstructorName = classSession.Details.Instructor.Name,
+            InstructorAccountId = classSession.Details.Instructor.AccountId,
             Duration = classSession.Details.Duration,
             Capacity = classSession.Capacity.Value,
             StartTime = classSession.StartTime.UtcDateTime,

@@ -311,7 +311,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("The staff page lists no accounts.");
+            // An Admin chooses a Træner's account here (#1143)
+            return Task.FromResult<IReadOnlyList<AccountResponse>>([]);
         }
 
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)

@@ -28,20 +28,11 @@ public partial class ClassSessionParticipants(IBookingClient bookingClient, IMem
         try
         {
             Participants = await bookingClient.GetParticipantsAsync(ClassSessionId, CancellationToken.None).ConfigureAwait(false);
-            Names = await membershipClient.GetNamesAsync(MemberIds(Participants), CancellationToken.None).ConfigureAwait(false);
+            Names = await membershipClient.GetNamesAsync([.. Participants.MemberIds()], CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is BookingUnavailableException or MembershipUnavailableException)
         {
             ErrorSentence = StaffTexts.ParticipantsUnavailable;
         }
-    }
-
-    private static List<Guid> MemberIds(ParticipantsResponse participants)
-    {
-        return
-        [
-            .. participants.Reservations.Select(reservation => reservation.MemberId),
-            .. participants.WaitlistEntries.Select(entry => entry.MemberId),
-        ];
     }
 }

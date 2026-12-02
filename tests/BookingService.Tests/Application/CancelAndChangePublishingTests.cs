@@ -208,12 +208,12 @@ public sealed class CancelAndChangePublishingTests
     private Task<CancelClassSessionOutcome> CancelClassSessionAsync(ClassSession classSession)
     {
         var handler = new CancelClassSessionCommandHandler(_classSessions.Object, _clock);
-        return handler.Handle(new CancelClassSessionCommand(classSession.Id), CancellationToken.None);
+        return handler.Handle(new CancelClassSessionCommand(classSession.Id, Staff.Admin), CancellationToken.None);
     }
 
     private Task<ChangeClassSessionStartOutcome> ChangeStartAsync(ClassSession classSession, DateTimeOffset newStart)
     {
         var handler = new ChangeClassSessionStartCommandHandler(_classSessions.Object, _clock);
-        return handler.Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart), CancellationToken.None);
+        return handler.Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart, Staff.Admin), CancellationToken.None);
     }
 }

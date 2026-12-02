@@ -73,7 +73,7 @@ public static class PortalAuthentication
     public static Task SignInAsync(HttpContext context, string email, TokenResponse token)
     {
         ArgumentNullException.ThrowIfNull(token);
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email), .. RoleClaims(token.AccessToken)], CookieAuthenticationDefaults.AuthenticationScheme);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, email), .. TokenClaims(token.AccessToken)], CookieAuthenticationDefaults.AuthenticationScheme);
         var properties = new AuthenticationProperties { ExpiresUtc = token.ExpiresAt };
         properties.StoreTokens([new AuthenticationToken { Name = AccessTokenName, Value = token.AccessToken }]);
         return context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
@@ -81,7 +81,7 @@ public static class PortalAuthentication
 
     // The token came from Identity on this request, so its claims are read, not validated; a service validates it on each call.
     // A role change shows from the next log-in, as the token's does (ADR 009). A token that is no JWT gives no roles
-    private static List<Claim> RoleClaims(string accessToken)
+    private static List<Claim> TokenClaims(string accessToken)
     {
         JsonWebToken token;
         try
@@ -94,10 +94,16 @@ public static class PortalAuthentication
             return [];
         }
 
-        return token.Claims
-            .Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal))
-            .Select(claim => new Claim(ClaimTypes.Role, claim.Value))
-            .ToList();
+        // The account id, so /personale/hold knows which class sessions are the Træner's own (#1143)
+        return
+        [
+            .. token.Claims
+                .Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal))
+                .Select(claim => new Claim(ClaimTypes.Role, claim.Value)),
+            .. token.Claims
+                .Where(claim => string.Equals(claim.Type, FitLifeJwt.AccountIdClaim, StringComparison.Ordinal))
+                .Select(claim => new Claim(FitLifeJwt.AccountIdClaim, claim.Value)),
+        ];
     }
 
     /// <summary>Maps <c>POST</c> <see cref="LogOutPath"/>: needs the antiforgery token, removes the cookie and redirects to the front page.</summary>

@@ -25,7 +25,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     public async Task Handle_AnUnknownClassSession_IsNotFound()
     {
         // Act
-        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(Guid.NewGuid(), Now.AddDays(2)), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(Guid.NewGuid(), Now.AddDays(2), Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(outcome, Is.EqualTo(ChangeClassSessionStartOutcome.ClassSessionNotFound));
@@ -41,7 +41,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
         DateTimeOffset newStart = Now.AddDays(2);
 
         // Act
-        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -76,7 +76,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
         DateTimeOffset startBefore = classSession.StartTime;
 
         // Act
-        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart), CancellationToken.None).ConfigureAwait(false);
+        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, newStart, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -95,7 +95,7 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
         _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act
-        Task Act() => Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(2)), CancellationToken.None);
+        Task Act() => Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(2), Staff.Admin), CancellationToken.None);
 
         // Assert
         Assert.ThrowsAsync<ConcurrencyConflictException>(Act);

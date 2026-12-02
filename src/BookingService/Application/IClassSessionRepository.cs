@@ -37,4 +37,14 @@ public interface IClassSessionRepository
     /// <param name="classSession">The changed class session.</param>
     /// <param name="cancellationToken">Stops the write.</param>
     Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the changes to a class session and the integration events of that change in the same write (#980), so both are
+    /// stored or neither is; <c>Jobs/PendingEventsJob</c> publishes the events. A save on a stale copy stores nothing, as
+    /// <see cref="SaveAsync(ClassSession, CancellationToken)"/> does.
+    /// </summary>
+    /// <param name="classSession">The changed class session.</param>
+    /// <param name="pendingEvents">The change's events, in the order they are to be published.</param>
+    /// <param name="cancellationToken">Stops the write.</param>
+    Task SaveAsync(ClassSession classSession, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken);
 }

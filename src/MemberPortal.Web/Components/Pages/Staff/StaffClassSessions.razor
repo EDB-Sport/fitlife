@@ -89,6 +89,12 @@
                                     <input id="@($"new-start-{session.Id}")" type="datetime-local" name="NewStart" class="form-control form-control-sm" value="@StaffTime.ForInput(session.StartTime)" />
                                     <button type="submit" class="btn btn-sm btn-outline-primary">Flyt</button>
                                 </form>
+                                <form class="capacity d-flex gap-2 mb-2" method="post" @formname="@($"pladser-{session.Id}")" @onsubmit="() => ChangeCapacityAsync(session.Id)">
+                                    <AntiforgeryToken />
+                                    <label for="@($"new-capacity-{session.Id}")" class="visually-hidden">Nye pladser</label>
+                                    <input id="@($"new-capacity-{session.Id}")" type="number" min="1" name="NewCapacity" class="form-control form-control-sm" value="@session.Capacity" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Ret pladser</button>
+                                </form>
                                 <form class="cancel" method="post" @formname="@($"aflys-{session.Id}")" @onsubmit="() => CancelAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Aflys</button>

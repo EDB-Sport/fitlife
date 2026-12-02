@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using FitLife.Authentication;
+using MemberPortal.Web.Clients.Identity;
+using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -7,12 +9,15 @@ using Microsoft.AspNetCore.Components;
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
-/// The page <c>/personale/beskeder</c> (#740): staff look up a member's Notification delivery log by its member id. Every
-/// rule behind the log is Notification's. It renders statically, because the client sends the request's cookie token.
+/// The page <c>/personale/beskeder</c> (#740): staff choose a member by e-mail address (#894) and see the member's
+/// Notification delivery log. Identity lists the accounts, Membership maps the chosen account to its member id, and every
+/// rule behind the log is Notification's. It renders statically, because the clients send the request's cookie token.
 /// </summary>
+/// <param name="identityClient">Identity, for the accounts with the role Medlem.</param>
+/// <param name="membershipClient">Membership, for the chosen account's member id.</param>
 /// <param name="notificationClient">Notification, through the gateway, with the cookie's token.</param>
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
-public partial class NotificationLog(INotificationClient notificationClient)
+public partial class NotificationLog(IIdentityClient identityClient, IMembershipClient membershipClient, INotificationClient notificationClient)
 {
     /// <summary>Shown when the member has got no notifications.</summary>
     public const string NoEntriesSentence = "Medlemmet har ikke fået nogen notifikationer.";
@@ -23,29 +28,59 @@ public partial class NotificationLog(INotificationClient notificationClient)
 
     private SearchForm SearchFields => SearchFormValues ??= new SearchForm();
 
+    // The accounts with the role Medlem, ordered by e-mail address as Identity orders them
+    private IReadOnlyList<AccountResponse> Members { get; set; } = [];
+
     // Notification's answer, or null before the first lookup and after a failure
     private IReadOnlyList<NotificationResponse>? Entries { get; set; }
 
     private string? ErrorSentence { get; set; }
 
-    private async Task ShowAsync()
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
     {
-        ErrorSentence = null;
         try
         {
-            Entries = await notificationClient.GetForMemberAsync(SearchFields.MemberId, CancellationToken.None).ConfigureAwait(false);
+            IReadOnlyList<AccountResponse> accounts = await identityClient.GetAccountsAsync(CancellationToken.None).ConfigureAwait(false);
+            Members = [.. accounts.Where(account => account.Roles.Contains(FitLifeRoles.Medlem, StringComparer.Ordinal))];
         }
-        catch (NotificationUnavailableException)
+        catch (IdentityUnavailableException)
         {
-            Entries = null;
             ErrorSentence = ErrorSentences.Generic;
         }
     }
 
-    /// <summary>The fields of the lookup form: a member id is needed.</summary>
+    private async Task ShowAsync()
+    {
+        ErrorSentence = null;
+        Entries = null;
+        // OnValidSubmit runs only with an account, by the field's [Required]
+        if (SearchFields.AccountId is not Guid accountId)
+        {
+            return;
+        }
+
+        try
+        {
+            Guid? memberId = await membershipClient.GetMemberIdAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+            if (memberId is null)
+            {
+                ErrorSentence = StaffTexts.NotAMember;
+                return;
+            }
+
+            Entries = await notificationClient.GetForMemberAsync(memberId.Value.ToString(), accessToken: null, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is MembershipUnavailableException or NotificationUnavailableException)
+        {
+            ErrorSentence = ErrorSentences.Generic;
+        }
+    }
+
+    /// <summary>The fields of the lookup form: a member's account is needed.</summary>
     internal sealed class SearchForm
     {
-        [Required(ErrorMessage = "Skriv et medlems-id.")]
-        public string MemberId { get; set; } = string.Empty;
+        [Required(ErrorMessage = StaffTexts.MemberRequired)]
+        public Guid? AccountId { get; set; }
     }
 }

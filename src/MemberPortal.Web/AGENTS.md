@@ -4,7 +4,7 @@ Repo-wide rules: root `AGENTS.md`, `docs/METHODOLOGY.md` and `docs/PR_RULES.md`.
 
 ## What it owns
 
-Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network, and the feature status file at `DevTools:FeatureStatusPath` (`DevTools/`). Its buttons log in as the demo accounts through Identity, with the passwords in `DevTools:Demo*Password` (compose only).
+Nothing: it is a channel, not a bounded context, and it holds no business rule ([`CONTEXT-MAP`](../../docs/domain/CONTEXT-MAP.md) section 3). It is a Blazor UI that calls the services through the gateway, and the services own the data and rules behind each page. The one exception is the local status page (`DevTools:Enabled`), which reads each `/health` in `DevTools:HealthUrls` and RabbitMQ's `/api/queues` directly over the compose network, the feature status file at `DevTools:FeatureStatusPath`, and the smoke collection's report at `DevTools:NewmanReportPath`, served at `/status/newman-rapport` (`DevTools/`). Its buttons log in as the demo accounts through Identity, with the passwords in `DevTools:Demo*Password` (compose only); "Opdater" reads Notification's delivery log for the logged-in demo Medlem with a demo Træner token (#722).
 
 ## Commands
 
@@ -23,6 +23,15 @@ Every page follows one pattern, so a page issue doesn't invent its own:
 - A client call that a service can refuse returns `ClientResult<T>` (`Clients/ClientResult.cs`): ok with the value, or a problem with the status and the service's `code`, read by `ProblemDetailsReader`, the one place that parses problem details. The page shows `ErrorSentences.ForCode(result.Code)`; an unknown or empty code gives the generic sentence (#730).
 
 The worked example is [`Components/Pages/Membership/MyMembership.razor`](Components/Pages/Membership/MyMembership.razor): a static page that submits with `EditForm` and form posts, shows the confirmation and the failed state in `Alert` and the empty state in `EmptyState`. `MainLayout` wraps `@Body` in an `ErrorBoundary` that shows `ErrorSentences.PageFailed` in place of a page whose component throws.
+
+## Pages: the shared classes (design v3)
+
+The v3 style lives in `wwwroot/app.css`; a page uses its classes and adds no colours of its own:
+
+- Page header: `PageHeading` for the one `h1`; a small caption over it or over a section is `<p class="label">`, and times, dates and counts are `time` or `.mono`.
+- Buttons: `btn btn-primary` (black) for the page's one main action, `btn btn-secondary` for a second choice, `btn btn-outline-secondary` for undo (cancel a booking, leave the waitlist); the undo buttons that still use `btn-danger` or `btn-outline-danger` (MyMembership, MyReservations, StaffClassSessions) look the same. All are at least `--control-height` (44 px).
+- Status chips: `<span class="chip chip-booked">` (also `chip-waitlist`, `chip-full`, `chip-pause`, `chip-cancelled`), always with the status word in it, never colour alone. Cobalt (`--fitlife-accent`) is only for what is the member's own, such as `chip-booked`.
+- Colours and sizes come from the `:root` variables only, in `app.css` and in a page's `.razor.css` alike; in `app.css` a hex code outside `:root` fails `AppStylesheetTests`.
 
 ## Language in this context: where text lives (#732)
 

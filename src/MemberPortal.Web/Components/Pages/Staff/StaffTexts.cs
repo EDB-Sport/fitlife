@@ -24,6 +24,15 @@ public static class StaffTexts
     /// <summary>Booking's 204 on moving the start.</summary>
     public const string Moved = "Holdets starttid er flyttet.";
 
+    /// <summary>Booking's 204 on changing the capacity (#1029).</summary>
+    public const string CapacityChanged = "Holdets pladser er ændret.";
+
+    /// <summary>Booking's <c>CapacityUnderOne</c>, and a "Ret pladser" form posted without a number.</summary>
+    public const string CapacityUnderOne = "Pladser skal være mindst 1.";
+
+    /// <summary>Booking's <c>CapacityUnderReservations</c>: fewer seats than reservations.</summary>
+    public const string CapacityUnderReservations = "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.";
+
     /// <summary>Booking's 204 on cancelling.</summary>
     public const string Cancelled = "Holdet er aflyst.";
 
@@ -45,7 +54,7 @@ public static class StaffTexts
     /// <summary>Booking's <c>ConcurrentChange</c>: another request changed the class session at the same time (#245).</summary>
     public const string ConcurrentChange = "Holdet blev ændret samtidig. Prøv igen.";
 
-    /// <summary>The sentence for Booking's <c>code</c> on moving or cancelling, never its text.</summary>
+    /// <summary>The sentence for Booking's <c>code</c> on moving, changing the capacity or cancelling, never its text.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="ErrorSentences.Generic"/> for a code the page has no sentence for.</returns>
     public static string ForCode(string? code)
@@ -56,8 +65,22 @@ public static class StaffTexts
             "ClassSessionStarted" => Started,
             "ClassSessionNotFound" => NotFound,
             "StartNotInTheFuture" => StartNotInTheFuture,
+            "CapacityUnderOne" => CapacityUnderOne,
+            "CapacityUnderReservations" => CapacityUnderReservations,
             "ConcurrentChange" => ConcurrentChange,
             _ => ErrorSentences.Generic,
         };
     }
+
+    /// <summary>The notification log's list of members (#894), by e-mail address.</summary>
+    public const string MemberLabel = "Medlem";
+
+    /// <summary>The notification log's empty first choice in the list of members.</summary>
+    public const string ChooseMember = "Vælg et medlem";
+
+    /// <summary>The notification log's form posted without a member.</summary>
+    public const string MemberRequired = "Vælg et medlem.";
+
+    /// <summary>Membership's 404 for the chosen account: it hasn't joined.</summary>
+    public const string NotAMember = "Kontoen er ikke medlem, så den har ingen notifikationer.";
 }

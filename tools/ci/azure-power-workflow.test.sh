@@ -56,9 +56,17 @@ check(environment_name == "production",
 check(job.get("permissions") == {"contents": "read", "id-token": "write"},
       "the job grants only contents: read (checkout) and id-token: write (OpenID Connect)")
 
+inputs = (power_on.get("workflow_dispatch") or {}).get("inputs") or {}
+check(all(name in inputs and not inputs[name].get("required") for name in ["subscription_id", "resource_group"]),
+      "a run can name the subscription and the resource group; neither is required (#654)")
 env = power.get("env") or {}
-check(env.get("RESOURCE_GROUP") == "rg-fitlife-prod" and env.get("CONTAINER_GROUP") == "fitlife",
-      "it acts on rg-fitlife-prod/fitlife")
+with open(power_path, encoding="utf-8") as f:
+    power_text = f.read()
+check(env.get("RESOURCE_GROUP") == "${{ inputs.resource_group || vars.AZURE_RESOURCE_GROUP }}"
+      and env.get("CONTAINER_GROUP") == "fitlife" and "rg-fitlife-prod" not in power_text,
+      "it acts on the group fitlife in the input's resource group, else the repository variable AZURE_RESOURCE_GROUP")
+check("secrets.AZURE_SUBSCRIPTION_ID" not in power_text,
+      "it doesn't read the AZURE_SUBSCRIPTION_ID secret")
 
 steps = steps_of(job)
 login = step_named(steps, "Log in to Azure") or {}
@@ -71,8 +79,12 @@ check(uses == deploy_login.get("uses"),
 check((login.get("with") or {}) == {
           "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
           "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
-          "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"},
-      "azure/login gets the existing fitlife-github-deploy identity from the environment secrets")
+          "allow-no-subscriptions": True},
+      "azure/login gets the deploy identity from the environment secrets and no subscription: the next step picks it")
+choose = step_named(steps, "Choose the Azure subscription") or {}
+deploy_choose = step_named(steps_of(next(iter((deploy.get("jobs") or {}).values()), {})), "Choose the Azure subscription") or {}
+check(choose and login in steps and steps.index(choose) == steps.index(login) + 1 and choose == deploy_choose,
+      "right after the log-in it chooses the subscription with the same step as deploy.yml (tools/ci/azure-subscription.sh)")
 
 power_step = step_named(steps, "Start or stop") or {}
 run = str(power_step.get("run", ""))

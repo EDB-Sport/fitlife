@@ -14,5 +14,7 @@ namespace MembershipService.Api;
 /// <param name="PausedFrom">The first day of the pause period while it is running or still to come, else null (#676).</param>
 /// <param name="PausedTo">The last day of the pause period while it is running or still to come, else null.</param>
 /// <param name="LastTrainingDay">The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.</param>
+/// <param name="OwesFee">Whether a fee can be paid with <c>POST /members/me/payment</c>: Betaling mangler, or a declined charge of a cancelled membership (#920).</param>
+/// <param name="PaymentDeadline">Betalingsfrist: from this day the member's reservations and waitlist entries are freed. Null unless Betaling mangler (#1023).</param>
 public sealed record MyMembershipResponse(
-    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo, DateOnly? LastTrainingDay);
+    Guid MemberId, MembershipType MembershipType, MembershipStatus MembershipStatus, bool IsActive, DateOnly StartDate, DateOnly? PausedFrom, DateOnly? PausedTo, DateOnly? LastTrainingDay, bool OwesFee, DateOnly? PaymentDeadline);

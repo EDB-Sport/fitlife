@@ -1,8 +1,6 @@
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.DevTools;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages;
@@ -27,16 +25,7 @@ public partial class DemoLogIn(IIdentityClient identityClient, IConfiguration co
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        if (HttpContext is null)
-        {
-            return;
-        }
-
-        string? accessToken = await HttpContext.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, PortalAuthentication.AccessTokenName).ConfigureAwait(false);
-        if (accessToken is not null)
-        {
-            LoggedIn = TokenSummary.Read(accessToken);
-        }
+        LoggedIn = await TokenSummary.ReadFromCookieAsync(HttpContext).ConfigureAwait(false);
     }
 
     private async Task LogInAsync(DemoAccount account)

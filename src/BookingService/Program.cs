@@ -45,20 +45,26 @@ try
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
-    // Booking's events to RabbitMQ after the save (#192, #242). RabbitMq:Username and RabbitMq:Password come from Vault;
-    // nothing connects until the first publish
+    // Booking's events to RabbitMQ (#192, #242): saved with the class session, published by the job, so a RabbitMQ outage
+    // loses none (#980). RabbitMq:Username and RabbitMq:Password come from Vault; nothing connects until the first publish
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
-    builder.Services.AddScoped<BookingEventPublisher>();
+    builder.Services.AddPendingEvents(builder.Configuration);
     // MembershipPaused from Membership frees the member's seats inside the pause period (#243)
     builder.Services.AddScoped<IEventSubscriber<MembershipPaused>, MembershipPausedSubscriber>();
     builder.Services.AddEventConsumer<MembershipPaused>("booking");
     // MembershipCancelled frees the member's seats after the last training day (#244)
     builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
     builder.Services.AddEventConsumer<MembershipCancelled>("booking");
+    // PaymentDeadlinePassed from Membership frees the member's seats on every class session that hasn't started (#864)
+    builder.Services.AddScoped<IEventSubscriber<PaymentDeadlinePassed>, PaymentDeadlinePassedSubscriber>();
+    builder.Services.AddEventConsumer<PaymentDeadlinePassed>("booking");
     builder.Services.AddScoped<CancelClassSessionCommandHandler>(); // Træner or Admin (#239)
     builder.Services.AddScoped<ChangeClassSessionStartCommandHandler>(); // Træner or Admin (#241)
+    builder.Services.AddScoped<ChangeClassSessionCapacityCommandHandler>(); // Træner or Admin (#1029)
     builder.Services.AddWaitlistClosing(builder.Configuration); // closes each waitlist 2 hours before start, when enabled (#314)
+    builder.Services.AddScoped<EndCancelledMembershipsHandler>(); // frees the seats after a cancelled membership has ended (#913)
+    builder.Services.AddMembershipEnd(builder.Configuration); // runs it once an hour, when enabled (#913)
 
     if (builder.Configuration.GetValue<bool>("Seed:Enabled"))
     {

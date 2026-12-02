@@ -1,0 +1,44 @@
+{
+  "data": {
+    "repository": {
+      "issues": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": null
+        },
+        "nodes": [
+          {
+            "number": 6,
+            "createdAt": "2026-11-23T09:45:21Z",
+            "closedAt": "2026-11-24T08:38:52Z",
+            "stateReason": "COMPLETED",
+            "milestone": {
+              "number": 1,
+              "title": "v0.1.0 Foundation"
+            }
+          },
+          {
+            "number": 12,
+            "createdAt": "2026-11-23T10:06:29Z",
+            "closedAt": "2026-11-24T08:43:40Z",
+            "stateReason": "COMPLETED",
+            "milestone": {
+              "number": 1,
+              "title": "v0.1.0 Foundation"
+            }
+          },
+          {
+            "number": 146,
+            "createdAt": "2026-11-24T10:33:55Z",
+            "closedAt": "2026-11-24T10:44:27Z",
+            "stateReason": "COMPLETED",
+            "milestone": {
+              "number": 1,
+              "title": "v0.1.0 Foundation"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -8,7 +8,9 @@ namespace MemberPortal.Web.Tests;
 /// <c>GLOSSARY.md</c>, so there is no second list. In a <c>.razor</c> file only the text a member sees counts: the text
 /// between tags and the values of <c>Label</c>, <c>Text</c>, <c>Title</c>, <c>placeholder</c>, <c>title</c>,
 /// <c>aria-label</c> and <c>alt</c>, also on a line that starts with code, and the strings a Razor expression gives (#879),
-/// so markup and code may keep their English names. In a <c>*Texts.cs</c> file the string literals count, verbatim ones too.
+/// so markup and code may keep their English names. A code sample in <c>&lt;pre&gt;</c> or <c>&lt;code&gt;</c> is a
+/// command or a name, not UI prose, so it is skipped (#717). In a <c>*Texts.cs</c> file the string literals count,
+/// verbatim ones too.
 /// </summary>
 internal static partial class AvoidTermCheck
 {
@@ -111,6 +113,7 @@ internal static partial class AvoidTermCheck
     {
         string text = RazorComment().Replace(razor, Blank);
         text = BlankCodeBlocks(text);
+        text = CodeElement().Replace(text, Blank);
         text = RazorLine().Replace(text, CodeLineText);
         text = Tag().Replace(text, TagText);
         return RazorExpression().Replace(text, ExpressionText);
@@ -206,6 +209,10 @@ internal static partial class AvoidTermCheck
 
     [GeneratedRegex(@"@code\s*\{", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeBlockStart();
+
+    // A code sample: the text in <pre> and in <code> is a command or a name, not UI prose (#717)
+    [GeneratedRegex(@"<pre\b[^>]*>.*?</pre>|<code\b[^>]*>.*?</code>", RegexOptions.Singleline | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex CodeElement();
 
     // A tag, whose quoted attribute values may hold a '>' (a lambda's =>)
     [GeneratedRegex("""<[A-Za-z/!][^>"]*(?:"[^"]*"[^>"]*)*>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]

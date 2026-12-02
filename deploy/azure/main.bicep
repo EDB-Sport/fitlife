@@ -148,10 +148,11 @@ param demoAdminPassword string
 @minLength(1)
 param grafanaAdminPassword string
 
+@description('Address of the mock that stands in for the payment provider, which Membership charges (#762). Empty: Membership gets no address and the monthly charge stays off.')
+param paymentProviderBaseUrl string
+
 // Caddy keeps its Let's Encrypt certificate here, so a restart doesn't request a new one.
 var caddyShareName = 'caddy-data'
-// MongoDB's data directory.
-var mongoShareName = 'mongodb-data'
 // Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
 var lokiShareName = 'loki-data'
 var grafanaShareName = 'grafana-data'
@@ -165,7 +166,6 @@ module storage 'modules/storage.bicep' = {
     storageAccountName: storageAccountName
     shareNames: [
       caddyShareName
-      mongoShareName
       lokiShareName
       grafanaShareName
     ]
@@ -183,7 +183,6 @@ module containers 'modules/containers.bicep' = {
     dnsNameLabel: dnsNameLabel
     storageAccountName: storageAccountName
     caddyShareName: caddyShareName
-    mongoShareName: mongoShareName
     lokiShareName: lokiShareName
     grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername
@@ -217,6 +216,7 @@ module containers 'modules/containers.bicep' = {
     demoTraenerPassword: demoTraenerPassword
     demoAdminPassword: demoAdminPassword
     grafanaAdminPassword: grafanaAdminPassword
+    paymentProviderBaseUrl: paymentProviderBaseUrl
   }
 }
 

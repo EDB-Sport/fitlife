@@ -8,6 +8,7 @@ namespace MembershipService.Tests;
 internal sealed class StoredMemberships : IMembershipRepository
 {
     private readonly Dictionary<Guid, Membership> _byMemberId = [];
+    private readonly Dictionary<Guid, int> _refusedSaves = [];
 
     /// <summary>Thrown once, by the first list.</summary>
     public Exception? FirstListFailure { get; set; }
@@ -16,6 +17,17 @@ internal sealed class StoredMemberships : IMembershipRepository
     public Task FirstList => _firstList.Task;
 
     private readonly TaskCompletionSource _firstList = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// The member's next <paramref name="count"/> saves are refused, as when another request or job saved the membership since
+    /// it was read (#945): they throw <see cref="ConcurrencyConflictException"/> and store nothing.
+    /// </summary>
+    /// <param name="memberId">The member id.</param>
+    /// <param name="count">How many saves are refused.</param>
+    public void RefuseSaves(Guid memberId, int count)
+    {
+        _refusedSaves[memberId] = count;
+    }
 
     /// <summary>Stores a copy, without counting it as a save of the code under test.</summary>
     /// <param name="membership">The membership.</param>
@@ -60,6 +72,12 @@ internal sealed class StoredMemberships : IMembershipRepository
     {
         // As the MongoDB driver: a cancelled token stops the save
         cancellationToken.ThrowIfCancellationRequested();
+        if (_refusedSaves.TryGetValue(membership.MemberId, out int refused) && refused > 0)
+        {
+            _refusedSaves[membership.MemberId] = refused - 1;
+            return Task.FromException(new ConcurrencyConflictException("Saved by another request since it was read."));
+        }
+
         Put(membership);
         return Task.CompletedTask;
     }
@@ -79,6 +97,9 @@ internal sealed class StoredMemberships : IMembershipRepository
         var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
         copy.RestorePausePeriod(membership.PausedFrom, membership.PausedTo);
         copy.RestoreLastCharge(membership.LastCharge);
+        copy.RestoreOwedFees(membership.OwedFees);
+        copy.RestorePaymentDeadline(membership.PaymentMissingSince, membership.PaymentDeadlineAnnounced);
+        copy.RestoreLastTrainingDay(membership.LastTrainingDay);
         return copy;
     }
 }

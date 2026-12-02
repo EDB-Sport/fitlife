@@ -109,6 +109,7 @@ public sealed class MyMembershipTests : IDisposable
         Assert.That(_factory.Membership.CancelCalls, Is.EqualTo(1));
         string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(answer, Does.Contain("Dit medlemskab er opsagt. Sidste træningsdag er 31-01-2027."));
+        Assert.That(answer, Does.Contain("id=\"membership-status\">Opsagt<"));
     }
 
     private async Task<HttpResponseMessage> LogInAsync()
@@ -152,6 +153,11 @@ public sealed class MyMembershipTests : IDisposable
     /// <summary>A member with Betaling mangler (or <see cref="Status"/>), who becomes Aktiv when paying and Pause when pausing.</summary>
     private sealed class FakeMembership : IMembershipClient
     {
+        public Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This test looks up no member.");
+        }
+
         private static readonly DateOnly CancelledLastTrainingDay = new(2027, 1, 31);
 
         public string Status { get; set; } = "PaymentMissing";
@@ -193,6 +199,7 @@ public sealed class MyMembershipTests : IDisposable
         public Task<ClientResult<DateOnly>> CancelAsync(CancellationToken cancellationToken)
         {
             CancelCalls++;
+            Status = "Cancelled";
             return Task.FromResult(ClientResult.Ok(CancelledLastTrainingDay));
         }
 

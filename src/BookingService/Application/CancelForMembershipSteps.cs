@@ -3,15 +3,15 @@ using BookingService.Domain;
 namespace BookingService.Application;
 
 /// <summary>
-/// The steps <see cref="MembershipPausedSubscriber"/> (#243) and <see cref="MembershipCancelledSubscriber"/> (#244) share: load
+/// The steps <see cref="MembershipPausedSubscriber"/> (#243), <see cref="MembershipCancelledSubscriber"/> (#244) and
+/// <see cref="PaymentDeadlinePassedSubscriber"/> (#864) share: load
 /// the member's upcoming class sessions, call <see cref="ClassSession.CancelForMembership"/> on those the event covers, and save
 /// each one on its own before publishing what it raised: <c>ReservationCancelled</c> (never late) and <c>ReservationMade</c> for
 /// a member who got the seat. A redelivery finds nothing left to cancel; a failed save throws, so the message is tried again.
 /// </summary>
 /// <param name="classSessions">Where class sessions are stored.</param>
-/// <param name="events">Publishes what the class session raised, after the save.</param>
 /// <param name="clock">Tells the time now.</param>
-public sealed class CancelForMembershipSteps(IClassSessionRepository classSessions, BookingEventPublisher events, TimeProvider clock)
+public sealed class CancelForMembershipSteps(IClassSessionRepository classSessions, TimeProvider clock)
 {
     /// <summary>Frees the member's reservations and waitlist entries on the upcoming class sessions whose day the event covers.</summary>
     /// <param name="memberId">The member.</param>
@@ -27,9 +27,11 @@ public sealed class CancelForMembershipSteps(IClassSessionRepository classSessio
             List<Reservation> reservationsBeforeTheCancel = [.. classSession.Reservations]; // ReservationCancelled needs the seat's id (#242)
             if (classSession.CancelForMembership(memberId, clock) == CancellationResult.Cancelled)
             {
-                await classSessions.SaveAsync(classSession, cancellationToken).ConfigureAwait(false);
-                await events.PublishReservationsCancelledAsync(classSession, reservationsBeforeTheCancel).ConfigureAwait(false);
-                await events.PublishReservationsMadeAsync(classSession).ConfigureAwait(false);
+                await classSessions.SaveAsync(
+                        classSession,
+                        [.. BookingEvents.ReservationsCancelled(classSession, reservationsBeforeTheCancel), .. BookingEvents.ReservationsMade(classSession)],
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
     }

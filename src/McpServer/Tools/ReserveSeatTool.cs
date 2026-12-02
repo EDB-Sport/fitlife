@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using FitLife.Authentication;
 using McpServer.Booking;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -6,7 +7,7 @@ using ModelContextProtocol.Server;
 namespace McpServer.Tools;
 
 /// <summary>
-/// reserve_seat (#705): reserves a seat for the logged-in member, behind the <see cref="ConfirmationGate"/>. It sends the caller's
+/// reserve_seat (#705): reserves a seat for the logged-in member, behind the <see cref="ScopeGate"/> and the <see cref="ConfirmationGate"/>. It sends the caller's
 /// <c>Authorization</c> header unchanged; Booking says who the member is and whether there is a seat (PA3, #369).
 /// </summary>
 /// <param name="booking">Asks Booking with the caller's token.</param>
@@ -17,12 +18,15 @@ public sealed class ReserveSeatTool(IBookingClient booking, IHttpContextAccessor
 {
     private const string Name = "reserve_seat";
 
+    private const string Scope = FitLifeScopes.WriteReservations;
+
     /// <summary>Reserves a seat on the class session, once the member confirmed.</summary>
     /// <param name="classSessionId">The class session.</param>
     /// <param name="confirm">Whether to do it; without it, the answer only says what it would do.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>The reservation as JSON, what it would do, or a tool error with Booking's <c>code</c> and one sentence.</returns>
     [McpServerTool(Name = Name)]
+    [McpMeta("scope", Scope)]
     [Description("Reserves a seat on a class session for the logged-in member. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.")]
     public Task<CallToolResult> ReserveSeat(
         [Description("The class session's id, from list_class_sessions.")] Guid classSessionId,
@@ -30,6 +34,11 @@ public sealed class ReserveSeatTool(IBookingClient booking, IHttpContextAccessor
         CancellationToken cancellationToken = default)
     {
         string? authorization = http.HttpContext?.Request.Headers.Authorization;
+        if (ScopeGate.Refusal(Scope, authorization) is { } refusal)
+        {
+            return Task.FromResult(refusal);
+        }
+
         return ConfirmationGate.RunAsync(Name, classSessionId, confirm, () =>
             MemberToolCall.RunAsync(Name, () => booking.ReserveSeatAsync(classSessionId, authorization, cancellationToken), logger));
     }

@@ -1,0 +1,49 @@
+# The load test of the reserve call with k6 against the compose stack (issue #981, tests/load/README.md).
+#
+# By hand only, and never a required check: it measures one shared runner, which runs the stack and k6 together,
+# so it says how the stack behaves under a burst, not what production can take.
+name: load-test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      K6_IMAGE: grafana/k6:2.4.0 # ADR 004; Dependabot doesn't read this line
+      # The script logs every member in during setup, and .env.example's burst (10) would answer 429 (#366).
+      # The shell's value wins over .env in compose.
+      LOGIN_RATE_BURST: 1000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the stack
+        working-directory: deploy/compose
+        run: |
+          cp .env.example .env # made-up passwords (deploy/compose/README.md)
+          docker compose up -d --wait
+      - name: load-test
+        run: |
+          mkdir load-results
+          tools/ci/summarize.sh load-test "The run's summary lists the crossed thresholds; tests/load/README.md says what each means." -- \
+            docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD/tests:/tests:ro" -v "$PWD/load-results:/results" -w /results \
+            "$K6_IMAGE" run /tests/load/booking-reserve.js
+      - name: Show the numbers on the run's summary page
+        if: ${{ !cancelled() }}
+        run: if [ -f load-results/summary.md ]; then cat load-results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Upload the k6 summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-test-summary
+          path: load-results/
+          if-no-files-found: ignore
+      - name: Stop the stack
+        if: ${{ always() }}
+        working-directory: deploy/compose
+        run: docker compose down -v

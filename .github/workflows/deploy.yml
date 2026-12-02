@@ -43,6 +43,14 @@ on:
         description: Version of the MCP server image (X.Y.Z). Empty means the newest mcpserver/v* release
         required: false
         type: string
+      subscription_id:
+        description: Azure subscription id. Empty means the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS
+        required: false
+        type: string
+      resource_group:
+        description: Resource group. Empty means the repository variable AZURE_RESOURCE_GROUP
+        required: false
+        type: string
   # Called by milestone-acceptance.yml (#694): the same job, approval and stop. No version input there: each image is
   # the newest release in that commit's history.
   workflow_call:
@@ -60,7 +68,7 @@ permissions:
   contents: read
 
 env:
-  RESOURCE_GROUP: rg-fitlife-prod
+  RESOURCE_GROUP: ${{ inputs.resource_group || vars.AZURE_RESOURCE_GROUP }}
   CONTAINER_GROUP: fitlife
 
 jobs:
@@ -111,10 +119,29 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true # the next step picks the subscription
+
+      # One identity has a role on every FitLife subscription (#654). The subscription input wins; otherwise the first
+      # Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS (a subscription whose credit is used up is
+      # Disabled). Tested by tools/ci/azure-subscription.test.sh.
+      - name: Choose the Azure subscription
+        env:
+          INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription_id }}
+          AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+        run: |
+          set -euo pipefail
+          subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
+          az account set --subscription "$subscription"
+          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP"
 
       - name: Pin the Bicep CLI
         run: az bicep install --version v0.49.2
+
+      # The mock that stands in for the payment provider (#762). Without its address the deploy goes on, but
+      # Membership can't charge there and the monthly charge stays off.
+      - name: Warn when there is no payment provider mock
+        if: vars.PAYMENT_PROVIDER_MOCK_URL == ''
+        run: echo "::warning title=No payment provider mock::The repository variable PAYMENT_PROVIDER_MOCK_URL is empty, so Membership gets no payment provider address and the monthly charge stays off. A join fails in this deploy (tests/postman/README.md)."
 
       # main.bicepparam reads these with readEnvironmentVariable(), and the image versions from the step
       # above. No secret appears on a command line.
@@ -134,6 +161,7 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -156,6 +184,7 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           set -euo pipefail
           outputs="$(az deployment group create \
@@ -174,8 +203,8 @@ jobs:
         run: tools/ci/wait-for-health.sh "$PUBLIC_URL"
 
       # A failure fails the deploy. The fix is to run this workflow by hand with the previous versions.
-      # The per-service collections and e2e/booking-flow join this step as they are written (section 9a).
-      # The collection logs in as the Medlem demo account. Its password is written to a globals file here, not
+      # It runs smoke/thin-slice, then e2e/booking-flow (#944); the per-service collections join it as they are written
+      # (section 9a). Both log in as the Medlem demo account. Its password is written to a globals file here, not
       # given with --env-var: on the command line it would show in the runner's process list.
       - name: Smoke test (Newman)
         env:
@@ -194,6 +223,12 @@ jobs:
             --env-var "memberPortal=$MEMBER_PORTAL" \
             --reporters cli,junit \
             --reporter-junit-export newman/thin-slice.xml
+          npx --yes newman@6.2.3 run tests/postman/e2e/booking-flow.postman_collection.json \
+            --environment tests/postman/environments/azure.postman_environment.json \
+            --globals "$globals" \
+            --env-var "baseUrl=$PUBLIC_URL" \
+            --reporters cli,junit \
+            --reporter-junit-export newman/booking-flow.xml
 
       - name: Upload the smoke test report
         if: always()

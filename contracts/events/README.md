@@ -22,9 +22,10 @@ RabbitMQ can deliver an event more than once, so each consumer handles it only o
 | `reservation-cancelled` | Booking | `reservationId` (the id `reservation-made` carried; a reservation is cancelled once) |
 | `class-session-cancelled` | Booking | `classSessionId`, and `memberId` per notice |
 | `class-session-changed` | Booking | `classSessionId` + `startTime` |
-| `membership-paused` | Membership | `memberId` + `from` |
+| `membership-paused` | Membership | `memberId` + `from` + `to` (a pause still to come can be replaced by one with the same `from`) |
 | `membership-cancelled` | Membership | `memberId` |
 | `payment-failed` | Membership | `memberId` + `failedAt` |
+| `payment-deadline-passed` | Membership | `memberId` + `paymentMissingSince` |
 
 Dates without a time (`from`, `to`, `lastTrainingDay`) are `format: date` (`DateOnly`); moments are `format: date-time` with an offset (`DateTimeOffset`). A list of ids (`memberIds`) may be empty; each id in it has at least one character.
 

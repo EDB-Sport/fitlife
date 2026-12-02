@@ -19,6 +19,7 @@ public sealed class MyMembershipTests : BunitContext
     public MyMembershipTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [TestCase("Active", "Aktiv")]
@@ -94,7 +95,7 @@ public sealed class MyMembershipTests : BunitContext
         // Assert: the sentence, in the shared Alert, and nothing from the error
         Assert.That(Text(cut, "[role=alert]"), Is.EqualTo("Det lykkedes ikke. Prøv igen om lidt."));
         Assert.That(cut.Find("[role=alert]").GetAttribute("class"), Does.Contain("alert-danger"));
-        Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
         Assert.That(cut.FindAll("a[href='/bliv-medlem']"), Is.Empty);
     }
@@ -126,6 +127,25 @@ public sealed class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Assert
+        Assert.That(cut.FindAll("form.pay"), Is.Empty);
+    }
+
+    [TestCase("Cancelled")]
+    [TestCase("Ended")]
+    public void MyMembership_ForACancelledMembershipThatOwesAFee_ShowsTheBetalButtonUntilItIsPaid(string status)
+    {
+        // Arrange: a declined charge in the notice period (#920)
+        _membership.MyMembership = Membership(status) with { OwesFee = true };
+        _membership.PaymentAnswer = ClientResult.Ok(Membership(status));
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+        Assert.That(cut.Find("form.pay button[type=submit]").TextContent.Trim(), Is.EqualTo("Betal nu"));
+
+        // Act
+        cut.Find("form.pay").Submit();
+
+        // Assert
+        Assert.That(_membership.PayCalls, Is.EqualTo(1));
+        Assert.That(Text(cut, "[role=status]"), Is.EqualTo("Din betaling er modtaget."));
         Assert.That(cut.FindAll("form.pay"), Is.Empty);
     }
 

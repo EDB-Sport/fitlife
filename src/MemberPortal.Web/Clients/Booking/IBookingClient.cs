@@ -38,6 +38,14 @@ public interface IBookingClient
     /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
     Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken);
 
+    /// <summary>Changes a class session's capacity with <c>PUT api/booking/class-sessions/{id}/capacity</c> (#1029). Træner or Admin only.</summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="capacity">How many members can have a reservation from now on.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>Ok on 204; a problem on 404 or 409 with Booking's <c>code</c>.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered something else, or nothing.</exception>
+    Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken);
+
     /// <summary>Cancels a class session with <c>POST api/booking/class-sessions/{id}/cancellation</c> (#239, #739). Træner or Admin only.</summary>
     /// <param name="classSessionId">The class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>

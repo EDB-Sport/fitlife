@@ -57,12 +57,18 @@ try
     builder.Services.AddScoped<CancelMembershipHandler>();
     builder.Services.AddScoped<PayMembershipHandler>();
     builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<ConcurrentChangeExceptionHandler>(); // a refused save is 409 (#945)
     builder.Services.AddMonthlyCharge(builder.Configuration); // charges the monthly fee on the first day of a month, when enabled (#753)
+    builder.Services.AddScoped<AnnouncePaymentDeadlinesHandler>();
+    builder.Services.AddPaymentDeadline(builder.Configuration); // announces a membership Betaling mangler for 7 days, when enabled (#863)
 
     WebApplication app = builder.Build();
 
     // First, so every log line of the request carries its X-Correlation-ID
     app.UseMiddleware<CorrelationIdMiddleware>();
+    // A refused save is 409 ConcurrentChange (#945); a malformed request keeps its 400; any other error is a problem-details 500
+    app.UseExceptionHandler(new ExceptionHandlerOptions { StatusCodeSelector = ConcurrentChangeExceptionHandler.StatusCodeOf });
 
     // Course rule #7: the OpenAPI document and Scalar only in Development
     if (app.Environment.IsDevelopment())

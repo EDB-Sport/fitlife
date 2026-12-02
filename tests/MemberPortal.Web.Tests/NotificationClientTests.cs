@@ -38,6 +38,20 @@ public sealed class NotificationClientTests
     }
 
     [Test]
+    public async Task GetForMemberAsync_WithAToken_SendsItAsTheBearerToken()
+    {
+        // Arrange: the status page reads the log with the demo Træner's token (#722)
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await GetForMember(services, "traener.token.signature").ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Authorization, Is.EqualTo("Bearer traener.token.signature"));
+    }
+
+    [Test]
     public async Task GetForMemberAsync_On200_ReadsTheNotifications()
     {
         // Arrange
@@ -131,9 +145,9 @@ public sealed class NotificationClientTests
         Assert.That(fields, Is.EqualTo(contract));
     }
 
-    private static Task<IReadOnlyList<NotificationResponse>> GetForMember(ServiceProvider services)
+    private static Task<IReadOnlyList<NotificationResponse>> GetForMember(ServiceProvider services, string? accessToken = null)
     {
-        return services.GetRequiredService<INotificationClient>().GetForMemberAsync("member-1", CancellationToken.None);
+        return services.GetRequiredService<INotificationClient>().GetForMemberAsync("member-1", accessToken, CancellationToken.None);
     }
 
     // The property names of one schema in the committed contracts/openapi/notificationservice.json, sorted
@@ -192,10 +206,13 @@ public sealed class NotificationClientTests
 
         public Uri? Uri { get; private set; }
 
+        public string? Authorization { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Method = request.Method;
             Uri = request.RequestUri;
+            Authorization = request.Headers.Authorization?.ToString();
             if (_failure is not null)
             {
                 throw _failure;

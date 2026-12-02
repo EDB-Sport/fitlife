@@ -20,9 +20,9 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Term | Meaning | In code | schema.org | Context | Kind | Avoid |
 |---|---|---|---|---|---|---|
 | Medlem | A person with a membership at FitLife, identified by a member id | `Member` | Person | Membership | Aggregate root | User, Customer, Client, Kunde |
-| Medlemskab | A member's agreement with FitLife: membership type, status, start date and any binding period | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
+| Medlemskab | A member's agreement with FitLife: membership type, status and start date. A binding period is not in the PoC (`src/MembershipService/CONTEXT.md`) | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
 | Medlemstype | The kind of membership offered. The case has exactly one today [PB p. 3]; more are a TO-BE choice | `MembershipType` | – | Membership | Value object | Plan, Tier, Product |
-| Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Only Aktiv gives access and the right to book | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
+| Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Aktiv and Opsagt give access and the right to book: a member who has given notice keeps the membership they had until it ends after the last training day (#913, #203), so not while a fee is owed or inside a pause period | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` | – | Identity | Aggregate root | User, Member, Login |
 | Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token | `Role` | Role | Identity | Value object | Permission, Group, UserType |
 | Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may | `Staff` | – | Identity | Value object | Staff role, Employee |
@@ -51,9 +51,13 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Indmeldelse | A person with an account joins FitLife with their token and gets a member and a membership (UC5). The membership starts as Betaling mangler (`PaymentMissing`) and becomes Aktiv when the first fee is paid | `JoinMembershipCommand` | JoinAction | Membership | Command | Signup, Registration, Subscribe, Enroll |
 | Betalingsudbyder | The external payment provider that charges the membership fee. Outside FitLife Digital, behind an anticorruption layer; a Postman Mock Server in the PoC | `IPaymentProvider` | – | Membership | Domain service | Payment gateway, PSP, Acquirer |
 | Opkrævning | The charge of one month's fee for a membership, on the first day of the month, paid or declined. At most one per membership per month (UC18) | `MembershipCharge` | – | Membership | Value object | Billing, Invoice, Renewal |
+| Skyldig opkrævning | A declined monthly charge that a cancelled membership still owes and can pay; the last training day doesn't change (#920) | – | – | Membership | Term | Debt, Arrears, Outstanding balance |
+| Betaling i gang | A member's payment of a missing fee that has started and not been answered by the payment provider yet. Only one at a time: a second request for the same fee isn't charged (#946) | `Membership.PaymentStartedAt` | – | Membership | Term | Lock, Pending payment, Payment session |
+| Betalingsfrist | The day a membership with Betaling mangler passes its payment deadline, 7 days after payment went missing; from that day the member's reservations and waitlist entries are freed (#1023) | `Membership.PaymentDeadline` | – | Membership | Term | Due date, Grace period, PaymentDueDate |
 | Medlemskab pauset | A membership is on pause for a period | `MembershipPaused` | – | Membership | Domain event | MembershipFrozen, Suspended |
 | Medlemskab opsagt | A member has given notice; the membership ends after the notice period | `MembershipCancelled` | – | Membership | Domain event | MembershipDeleted, Unsubscribed |
 | Betaling fejlet | A charge for the membership fee did not go through | `PaymentFailed` | – | Membership | Domain event | ChargeError, PaymentDeclined |
+| Betalingsfrist overskredet | A membership has been Betaling mangler for 7 days; announced once, and the membership is kept (#754) | `PaymentDeadlinePassed` | – | Membership | Domain event | PaymentOverdue, PaymentExpired, MembershipSuspended |
 
 ## Words that mean different things in different contexts
 

@@ -10,20 +10,31 @@ script="$here/api-tests.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
-# A developer who exports API_TESTS_BUILD must not change the cases that run without it.
-unset API_TESTS_BUILD
+# A developer who exports API_TESTS_BUILD or API_TESTS_CLOCK must not change the cases that run without it.
+unset API_TESTS_BUILD API_TESTS_CLOCK
 
-# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing* and takes
-# a second for one named *slow* (the timing cases, #703), `docker compose up` fails when STUB_UP_FAILS=1,
-# and `docker compose <command>` takes 2 seconds when STUB_SLOW_COMPOSE=<command> (#809).
+# Stubs: each call is one line in $work/calls. newman fails for a collection named *failing*, `docker compose up`
+# fails when STUB_UP_FAILS=1, and the timing cases (#703, #809) use a fake clock: API_TESTS_CLOCK points the script
+# at $work/bin/clock, which prints the seconds in $CALLS.clock, and a slow newman moves it on by 1 s and a slow
+# `docker compose <command>` by 2 s. Nothing sleeps, so neither load nor the wall clock, which can step backwards
+# and once made a 2 s stop measure -1 s and stay under its 1 s budget (#989), can change a timing result.
 # For the RabbitMQ outage step (#698), `docker compose stop|start rabbitmq` keeps the file rabbitmq-stopped, and
 # the stub curl answers as NotificationService does through the gateway: /health 503 while it is stopped, else
-# 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes.
+# 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes. It also answers the
+# log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_STOPPED while rabbitmq is stopped), and
+# the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
+# STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200).
 mkdir -p "$work/bin"
+cat > "$work/bin/clock" <<'EOF'
+#!/usr/bin/env bash
+cat "${CALLS}.clock" 2>/dev/null || echo 0
+EOF
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $* (in ${PWD##*/})" >> "$CALLS"
-if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then sleep 2; fi
+if [ -n "${STUB_SLOW_COMPOSE:-}" ] && [[ " $* " == *" $STUB_SLOW_COMPOSE "* ]]; then
+  echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + 2 )) > "$CALLS.clock"
+fi
 if [ "${STUB_UP_FAILS:-0}" = 1 ] && [[ " $* " == *" up "* ]]; then exit 1; fi
 if [[ " $* " == *" stop rabbitmq "* ]]; then : > "$CALLS.rabbitmq-stopped"; fi
 if [[ " $* " == *" start rabbitmq "* ]]; then rm -f "$CALLS.rabbitmq-stopped"; : > "$CALLS.rabbitmq-restarted"; fi
@@ -32,26 +43,47 @@ EOF
 cat > "$work/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url=${*: -1}
-echo "curl $url" >> "$CALLS"
-code=200
+method=GET
+[[ " $* " == *" -X POST "* ]] && method=POST
+if [ "$method" = POST ]; then echo "curl POST $url" >> "$CALLS"; else echo "curl $url" >> "$CALLS"; fi
+code=200 body=''
+case $url in
+  */api/identity/tokens) body='{"accessToken":"stub-token"}'; code=${STUB_LOGIN:-200} ;;
+  */api/membership/members) code=201 ;;
+  */api/booking/class-sessions) body='[{"id":"cs-1","isCancelled":false,"freeSeats":3}]' ;;
+  */reservations)
+    code=${STUB_RESERVE_STOPPED:-201}
+    [ -f "$CALLS.rabbitmq-stopped" ] || code=201
+    body='{"classSessionId":"cs-1","memberId":"member-1"}'
+    [ -f "$CALLS.rabbitmq-stopped" ] && : > "$CALLS.reserved"
+    ;;
+  */notifications\?memberId=*)
+    # One ReservationMade from the collections; the outage step's one is delivered once rabbitmq is back
+    body='[{"kind":"ReservationMade"},{"kind":"ReservationCancelled"}'
+    if [ -f "$CALLS.reserved" ] && [ -f "$CALLS.rabbitmq-restarted" ] && [ "${STUB_NOTIFIED:-1}" = 1 ]; then
+      body="$body"',{"kind":"ReservationMade"}'
+    fi
+    body="$body]"
+    ;;
+esac
 if [ -f "$CALLS.rabbitmq-stopped" ]; then
   case $url in
     */health/live) code=${STUB_LIVE_STOPPED:-200} ;;
     */health) code=${STUB_HEALTH_STOPPED:-503} ;;
   esac
 elif [ -f "$CALLS.rabbitmq-restarted" ]; then
-  code=${STUB_HEALTH_AFTER:-200}
+  case $url in */health) code=${STUB_HEALTH_AFTER:-200} ;; esac
 fi
-printf '%s' "$code"
+if [[ " $* " == *" --output /dev/null "* ]]; then printf '%s' "$code"; else printf '%s\n%s' "$body" "$code"; fi
 EOF
 cat > "$work/bin/newman" <<'EOF'
 #!/usr/bin/env bash
 echo "newman $*" >> "$CALLS"
-[[ "$*" == *slow* ]] && sleep 1
+[[ "$*" == *slow* ]] && echo $(( $(cat "$CALLS.clock" 2>/dev/null || echo 0) + 1 )) > "$CALLS.clock"
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
-chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl"
+chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl" "$work/bin/clock"
 
 # fixture: a repo with the compose folder and the Postman layout. Prints its path.
 fixture() {
@@ -59,7 +91,11 @@ fixture() {
   repo=$(mktemp -d "$work/repo.XXXXXX")
   mkdir -p "$repo/deploy/compose" "$repo/tests/postman/"{services,integration,e2e,mocks,environments}
   echo "PASSWORD=made-up" > "$repo/deploy/compose/.env.example"
-  touch "$repo/deploy/compose/compose.yaml" "$repo/tests/postman/environments/ci.postman_environment.json"
+  touch "$repo/deploy/compose/compose.yaml"
+  cat > "$repo/tests/postman/environments/ci.postman_environment.json" <<'JSON'
+{"values":[{"key":"medlemEmail","value":"medlem@example.test"},{"key":"medlemPassword","value":"made-up"},
+ {"key":"adminEmail","value":"admin@example.test"},{"key":"adminPassword","value":"made-up"}]}
+JSON
   touch "$repo/tests/postman/services/.gitkeep" "$repo/tests/postman/integration/.gitkeep" "$repo/tests/postman/e2e/.gitkeep"
   echo '{}' > "$repo/tests/postman/mocks/account-registration.mock.postman_collection.json"
   echo '{}' > "$repo/tests/postman/mocks/account-registration.mock-tests.postman_collection.json"
@@ -73,8 +109,9 @@ add() { echo '{}' > "$1/tests/postman/$2/$3.postman_collection.json"; }
 summary="$work/summary.md"
 run() {
   : > "$work/calls"
+  echo 0 > "$work/calls.clock"
   : > "$summary"
-  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted"
+  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
@@ -211,11 +248,11 @@ check "no collection, mapping or README uses \"user\" for an account" [ -z "$avo
 
 # 10. Timing (#703): the summary lists every collection with its seconds and the total against the budget,
 #     the run's summary page gets the same table, and a run over the budget fails with a line naming the
-#     budget and the total. The stub newman sleeps a second for a collection named *slow*.
+#     budget and the total. The fake clock moves on a second for a collection named *slow*.
 repo=$(fixture)
 add "$repo" services slow
 add "$repo" services quick
-run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" run "$repo"
 check "the timing summary lists a slow collection with its seconds" grep -qE '^  services-slow: [1-9][0-9]*s$' <<<"$out"
 check "the timing summary lists a quick collection with 0s" grep -qE '^  services-quick: [0-9]+s$' <<<"$out"
 check "the timing summary lists the public mock run too" grep -qE '^  mocks-public-account-registration\.mock-tests: [0-9]+s$' <<<"$out"
@@ -225,7 +262,7 @@ check "the run's summary page lists the total" grep -qE '^\| \*\*Total\*\* \| \*
 
 repo=$(fixture)
 add "$repo" services slow
-API_TESTS_BUDGET_SECONDS=0 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" API_TESTS_BUDGET_SECONDS=0 run "$repo"
 check "a run over the time budget fails" [ "$status" -ne 0 ]
 check "a run over the time budget names the budget and the total" grep -qE 'the run took [1-9][0-9]*s in total, over the 0s budget' <<<"$out"
 
@@ -233,14 +270,14 @@ check "a run over the time budget names the budget and the total" grep -qE 'the 
 #     does stopping the stack. A budget of 1s, which the quick collections alone stay within.
 repo=$(fixture)
 add "$repo" services quick
-STUB_SLOW_COMPOSE=up API_TESTS_BUDGET_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" STUB_SLOW_COMPOSE=up API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack start alone puts the run over the budget" [ "$status" -ne 0 ]
 check "the timing summary lists the stack start with its seconds" grep -qE '^  stack start: [2-9]s$' <<<"$out"
 check "the run's summary page lists the stack start with its seconds" grep -qE '^\| stack start \| [2-9] \|$' "$summary"
 check "the total includes the stack start" grep -qE '^  total: [2-9]s of the 1s budget$' <<<"$out"
 repo=$(fixture)
 add "$repo" services quick
-STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" STUB_SLOW_COMPOSE=down API_TESTS_BUDGET_SECONDS=1 run "$repo"
 check "a slow stack stop alone puts the run over the budget" [ "$status" -ne 0 ]
 check "the stack is stopped once" call_count '^docker compose down' 1
 
@@ -252,7 +289,7 @@ before() { local a b; a=$(line_of "$1"); b=$(line_of "$2"); [ -n "$a" ] && [ -n 
 gateway=http://localhost:8080/api/notification
 repo=$(fixture)
 add "$repo" services booking
-API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+API_TESTS_CLOCK="$work/bin/clock" API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a stack whose health follows RabbitMQ passes" [ "$status" -eq 0 ]
 check "rabbitmq is stopped after the collections" before 'local\.postman_environment' '^docker compose stop rabbitmq \(in compose\)$'
 check "/health is asked through the gateway while it is stopped" before '^docker compose stop rabbitmq' "^curl $gateway/health$"
@@ -276,5 +313,34 @@ repo=$(fixture)
 STUB_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "/health that doesn't recover fails the run" [ "$status" -ne 0 ]
 check "the stack is still stopped" has_call '^docker compose down -v'
+
+# 13. No message is lost while RabbitMQ is down (#980): the demo Medlem reserves a seat while rabbitmq is stopped,
+#     and once it is started the Medlem's notification log, which an Admin reads through the gateway, has one
+#     ReservationMade more than right after the reservation.
+booking=http://localhost:8080/api/booking
+repo=$(fixture)
+API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a reservation whose notification arrives after the outage passes" [ "$status" -eq 0 ]
+check "the Medlem reserves while rabbitmq is stopped" before '^docker compose stop rabbitmq' "^curl POST $booking/class-sessions/cs-1/reservations$"
+check "the reservation is made before rabbitmq is started" before "^curl POST $booking/class-sessions/cs-1/reservations$" '^docker compose start rabbitmq'
+check "the notification log is read for the member the reservation names" has_call "^curl $gateway/notifications\\?memberId=member-1$"
+last_after() { local a b; a=$(line_of "$1"); b=$(grep -nE -- "$2" <<<"$calls" | tail -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
+check "the notification log is read again after rabbitmq is started" last_after '^docker compose start rabbitmq' "^curl $gateway/notifications\\?memberId=member-1$"
+
+repo=$(fixture)
+STUB_NOTIFIED=0 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a notification that never arrives fails the run" [ "$status" -ne 0 ]
+check "it says the notification is missing" grep -qF "::error::api-tests: the Medlem's notification log has no new ReservationMade" <<<"$out"
+
+repo=$(fixture)
+STUB_RESERVE_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a reservation that fails while rabbitmq is stopped fails the run" [ "$status" -ne 0 ]
+check "it names the reservation" grep -qF "::error::api-tests: reserving with rabbitmq stopped answered 503" <<<"$out"
+check "rabbitmq is started again after that failure" has_call '^docker compose start rabbitmq'
+
+repo=$(fixture)
+STUB_LOGIN=401 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a log-in that fails fails the run" [ "$status" -ne 0 ]
+check "it names the log-in" grep -qF "::error::api-tests: the log-in of medlemEmail answered 401" <<<"$out"
 
 exit "$failures"

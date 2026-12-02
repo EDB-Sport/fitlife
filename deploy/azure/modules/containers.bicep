@@ -17,9 +17,6 @@ param storageAccountName string
 @description('File share for Caddy\'s certificates.')
 param caddyShareName string
 
-@description('File share for MongoDB\'s data directory.')
-param mongoShareName string
-
 @description('File share for Loki\'s chunks and index.')
 param lokiShareName string
 
@@ -132,6 +129,9 @@ param demoAdminPassword string
 @secure()
 param grafanaAdminPassword string
 
+@description('See main.bicep.')
+param paymentProviderBaseUrl string
+
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
@@ -173,6 +173,10 @@ var serviceSettings = {
       value: 'true'
     }
     {
+      name: 'MembershipEnd__Enabled' // frees the seats after a cancelled membership has ended (#913)
+      value: 'true'
+    }
+    {
       // The demo class schedule (#255, #386): every start tops it up to 4 weeks from then; /health waits for it
       name: 'Seed__Enabled'
       value: 'true'
@@ -187,17 +191,38 @@ var serviceSettings = {
       value: string(rabbitmqPort)
     }
   ]
-  membership: [
-    {
-      // Publishes MembershipPaused and PaymentFailed (#251); a failed publish is only logged
-      name: 'RabbitMq__HostName'
-      value: '127.0.0.1'
-    }
-    {
-      name: 'RabbitMq__Port'
-      value: string(rabbitmqPort)
-    }
-  ]
+  membership: concat(
+    [
+      {
+        name: 'PaymentDeadline__Enabled' // announces a membership Betaling mangler for 7 days (#863)
+        value: 'true'
+      }
+      {
+        // Publishes MembershipPaused and PaymentFailed (#251); a failed publish is only logged
+        name: 'RabbitMq__HostName'
+        value: '127.0.0.1'
+      }
+      {
+        name: 'RabbitMq__Port'
+        value: string(rabbitmqPort)
+      }
+    ],
+    // The payment provider (#762). All or none: a monthly charge with no provider to charge would only fail.
+    empty(paymentProviderBaseUrl) ? [] : [
+      {
+        name: 'PaymentProvider__BaseUrl' // the mock that stands in for the provider, outside the group
+        value: paymentProviderBaseUrl
+      }
+      {
+        // The saved example the mock answers with: without the header the Postman Mock Server answers provider-error
+        name: 'PaymentProvider__MockResponseName'
+        value: 'charge-approved'
+      }
+      {
+        name: 'MonthlyCharge__Enabled' // charges the monthly fee on the first day of a month (#753)
+        value: 'true'
+      }
+    ])
   identity: [
     {
       name: 'Seed__DemoAccounts' // one demo account per role (#237); /health waits for them
@@ -889,12 +914,11 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
+        // MongoDB's data directory lives as long as the group (#650): a container restart keeps it, a stop empties it.
+        // On the next start MongoDB runs its init script again and the services seed the demo data (README "Demo data").
+        // Azure Files write operations were the biggest cost of the deployment (research/2026-11-28-azure-costs.md A3).
         name: 'mongodb-data'
-        azureFile: {
-          shareName: mongoShareName
-          storageAccountName: storageAccount.name
-          storageAccountKey: storageAccount.listKeys().keys[0].value
-        }
+        emptyDir: {}
       }
       {
         name: 'loki-data'

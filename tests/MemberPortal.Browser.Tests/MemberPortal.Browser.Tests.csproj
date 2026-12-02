@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright.NUnit" />
+    <!-- FakeTimeProvider, so an ApiSeed test knows the start the helper schedules on (#937) -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- IConfiguration's environment-variables provider, for the gate: it ships in the shared framework every
+         service already uses, so the project needs no second package (BannedSymbols bans Environment.GetEnvironmentVariable). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

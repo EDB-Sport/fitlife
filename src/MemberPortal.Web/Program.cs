@@ -42,13 +42,31 @@ try
     // Becoming a member joins in Membership with the token (#209)
     builder.Services.AddMembershipClient();
 
-    // Staff read a member's Notification delivery log (#740)
+    // Staff read a member's Notification delivery log (#740), and so does the status page, as the demo Træner (#722)
     builder.Services.AddNotificationClient();
 
     // The class schedule at /hold reads Booking without a log-in (#205)
     builder.Services.AddBookingClient();
 
     WebApplication app = builder.Build();
+
+    // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set
+    // here, not in nginx or Caddy, so compose and Azure send the same headers. OnStarting, because the exception
+    // handler clears the headers before it renders the error page.
+    app.Use(async (context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            IHeaderDictionary headers = context.Response.Headers;
+            headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+            headers.XFrameOptions = "DENY";
+            headers.XContentTypeOptions = "nosniff";
+            headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+            return Task.CompletedTask;
+        });
+
+        await next(context).ConfigureAwait(false);
+    });
 
     // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the
     // endpoint: on, the front page is the status page; off, the status page's own route answers 404 under every
@@ -91,9 +109,17 @@ try
 
     app.MapLogOut();
 
+    // The smoke collection's report that `docker compose run --rm newman` writes (#724). Under /status, so the
+    // DevTools guard above answers 404 for it where the setting is off
+    if (devToolsEnabled)
+    {
+        app.MapGet(PortalRoutes.NewmanReport, NewmanReport.Serve);
+    }
+
     app.MapStaticAssets();
+    // Blazor's own frame-ancestors 'self' is off: the headers above set frame-ancestors 'none' (#1036)
     app.MapRazorComponents<App>()
-        .AddInteractiveServerRenderMode();
+        .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null);
 
     // The startup line: which UI and which release is running (the version is also a Loki label)
     if (app.Logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))

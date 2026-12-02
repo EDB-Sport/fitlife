@@ -43,6 +43,33 @@ check(all(not (dispatch_inputs.get(name) or {}).get("required") for name in vers
 deploy_job = (deploy.get("jobs") or {}).get("deploy") or {}
 steps = {step.get("name"): step for step in deploy_job.get("steps") or []}
 
+# Whichever subscription still has credit (#654): no subscription or group is fixed in the workflow.
+with open(deploy_path, encoding="utf-8") as f:
+    deploy_text = f.read()
+check(all(name in dispatch_inputs and not dispatch_inputs[name].get("required")
+          for name in ["subscription_id", "resource_group"]),
+      "a manual deploy can name the subscription and the resource group; neither is required")
+check((deploy.get("env") or {}).get("RESOURCE_GROUP") == "${{ inputs.resource_group || vars.AZURE_RESOURCE_GROUP }}"
+      and "rg-fitlife-prod" not in deploy_text,
+      "the resource group is the input, else the repository variable AZURE_RESOURCE_GROUP; no rg-fitlife-prod constant")
+check("secrets.AZURE_SUBSCRIPTION_ID" not in deploy_text,
+      "it doesn't read the AZURE_SUBSCRIPTION_ID secret")
+login = steps.get("Log in to Azure (OpenID Connect)") or {}
+check((login.get("with") or {}) == {"client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+                                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+                                    "allow-no-subscriptions": True},
+      "azure/login gets one identity and no subscription: the next step picks it")
+choose = steps.get("Choose the Azure subscription") or {}
+step_names = [step.get("name") for step in deploy_job.get("steps") or []]
+check("Choose the Azure subscription" in step_names and "Log in to Azure (OpenID Connect)" in step_names
+      and step_names.index("Choose the Azure subscription") == step_names.index("Log in to Azure (OpenID Connect)") + 1,
+      "the subscription is chosen right after the log-in")
+check("tools/ci/azure-subscription.sh" in (choose.get("run") or "")
+      and 'az account set --subscription "$subscription"' in (choose.get("run") or "")
+      and (choose.get("env") or {}) == {"INPUT_SUBSCRIPTION_ID": "${{ inputs.subscription_id }}",
+                                        "AZURE_SUBSCRIPTION_IDS": "${{ vars.AZURE_SUBSCRIPTION_IDS }}"},
+      "the choice is tools/ci/azure-subscription.sh over the input and the repository variable AZURE_SUBSCRIPTION_IDS")
+
 # The lookup is a script with its own test (#371), not shell in the workflow.
 versions = steps.get("Choose image versions") or {}
 check("tools/ci/deploy-versions.sh" in (versions.get("run") or "") and "git describe" not in (versions.get("run") or ""),
@@ -60,6 +87,17 @@ for step_name in ["What-if", "Deploy"]:
     check(step_env.get("GRAFANA_ADMIN_PASSWORD") == "${{ secrets.GRAFANA_ADMIN_PASSWORD }}",
           f"the {step_name} step gets GRAFANA_ADMIN_PASSWORD from the production secrets (#277)")
 
+# The payment provider mock's address (#762) is a repository variable, not a file: what-if and deploy both need it.
+for step_name in ["What-if", "Deploy"]:
+    step_env = (steps.get(step_name) or {}).get("env") or {}
+    check(step_env.get("PAYMENT_PROVIDER_MOCK_URL") == "${{ vars.PAYMENT_PROVIDER_MOCK_URL }}",
+          f"the {step_name} step gets PAYMENT_PROVIDER_MOCK_URL from the repository variable (#762)")
+# Without it the deploy goes on with no monthly charge, so the run log says so.
+warning = steps.get("Warn when there is no payment provider mock") or {}
+check(str(warning.get("if", "")).strip() == "vars.PAYMENT_PROVIDER_MOCK_URL == ''"
+      and "::warning" in (warning.get("run") or "") and "PAYMENT_PROVIDER_MOCK_URL" in (warning.get("run") or ""),
+      "a deploy without PAYMENT_PROVIDER_MOCK_URL says in its run log that Membership can't charge (#762)")
+
 # The smoke test logs in as the Medlem demo account. The password is written to a globals file at run time:
 # on the command line it would show in the runner's process list.
 smoke = steps.get("Smoke test (Newman)") or {}
@@ -68,6 +106,28 @@ check((smoke.get("env") or {}).get("DEMO_MEDLEM_PASSWORD") == "${{ secrets.DEMO_
       "the smoke test gets the Medlem password from the secret DEMO_MEDLEM_PASSWORD")
 check("--globals" in smoke_run and "medlemPassword=" not in smoke_run and "serviceBasePath" not in smoke_run,
       "the smoke test reads the password from a globals file, not from the command line")
+
+# After thin-slice, the smoke test runs e2e/booking-flow against Azure, and a failure of it fails the deploy (#944).
+runs = {}
+for part in smoke_run.split("npx --yes newman@")[1:]:
+    command = part.split("\n\n")[0]
+    runs[command.split()[2] if len(command.split()) > 2 else ""] = (smoke_run.index(part), command)
+thin_slice = runs.get("tests/postman/smoke/thin-slice.postman_collection.json")
+booking_flow = runs.get("tests/postman/e2e/booking-flow.postman_collection.json")
+check(thin_slice is not None and booking_flow is not None and thin_slice[0] < booking_flow[0],
+      "the smoke test runs e2e/booking-flow after smoke/thin-slice")
+booking_command = booking_flow[1] if booking_flow else ""
+check("--environment tests/postman/environments/azure.postman_environment.json" in booking_command
+      and '--globals "$globals"' in booking_command and '--env-var "baseUrl=$PUBLIC_URL"' in booking_command,
+      "e2e/booking-flow runs with the azure environment, the public URL and the globals file with the password")
+check("--reporter-junit-export newman/booking-flow.xml" in booking_command,
+      "its JUnit report goes to newman/, so it is uploaded with the smoke report (newman-smoke)")
+check("set -euo pipefail" in smoke_run and "|| true" not in smoke_run and not smoke.get("continue-on-error"),
+      "a failing request or assertion of either collection fails the step")
+with open(deploy_path, encoding="utf-8") as f:
+    deploy_text = f.read()
+check("e2e/booking-flow join this step as they are written" not in deploy_text,
+      "the comment above the smoke test no longer says e2e/booking-flow is still to come")
 environment = deploy_job.get("environment")
 environment_name = environment.get("name") if isinstance(environment, dict) else environment
 check(environment_name == "production", "the deploy job still waits for the production approval")

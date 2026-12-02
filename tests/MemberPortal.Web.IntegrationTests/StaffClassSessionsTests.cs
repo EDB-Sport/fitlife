@@ -84,7 +84,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(page, Does.Contain("FitLife Digital</a>"));
+            Assert.That(page, Does.Contain("fitlife</a>"));
             Assert.That(Regex.Count(page, "<h1[ >]"), Is.EqualTo(1));
             Assert.That(page, Does.Contain($">{AccessDeniedTexts.Heading}</h1>"));
             Assert.That(page, Does.Contain(AccessDeniedTexts.Sentence));
@@ -151,6 +151,54 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(_factory.Booking.Moved, Is.EqualTo(new[] { (Second.Id, new DateTimeOffset(2026, 12, 4, 9, 15, 0, TimeSpan.Zero)) }));
             Assert.That(answer, Does.Contain("Holdets starttid er flyttet."));
+        });
+    }
+
+    [Test]
+    public async Task StaffClassSessions_RetPladser_PostsTheNewCapacityOfThatClassSession()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+
+        // Act: what the browser sends for the second class session's "Ret pladser": that form's name, the number and the token (#1029)
+        fields["_handler"] = FormNames(page).Single(name => name.StartsWith("pladser", StringComparison.Ordinal) && name.Contains(Second.Id.ToString(), StringComparison.Ordinal));
+        fields["NewCapacity"] = "25";
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(Page, UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(_factory.Booking.CapacityChanges, Is.EqualTo(new[] { (Second.Id, 25) }));
+            Assert.That(answer, Does.Contain("Holdets pladser er ændret."));
+        });
+    }
+
+    [Test]
+    public async Task StaffClassSessions_RetPladser_WithoutTheAntiforgeryToken_IsRefused()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(Page, UriKind.Relative)).ConfigureAwait(false);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["_handler"] = FormNames(page).Single(name => name.StartsWith("pladser", StringComparison.Ordinal) && name.Contains(First.Id.ToString(), StringComparison.Ordinal)),
+            ["NewCapacity"] = "25",
+        };
+
+        // Act
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(Page, UriKind.Relative), form).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(_factory.Booking.CapacityChanges, Is.Empty);
         });
     }
 
@@ -313,6 +361,14 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)
         {
             Moved.Add((classSessionId, startsAt));
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public List<(Guid ClassSessionId, int Capacity)> CapacityChanges { get; } = [];
+
+        public Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
+        {
+            CapacityChanges.Add((classSessionId, capacity));
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 

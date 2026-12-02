@@ -11,12 +11,13 @@ namespace MemberPortal.Web.Components.Pages.Membership;
 /// <summary>
 /// The page <c>/mit-medlemskab</c> (#624): the logged-in member's membership type, start date and status, "Betal nu"
 /// (#535), pausing and ending the pause (#211), and cancelling with a confirmation (#210). Every rule about the dates
-/// is Membership's. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
+/// is Membership's, the Betalingsfrist too (#1023): the page only compares it with today. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
 /// the request's <see cref="HttpContext"/>.
 /// </summary>
 /// <param name="membershipClient">Membership, through the gateway, with the cookie's token.</param>
+/// <param name="clock">Today, to tell whether the Betalingsfrist Membership answers has passed (#1023).</param>
 [Authorize]
-public partial class MyMembership(IMembershipClient membershipClient)
+public partial class MyMembership(IMembershipClient membershipClient, TimeProvider clock)
 {
     // MembershipStatus in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
@@ -48,13 +49,31 @@ public partial class MyMembership(IMembershipClient membershipClient)
     {
         try
         {
-            Membership = await membershipClient.GetMyMembershipAsync(CancellationToken.None).ConfigureAwait(false);
+            Membership = await ReadMembershipAsync().ConfigureAwait(false);
             IsNotAMember = Membership is null;
         }
         catch (MembershipUnavailableException)
         {
             ErrorSentence = ErrorSentences.Generic;
         }
+    }
+
+    // Before the Betalingsfrist: pay before it; from that day on (Membership's PaymentDeadlinePassed, on the UTC date) the places are freed
+    private string PaymentDeadlineSentence(DateOnly paymentDeadline)
+    {
+        string day = DanishDateTimeFormat.FormatDate(paymentDeadline);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (today < paymentDeadline)
+        {
+            return MembershipTexts.PaymentDeadline(day);
+        }
+
+        return MembershipTexts.PaymentDeadlinePassed(day);
+    }
+
+    private Task<MyMembershipResponse?> ReadMembershipAsync()
+    {
+        return membershipClient.GetMyMembershipAsync(CancellationToken.None);
     }
 
     private static string StartDate(MyMembershipResponse membership)
@@ -69,7 +88,8 @@ public partial class MyMembership(IMembershipClient membershipClient)
 
     private static bool CanPay(MyMembershipResponse membership)
     {
-        return string.Equals(membership.MembershipStatus, PaymentMissing, StringComparison.Ordinal);
+        // Betaling mangler, or what Membership says is owed: an Opsagt membership with a declined charge (#920)
+        return membership.OwesFee || string.Equals(membership.MembershipStatus, PaymentMissing, StringComparison.Ordinal);
     }
 
     // "Betal nu": the membership from the answer, or the code's sentence and the membership as it was
@@ -154,7 +174,8 @@ public partial class MyMembership(IMembershipClient membershipClient)
         IsConfirmingCancellation = true;
     }
 
-    // "Bekræft opsigelse": the answer names the last training day, or the code's sentence and the membership as it was
+    // "Bekræft opsigelse": the confirmation names the last training day and the membership is read again, or the code's sentence
+    // and the membership as it was
     private async Task CancelAsync()
     {
         ClientResult<DateOnly> answer;
@@ -168,16 +189,25 @@ public partial class MyMembership(IMembershipClient membershipClient)
             return;
         }
 
-        if (answer is not { IsOk: true, Value: DateOnly lastTrainingDay } || Membership is not MyMembershipResponse membership)
+        if (answer is not { IsOk: true, Value: DateOnly lastTrainingDay })
         {
             ErrorSentence = ErrorSentences.ForCode(answer.Code);
             return;
         }
 
-        // The last training day also hides the cancellation button: the membership is cancelled now
-        Membership = membership with { LastTrainingDay = lastTrainingDay };
         ConfirmationSentence = CancelledSentence(lastTrainingDay);
         IsConfirmingCancellation = false;
+
+        // The status and the actions are Membership's, so the page reads them again instead of changing the old answer (#895)
+        try
+        {
+            Membership = await ReadMembershipAsync().ConfigureAwait(false);
+        }
+        catch (MembershipUnavailableException)
+        {
+            // The cancellation succeeded: show its confirmation alone, never the status from before it
+            Membership = null;
+        }
     }
 
     private static string CancelledSentence(DateOnly lastTrainingDay)

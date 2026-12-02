@@ -15,12 +15,14 @@ set -uo pipefail
 # The local-only list: one entry per line, "<compose service or *>:<key or glob> <reason>".
 # A real gap in Azure is listed here with its issue, so deploy-check stays green until that issue closes it.
 LOCAL_ONLY='
-membership-svc:MonthlyCharge__Enabled #753: Azure gives Membership no payment provider address (PaymentProvider:BaseUrl), so the job could not charge there
-membership-svc:PaymentProvider__BaseUrl #279: compose points it at the WireMock stand-in; Azure has no payment provider mock yet (#578)
+membership-svc:PaymentProvider__ForwardMockResponseName #901: asks the WireMock stand-in for a declined charge; only the local stack has the mock
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
+*:ASPNETCORE_ENVIRONMENT the services run in Development in compose so their Scalar pages answer (#717); Azure leaves it unset, so they run Production there
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
+member-portal:DevTools__Links__* the two host addresses the local status page links to (#717); the page does not run in Azure
 member-portal:DevTools__RabbitMq* the queues the local status page reads over the compose network (#715); the page does not run in Azure
 member-portal:DevTools__FeatureStatusPath the path of the generated feature status file (#723); the page does not run in Azure
+member-portal:DevTools__NewmanReportPath the path of the report the smoke collection writes (#724); the page does not run in Azure
 member-portal:DevTools__Demo*Password the demo log-in buttons of the local status page (#718); tools/ci/devtools-guard.sh keeps them out of Azure
 '
 
@@ -67,7 +69,8 @@ for line in open(bicepparam_file, encoding="utf-8"):
         contexts.append(m.group(1))
 
 # bicep: container name -> the names in its environmentVariables, either a list or concat(lists, <var>[service.context]);
-# and each `var <name> = {` object of lists (serviceSettings) -> key -> the names in that key's list
+# and each `var <name> = {` object of lists (serviceSettings) -> key -> the names in that key's list, which may be a
+# concat() of lists, one of them conditional (#762): its names count as the container's
 azure, container, in_env, env_end, refs = {}, None, False, None, {}
 objects, obj, obj_key, names = {}, None, None, {}
 for line in open(bicep_file, encoding="utf-8"):
@@ -81,7 +84,7 @@ for line in open(bicep_file, encoding="utf-8"):
     elif m := re.match(r"^    name: containerNames\[service\.context\]", line):
         container, in_env = "${service.context}-svc", False
         azure[container], refs[container] = set(), []
-    elif obj and (m := re.match(r"^  (\w+): \[", line)):
+    elif obj and (m := re.match(r"^  (\w+): (?:\[|concat\()", line)):
         obj_key = m.group(1)
         objects[obj][obj_key] = set()
     elif obj and obj_key and (m := re.match(r"^\s*name: '([A-Za-z0-9_]+)'", line)):

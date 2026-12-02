@@ -5,8 +5,8 @@ namespace MembershipService.Application;
 
 /// <summary>
 /// Charges the monthly fee of every membership that is due today (UC18, #753): <see cref="Membership.TryStartMonthlyCharge"/>
-/// decides. A charge that doesn't go through leaves the membership with Betaling mangler and publishes
-/// <see cref="PaymentFailed"/>.
+/// decides. A charge that doesn't go through is registered on the membership (<see cref="Membership.RegisterDeclinedCharge"/>)
+/// and publishes <see cref="PaymentFailed"/>.
 /// </summary>
 /// <param name="memberships">The memberships.</param>
 /// <param name="fee">The monthly fee and the payment provider that charges it.</param>
@@ -32,7 +32,15 @@ public sealed class ChargeMonthlyFeeHandler(
         foreach (Guid memberId in await memberships.ListMemberIdsAsync(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ChargeAsync(memberId, today).ConfigureAwait(false);
+            try
+            {
+                await ChargeAsync(memberId, today).ConfigureAwait(false);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                // The member changed the membership since it was read, so the month wasn't stored and nothing was charged
+                // (#945): the next run, an hour later, reads it again. The other members are charged now
+            }
         }
     }
 
@@ -54,15 +62,14 @@ public sealed class ChargeMonthlyFeeHandler(
             return;
         }
 
-        // Read again: the charge takes up to 10 seconds, and saving the old copy would undo a pause made meanwhile
-        membership = await memberships.FindByMemberIdAsync(memberId, CancellationToken.None).ConfigureAwait(false);
+        // Read again: the charge takes up to 10 seconds, and saving the old copy would undo a pause made meanwhile. A save
+        // refused because the member saved it meanwhile is made again on a fresh copy, as the provider has declined (#945)
+        membership = await ChargeResultSave.SaveAsync(memberships, memberId, copy => copy.RegisterDeclinedCharge(today)).ConfigureAwait(false);
         if (membership is null)
         {
             return;
         }
 
-        membership.RegisterDeclinedCharge();
-        await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
         await events.PublishAsync(new PaymentFailed(memberId.ToString(), clock.GetUtcNow())).ConfigureAwait(false);
     }
 }

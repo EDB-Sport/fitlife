@@ -1,14 +1,28 @@
 @using MemberPortal.Web.Clients.Booking
 
 <tr>
-    <td>@Time</td>
-    <td>@Session.ClassTypeName</td>
-    <td>@Session.CenterName</td>
-    <td>@Session.InstructorName</td>
-    <td>@FreeSeats</td>
+    <td class="time">@Time</td>
+    <td class="class-type">@Session.ClassTypeName</td>
+    <td class="center">@Session.CenterName</td>
+    <td class="instructor">@Session.InstructorName</td>
+    @* A full or cancelled class session shows its status as a chip with the word; a number keeps its column name on a phone *@
+    <td class="seats" data-label="Ledige pladser">
+        @if (Session.IsCancelled)
+        {
+            <span class="chip chip-cancelled">@FreeSeats</span>
+        }
+        else if (CanJoinWaitlist)
+        {
+            <span class="chip chip-full">@FreeSeats</span>
+        }
+        else
+        {
+            @FreeSeats
+        }
+    </td>
     @if (IsLoggedIn)
     {
-        <td>
+        <td class="actions">
             @* Static SSR: a POST re-renders the page first, and the posted form must still be on it. So both forms are always
                rendered and only the button that applies is shown; a class session that has filled up or freed a seat since the
                page was shown still gets Booking's answer (#845) *@

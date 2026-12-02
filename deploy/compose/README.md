@@ -10,6 +10,24 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## Light stack and full stack
+
+`loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
+`COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
+three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
+container.
+
+| Set | Containers | Start it with (from this folder) |
+|---|---|---|
+| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+
+Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
+so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
+mock server: without Loki the log lines are only in `docker logs`, `/grafana/` answers 502, and a payment ("Bliv
+medlem", "Betal nu") fails. Use the full stack for the Grafana dashboards, the payment flows, the mock-tests
+collections and `tools/ci/api-tests.sh`.
+
 ## On a Mac
 
 From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):
@@ -32,7 +50,15 @@ Port 8080 taken? Shift every port with `ports.sh` (#585, "Two stacks side by sid
 PORT_OFFSET=100 . ./ports.sh && docker compose -p fitlife-2 up -d --wait
 ```
 
-The status page is then at http://localhost:8180/. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+The status page is then at http://localhost:8180/.
+
+With the stack up, run the smoke collection against it from `deploy/compose/` (the profile `newman` keeps `docker compose up` from starting it, #724):
+
+```bash
+docker compose run --rm newman
+```
+
+The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
 
@@ -148,7 +174,7 @@ docker compose build && docker compose build   # both succeed: the second one pu
 cd / && rm -rf /tmp/local-build-probe && docker rmi -f probe-local:local 127.0.0.1:9/mcr/aspnet:10.0-alpine
 ```
 
-A floating tag (`aspnet:10.0-alpine`, as in `src/MemberPortal.Web/Dockerfile`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
+A floating tag (such as `aspnet:10.0-alpine`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
 
 One group on its own: `docker compose -f infrastructure.yml up -d --wait`.
 
@@ -165,6 +191,8 @@ The gateway is then on http://localhost:8180, MongoDB on 28018, and so on. A `*_
 
 The `mock-server` container (WireMock, in `infrastructure.yml`) stands in for the external systems, so the stack and `api-tests` don't depend on Postman's cloud (#279). It serves the saved examples of `tests/postman/mocks/*.mock.postman_collection.json` and picks one the way the Postman Mock Server does: by the `x-mock-response-name` header, else by `x-mock-response-code`, else the first example saved for that path.
 
+**A member in Betaling mangler (#901).** Membership forwards a request's `x-mock-response-name` to the payment mock, only in compose (`PaymentProvider__ForwardMockResponseName`). On http://localhost:8080/bliv-medlem, tick "Lokal test: afvis den første betaling" (shown only with `DevTools__Enabled`). The first fee gets the mock's `charge-declined` example, so the membership starts in Betaling mangler. "Betal nu" on Mit medlemskab then pays with the approved example, and the membership becomes Aktiv.
+
 The mappings in `mock-server/mappings/` are made from the collections. Don't edit them by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
 
 Which mock each environment uses:
@@ -173,7 +201,8 @@ Which mock each environment uses:
 |---|---|---|
 | compose (`membership-svc`) | `http://mock-server:8080` (`PaymentProvider__BaseUrl`) | – (no service calls it yet) |
 | `environments/ci` (`api-tests`) | `http://localhost:8090` (`paymentProviderMockUrl`) | `http://localhost:8090` (`accountRegistrationMockUrl`) |
-| `environments/local`, `environments/azure` | not created yet (`tests/postman/README.md`) | the public Postman Mock Server |
+| `environments/local`, `environments/azure` | – (no collection calls it there) | the public Postman Mock Server |
+| Azure (`membership-svc`) | the Postman Mock Server in the repository variable `PAYMENT_PROVIDER_MOCK_URL` (`tests/postman/README.md`) | – (no service calls it yet) |
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.
 
@@ -216,6 +245,8 @@ A new secret: add it to `.env.example`, to the `vault` service's environment in 
 ## MongoDB: one database per service
 
 `mongodb/init/01-service-users.js` runs the first time MongoDB starts with an empty volume. For each name in `SERVICE_DATABASES` it creates the database `<name>` and the user `<name>-svc` with `readWrite` on that database only, so a service can't read another service's data (`docs/TECHNICAL_REFERENCE.md` section 1).
+
+The container runs mongod with `--wiredTigerCacheSizeGB 0.25` and `mem_limit: 512m` (#1007): WiredTiger's cache defaults to half of (RAM − 1 GB), so a stack or a test run could take several GB of a 10 GB WSL VM and stall the machine. The integration tests' MongoDB containers cap the cache the same way (`tests/FitLife.MongoDb.Testing`, #1007). `mongodb-cache.test.sh` checks both settings.
 
 A service's connection string inside the stack:
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using BookingService.Application;
 using BookingService.Domain;
+using BookingService.Jobs;
 using BookingService.Repositories;
 using BookingService.Seed;
 using FitLife.Messaging;
@@ -54,6 +55,15 @@ internal sealed class BookingApiFactory : WebApplicationFactory<Program>
 
     /// <summary>What Booking published (#192): no RabbitMQ in these tests.</summary>
     public RecordingEventPublisher Events { get; } = new();
+
+    /// <summary>
+    /// Runs the job that publishes the saved events once (#980), as its next interval would. The job's own timer runs on the
+    /// fake clock, so without this, or an advanced clock, nothing is published after start-up.
+    /// </summary>
+    public Task PublishPendingEventsAsync()
+    {
+        return Services.GetRequiredService<PendingEventsJob>().RunOnceAsync(CancellationToken.None);
+    }
 
     /// <summary>Stores a class session through the service's own repository.</summary>
     public async Task AddAsync(ClassSession classSession)

@@ -39,6 +39,37 @@ public sealed class ClassSessionChangedContractTests
     }
 
     [Test]
+    public void Serialize_WithWaitlistedMembers_ValidatesAgainstTheSchemaAndReadsThemBack()
+    {
+        // Arrange (#1025)
+        string[] waitlisted = ["6741f0c2a9e1b3d4c5f6071b"];
+        ClassSessionChanged withWaitlist = Example() with { WaitlistedMemberIds = waitlisted };
+
+        // Act
+        byte[] body = EventJson.Serialize(withWaitlist);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(EventSchemas.Validate(ClassSessionChanged.RoutingKey, Encoding.UTF8.GetString(body)), Is.Empty);
+            Assert.That(EventJson.Deserialize<ClassSessionChanged>(body).WaitlistedMemberIds, Is.EqualTo(waitlisted));
+        });
+    }
+
+    [Test]
+    public void Deserialize_AMessageFromBeforeTheWaitlistedMembers_ReadsNone()
+    {
+        // Arrange (#1025): an older Booking sends no waitlistedMemberIds; the change is additive
+        byte[] body = Encoding.UTF8.GetBytes("""{"classSessionId":"6741f0c2a9e1b3d4c5f60719","memberIds":["6741f0c2a9e1b3d4c5f6071a"],"previousStartTime":"2026-12-01T17:00:00+00:00","startTime":"2026-12-01T18:00:00+00:00"}""");
+
+        // Act
+        ClassSessionChanged read = EventJson.Deserialize<ClassSessionChanged>(body);
+
+        // Assert
+        Assert.That(read.WaitlistedMemberIds ?? [], Is.Empty);
+    }
+
+    [Test]
     public void Deserialize_WithoutClassSessionId_Throws()
     {
         // Arrange

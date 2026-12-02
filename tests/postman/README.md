@@ -4,12 +4,12 @@ Run by Newman (`docs/METHODOLOGY.md` section 7). Layout from `docs/TECHNICAL_REF
 
 ```
 services/<service>.postman_collection.json         API tests, one per service: happy path + at least one error case per endpoint
-services/mcp-server.postman_collection.json       the MCP server over /mcp: the tool list is exactly contracts/mcp/tools.json, the class schedule, reserve_seat without confirm changes nothing (list_my_reservations after it), an unknown tool, and no text/event-stream
+services/mcp-server.postman_collection.json       the MCP server over /mcp: the tool list is exactly contracts/mcp/tools.json, the class schedule, reserve_seat without confirm changes nothing (list_my_reservations after it), reserve_seat without the write scope (the Træner demo account), an unknown tool, and no text/event-stream
 integration/<a>-<b>.postman_collection.json         two or more services working together
 mocks/<system>.mock.postman_collection.json         saved examples that back a Postman Mock Server
 mocks/<system>.mock-tests.postman_collection.json   API tests against that mock server
 e2e/log-in-and-roles.postman_collection.json        create an account → log in → an Admin makes it Træner and takes it back
-e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel
+e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel; also after each Azure deploy, right after smoke/thin-slice (#944)
 e2e/waitlist-flow.postman_collection.json           member A on the waitlist of a full class session → B cancels → A has the seat → the delivery log has A's ReservationMade
 smoke/thin-slice.postman_collection.json            after each Azure deploy: HTTPS gateway, Booking, Membership, Identity and Notification, the MCP server's tool list on /mcp, the log-in of the Medlem demo account, Booking's class schedule (a read from its database), the member portal's home page and its pages /hold, /log-ind and /bliv-medlem (all skipped while it has no release)
 environments/local|ci|azure.postman_environment.json
@@ -54,7 +54,17 @@ The payment provider is outside FitLife Digital (CONTEXT-MAP section 2), so a Po
 | `POST /v1/charges` | `charge-declined` | 402, `outcome: declined` with a `decline_code`. Membership: Betaling mangler |
 | `POST /v1/charges` | `provider-error` | 503, `error`. Membership: Betaling mangler, since the fee isn't paid |
 
-**Not created yet.** It must live in the group's shared Postman workspace (#174), so a person creates it with the steps under "Mock server: account registration", from `mocks/payment-provider.mock.postman_collection.json`, named `FitLife payment provider`, and puts the URL in `paymentProviderMockUrl` in the three environments. In compose, Membership already charges through the local mock server (`PaymentProvider__BaseUrl`, #279), which serves these examples; without a header it answers `charge-approved`.
+In compose, Membership charges through the local mock server (`PaymentProvider__BaseUrl`, #279), which serves these examples; without a header it answers `charge-approved`. Azure's Membership charges through the Postman Mock Server (#762).
+
+**The mock server exists**, public, in Jesper's Postman workspace "FitLife Digital". Its URL is not committed: no collection calls this mock, so no file in `environments/` needs it. Without the `x-mock-response-name` header it answers `provider-error` (503), so Azure's Membership sends `charge-approved` by default (`PaymentProvider__MockResponseName`).
+
+The steps below are for a person. Steps 1 and 2 are only needed if the mock is ever recreated:
+
+1. Follow steps 1 and 2 under "Mock server: account registration", with `mocks/payment-provider.mock.postman_collection.json` and the name `FitLife payment provider`.
+2. Check the example Membership asks for: `curl -i -X POST -H 'x-mock-response-name: charge-approved' https://<id>.mock.pstmn.io/v1/charges` answers 201 with `"outcome": "approved"`.
+3. Set the GitHub **repository variable** `PAYMENT_PROVIDER_MOCK_URL` to the mock URL, without a path (Settings → Secrets and variables → Actions → Variables), and deploy.
+
+Until the variable is set, Azure's Membership gets no address and the monthly charge is off, so a join there fails (`deploy/azure/README.md`).
 
 ## Running
 

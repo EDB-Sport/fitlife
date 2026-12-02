@@ -29,8 +29,8 @@ chmod +x "$work/bin/gh"
 # review <id> <login> <STATE> [commit]: one review as the reviews API returns it. The commit defaults to "head"
 # for an approval and "older" for any other review, so the author has pushed after it unless a case says otherwise.
 review() {
-  local commit=older
-  [ "$3" = APPROVED ] && commit=head
+  local commit="older"
+  [ "$3" = APPROVED ] && commit="head"
   printf '{"id":%s,"user":{"login":"%s"},"state":"%s","commit_id":"%s"}' "$1" "$2" "$3" "${4-$commit}"
 }
 

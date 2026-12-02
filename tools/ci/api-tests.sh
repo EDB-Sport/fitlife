@@ -176,11 +176,8 @@ rabbitmq_outage() {
 # The Membership outage (#979). The demo Medlem logs in and joins while Membership is up; every check runs, and
 # membership-svc is started again whatever they say, also when the run is interrupted.
 membership_outage() {
-  local result=0 token class_session reservation credentials started
-  credentials=$(jq -n --arg email "$(demo medlemEmail)" --arg password "$(demo medlemPassword)" '{$email, $password}')
-  ask -X POST -H 'Content-Type: application/json' --data "$credentials" "$gateway/api/identity/tokens"
-  [ "$status" = 200 ] || { unexpected "the demo Medlem's log-in"; return 1; }
-  token=$(jq -r '.accessToken' <<<"$answer")
+  local result=0 token class_session reservation started
+  token=$(log_in medlemEmail medlemPassword) || return 1
 
   # Joining gives the Medlem an active membership; the Medlem may have one already
   ask -X POST -H "Authorization: Bearer $token" "$gateway/api/membership/members"

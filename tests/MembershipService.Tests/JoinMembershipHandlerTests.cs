@@ -46,6 +46,54 @@ public sealed class JoinMembershipHandlerTests
         Assert.That(result.Membership?.IsActive, Is.True);
     }
 
+    // Staff are always members, free of charge (#1140): a Træner or Admin gets an active Personalemedlemskab with no fee
+    [Test]
+    public async Task Join_AsStaff_GetsAnActiveStaffMembershipWithoutACharge()
+    {
+        // Arrange
+        _payments.Paid = false;
+        JoinMembershipHandler handler = Handler();
+
+        // Act
+        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("staff-1", IsStaff: true), CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Membership?.Type, Is.EqualTo(MembershipType.Staff));
+            Assert.That(result.Membership?.IsActive, Is.True);
+            Assert.That(result.Membership?.OwesFee, Is.False);
+            Assert.That(_payments.Charges, Is.Empty);
+            Assert.That(_events.Published, Is.Empty);
+        });
+    }
+
+    // A paying Medlem who is later given Træner or Admin stops paying (review on #1142): the staff join turns the
+    // Standard membership into the Personalemedlemskab
+    [Test]
+    public async Task Join_AsStaffForAPayingMember_MakesTheirMembershipAFreeStaffMembership()
+    {
+        // Arrange
+        JoinMembershipHandler handler = Handler();
+        JoinResult joined = await handler.HandleAsync(new JoinMembershipCommand("medlem-1"), CancellationToken.None);
+        _payments.Charges.Clear();
+
+        // Act
+        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("medlem-1", IsStaff: true), CancellationToken.None);
+
+        // Assert
+        Membership stored = _memberships.Stored.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Joined, Is.False, "the account was a member already");
+            Assert.That(_members.Stored, Has.Count.EqualTo(1));
+            Assert.That(stored.Id, Is.EqualTo(joined.Membership?.Id));
+            Assert.That(stored.Type, Is.EqualTo(MembershipType.Staff));
+            Assert.That(stored.IsActive, Is.True);
+            Assert.That(_payments.Charges, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Join_NewAccount_StartsTheMembershipToday()
     {

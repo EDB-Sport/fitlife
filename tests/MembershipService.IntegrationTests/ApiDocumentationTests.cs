@@ -40,7 +40,7 @@ public sealed class ApiDocumentationTests
     }
 
     [TestCase("JoinMembership", "The account in the token joins FitLife and gets an active membership")]
-    [TestCase("GetMemberByAccount", "The member id of an account, and whether its membership is active")]
+    [TestCase("GetMemberByAccount", "The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)")]
     public async Task OpenApi_InDevelopment_DescribesTheMemberOperations(string operationId, string summary)
     {
         // Arrange

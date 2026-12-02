@@ -26,7 +26,7 @@ public sealed class GetAccountsHandlerTests
 
         // Assert
         Assert.That(accounts.Select(account => account.Id), Is.EqualTo(new[] { anna.Id, bo.Id }));
-        Assert.That(accounts.Select(account => account.Roles), Is.EqualTo(new[] { new[] { Role.Medlem }, new[] { Role.Traener } }));
+        Assert.That(accounts.Select(account => account.Roles), Is.EqualTo(new[] { new[] { Role.Medlem }, new[] { Role.Traener, Role.Medlem } }));
     }
 
     [Test]
@@ -49,7 +49,7 @@ public sealed class GetAccountsHandlerTests
     [Test]
     public async Task Handle_MembersOnly_ReturnsTheAccountsWithTheRoleMedlem()
     {
-        // Arrange: a member who also is a Træner is still a member
+        // Arrange: a member who also is a Træner is still a member, and so is a Træner, as staff are always members (#1140)
         var anna = Account.Create("anna@fitlife.example", Hash);
         anna.GiveRole(Role.Traener);
         var bo = Account.Create("bo@fitlife.example", Hash, Role.Traener);
@@ -61,7 +61,7 @@ public sealed class GetAccountsHandlerTests
         IReadOnlyList<Account> accounts = await handler.HandleAsync(new GetAccountsQuery(MembersOnly: true), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(accounts.Select(account => account.Id), Is.EqualTo(new[] { anna.Id }));
+        Assert.That(accounts.Select(account => account.Id), Is.EqualTo(new[] { anna.Id, bo.Id }));
     }
 
     [Test]

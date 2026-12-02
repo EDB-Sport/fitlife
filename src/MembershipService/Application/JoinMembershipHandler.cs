@@ -26,13 +26,23 @@ public sealed class JoinMembershipHandler(
     public async Task<JoinResult> HandleAsync(JoinMembershipCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (await members.FindByAccountIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false) is not null)
+        Member? existing = await members.FindByAccountIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
         {
-            return JoinResult.AlreadyAMember();
+            return await AlreadyAMemberAsync(existing, command.IsStaff, cancellationToken).ConfigureAwait(false);
         }
 
         var member = Member.Join(command.AccountId, command.Name);
-        var membership = Membership.Start(member.Id, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        Membership membership;
+        if (command.IsStaff)
+        {
+            membership = Membership.StartForStaff(member.Id, today);
+        }
+        else
+        {
+            membership = Membership.Start(member.Id, today);
+        }
 
         // The membership first: a lookup goes through the member, so a membership without one is never seen
         await memberships.AddAsync(membership, cancellationToken).ConfigureAwait(false);
@@ -41,6 +51,12 @@ public sealed class JoinMembershipHandler(
             // Another join for the same account got there first
             await memberships.RemoveAsync(membership.Id, cancellationToken).ConfigureAwait(false);
             return JoinResult.AlreadyAMember();
+        }
+
+        if (command.IsStaff)
+        {
+            // Staff pay no membership fee (#1140)
+            return JoinResult.Success(member, membership);
         }
 
         // Charged once the membership is stored, so a paid fee always has a membership. It is stored with Betaling mangler and
@@ -61,5 +77,22 @@ public sealed class JoinMembershipHandler(
         }
 
         return JoinResult.Success(member, membership);
+    }
+
+    // The account is a member already. One who was given Træner or Admin after joining stops paying (review on #1142):
+    // their Standard membership becomes the Personalemedlemskab, also when it owed a fee or had ended
+    private async Task<JoinResult> AlreadyAMemberAsync(Member member, bool isStaff, CancellationToken cancellationToken)
+    {
+        if (isStaff)
+        {
+            Membership? membership = await memberships.FindByMemberIdAsync(member.Id, cancellationToken).ConfigureAwait(false);
+            if (membership is not null && membership.Type != MembershipType.Staff)
+            {
+                membership.BecomeStaff();
+                await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return JoinResult.AlreadyAMember();
     }
 }

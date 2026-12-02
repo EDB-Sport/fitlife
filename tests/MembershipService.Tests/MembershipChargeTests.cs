@@ -8,6 +8,19 @@ public sealed class MembershipChargeTests
     private static readonly DateOnly Joined = new(2026, 11, 24);
     private static readonly DateOnly ChargeDay = new(2026, 12, 1);
 
+    [Test]
+    public void TryStartMonthlyCharge_ForAStaffMembership_IsNeverCharged()
+    {
+        // Arrange: staff pay no membership fee (#1140)
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+
+        // Act
+        bool charged = membership.TryStartMonthlyCharge(ChargeDay);
+
+        // Assert
+        Assert.That((charged, membership.Status), Is.EqualTo((false, MembershipStatus.Active)));
+    }
+
     [TestCase(MembershipStatus.PaymentMissing)]
     [TestCase(MembershipStatus.Paused)]
     public void RegisterDeclinedCharge_WhenTheStoredStatusIsNotActive_ChangesNothing(MembershipStatus status)

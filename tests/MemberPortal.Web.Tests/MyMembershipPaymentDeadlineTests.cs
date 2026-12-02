@@ -19,6 +19,7 @@ public sealed class MyMembershipPaymentDeadlineTests : BunitContext
     public MyMembershipPaymentDeadlineTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
     }
 
     [Test]

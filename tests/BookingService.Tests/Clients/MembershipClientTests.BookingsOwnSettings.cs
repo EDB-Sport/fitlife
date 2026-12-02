@@ -61,7 +61,7 @@ public sealed partial class MembershipClientTests
     [Test]
     public void AddMembershipClient_WithoutResilienceSettings_ThrowsAndNamesTheKey()
     {
-        // Arrange (#991): no section means the library's defaults, 28 s to give up, which nobody chose
+        // Arrange (#991): no section means the library's defaults, up to 30 s in all, which nobody chose
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal) { [MembershipClient.BaseUrlConfigurationKey] = "https://membership.test" })
             .Build();

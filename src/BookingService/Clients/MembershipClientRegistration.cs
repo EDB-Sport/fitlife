@@ -14,7 +14,7 @@ public static class MembershipClientRegistration
     /// Adds <see cref="MembershipClient"/> as the <see cref="IMembershipClient"/>: a typed client with the address from
     /// <see cref="MembershipClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the standard resilience handler
     /// (time-out, retry, circuit breaker) with the settings of <see cref="ResilienceConfigurationKey"/> (#991). Without that
-    /// section the first call throws and names the key: the library's defaults, 28 s to give up, are nobody's choice.
+    /// section the first call throws and names the key: the library's defaults, up to 30 s in all, are nobody's choice.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection.</returns>

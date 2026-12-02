@@ -115,14 +115,14 @@ The relations (Membership upstream, Notification downstream) are in the context 
 | Membership | RabbitMQ: `MembershipPaused` (`contracts/events/membership-paused.schema.json`), `MembershipCancelled` (`membership-cancelled.schema.json`) and `PaymentDeadlinePassed` (`payment-deadline-passed.schema.json`) through `AddEventConsumer` (`libs/FitLife.Messaging`) | Customer–Supplier, events (context map) | A pause frees the member's seats inside the period (#243); a cancellation frees those after the last training day once that day has passed (#244, #913); a passed payment deadline frees every one that hasn't started (#864). `/health` is ready once every queue is bound |
 | Notification | RabbitMQ: `ReservationMade` (`contracts/events/reservation-made.schema.json`), `ReservationCancelled` (`reservation-cancelled.schema.json`), `ClassSessionCancelled` (`class-session-cancelled.schema.json`) and `ClassSessionChanged` (`class-session-changed.schema.json`) through `IEventPublisher` (`libs/FitLife.Messaging`) | Customer–Supplier, events (context map) | Tells Notification what happened to members' seats and class sessions (#192, #242). Booking doesn't wait for Notification |
 
-**Membership's resilience settings (#991).** A member who taps "Book" while Membership is down gets 503 `MembershipUnavailable` within 2 s (TO-BE section 5: "svartider under 2 sek."), not the 28 s of the library's defaults (10 s per attempt, 3 retries with a growing delay, 30 s in all: in api-tests run 46695037120 the call spent almost all of it waiting on a Membership that was gone). `Membership:Resilience` in `appsettings.json` has the shape of `HttpStandardResilienceOptions`, and the service fails on the first call without it:
+**Membership's resilience settings (#991).** A member who taps "Book" while Membership is down gets 503 `MembershipUnavailable` within 2 s (TO-BE section 5: "svartider under 2 sek."), not the 28 s that api-tests run 46695037120 measured. The library's defaults try again up to 3 times with growing pauses, 10 s per attempt and up to 30 s in all; the run's log shows only the 28 s in total, not how much went to the attempts and how much to the pauses. `Membership:Resilience` in `appsettings.json` has the shape of `HttpStandardResilienceOptions`, and the service fails on the first call without it:
 
 | Setting | Value | Why |
 |---|---|---|
-| `AttemptTimeout` | 0.6 s | A lookup by account id is one indexed read, 10-50 ms. 0.6 s leaves room for a cold start and is one attempt of two |
-| `Retry` | 1 retry, constant 0.1 s, no jitter | One retry covers a Membership that is restarting. More would not fit in 2 s |
+| `AttemptTimeout` | 0.6 s | Chosen so that two attempts and the pause between them fit within 2 s |
+| `Retry` | 1 retry, constant 0.1 s, no jitter | A failed attempt is tried once more. A second retry would not fit: 3 × 0.6 s + 2 × 0.1 s is 2.0 s |
 | `TotalRequestTimeout` | 1.5 s | 0.6 + 0.1 + 0.6 is 1.3 s, so the 1.5 s only caps a slow second attempt: the worst case is under 2 s with CI margin |
-| `CircuitBreaker` | opens at 50 % failures from 10 calls in 30 s, stays open 10 s | The defaults (10 % of 100 calls) never open for this service's traffic. Open, Booking answers 503 at once without asking Membership |
+| `CircuitBreaker` | opens at 50 % failures from 10 calls in 30 s, stays open 10 s | The defaults need 100 calls in 30 s, and 10 % failures, before the circuit opens. Open, Booking answers 503 at once without asking Membership |
 
 `MembershipClientTests` (`WithBookingsOwnSettings`) uses the real `appsettings.json` and a Membership that never answers: 503 under 2 s. `tools/ci/api-tests.sh` fails the Membership outage step at over 5 s (2 s plus CI margin).
 

@@ -32,6 +32,9 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
     /// <summary>The test signing key the app writes its tokens with (Jwt:SigningKey).</summary>
     public const string SigningKey = "test-signing-key-for-identity-tests-only";
 
+    /// <summary>Membership, as Identity asks it before it gives the role Medlem (#1101).</summary>
+    public FakeMembershipClient Membership { get; } = new();
+
     /// <summary>The app's clock.</summary>
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
 
@@ -55,6 +58,7 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
             services.AddSingleton(_replacement ?? Repository);
             services.AddSingleton<ILoggerProvider>(Logs);
             services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<IMembershipClient>(Membership);
         });
     }
 

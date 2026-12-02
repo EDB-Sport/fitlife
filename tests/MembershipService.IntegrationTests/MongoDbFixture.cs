@@ -1,7 +1,6 @@
 using DotNet.Testcontainers.Containers;
 using FitLife.MongoDb.Testing;
 using Microsoft.Extensions.Configuration;
-using Testcontainers.MongoDb;
 
 namespace MembershipService.IntegrationTests;
 
@@ -28,19 +27,16 @@ public sealed class MongoDbFixture : IAsyncDisposable
     /// </summary>
     /// <param name="environment">Where MONGO_IMAGE is read from.</param>
     public MongoDbFixture(IConfiguration environment)
-        : this(environment, (builder, _) => builder)
     {
+        _mongo = new ReplaceableMongoDbContainer(ImageIn(environment));
     }
 
-    /// <summary>A MongoDB as above, whose builder <paramref name="forAttempt"/> changes for each start attempt (1, 2).</summary>
-    /// <param name="environment">Where MONGO_IMAGE is read from.</param>
-    /// <param name="forAttempt">Changes the builder for the given start attempt.</param>
-    internal MongoDbFixture(IConfiguration environment, Func<MongoDbBuilder, int, MongoDbBuilder> forAttempt)
+    /// <summary>A MongoDB from <paramref name="mongo"/> instead of one built here, for the tests of the replacement (#643).</summary>
+    /// <param name="mongo">The container to start.</param>
+    internal MongoDbFixture(ReplaceableMongoDbContainer mongo)
     {
-        ArgumentNullException.ThrowIfNull(environment);
-        ArgumentNullException.ThrowIfNull(forAttempt);
-        string image = environment["MONGO_IMAGE"] ?? "mongo:8.0.38";
-        _mongo = new ReplaceableMongoDbContainer(attempt => forAttempt(new MongoDbBuilder(image).WithCappedCache(), attempt).Build());
+        ArgumentNullException.ThrowIfNull(mongo);
+        _mongo = mongo;
     }
 
     /// <summary>The image the container runs, e.g. <c>mongo:8.0.38</c>.</summary>
@@ -50,7 +46,7 @@ public sealed class MongoDbFixture : IAsyncDisposable
     public string Host => _mongo.Current.Hostname;
 
     /// <summary>The port MongoDB is published on.</summary>
-    public int Port => _mongo.Current.GetMappedPublicPort(MongoDbBuilder.MongoDbPort);
+    public int Port => _mongo.Port;
 
     /// <summary>
     /// Starts the container, which <see cref="ReplaceableMongoDbContainer"/> replaces once if it exits while starting, and
@@ -86,5 +82,11 @@ public sealed class MongoDbFixture : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         return _mongo.DisposeAsync();
+    }
+
+    private static string ImageIn(IConfiguration environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return environment["MONGO_IMAGE"] ?? ReplaceableMongoDbContainer.DefaultImage;
     }
 }

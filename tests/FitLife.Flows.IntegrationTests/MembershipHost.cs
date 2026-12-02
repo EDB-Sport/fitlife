@@ -19,8 +19,8 @@ internal sealed class MembershipHost : WebApplicationFactory<membership::Program
     private readonly string _database = $"membership-{Guid.NewGuid():N}";
 
     /// <summary>
-    /// Creates the service's user in its own database, as compose does: Membership signs in there (it has no
-    /// <c>MongoDb:AuthSource</c>), and the container only has its root user. Call it before the first request.
+    /// Creates the service's user in its own database, as compose does: Membership signs in there (an empty
+    /// <c>MongoDb:AuthSource</c>, #1075), and the container only has its root user. Call it before the first request.
     /// </summary>
     /// <returns>A task that completes when the user exists.</returns>
     public async Task CreateDatabaseUserAsync()
@@ -40,6 +40,7 @@ internal sealed class MembershipHost : WebApplicationFactory<membership::Program
         builder.UseContainers(_database);
         builder.UseSetting("MongoDb:Username", User);
         builder.UseSetting("MongoDb:Password", Password);
+        builder.UseSetting("MongoDb:AuthSource", string.Empty); // the user above, not UseContainers' admin (#1075)
 
         // The payment provider is outside FitLife; its mock is tested in Postman (#174)
         builder.ConfigureTestServices(services =>

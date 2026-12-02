@@ -65,73 +65,50 @@ public sealed class MongoDbRegistrationTests
 
     [TestCase("MongoDb:Host")]
     [TestCase("MongoDb:Port")]
-    public void Register_WithoutTheServer_ThrowsTheDriversArgumentException(string setting)
+    [TestCase("MongoDb:Database")]
+    [TestCase("MongoDb:Username")]
+    [TestCase("MongoDb:Password")]
+    public void Register_WithoutASetting_ThrowsAndNamesTheSetting(string setting)
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
         settings.Remove(setting);
 
         // Act & Assert
-        Assert.That(() => ClientSettings(settings), Throws.ArgumentException);
+        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.EqualTo($"Set {setting}."));
     }
 
     [Test]
-    public void Register_WithoutTheDatabase_ThrowsTheDriversArgumentException()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Database");
-        using ServiceProvider provider = Provider(settings);
-
-        // Act & Assert
-        Assert.That(() => provider.GetRequiredService<IMongoDatabase>(), Throws.ArgumentException);
-    }
-
-    [Test]
-    public void Register_WithoutTheUsername_BuildsALoginWithAnEmptyUsername()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Username");
-
-        // Act
-        MongoClientSettings client = ClientSettings(settings);
-
-        // Assert
-        Assert.That(client.Credential.Username, Is.Empty);
-    }
-
-    [Test]
-    public void Register_WithoutThePassword_BuildsTheClient()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Password");
-
-        // Act
-        MongoClientSettings client = ClientSettings(settings);
-
-        // Assert
-        Assert.That(client.Credential.Username, Is.EqualTo("membership-svc"));
-    }
-
-    [Test]
-    public void Register_WithAPortThatIsNotANumber_ThrowsTheBindersErrorNamingTheSetting()
+    public void Register_WithAPortThatIsNotANumber_ThrowsAndNamesTheSetting()
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
         settings["MongoDb:Port"] = "mongo";
 
         // Act & Assert
-        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.Contains("'MongoDb:Port'"));
+        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.EqualTo("MongoDb:Port must be a number."));
     }
 
     [Test]
-    public void Register_WithAnAuthSource_IgnoresItAndLogsInToTheServiceDatabase()
+    public void Register_WithAnAuthSource_LogsInToThatDatabase()
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
         settings["MongoDb:AuthSource"] = "admin";
+
+        // Act
+        MongoClientSettings client = ClientSettings(settings);
+
+        // Assert
+        Assert.That(client.Credential.Source, Is.EqualTo("admin"));
+    }
+
+    [Test]
+    public void Register_WithAnEmptyAuthSource_LogsInToTheServiceDatabase()
+    {
+        // Arrange
+        Dictionary<string, string?> settings = AllSettings();
+        settings["MongoDb:AuthSource"] = string.Empty;
 
         // Act
         MongoClientSettings client = ClientSettings(settings);

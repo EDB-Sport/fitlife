@@ -51,7 +51,7 @@ public sealed class MongoDbRegistrationTests
     }
 
     [Test]
-    public void Register_WithAnAuthSource_IgnoresItAndLogsInToTheServiceDatabase()
+    public void Register_WithAnAuthSource_LogsInToThatDatabase()
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
@@ -61,6 +61,6 @@ public sealed class MongoDbRegistrationTests
         MongoClientSettings client = ClientSettings(settings);
 
         // Assert
-        Assert.That(client.Credential.Source, Is.EqualTo("identity"));
+        Assert.That(client.Credential.Source, Is.EqualTo("admin"));
     }
 }

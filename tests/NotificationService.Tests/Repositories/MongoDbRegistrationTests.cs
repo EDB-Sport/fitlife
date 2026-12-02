@@ -26,7 +26,7 @@ public sealed class MongoDbRegistrationTests
     private static ServiceProvider Provider(Dictionary<string, string?> settings)
     {
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return new ServiceCollection().AddSingleton(configuration).AddNotificationRepository(configuration).BuildServiceProvider();
+        return new ServiceCollection().AddSingleton(configuration).AddNotificationRepository().BuildServiceProvider();
     }
 
     private static MongoClientSettings ClientSettings(Dictionary<string, string?> settings)
@@ -63,74 +63,30 @@ public sealed class MongoDbRegistrationTests
         Assert.That(database.DatabaseNamespace.DatabaseName, Is.EqualTo("notification"));
     }
 
-    [Test]
-    public void Register_WithoutTheHostAndPort_UsesLocalhostAnd27017()
+    [TestCase("MongoDb:Host")]
+    [TestCase("MongoDb:Port")]
+    [TestCase("MongoDb:Database")]
+    [TestCase("MongoDb:Username")]
+    [TestCase("MongoDb:Password")]
+    public void Register_WithoutASetting_ThrowsAndNamesTheSetting(string setting)
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Host");
-        settings.Remove("MongoDb:Port");
+        settings.Remove(setting);
 
-        // Act
-        MongoClientSettings client = ClientSettings(settings);
-
-        // Assert
-        Assert.That(client.Server, Is.EqualTo(new MongoServerAddress("localhost", 27017)));
+        // Act & Assert
+        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.EqualTo($"Set {setting}."));
     }
 
     [Test]
-    public void Register_WithoutTheDatabase_UsesTheServiceNameForTheDatabaseAndTheLogin()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Database");
-        using ServiceProvider provider = Provider(settings);
-
-        // Act
-        IMongoDatabase database = provider.GetRequiredService<IMongoDatabase>();
-
-        // Assert
-        Assert.That(database.DatabaseNamespace.DatabaseName, Is.EqualTo("notification"));
-        Assert.That(provider.GetRequiredService<IMongoClient>().Settings.Credential.Source, Is.EqualTo("notification"));
-    }
-
-    [Test]
-    public void Register_WithoutTheUsername_BuildsALoginWithAnEmptyUsername()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Username");
-
-        // Act
-        MongoClientSettings client = ClientSettings(settings);
-
-        // Assert
-        Assert.That(client.Credential.Username, Is.Empty);
-    }
-
-    [Test]
-    public void Register_WithoutThePassword_BuildsTheClient()
-    {
-        // Arrange
-        Dictionary<string, string?> settings = AllSettings();
-        settings.Remove("MongoDb:Password");
-
-        // Act
-        MongoClientSettings client = ClientSettings(settings);
-
-        // Assert
-        Assert.That(client.Credential.Username, Is.EqualTo("notification-svc"));
-    }
-
-    [Test]
-    public void Register_WithAPortThatIsNotANumber_ThrowsTheBindersErrorNamingTheSetting()
+    public void Register_WithAPortThatIsNotANumber_ThrowsAndNamesTheSetting()
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
         settings["MongoDb:Port"] = "mongo";
 
         // Act & Assert
-        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.Contains("'MongoDb:Port'"));
+        Assert.That(() => ClientSettings(settings), Throws.InvalidOperationException.With.Message.EqualTo("MongoDb:Port must be a number."));
     }
 
     [Test]
@@ -148,7 +104,7 @@ public sealed class MongoDbRegistrationTests
     }
 
     [Test]
-    public void Register_WithAnEmptyAuthSource_LogsInToAnEmptyDatabaseName()
+    public void Register_WithAnEmptyAuthSource_LogsInToTheServiceDatabase()
     {
         // Arrange
         Dictionary<string, string?> settings = AllSettings();
@@ -158,6 +114,6 @@ public sealed class MongoDbRegistrationTests
         MongoClientSettings client = ClientSettings(settings);
 
         // Assert
-        Assert.That(client.Credential.Source, Is.Empty);
+        Assert.That(client.Credential.Source, Is.EqualTo("notification"));
     }
 }

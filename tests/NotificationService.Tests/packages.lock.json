@@ -332,7 +332,10 @@
         }
       },
       "fitlife.configuration": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "MongoDB.Driver": "[3.14.1, )"
+        }
       },
       "fitlife.contracts.testing": {
         "type": "Project",
@@ -351,7 +354,7 @@
       "fitlife.messaging": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },
@@ -360,7 +363,7 @@
         "dependencies": {
           "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "FitLife.Health": "[0.1.0, )",
           "FitLife.Messaging": "[0.2.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",

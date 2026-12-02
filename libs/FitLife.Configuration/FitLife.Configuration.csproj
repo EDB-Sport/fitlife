@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- The one MongoDB registration every service uses (#1075) -->
+    <PackageReference Include="MongoDB.Driver" />
   </ItemGroup>
 
 </Project>

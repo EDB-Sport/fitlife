@@ -14,4 +14,7 @@ public enum PayMembershipResult
 
     /// <summary>The charge didn't go through (declined, a provider error or no answer), so nothing was saved.</summary>
     ChargeDeclined = 3,
+
+    /// <summary>Another payment of the fee is in progress, so nothing was charged (#946).</summary>
+    PaymentInProgress = 4,
 }

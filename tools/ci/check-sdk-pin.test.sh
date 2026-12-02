@@ -55,8 +55,11 @@ moved=$(fixture moved 10.0.204 \
 check 1 "the pin moved in global.json and one Dockerfile only: fails" "$moved"
 check 1 "the failure names the Dockerfile, its line and both versions" "$moved" \
   'src/B/Dockerfile:2 .*10\.0\.203-alpine3\.23.*10\.0\.204'
-"$script" "$moved" 2>&1 | grep -q 'src/A/Dockerfile' && fail "the Dockerfile that matches is not named as a failure" ||
+if "$script" "$moved" 2>&1 | grep -q 'src/A/Dockerfile'; then
+  fail "the Dockerfile that matches is not named as a failure"
+else
   pass "the Dockerfile that matches is not named as a failure"
+fi
 
 floating=$(fixture floating 10.0.203 src/A/Dockerfile 'FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build')
 check 1 "a floating SDK tag (10.0-alpine): fails" "$floating"

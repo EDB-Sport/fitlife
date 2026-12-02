@@ -3,7 +3,8 @@
 # Usage: tools/dev/check.sh [--all] [--tests-for-changes] [--skip <name>]...
 #   all checks pass: prints "all checks green", exit 0
 #   otherwise: one FAIL block per failed check (its name, the command, at most 15 lines of the log), exit 1
-#   bad arguments or a missing dotnet: message on stderr, exit 2
+#   bad arguments, a missing dotnet or a missing pinned SDK (global.json; the line names the install command, #1018):
+#   message on stderr, exit 2
 # Each check prints its seconds on its line (`test  12s`) and the run ends with the total (#672).
 # Checks, in CI's order: restore (locked), build (Release), format (verify), contracts (tools/ci/check-contracts.sh),
 # test, and scripts (the tools/ci/*.test.sh and tools/dev/*.test.sh). A failed check does not stop the later ones.
@@ -67,6 +68,17 @@ if [ -z "$dotnet_cmd" ]; then
     echo "dotnet not found: install the SDK in global.json, or set DOTNET" >&2
     exit 2
   fi
+fi
+
+# The SDK global.json pins, before anything else (#1018): rollForward is disable (#47: a lock file made with another SDK
+# patch fails --locked-mode), so without that exact SDK every step would fail. --list-sdks works without it.
+pinned=
+if [ -f global.json ]; then
+  pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
+fi
+if [ -n "$pinned" ] && ! "$dotnet_cmd" --list-sdks 2>/dev/null | tr -d '\r' | awk -v v="$pinned" '$1 == v { found = 1 } END { exit !found }'; then
+  echo ".NET SDK $pinned (global.json) is not installed. Install it side by side, no admin, from https://dot.net/v1/: dotnet-install.ps1 -Version $pinned (Windows) or dotnet-install.sh --version $pinned (Linux, macOS); see tools/dev/README.md, Prerequisites" >&2
+  exit 2
 fi
 contracts_cmd=${CHECK_CONTRACTS:-tools/ci/check-contracts.sh}
 test_args=(-c Release --no-build -v q -tl:off --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=minimal")
@@ -257,10 +269,6 @@ dotnet_path=$(command -v "$dotnet_cmd" 2>/dev/null || true)
 dotnet_dir=
 if [ -n "$dotnet_path" ]; then
   dotnet_dir=$(cd "$(dirname "$(readlink -f "$dotnet_path" 2>/dev/null || echo "$dotnet_path")")" 2>/dev/null && pwd) || dotnet_dir=
-fi
-pinned=
-if [ -f global.json ]; then
-  pinned=$(sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json | head -n 1)
 fi
 newest=
 if [ -n "$pinned" ] && [ -n "$dotnet_dir" ] && [ -d "$dotnet_dir/sdk/$pinned" ]; then

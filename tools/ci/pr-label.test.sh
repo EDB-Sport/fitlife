@@ -11,20 +11,19 @@ failures=0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# expect <case name> <expected output> <title> [old title]
+# expect_label <case name> <expected output> <title> [old title]
 # The script runs with --dry-run: it prints one "add <label>"/"remove <label>" line per change and touches nothing.
-expect() {
+expect_label() {
   local name=$1 want=$2 title=$3 old=${4-}
   local out status
   out=$(PR_TITLE="$title" OLD_TITLE="$old" "$script" --dry-run 2>&1)
   status=$?
   if [ "$status" -eq 0 ] && [ "$out" = "$want" ]; then
-    echo "PASS  $name"
+    pass "$name"
   else
-    echo "FAIL  $name (exit $status, want '$want')"
+    fail "$name (exit $status, want '$want')"
     echo "      title: '$title'  old title: '$old'"
     echo "      got:   '$out'"
-    failures=$((failures + 1))
   fi
 }
 
@@ -32,7 +31,7 @@ expect() {
 # removed or changed in the script must fail here, not pass silently (#652).
 while IFS='|' read -r prefix label; do
   [ -n "$prefix" ] || continue
-  expect "$prefix: sets $label" "add $label" "$prefix: a title"
+  expect_label "$prefix: sets $label" "add $label" "$prefix: a title"
 done <<'CASES'
 Booking|feature
 Membership|feature
@@ -71,47 +70,47 @@ CASES
 # A table prefix also matches when the title continues after it with a space or "/". These are the real titles
 # from the last 300 PRs that need it (review of #690); the Release/Hotfix ones are why the owner created the
 # release label (O13).
-expect "Release v0.1.0, no colon" "add release" "Release v0.1.0"
-expect "Release with a version" "add release" "Release v0.1.0: runtime image without the Trivy findings"
-expect "Hotfix with a service and version" "add release" \
+expect_label "Release v0.1.0, no colon" "add release" "Release v0.1.0"
+expect_label "Release with a version" "add release" "Release v0.1.0: runtime image without the Trivy findings"
+expect_label "Hotfix with a service and version" "add release" \
   "Hotfix BookingService 0.1.1: a runtime image without HIGH or CRITICAL findings"
-expect "Release gate" "add release" "Release gate: count libs/ files a service links in (#182)"
-expect "Back-merge release" "add release" "Back-merge release v0.1.0 into develop"
-expect "Docker Hub namespace" "add docker" "Docker Hub namespace: albertarnason instead of edbsport (#184)"
-expect "Fix red develop" "add bug" "Fix red develop: dotnet format on code merged before the style rules (#122)"
-expect "Fix the red develop build" "add bug" \
+expect_label "Release gate" "add release" "Release gate: count libs/ files a service links in (#182)"
+expect_label "Back-merge release" "add release" "Back-merge release v0.1.0 into develop"
+expect_label "Docker Hub namespace" "add docker" "Docker Hub namespace: albertarnason instead of edbsport (#184)"
+expect_label "Fix red develop" "add bug" "Fix red develop: dotnet format on code merged before the style rules (#122)"
+expect_label "Fix the red develop build" "add bug" \
   "Fix the red develop build: code merged next to #59 in its style rules (#12)"
-expect "a doc name after the prefix" "add documentation" \
+expect_label "a doc name after the prefix" "add documentation" \
   "METHODOLOGY §2.1: start branches the way the §2.2 block does (#518)"
-expect "CI stack-check" "add github_actions" "CI stack-check: fail a PR built on another open PR's branch (#110)"
-expect "a tools/dev path" "add github_actions" "tools/dev/check.sh: run the local checks (#603)"
-expect "Azure thin slice" "add setup" "Azure thin slice: Bicep + ACI (Caddy → Nginx → service → UI) and deploy.yml"
-expect "a service name and more text" "add feature" "IdentityService skeleton in the compose stack (#232)"
+expect_label "CI stack-check" "add github_actions" "CI stack-check: fail a PR built on another open PR's branch (#110)"
+expect_label "a tools/dev path" "add github_actions" "tools/dev/check.sh: run the local checks (#603)"
+expect_label "Azure thin slice" "add setup" "Azure thin slice: Bicep + ACI (Caddy → Nginx → service → UI) and deploy.yml"
+expect_label "a service name and more text" "add feature" "IdentityService skeleton in the compose stack (#232)"
 # A dot is not a word boundary: a workflow file stays CI work, and not a release or a bare CI prefix
-expect "release.yml stays a CI label" "add github_actions" \
+expect_label "release.yml stays a CI label" "add github_actions" \
   "release.yml: tags, Docker Hub push and Trivy on merge to main (#95)"
-expect "ci.yml stays a CI label" "add github_actions" "ci.yml: the build (#5)"
+expect_label "ci.yml stays a CI label" "add github_actions" "ci.yml: the build (#5)"
 # Not prefixes the repo uses today (review of #690): no title in the last 300 starts with them
-expect "Setup: adds nothing" "" "Setup: a title"
-expect "Bug: adds nothing" "" "Bug: a title"
+expect_label "Setup: adds nothing" "" "Setup: a title"
+expect_label "Bug: adds nothing" "" "Bug: a title"
 # tests-modified and contract-change are set from the diff by tools/ci/diff-scan.sh, never from the title
 # (review of #690): a title edit must not remove a label the diff set correctly. These prefixes add no label.
-expect "Tests: adds nothing" "" "Tests: a title"
-expect "Contracts: adds nothing" "" "Contracts: a title"
-expect "Postman mock" "" "Postman mock: a local mock server in compose (#279)"
+expect_label "Tests: adds nothing" "" "Tests: a title"
+expect_label "Contracts: adds nothing" "" "Contracts: a title"
+expect_label "Postman mock" "" "Postman mock: a local mock server in compose (#279)"
 
-expect "a lowercase prefix maps too" "add documentation" "docs: a title"
-expect "a prefix is trimmed" "add feature" "  Booking  : a title"
-expect "an unknown prefix adds nothing" "" "Something else: a title"
-expect "a title without a colon adds nothing" "" "A title with no prefix"
-expect "an empty prefix adds nothing" "" ": a title"
-expect "a title edit replaces the old category label" "$(printf 'remove feature\nadd documentation')" \
+expect_label "a lowercase prefix maps too" "add documentation" "docs: a title"
+expect_label "a prefix is trimmed" "add feature" "  Booking  : a title"
+expect_label "an unknown prefix adds nothing" "" "Something else: a title"
+expect_label "a title without a colon adds nothing" "" "A title with no prefix"
+expect_label "an empty prefix adds nothing" "" ": a title"
+expect_label "a title edit replaces the old category label" "$(printf 'remove feature\nadd documentation')" \
   "Docs: a title" "Booking: a title"
-expect "an edit inside one category adds the label again, with no removal" "add documentation" \
+expect_label "an edit inside one category adds the label again, with no removal" "add documentation" \
   "docs: a title" "Docs: another title"
-expect "an edit to an unknown prefix removes the old label" "remove feature" \
+expect_label "an edit to an unknown prefix removes the old label" "remove feature" \
   "Something else: a title" "Booking: a title"
-expect "an edit from an unknown prefix adds the label" "add documentation" \
+expect_label "an edit from an unknown prefix adds the label" "add documentation" \
   "Docs: a title" "Something else: a title"
 
 # The apply path: a gh stub first on PATH records the arguments the script would send.

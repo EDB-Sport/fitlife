@@ -101,7 +101,7 @@ public sealed class CancelAndChangePublishingTests
         ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
         var reservedMemberId = Guid.NewGuid();
         classSession.Reserve(reservedMemberId, _clock);
-        classSession.JoinWaitlist(Guid.NewGuid(), _clock); // the waitlisted aren't told
+        classSession.JoinWaitlist(Guid.NewGuid(), _clock); // the waitlisted are not in MemberIds (#1025: WaitlistedMemberIds)
         DateTimeOffset previousStart = classSession.StartTime;
         DateTimeOffset newStart = Now.AddDays(2);
 
@@ -118,6 +118,23 @@ public sealed class CancelAndChangePublishingTests
             Assert.That(published.MemberIds, Is.EqualTo(new[] { reservedMemberId.ToString() }));
             _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
+    }
+
+    [Test]
+    public async Task Handle_WhenTheStartIsChanged_SavesClassSessionChangedWithTheWaitlistedMembers()
+    {
+        // Arrange (#1025)
+        ClassSession classSession = Stored(Now.AddDays(1), capacity: 1);
+        classSession.Reserve(Guid.NewGuid(), _clock);
+        var waitingMemberId = Guid.NewGuid();
+        classSession.JoinWaitlist(waitingMemberId, _clock);
+
+        // Act
+        await ChangeStartAsync(classSession, Now.AddDays(2)).ConfigureAwait(false);
+
+        // Assert
+        var published = (ClassSessionChangedEvent)_events.Events.Single();
+        Assert.That(published.WaitlistedMemberIds, Is.EqualTo(new[] { waitingMemberId.ToString() }));
     }
 
     [Test]

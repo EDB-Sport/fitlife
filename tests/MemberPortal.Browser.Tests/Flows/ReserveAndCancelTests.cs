@@ -39,7 +39,8 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
             ILocator row = RowOf(classSession);
             await Expect(row).ToHaveCountAsync(1).ConfigureAwait(false);
-            ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Book", Exact = true });
+            // The name starts with the visible word and continues with the row (#1123), so it is not an exact match
+            ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Book" });
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);
 
             // What was booked, as both pages show it: the row of the class session the test scheduled
@@ -63,7 +64,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when.Split(' ')[1]).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");
 
             // Act: cancel it
-            await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld", Exact = true }).ClickAsync().ConfigureAwait(false);
+            await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld" }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(CancelledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Assert: it is gone, so the stack can run the flow again

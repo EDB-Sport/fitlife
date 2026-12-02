@@ -29,8 +29,8 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
 
     private static readonly string[] TwoRows =
     [
-        "ReservationMade | 30-11-2026 09:05 | Du har fået en plads på Hold.",
-        "MembershipPaused | 29-11-2026 14:30 | Dit medlemskab er sat på pause.",
+        "30-11-2026 09:05 | Du har fået en plads på Hold.",
+        "29-11-2026 14:30 | Dit medlemskab er sat på pause.",
     ];
 
     private readonly FakeNotificationClient _notifications = new();

@@ -23,10 +23,12 @@ services:
       # read-only for the feature status file, so the status page can link it. Not newman-reports/: a folder that
       # compose creates is root's on Linux, and tools/ci/api-tests.sh writes its reports there
       - ../../status/newman:/reports
-    # baseUrl: localhost inside this container is the container itself, so the gateway on the compose network
+    # baseUrl: localhost inside this container is the container itself, so the gateway on the compose network.
+    # skipSensitiveData leaves every request's and response's headers and bodies out of the report (#952): the status
+    # page serves it without a log-in, and they hold the run's password, its token and the bearer header
     command: >-
       npx --yes --package newman@6.2.3 --package newman-reporter-htmlextra@1.23.1
       newman run /etc/postman/smoke/thin-slice.postman_collection.json
       -e /etc/postman/environments/local.postman_environment.json
       --env-var baseUrl=http://gateway:80
-      -r cli,htmlextra --reporter-htmlextra-export /reports/smoke-thin-slice.html
+      -r cli,htmlextra --reporter-htmlextra-export /reports/smoke-thin-slice.html --reporter-htmlextra-skipSensitiveData

@@ -59,7 +59,7 @@ With the stack up, run the smoke collection against it from `deploy/compose/` (t
 docker compose run --rm newman
 ```
 
-The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. The status page serves it without a log-in, so the run leaves every request's and response's headers and bodies out of it (`--reporter-htmlextra-skipSensitiveData`, #952): the log-in's password, its token and the bearer header aren't in it. It is still for a local stack with the made-up passwords of `.env.example` only. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
 

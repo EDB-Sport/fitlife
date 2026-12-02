@@ -505,3 +505,6 @@ status/
 
 # Newman reports from tools/ci/api-tests.sh
 newman-reports/
+
+# MongoDB archives from tools/ops/mongodb-backup.sh (#1150)
+backups/

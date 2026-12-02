@@ -16,6 +16,9 @@
 # MembershipUnavailable, and once membership-svc is started the same reservation answers 201 (#979). That step
 # reserves in the class session before the RabbitMQ step's, because a member can't hold two seats in one.
 # Both outage steps run after the collections, so they can't disturb one, and each wait gives up after 60 s.
+# Last, the MongoDB backup and restore (#1150): tools/ops/mongodb-backup.sh backs the stack up, the booking database is
+# dropped, tools/ops/mongodb-restore.sh restores it, and the demo Medlem's reservation from the Membership step is there
+# again. It prints the seconds the restore took (the RTO of a lost database). It runs only on this CI stack.
 # Needs docker, curl, jq and newman (with newman-reporter-htmlextra) on PATH.
 # Usage: tools/ci/api-tests.sh   (run from the repo root; exit code 0 = every collection passes)
 #        API_TESTS_BUILD=1 tools/ci/api-tests.sh   rebuilds the fitlife/*:local images first (`up --build`).
@@ -229,10 +232,44 @@ membership_outage() {
   return "$result"
 }
 
+# The MongoDB backup and restore (#1150). The demo Medlem's reservation from the Membership step is the data that must
+# come back. The archive goes to a temporary folder, never into the repo.
+ops=$(cd "$(dirname "${BASH_SOURCE[0]}")/../ops" && pwd)
+backup_and_restore() {
+  local token class_session folder started took
+  token=$(log_in medlemEmail medlemPassword) || return 1
+  ask -H "Authorization: Bearer $token" "$gateway/api/booking/reservations/mine"
+  class_session=$(jq -r '.reservations[0].classSessionId // empty' <<<"$answer" 2>/dev/null)
+  if [ "$status" != 200 ] || [ -z "$class_session" ]; then unexpected "the Medlem's reservations before the backup"; return 1; fi
+
+  folder=$(mktemp -d)
+  "$ops/mongodb-backup.sh" "$folder/mongodb.archive.gz" || { rm -rf "$folder"; return 1; }
+  # The root password is read inside the container, from its own environment
+  # shellcheck disable=SC2016
+  if ! (cd "$compose_dir" && docker compose exec -T mongodb sh -c \
+      'mongosh --quiet --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.getSiblingDB(\"booking\").dropDatabase()"'); then
+    echo "::error::api-tests: the booking database couldn't be dropped."
+    rm -rf "$folder"
+    return 1
+  fi
+
+  started=$(now)
+  "$ops/mongodb-restore.sh" --yes "$folder/mongodb.archive.gz" || { rm -rf "$folder"; return 1; }
+  took=$(($(now) - started))
+  rm -rf "$folder"
+  echo "The MongoDB restore took ${took} s."
+
+  ask -H "Authorization: Bearer $token" "$gateway/api/booking/reservations/mine"
+  if [ "$status" != 200 ] || ! jq -e --arg id "$class_session" 'any(.reservations[]; .classSessionId == $id)' <<<"$answer" >/dev/null 2>&1; then
+    echo "::error::api-tests: the reservation on $class_session is not there after the restore; it answered $status $answer"
+    return 1
+  fi
+}
+
 # The made-up passwords in .env.example are what CI uses (deploy/compose/README.md). A local .env is kept.
 # Every collection logs in, and one run makes more log-ins than .env.example's burst (10) allows: the collection
 # after the limit would get 429 (#556). So the .env CI creates gets a higher burst; production keeps .env.example's.
-# The collections make 29 log-ins and the two outage steps 3 more (tools/ci/api-tests.test.sh checks the sum).
+# The collections make 29 log-ins, the two outage steps 3 more and the backup step 1 (tools/ci/api-tests.test.sh checks the sum).
 ci_login_burst=40
 if [ ! -f "$compose_dir/.env" ]; then
   grep -v '^LOGIN_RATE_BURST=' "$compose_dir/.env.example" > "$compose_dir/.env"
@@ -301,6 +338,13 @@ echo "::group::Membership outage"
 started=$(now)
 membership_outage || failed=1
 timing_names+=("membership outage")
+timing_seconds+=("$(( $(now) - started ))")
+echo "::endgroup::"
+
+echo "::group::MongoDB backup and restore"
+started=$(now)
+backup_and_restore || failed=1
+timing_names+=("mongodb backup and restore")
 timing_seconds+=("$(( $(now) - started ))")
 echo "::endgroup::"
 

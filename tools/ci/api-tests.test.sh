@@ -48,6 +48,14 @@ if [[ " $* " == *" stop membership-svc "* ]]; then
   : > "$CALLS.membership-stopped"
 fi
 if [[ " $* " == *" start membership-svc "* ]]; then rm -f "$CALLS.membership-stopped"; fi
+# The backup and restore step (#1150): mongodump prints an archive, dropping the booking database keeps the file
+# booking-dropped, and mongorestore reads the archive and brings it back (STUB_RESTORE_LOSES=1: it doesn't)
+if [[ " $* " == *mongodump* ]]; then printf 'made-up archive'; fi
+if [[ " $* " == *dropDatabase* ]]; then : > "$CALLS.booking-dropped"; fi
+if [[ " $* " == *mongorestore* ]]; then
+  cat > /dev/null
+  [ "${STUB_RESTORE_LOSES:-0}" = 1 ] || rm -f "$CALLS.booking-dropped"
+fi
 exit 0
 EOF
 cat > "$work/bin/curl" <<'EOF'
@@ -81,6 +89,10 @@ case $url in
     else
       code=${STUB_RESERVE_AFTER:-201}
     fi
+    ;;
+  */api/booking/reservations/mine)
+    # The Membership step's reservation, until the booking database is dropped (#1150)
+    if [ -f "$CALLS.booking-dropped" ]; then body='{"reservations":[]}'; else body='{"reservations":[{"classSessionId":"open"}]}'; fi
     ;;
   */api/booking/health)
     [ "$membership_stopped" = 1 ] && code=${STUB_BOOKING_HEALTH_STOPPED:-200}
@@ -142,7 +154,7 @@ run() {
   : > "$work/calls"
   echo 0 > "$work/calls.clock"
   : > "$summary"
-  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved" "$work/calls.membership-stopped"
+  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved" "$work/calls.membership-stopped" "$work/calls.booking-dropped"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
@@ -458,5 +470,28 @@ STUB_MEMBERSHIP_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 outage_fails "a Membership that doesn't come back" "$api/membership/health answered 503, not 200"
 STUB_STOP_FAILS=1 run "$repo"
 outage_fails "a Membership that can't be stopped" "membership-svc couldn't be stopped"
+
+# The MongoDB backup and restore (#1150): after the outage steps the demo Medlem's reservation is backed up, the booking
+# database is dropped, the archive restored, and the reservation is there again. The step prints the restore's seconds.
+repo=$(fixture)
+run "$repo"
+dump='^docker compose exec -T mongodb .*mongodump'
+drop='^docker compose exec -T mongodb .*dropDatabase'
+restore='^docker compose exec -T mongodb .*mongorestore'
+check "the backup step passes" [ "$status" -eq 0 ]
+check "it backs up after the Membership step" before '^docker compose start membership-svc' "$dump"
+check "it drops the booking database after the backup" before "$dump" "$drop"
+check "it restores after the drop, before the stack stops" between "$drop" "$restore" '^docker compose down'
+check "the drop names the booking database only" grep -qE "getSiblingDB\\(.{0,2}booking.{0,2}\\)\\.dropDatabase" <<<"$calls"
+check "the Medlem's reservations are asked after the restore" between "$restore" "^curl $api/booking/reservations/mine$" '^docker compose down'
+check "the log says how long the restore took" grep -qE '^The MongoDB restore took [0-9]+ s\.$' <<<"$out"
+check "the timing summary lists the backup step" grep -qE '^  mongodb backup and restore: [0-9]+s$' <<<"$out"
+check "the archive is not left in the repo" bash -c '[ -z "$(ls "$1"/backups 2>/dev/null)" ]' _ "$repo"
+
+repo=$(fixture)
+STUB_RESTORE_LOSES=1 run "$repo"
+check "a reservation that isn't back after the restore fails the run" [ "$status" -ne 0 ]
+check "it says the reservation is missing after the restore" grep -qF '::error::api-tests: the reservation on open is not there after the restore' <<<"$out"
+check "the stack is still stopped after a failed restore" has_call '^docker compose down -v'
 
 exit "$failures"

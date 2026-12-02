@@ -17,6 +17,10 @@ services:
     # MONGO_IMAGE in .env only to work around a host problem, e.g. MongoDB 8 refuses to start on
     # Linux kernels 6.19 to 7.0.13 (older Docker Desktop). See README.md.
     image: ${MONGO_IMAGE:-mongo:8.0.38}
+    # WiredTiger's cache defaults to half of (RAM - 1 GB), and the container would take it (#1007). Capped at
+    # MongoDB's minimum, 0.25 GB, with the whole container at 512 MB, so stacks and test runs stop starving the host.
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 512m
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set it in deploy/compose/.env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in deploy/compose/.env}

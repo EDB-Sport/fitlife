@@ -18,6 +18,12 @@ public sealed class Membership
     /// <summary>The membership id.</summary>
     public Guid Id { get; }
 
+    /// <summary>
+    /// The stored version this copy was read at or saved as, set by the repository; 0 before it is stored, and for a membership
+    /// stored before #945. A save made from an older version is refused (<see cref="ConcurrencyConflictException"/>).
+    /// </summary>
+    public int Version { get; internal set; }
+
     /// <summary>The member the membership belongs to.</summary>
     public Guid MemberId { get; }
 

@@ -47,6 +47,22 @@ public sealed class PayMembershipHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_WhenTheSaveAfterAnAcceptedChargeIsRefused_ReadsAgainAndSavesThePayment()
+    {
+        // Arrange: a job saves the membership between this request's read and its save (#945)
+        GivenAMembership(MembershipStatus.PaymentMissing);
+        _memberships.RefusedSaves = 1;
+
+        // Act
+        PayMembershipResult result = await Handler().HandleAsync(new PayMembershipCommand(AccountId), CancellationToken.None);
+
+        // Assert: the provider has charged, so the payment is stored, and charged once
+        Assert.That(result, Is.EqualTo(PayMembershipResult.Paid));
+        Assert.That(_payments.Charges, Has.Count.EqualTo(1));
+        Assert.That(_memberships.Stored.Single().Status, Is.EqualTo(MembershipStatus.Active));
+    }
+
+    [Test]
     public async Task HandleAsync_WhenTheChargeIsAccepted_SavesTheMembershipAsActive()
     {
         // Arrange
@@ -208,6 +224,9 @@ public sealed class PayMembershipHandlerTests
 
         public int Saves { get; private set; }
 
+        /// <summary>How many of the next saves are refused, as when a job saved the membership since it was read (#945).</summary>
+        public int RefusedSaves { get; set; }
+
         // Copies, as a database does: a change to a membership is stored only when it is saved
         private static Membership Copy(Membership membership)
         {
@@ -231,6 +250,12 @@ public sealed class PayMembershipHandlerTests
         {
             // As the MongoDB driver: a cancelled token stops the save
             cancellationToken.ThrowIfCancellationRequested();
+            if (RefusedSaves > 0)
+            {
+                RefusedSaves--;
+                return Task.FromException(new ConcurrencyConflictException("Saved by a job since it was read."));
+            }
+
             Saves++;
             Stored.RemoveAll(stored => stored.Id == membership.Id);
             Stored.Add(Copy(membership));

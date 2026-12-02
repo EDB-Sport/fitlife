@@ -48,6 +48,37 @@ public sealed class ChargeMonthlyFeeHandlerTests
     }
 
     [Test]
+    public async Task ChargeMonthlyFee_WhenTheDeclinedChargeSaveIsRefused_ReadsAgainAndStoresIt()
+    {
+        // Arrange: the charge is stored, then another request saves the membership before the declined charge is (#945)
+        Guid memberId = GivenAnActiveMembership();
+        _payments.Setup(AnyCharge).Callback(() => _memberships.RefuseSaves(memberId, 1)).ReturnsAsync(false);
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the provider has declined, so it is stored on a fresh copy, not lost
+        Assert.That(_memberships.Get(memberId).Status, Is.EqualTo(MembershipStatus.PaymentMissing));
+    }
+
+    [Test]
+    public async Task ChargeMonthlyFee_WhenAMembersFirstSaveIsRefused_SkipsThatMemberAndChargesTheNext()
+    {
+        // Arrange: the first member changed after it was read, so its charge month isn't stored (#945)
+        Guid changed = GivenAnActiveMembership();
+        Guid next = GivenAnActiveMembership();
+        _memberships.RefuseSaves(changed, 1);
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: not charged now; the next run, an hour later, charges it
+        VerifyCharges(changed, Times.Never());
+        VerifyCharges(next, Times.Once());
+        Assert.That(_memberships.Get(changed).LastCharge, Is.Null);
+    }
+
+    [Test]
     public async Task ChargeMonthlyFee_WhenPaid_KeepsTheMembershipActive()
     {
         // Arrange

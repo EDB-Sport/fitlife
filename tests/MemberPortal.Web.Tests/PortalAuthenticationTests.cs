@@ -55,6 +55,21 @@ public sealed class PortalAuthenticationTests
         Assert.That(authentication.Principal?.IsInRole(FitLifeRoles.Admin), Is.False);
     }
 
+    [Test]
+    public async Task SignInAsync_PutsTheTokensAccountIdInTheCookie()
+    {
+        // Arrange
+        var authentication = new RecordingAuthentication();
+        ServiceProvider services = new ServiceCollection().AddSingleton<IAuthenticationService>(authentication).BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+
+        // Act
+        await PortalAuthentication.SignInAsync(context, "traener@fitlife.test", new TokenResponse(TokenWithRoles(FitLifeRoles.Traener), ExpiresAt)).ConfigureAwait(false);
+
+        // Assert: /personale/hold shows a Træner the buttons of their own class sessions (#1143)
+        Assert.That(authentication.Principal?.GetAccountId(), Is.EqualTo("3f2504e0-4f89-11d3-9a0c-0305e82c3301"));
+    }
+
     [TestCase(FitLifeRoles.Traener, true)]
     [TestCase(FitLifeRoles.Admin, true)]
     [TestCase(FitLifeRoles.Medlem, false)]

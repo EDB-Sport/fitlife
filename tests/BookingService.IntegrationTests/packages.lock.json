@@ -803,7 +803,7 @@
       "bookingservice": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.1.0, )",
           "FitLife.Health": "[0.1.0, )",
@@ -815,6 +815,13 @@
           "NLog.Targets.Loki": "[2.7.1, )",
           "NLog.Web.AspNetCore": "[6.2.2, )",
           "Scalar.AspNetCore": "[3.1.1, )"
+        }
+      },
+      "fitlife.aspnetcore.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
+          "NUnit": "[4.6.1, )"
         }
       },
       "fitlife.authentication": {
@@ -830,7 +837,7 @@
       "fitlife.contracts.testing": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Authentication": "[0.4.0, )",
+          "FitLife.Authentication": "[0.5.0, )",
           "JsonSchema.Net": "[9.6.0, )"
         }
       },

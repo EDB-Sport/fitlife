@@ -16,6 +16,7 @@
     <Project Path="src/MemberPortal.Web/MemberPortal.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FitLife.AspNetCore.Testing/FitLife.AspNetCore.Testing.csproj" />
     <Project Path="tests/FitLife.Configuration.Tests/FitLife.Configuration.Tests.csproj" />
     <Project Path="tests/FitLife.Correlation.Tests/FitLife.Correlation.Tests.csproj" />
     <Project Path="tests/FitLife.Health.Tests/FitLife.Health.Tests.csproj" />

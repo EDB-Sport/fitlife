@@ -228,6 +228,8 @@ A new secret: add it to `.env.example`, to the `vault` service's environment in 
 
 `mongodb/init/01-service-users.js` runs the first time MongoDB starts with an empty volume. For each name in `SERVICE_DATABASES` it creates the database `<name>` and the user `<name>-svc` with `readWrite` on that database only, so a service can't read another service's data (`docs/TECHNICAL_REFERENCE.md` section 1).
 
+The container runs mongod with `--wiredTigerCacheSizeGB 0.25` and `mem_limit: 512m` (#1007): WiredTiger's cache defaults to half of (RAM − 1 GB), so a stack or a test run could take several GB of a 10 GB WSL VM and stall the machine. The integration tests' MongoDB containers cap the cache the same way (`tests/FitLife.MongoDb.Testing`, #1007). `mongodb-cache.test.sh` checks both settings.
+
 A service's connection string inside the stack:
 
 ```

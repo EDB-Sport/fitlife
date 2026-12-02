@@ -12,6 +12,7 @@ public sealed class GetClassSessionsQueryHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
     private static readonly Center Center = new(Guid.NewGuid(), "FitLife Center 1");
     private static readonly ClassType Yoga = new(Guid.NewGuid(), "Yoga");
+    private static readonly ClassType Spinning = new(Guid.NewGuid(), "Spinning");
 
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IClassSessionRepository> _classSessions = new();
@@ -21,7 +22,7 @@ public sealed class GetClassSessionsQueryHandlerTests
     public void StoreTheReferenceData()
     {
         _referenceData.Setup(repository => repository.ListCentersAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Center]);
-        _referenceData.Setup(repository => repository.ListClassTypesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Yoga]);
+        _referenceData.Setup(repository => repository.ListClassTypesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Yoga, Spinning]);
     }
 
     [Test]
@@ -83,9 +84,51 @@ public sealed class GetClassSessionsQueryHandlerTests
         Assert.That(schedule.Single().CenterName, Is.Empty);
     }
 
-    private static ClassSession ClassSessionIn(Guid centerId, int capacity)
+    [Test]
+    public async Task Handle_WithAClassType_ReturnsOnlyItsClassSessions()
     {
-        return new ClassSession(Guid.NewGuid(), new Capacity(capacity), Now.AddDays(1), new ClassSessionDetails(centerId, Yoga.Id, new Instructor("Mette"), TimeSpan.FromMinutes(45)));
+        // Arrange
+        ClassSession yoga = ClassSessionIn(Center.Id, capacity: 3);
+        Stored(yoga, ClassSessionIn(Center.Id, capacity: 3, Spinning.Id));
+
+        // Act
+        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null, ClassTypeId: Yoga.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(schedule.Select(summary => summary.Id), Is.EqualTo(new[] { yoga.Id }));
+    }
+
+    [Test]
+    public async Task Handle_WithACentreAndAClassType_AsksForTheCentreAndReturnsOnlyTheClassType()
+    {
+        // Arrange
+        ClassSession spinning = ClassSessionIn(Center.Id, capacity: 3, Spinning.Id);
+        Stored(ClassSessionIn(Center.Id, capacity: 3), spinning);
+
+        // Act
+        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(Center.Id, Spinning.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(schedule.Select(summary => summary.Id), Is.EqualTo(new[] { spinning.Id }));
+        _classSessions.Verify(repository => repository.ListAsync(Center.Id, Now, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WithAnUnknownClassType_ReturnsAnEmptyList()
+    {
+        // Arrange
+        Stored(ClassSessionIn(Center.Id, capacity: 3));
+
+        // Act
+        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null, ClassTypeId: Guid.NewGuid()), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(schedule, Is.Empty);
+    }
+
+    private static ClassSession ClassSessionIn(Guid centerId, int capacity, Guid? classTypeId = null)
+    {
+        return new ClassSession(Guid.NewGuid(), new Capacity(capacity), Now.AddDays(1), new ClassSessionDetails(centerId, classTypeId ?? Yoga.Id, new Instructor("Mette"), TimeSpan.FromMinutes(45)));
     }
 
     private void Stored(params ClassSession[] classSessions)

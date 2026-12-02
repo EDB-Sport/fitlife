@@ -40,6 +40,58 @@ public sealed class ClassSessionApiTests
     }
 
     [Test]
+    public async Task GetClassSessions_ForAClassType_ListsOnlyItsClassSessions()
+    {
+        // Arrange
+        using BookingApiFactory factory = Factory();
+        ClassSession yoga = ClassSessionAt(Guid.NewGuid(), capacity: 2, Now.AddDays(1));
+        await factory.AddAsync(yoga).ConfigureAwait(false);
+        await factory.AddAsync(ClassSessionAt(Guid.NewGuid(), capacity: 2, Now.AddDays(1))).ConfigureAwait(false);
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        ClassSessionResponse[]? classSessions = await client.GetFromJsonAsync<ClassSessionResponse[]>(new Uri($"/class-sessions?classTypeId={yoga.ClassTypeId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(classSessions?.Select(classSession => classSession.Id), Is.EqualTo(new[] { yoga.Id }));
+    }
+
+    [Test]
+    public async Task GetClassSessions_ForACentreAndAClassType_ListsOnlyTheClassSessionsOfBoth()
+    {
+        // Arrange
+        using BookingApiFactory factory = Factory();
+        var centerId = Guid.NewGuid();
+        var classTypeId = Guid.NewGuid();
+        ClassSession both = ClassSessionAt(centerId, capacity: 2, Now.AddDays(1), classTypeId);
+        await factory.AddAsync(both).ConfigureAwait(false);
+        await factory.AddAsync(ClassSessionAt(centerId, capacity: 2, Now.AddDays(1))).ConfigureAwait(false);
+        await factory.AddAsync(ClassSessionAt(Guid.NewGuid(), capacity: 2, Now.AddDays(1), classTypeId)).ConfigureAwait(false);
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        ClassSessionResponse[]? classSessions = await client.GetFromJsonAsync<ClassSessionResponse[]>(new Uri($"/class-sessions?centerId={centerId}&classTypeId={classTypeId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(classSessions?.Select(classSession => classSession.Id), Is.EqualTo(new[] { both.Id }));
+    }
+
+    [Test]
+    public async Task GetClassSessions_ForAnUnknownClassType_ReturnsAnEmptyList()
+    {
+        // Arrange
+        using BookingApiFactory factory = Factory();
+        await factory.AddAsync(ClassSessionAt(Guid.NewGuid(), capacity: 2, Now.AddDays(1))).ConfigureAwait(false);
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        ClassSessionResponse[]? classSessions = await client.GetFromJsonAsync<ClassSessionResponse[]>(new Uri($"/class-sessions?classTypeId={Guid.NewGuid()}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(classSessions, Is.Empty);
+    }
+
+    [Test]
     public async Task GetClassSessions_WithACancelledClassSession_ListsItAsCancelledWithNoFreeSeats()
     {
         // Arrange
@@ -396,9 +448,9 @@ public sealed class ClassSessionApiTests
         Assert.That(classSessions, Is.Not.Empty);
     }
 
-    private static ClassSession ClassSessionAt(Guid centerId, int capacity, DateTimeOffset startTime)
+    private static ClassSession ClassSessionAt(Guid centerId, int capacity, DateTimeOffset startTime, Guid? classTypeId = null)
     {
-        return new ClassSession(Guid.NewGuid(), new Capacity(capacity), startTime, new ClassSessionDetails(centerId, Guid.NewGuid(), new Instructor("Mette"), TimeSpan.FromMinutes(60)));
+        return new ClassSession(Guid.NewGuid(), new Capacity(capacity), startTime, new ClassSessionDetails(centerId, classTypeId ?? Guid.NewGuid(), new Instructor("Mette"), TimeSpan.FromMinutes(60)));
     }
 
     private static Uri ReservationsOf(ClassSession classSession)

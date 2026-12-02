@@ -101,6 +101,19 @@ check "fail prints a FAIL line" has "FAIL  a failing case"
 check "the summary counts every pass, fail and expect case" test "$(tail -1 <<<"$out")" = "5 cases, 2 failed"
 check "the failed expect and fail cases make the run exit non-zero" test "$status" != 0
 
+# A script whose cases capture output shows it under the FAIL line (#1079 review): it defines test_report_captured,
+# which expect calls after the command it ran, so a red run needs no re-run to see what the script printed.
+fake captured.test.sh 'failures=0
+out=$(printf "line %s\\n" $(seq 1 25)); err=oops
+test_report_captured() { test_report_tail out "$out"; test_report_tail err "$err"; }
+expect "a case that fails with captured output" false
+exit $((failures > 0))'
+run "$tmp/captured.test.sh"
+check "expect calls the script's test_report_captured hook" has "      out: line 25"
+check "test_report_captured shows the other captured text too" has "      err: oops"
+check "the command the failed case ran is still named" has "      ran: false"
+check "the captured output does not change the failed-case count" test "$(tail -1 <<<"$out")" = "1 cases, 1 failed"
+
 # planted <script> <helper>: a copy of a tools/ci/*.test.sh with one case that fails on purpose. Its FAIL line has to
 # show what the case got, so a red run needs no re-run to see the cause (#477). The case goes above the last line, the exit.
 planted() {
@@ -131,6 +144,61 @@ for test in "$here"/*.test.sh; do
   check "$(basename "$test") sources test-report.sh" \
     grep -qxF '. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"' <(sed -n '2,12p' "$test")
 done
+
+# defines_case_helper <file>: the guard that keeps a tools/dev/*.test.sh from defining a case helper of its own
+# (#1079). It catches every bash definition form — "name() {", "name () {", "function name {" — an indented line,
+# and a helper whose name only starts with one of the shared names.
+defines_case_helper() {
+  grep -qE '^[[:space:]]*(function[[:space:]]+)?(expect|pass|fail|check)[a-z_]*[[:space:]]*(\(\))?[[:space:]]*\{' "$1"
+}
+defines_no_case_helper() { ! defines_case_helper "$1"; }
+
+# Every tools/dev/*.test.sh uses the same helper too (#1079): its case helpers, and the report unless the script
+# keeps its own PASS lines and summary with TEST_REPORT_RAW.
+for test in "$here"/../dev/*.test.sh; do
+  name=$(basename "$test")
+  out="no such line in lines 2-12 of $test"
+  check "$name sources ../ci/test-report.sh" \
+    grep -qxF '. "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"' <(sed -n '2,12p' "$test")
+  out="$test still defines a case helper of its own"
+  check "$name defines no case helper of its own" defines_no_case_helper "$test"
+done
+
+# The guard catches the forms the first version missed (#1079 review), and a call to the shared helper is not one.
+printf 'expect() { :; }\n' >"$tmp/guard-expect.test.sh"
+check "the local-helper guard catches 'expect()'" defines_case_helper "$tmp/guard-expect.test.sh"
+printf 'function expect { :; }\n' >"$tmp/guard-function.test.sh"
+check "the local-helper guard catches 'function expect'" defines_case_helper "$tmp/guard-function.test.sh"
+printf 'expect () { :; }\n' >"$tmp/guard-space.test.sh"
+check "the local-helper guard catches 'expect ()'" defines_case_helper "$tmp/guard-space.test.sh"
+printf '  check_run() { :; }\n' >"$tmp/guard-indented.test.sh"
+check "the local-helper guard catches an indented definition" defines_case_helper "$tmp/guard-indented.test.sh"
+printf 'expect "a case" true\n' >"$tmp/guard-call.test.sh"
+check "the local-helper guard allows a case that uses expect" defines_no_case_helper "$tmp/guard-call.test.sh"
+
+# A red case shows what it captured (#1079 review): the nine scripts whose old local helpers dumped the stub's output
+# and the calls it made under the FAIL line define test_report_captured, because the shared helpers cannot know the
+# script's variables. expect calls it after the command the case ran.
+for name in board browser-tests check docker-clean feature-status pr-body pr-gates preview wait-ci; do
+  out="no test_report_captured hook in ${name}.test.sh"
+  check "${name}.test.sh defines the red-case hook" \
+    grep -qE '^test_report_captured\(\)' "$here/../dev/${name}.test.sh"
+done
+
+# End to end (#1079 review): board.sh and board.test.sh copied into a temp repo, with board.sh's unknown-column exit
+# changed from 2 to 3. The failing case must show the stderr board.sh printed, not only the test it ran.
+board="$tmp/board"
+mkdir -p "$board/tools/dev" "$board/tools/ci"
+cp "$here/../dev/board.sh" "$here/../dev/board.test.sh" "$board/tools/dev/"
+cp "$here/test-report.sh" "$board/tools/ci/"
+git -C "$board" init --quiet
+sed '/unknown status/ s/exit 2/exit 3/' "$board/tools/dev/board.sh" >"$board/tools/dev/board.sh.new"
+chmod +x "$board/tools/dev/board.sh.new"
+mv "$board/tools/dev/board.sh.new" "$board/tools/dev/board.sh"
+run bash "$board/tools/dev/board.test.sh"
+check "a real red case shows the stderr it captured" has "      stderr: unknown status: Doing (To Do, In Progress, Review)"
+check "a real red case still names the check that failed" has "FAIL  an unknown column: usage line on stderr, exit 2, no change"
+check "a real red case keeps the script's exit code" test "$status" = 1
 
 # A real script on a green run (PR #476 review): security-steps.test.sh printed the gitleaks step's output
 # and its shell on every run. It needs yq and docker, which the ci-scripts job has.

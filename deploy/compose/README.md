@@ -156,7 +156,7 @@ docker compose build && docker compose build   # both succeed: the second one pu
 cd / && rm -rf /tmp/local-build-probe && docker rmi -f probe-local:local 127.0.0.1:9/mcr/aspnet:10.0-alpine
 ```
 
-A floating tag (`aspnet:10.0-alpine`, as in `src/MemberPortal.Web/Dockerfile`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
+A floating tag (such as `aspnet:10.0-alpine`) doesn't change this: a tag that exists in the local store is used without a registry check. It was measured with the default Docker builder. A `docker-container` builder (e.g. CI's buildx) may differ.
 
 One group on its own: `docker compose -f infrastructure.yml up -d --wait`.
 

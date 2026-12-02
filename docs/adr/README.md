@@ -15,3 +15,4 @@ Planned first ADRs (step 1 of the setup plan, now history in `../legacy/`):
 | [007-bounded-contexts](007-bounded-contexts.md) | The bounded contexts, and why the system is cut this way |
 | [008-mcp-server-in-the-poc](008-mcp-server-in-the-poc.md) | The PoC shows the MCP server as a small channel with fixed guardrails |
 | [009-log-in-and-roles](009-log-in-and-roles.md) | Our own `IdentityService` issues a JWT, every service checks it, closed by default, with the roles checked in the backend |
+| [010-ui-pattern](010-ui-pattern.md) | One member portal for members and staff through the gateway, and why not micro frontends or a BFF per channel (proposed) |

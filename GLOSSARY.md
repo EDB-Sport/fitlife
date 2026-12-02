@@ -20,7 +20,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Term | Meaning | In code | schema.org | Context | Kind | Avoid |
 |---|---|---|---|---|---|---|
 | Medlem | A person with a membership at FitLife, identified by a member id | `Member` | Person | Membership | Aggregate root | User, Customer, Client, Kunde |
-| Medlemskab | A member's agreement with FitLife: membership type, status, start date and any binding period | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
+| Medlemskab | A member's agreement with FitLife: membership type, status and start date. A binding period is not in the PoC (`src/MembershipService/CONTEXT.md`) | `Membership` | ProgramMembership | Membership | Aggregate root | Subscription, Contract, Plan |
 | Medlemstype | The kind of membership offered. The case has exactly one today [PB p. 3]; more are a TO-BE choice | `MembershipType` | – | Membership | Value object | Plan, Tier, Product |
 | Medlemskabets tilstand | Where a membership is in its life: Aktiv, Pause, Betaling mangler, Opsagt, Afsluttet. Aktiv and Opsagt give access and the right to book: a member who has given notice keeps the membership they had until it ends after the last training day (#913, #203), so not while a fee is owed or inside a pause period | `MembershipStatus` | – | Membership | Value object | State, Phase, Active flag |
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` | – | Identity | Aggregate root | User, Member, Login |

@@ -6,8 +6,8 @@ using FitLife.Correlation;
 using FitLife.Health;
 using NLog;
 using NLog.Web;
-using TrainingService.Repositories;
 using Scalar.AspNetCore;
+using TrainingService.Repositories;
 
 try
 {

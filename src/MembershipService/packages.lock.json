@@ -190,7 +190,10 @@
         }
       },
       "fitlife.configuration": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "MongoDB.Driver": "[3.14.1, )"
+        }
       },
       "fitlife.correlation": {
         "type": "Project"
@@ -201,7 +204,7 @@
       "fitlife.messaging": {
         "type": "Project",
         "dependencies": {
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "RabbitMQ.Client": "[7.2.2, )"
         }
       },

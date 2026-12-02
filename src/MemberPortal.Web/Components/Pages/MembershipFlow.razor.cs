@@ -110,10 +110,10 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
 
         if (answer.Code.Length > 0)
         {
-            return Join(answer.Status, answer.Code, ErrorSentences.ForCode(answer.Code));
+            return Join(answer.Status, answer.Code, ErrorSentences.ForMembershipCode(answer.Code));
         }
 
-        return Join(answer.Status, ErrorSentences.ForCode(answer.Code));
+        return Join(answer.Status, ErrorSentences.ForMembershipCode(answer.Code));
     }
 
     private static string StatusSentence(MyMembershipResponse membership)

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Shared report for every tools/ci/*.test.sh (issue #375). Source it first, before the script prints anything:
-#   . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+# Shared report for the *.test.sh under tools/ (tools/ci since #375; tools/dev since #1079, except check.test.sh
+# while #1168 is open). Source it first, before the script prints anything:
+#   . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"          (tools/ci)
+#   . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"   (tools/dev)
+# A script that keeps its own PASS lines and summary sets TEST_REPORT_RAW=1 before sourcing; the case helpers then
+# still print and count every case, and the script keeps its own summary and exit code (#1079).
 # It runs the script again with its stdout through a filter, so a run prints only what is wrong:
 #   - "PASS  …" lines and blank lines are hidden; VERBOSE=1 prints them again.
 #   - "FAIL  …" lines and the lines under them (expected, actual, captured output) are printed.

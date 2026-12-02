@@ -72,127 +72,117 @@ run() {
   calls=$(cat "$fx/calls")
 }
 
-check() { # check <description> <command...>
-  if "${@:2}"; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    sed 's/^/      out: /' <<<"$out"
-    sed 's/^/      call: /' <<<"$calls"
-    failures=$((failures + 1))
-  fi
-}
 has() { grep -qF -- "$1" <<<"$out"; }
 has_call() { grep -qF -- "$1" <<<"$calls"; }
 no_call() { ! grep -qF -- "$1" <<<"$calls"; }
 
 new_case
 run 42
-check "an open PR: exit 0" test "$status" = 0
-check "fetches the PR head" has_call "git fetch origin pull/42/head"
-check "makes a worktree of the head outside the caller's checkout" has_call "git worktree add --detach $fx/previews/fitlife-pr-42 abc123"
-check "says where the worktree is" has "$fx/previews/fitlife-pr-42"
-check "runs compose with --build and --wait in deploy/compose of the worktree, under its own project name" \
+expect "an open PR: exit 0" test "$status" = 0
+expect "fetches the PR head" has_call "git fetch origin pull/42/head"
+expect "makes a worktree of the head outside the caller's checkout" has_call "git worktree add --detach $fx/previews/fitlife-pr-42 abc123"
+expect "says where the worktree is" has "$fx/previews/fitlife-pr-42"
+expect "runs compose with --build and --wait in deploy/compose of the worktree, under its own project name" \
   has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
-check "the default is the light set: COMPOSE_PROFILES is emptied for compose, whatever .env or the shell says" \
+expect "the default is the light set: COMPOSE_PROFILES is emptied for compose, whatever .env or the shell says" \
   has_call "docker compose -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose) (COMPOSE_PROFILES=)"
-check "the default doesn't enable the full profile" no_call "--profile full"
-check "says it starts the light stack" has "Starting the light stack"
-check "a missing .env is created from .env.example" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
-check "prints the URL" has "http://localhost:8080"
-check "prints the demo log-ins" has "medlem@fitlife.example, traener@fitlife.example, admin@fitlife.example"
-check "says where the passwords are" has "DEMO_MEDLEM_PASSWORD, DEMO_TRAENER_PASSWORD and DEMO_ADMIN_PASSWORD in $fx/previews/fitlife-pr-42/deploy/compose/.env"
-check "says a first start can take about 10 minutes" has "about 10 minutes"
-check "says how to stop it" has "docker compose -p fitlife-pr-42 down"
-check "says how to remove the worktree" has "git worktree remove --force $fx/previews/fitlife-pr-42"
-check "doesn't touch the caller's checkout (no checkout, switch, reset or stash)" no_call "git checkout"
-check "doesn't switch the caller's branch" no_call "git switch"
+expect "the default doesn't enable the full profile" no_call "--profile full"
+expect "says it starts the light stack" has "Starting the light stack"
+expect "a missing .env is created from .env.example" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
+expect "prints the URL" has "http://localhost:8080"
+expect "prints the demo log-ins" has "medlem@fitlife.example, traener@fitlife.example, admin@fitlife.example"
+expect "says where the passwords are" has "DEMO_MEDLEM_PASSWORD, DEMO_TRAENER_PASSWORD and DEMO_ADMIN_PASSWORD in $fx/previews/fitlife-pr-42/deploy/compose/.env"
+expect "says a first start can take about 10 minutes" has "about 10 minutes"
+expect "says how to stop it" has "docker compose -p fitlife-pr-42 down"
+expect "says how to remove the worktree" has "git worktree remove --force $fx/previews/fitlife-pr-42"
+expect "doesn't touch the caller's checkout (no checkout, switch, reset or stash)" no_call "git checkout"
+expect "doesn't switch the caller's branch" no_call "git switch"
 
 new_case
 mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
 printf 'GATEWAY_PORT=9090\n' >"$fx/previews/fitlife-pr-42/deploy/compose/.env"
 run 42
-check "a second run moves the existing worktree to the new head" has_call "git -C $fx/previews/fitlife-pr-42 checkout --detach abc123"
-check "an existing .env is kept" grep -qxF "GATEWAY_PORT=9090" "$fx/previews/fitlife-pr-42/deploy/compose/.env"
-check "the URL follows GATEWAY_PORT in .env" has "http://localhost:9090"
+expect "a second run moves the existing worktree to the new head" has_call "git -C $fx/previews/fitlife-pr-42 checkout --detach abc123"
+expect "an existing .env is kept" grep -qxF "GATEWAY_PORT=9090" "$fx/previews/fitlife-pr-42/deploy/compose/.env"
+expect "the URL follows GATEWAY_PORT in .env" has "http://localhost:9090"
 
 new_case
 run 42 --full
-check "the --full flag: exit 0" test "$status" = 0
-check "the --full flag starts every container through the profile" \
+expect "the --full flag: exit 0" test "$status" = 0
+expect "the --full flag starts every container through the profile" \
   has_call "docker compose --profile full -p fitlife-pr-42 up -d --build --wait (in $fx/previews/fitlife-pr-42/deploy/compose)"
-check "the --full flag doesn't clear COMPOSE_PROFILES" has_call "(COMPOSE_PROFILES=<unset>)"
-check "the --full flag says it starts the full stack" has "Starting the full stack"
-check "the --full flag still creates the .env" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
+expect "the --full flag doesn't clear COMPOSE_PROFILES" has_call "(COMPOSE_PROFILES=<unset>)"
+expect "the --full flag says it starts the full stack" has "Starting the full stack"
+expect "the --full flag still creates the .env" test -f "$fx/previews/fitlife-pr-42/deploy/compose/.env"
 
 new_case
 stacks "fitlife|2026-12-01 08:00:00 +0000 UTC" \
   "fitlife-pr-41|2026-12-01 10:00:00 +0000 UTC" \
   "fitlife-pr-42|2026-12-02 09:00:00 +0000 UTC"
 run 43
-check "two preview stacks up: exit 3, the documented refusal" test "$status" = 3
-check "two preview stacks up: names the stacks" has "fitlife-pr-41,fitlife-pr-42"
-check "two preview stacks up: prints the down -v command for the oldest" has "docker compose -p fitlife-pr-41 down -v"
-check "two preview stacks up: doesn't fetch the new PR" no_call "git fetch"
-check "two preview stacks up: doesn't make a worktree" no_call "git worktree add"
-check "two preview stacks up: doesn't start a stack" no_call "docker compose -p fitlife-pr-43 up"
+expect "two preview stacks up: exit 3, the documented refusal" test "$status" = 3
+expect "two preview stacks up: names the stacks" has "fitlife-pr-41,fitlife-pr-42"
+expect "two preview stacks up: prints the down -v command for the oldest" has "docker compose -p fitlife-pr-41 down -v"
+expect "two preview stacks up: doesn't fetch the new PR" no_call "git fetch"
+expect "two preview stacks up: doesn't make a worktree" no_call "git worktree add"
+expect "two preview stacks up: doesn't start a stack" no_call "docker compose -p fitlife-pr-43 up"
 
 new_case
 stacks "fitlife-pr-41|2026-12-01 10:00:00 +0000 UTC"
 run 42
-check "one preview stack up: starts normally" test "$status" = 0
-check "one preview stack up: starts the new stack" has_call "docker compose -p fitlife-pr-42 up -d --build --wait"
+expect "one preview stack up: starts normally" test "$status" = 0
+expect "one preview stack up: starts the new stack" has_call "docker compose -p fitlife-pr-42 up -d --build --wait"
 
 new_case
 rm "$fx/pr.txt"
 run 42
-check "a PR that isn't found: non-zero exit" test "$status" != 0
-check "a PR that isn't found: one line" test "$(wc -l <<<"$out" | tr -d ' ')" = 1
-check "a PR that isn't found: no compose" no_call "docker"
+expect "a PR that isn't found: non-zero exit" test "$status" != 0
+expect "a PR that isn't found: one line" test "$(wc -l <<<"$out" | tr -d ' ')" = 1
+expect "a PR that isn't found: no compose" no_call "docker"
 
 new_case MERGED
 run 42
-check "a closed or merged PR: non-zero exit" test "$status" != 0
-check "a closed or merged PR: says its state in one line" test "$out" = "error: PR #42 is MERGED, not open"
-check "a closed or merged PR: no compose" no_call "docker"
+expect "a closed or merged PR: non-zero exit" test "$status" != 0
+expect "a closed or merged PR: says its state in one line" test "$out" = "error: PR #42 is MERGED, not open"
+expect "a closed or merged PR: no compose" no_call "docker"
 
 new_case
 FAKE_DOCKER_EXIT=1 run 42
-check "compose fails: non-zero exit" test "$status" != 0
-check "compose fails: stops what started with down -v" \
+expect "compose fails: non-zero exit" test "$status" != 0
+expect "compose fails: stops what started with down -v" \
   has_call "docker compose -p fitlife-pr-42 down -v (in $fx/previews/fitlife-pr-42/deploy/compose)"
 
 new_case
 mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
 run --down 42
-check "--down: exit 0" test "$status" = 0
-check "--down: stops the stack with down -v in its worktree" \
+expect "--down: exit 0" test "$status" = 0
+expect "--down: stops the stack with down -v in its worktree" \
   has_call "docker compose -p fitlife-pr-42 down -v (in $fx/previews/fitlife-pr-42/deploy/compose)"
-check "--down: removes the worktree" has_call "git worktree remove --force $fx/previews/fitlife-pr-42"
-check "--down: doesn't ask GitHub for the PR" no_call "gh pr"
-check "--down: doesn't touch the caller's checkout" no_call "git checkout"
-check "--down: leaves the owner's own stack (project fitlife) alone" no_call "compose -p fitlife "
-check "--down: doesn't start a stack" no_call "docker compose -p fitlife-pr-42 up"
+expect "--down: removes the worktree" has_call "git worktree remove --force $fx/previews/fitlife-pr-42"
+expect "--down: doesn't ask GitHub for the PR" no_call "gh pr"
+expect "--down: doesn't touch the caller's checkout" no_call "git checkout"
+expect "--down: leaves the owner's own stack (project fitlife) alone" no_call "compose -p fitlife "
+expect "--down: doesn't start a stack" no_call "docker compose -p fitlife-pr-42 up"
 
 new_case
 mkdir -p "$fx/previews/fitlife-pr-42/deploy/compose"
 FAKE_DOCKER_EXIT=1 run --down 42
-check "--down when compose fails: exit 1" test "$status" = 1
-check "--down when compose fails: tried down -v" has_call "docker compose -p fitlife-pr-42 down -v"
-check "--down when compose fails: keeps the worktree for a retry" no_call "git worktree remove"
+expect "--down when compose fails: exit 1" test "$status" = 1
+expect "--down when compose fails: tried down -v" has_call "docker compose -p fitlife-pr-42 down -v"
+expect "--down when compose fails: keeps the worktree for a retry" no_call "git worktree remove"
 
 new_case
 run 42 --all
-check "a flag other than --full: usage and exit 2" test "$status" = 2
-check "a flag other than --full: no compose" no_call "docker"
+expect "a flag other than --full: usage and exit 2" test "$status" = 2
+expect "a flag other than --full: no compose" no_call "docker"
 
 new_case
 run
-check "no PR number: usage and exit 2" test "$status" = 2
+expect "no PR number: usage and exit 2" test "$status" = 2
 
 new_case
 run --down
-check "no PR number after --down: usage and exit 2" test "$status" = 2
-check "no PR number after --down: usage names --down" has "--down <pr number>"
+expect "no PR number after --down: usage and exit 2" test "$status" = 2
+expect "no PR number after --down: usage names --down" has "--down <pr number>"
 
 exit $((failures > 0))

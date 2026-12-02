@@ -60,16 +60,6 @@ run() {
   calls=$(cat "$fx/calls")
 }
 
-check() { # check <description> <command...>
-  if "${@:2}"; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    sed 's/^/      out: /' <<<"$out"
-    sed 's/^/      call: /' <<<"$calls"
-    failures=$((failures + 1))
-  fi
-}
 has() { grep -qF -- "$1" <<<"$out"; }
 lacks() { ! has "$1"; }
 has_call() { grep -qF -- "$1" <<<"$calls"; }
@@ -98,49 +88,49 @@ fi
 new_case
 container yes tc-old mongo:6 45
 run
-check "an old labelled container: exit 0" test "$status" = 0
-check "an old labelled container: one line with its name, image and age" has "removed tc-old mongo:6 45m old"
-check "an old labelled container: docker rm -f on it" has_call "docker rm -f tc-old"
-check "an old labelled container: asks docker only for the Testcontainers label" \
+expect "an old labelled container: exit 0" test "$status" = 0
+expect "an old labelled container: one line with its name, image and age" has "removed tc-old mongo:6 45m old"
+expect "an old labelled container: docker rm -f on it" has_call "docker rm -f tc-old"
+expect "an old labelled container: asks docker only for the Testcontainers label" \
   has_call "ps -a --filter label=org.testcontainers.session-id"
-check "an old labelled container: lists every state, not only running" has_call "ps -a "
+expect "an old labelled container: lists every state, not only running" has_call "ps -a "
 
 new_case
 container yes tc-young mongo:6 5
 run
-check "a young labelled container: exit 0" test "$status" = 0
-check "a young labelled container: nothing to remove" test "$out" = "nothing to remove"
-check "a young labelled container: no docker rm" no_call "docker rm"
+expect "a young labelled container: exit 0" test "$status" = 0
+expect "a young labelled container: nothing to remove" test "$out" = "nothing to remove"
+expect "a young labelled container: no docker rm" no_call "docker rm"
 
 new_case
 container no tc-plain mongo:6 120
 run
-check "a container without the label: kept whatever its age, nothing to remove" test "$out" = "nothing to remove"
-check "a container without the label: no docker rm" no_call "docker rm"
+expect "a container without the label: kept whatever its age, nothing to remove" test "$out" = "nothing to remove"
+expect "a container without the label: no docker rm" no_call "docker rm"
 
 new_case
 container yes tc-old mongo:6 45
 container yes tc-young rabbitmq:3 5
 container no tc-plain mongo:6 120
 run
-check "a mixed list: removes the old labelled container" has_call "docker rm -f tc-old"
-check "a mixed list: keeps the young labelled container" no_call "docker rm -f tc-young"
-check "a mixed list: keeps the container without the label" no_call "docker rm -f tc-plain"
-check "a mixed list: prints one removed line in all" test "$(grep -c '^removed ' <<<"$out")" = 1
-check "a mixed list: no nothing-to-remove line" lacks "nothing to remove"
+expect "a mixed list: removes the old labelled container" has_call "docker rm -f tc-old"
+expect "a mixed list: keeps the young labelled container" no_call "docker rm -f tc-young"
+expect "a mixed list: keeps the container without the label" no_call "docker rm -f tc-plain"
+expect "a mixed list: prints one removed line in all" test "$(grep -c '^removed ' <<<"$out")" = 1
+expect "a mixed list: no nothing-to-remove line" lacks "nothing to remove"
 
 new_case
 run
-check "no containers: exit 0" test "$status" = 0
-check "no containers: nothing to remove" test "$out" = "nothing to remove"
-check "no containers: no docker rm" no_call "docker rm"
+expect "no containers: exit 0" test "$status" = 0
+expect "no containers: nothing to remove" test "$out" = "nothing to remove"
+expect "no containers: no docker rm" no_call "docker rm"
 
 new_case
 container yes tc-45 mongo:6 45
 container yes tc-70 mongo:6 70
 run 60
-check "the minutes argument: keeps a container younger than it" no_call "docker rm -f tc-45"
-check "the minutes argument: removes one older than it" has_call "docker rm -f tc-70"
+expect "the minutes argument: keeps a container younger than it" no_call "docker rm -f tc-45"
+expect "the minutes argument: removes one older than it" has_call "docker rm -f tc-70"
 
 # Where date is BSD's (macOS), which has no -d: stamp() and the script must still read the age.
 if [ -n "$shim" ]; then
@@ -149,21 +139,21 @@ if [ -n "$shim" ]; then
   printf 'yes|tc-old|mongo:6|%s\n' "$(PATH="$shim:$PATH" stamp 45)" >>"$fx/containers"
   run
   case_path=
-  check "BSD date: an old labelled container: exit 0" test "$status" = 0
-  check "BSD date: an old labelled container: removed with its age" has "removed tc-old mongo:6 45m old"
-  check "BSD date: an old labelled container: no age warning" lacks "warning:"
+  expect "BSD date: an old labelled container: exit 0" test "$status" = 0
+  expect "BSD date: an old labelled container: removed with its age" has "removed tc-old mongo:6 45m old"
+  expect "BSD date: an old labelled container: no age warning" lacks "warning:"
 fi
 
 new_case
 run soon
-check "a non-numeric argument: refused with exit 2" test "$status" = 2
-check "a non-numeric argument: prints the usage" has "usage: tools/dev/docker-clean.sh [minutes]"
-check "a non-numeric argument: no docker call" test -z "$calls"
+expect "a non-numeric argument: refused with exit 2" test "$status" = 2
+expect "a non-numeric argument: prints the usage" has "usage: tools/dev/docker-clean.sh [minutes]"
+expect "a non-numeric argument: no docker call" test -z "$calls"
 
 new_case
 FAKE_DOCKER_EXIT=1 run
-check "docker ps fails: non-zero exit" test "$status" != 0
-check "docker ps fails: an error line" has "error:"
-check "docker ps fails: no removed line" lacks "removed "
+expect "docker ps fails: non-zero exit" test "$status" != 0
+expect "docker ps fails: an error line" has "error:"
+expect "docker ps fails: no removed line" lacks "removed "
 
 exit $((failures > 0))

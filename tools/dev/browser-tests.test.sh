@@ -156,16 +156,6 @@ run() {
   calls=$(cat "$fx/calls")
 }
 
-check() { # check <description> <command...>
-  if "${@:2}"; then
-    echo "PASS  $1"
-  else
-    echo "FAIL  $1"
-    sed 's/^/      out: /' <<<"$out"
-    sed 's/^/      call: /' <<<"$calls"
-    failures=$((failures + 1))
-  fi
-}
 has() { grep -qF -- "$1" <<<"$out"; }
 has_call() { grep -qF -- "$1" <<<"$calls"; }
 no_call() { ! grep -qF -- "$1" <<<"$calls"; }
@@ -176,39 +166,39 @@ before() { local a b; a=$(line_of "$1"); b=$(line_of "$2"); [ -n "$a" ] && [ -n 
 # 1. The stack answers and pwsh exists: build, the pwsh install route, then the test run with the gate on.
 new_case
 run
-check "the stack answers: exit 0" test "$status" = 0
-check "asks http://localhost:8080/health with curl -f" has_call "curl -f --silent --show-error http://localhost:8080/health"
-check "doesn't start the stack when it answers" no_call "docker"
-check "builds the test project in Release" has_call "dotnet build tests/MemberPortal.Browser.Tests -c Release (in repo)"
-check "checks for Chromium with playwright.ps1 install --list" has_call "pwsh bin/Release/net10.0/playwright.ps1 install --list"
-check "installs Chromium with playwright.ps1, not every browser" has_call "pwsh bin/Release/net10.0/playwright.ps1 install chromium"
-check "prints the pwsh route it used" has "pwsh"
-check "builds before it installs Chromium" before "dotnet build" "install chromium"
-check "installs Chromium before the test run" before "install chromium" "dotnet test"
-check "runs the test project in Release without a second build" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo)"
-check "the test run has the gate on" has_call "FITLIFE_BROWSER_TESTS=1"
-check "the test run isn't headed" no_call "HEADED=1"
-check "a native dotnet's test host needs no WSLENV" no_call "WSLENV=FITLIFE_BROWSER_TESTS"
+expect "the stack answers: exit 0" test "$status" = 0
+expect "asks http://localhost:8080/health with curl -f" has_call "curl -f --silent --show-error http://localhost:8080/health"
+expect "doesn't start the stack when it answers" no_call "docker"
+expect "builds the test project in Release" has_call "dotnet build tests/MemberPortal.Browser.Tests -c Release (in repo)"
+expect "checks for Chromium with playwright.ps1 install --list" has_call "pwsh bin/Release/net10.0/playwright.ps1 install --list"
+expect "installs Chromium with playwright.ps1, not every browser" has_call "pwsh bin/Release/net10.0/playwright.ps1 install chromium"
+expect "prints the pwsh route it used" has "pwsh"
+expect "builds before it installs Chromium" before "dotnet build" "install chromium"
+expect "installs Chromium before the test run" before "install chromium" "dotnet test"
+expect "runs the test project in Release without a second build" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo)"
+expect "the test run has the gate on" has_call "FITLIFE_BROWSER_TESTS=1"
+expect "the test run isn't headed" no_call "HEADED=1"
+expect "a native dotnet's test host needs no WSLENV" no_call "WSLENV=FITLIFE_BROWSER_TESTS"
 
 # 2. The stack doesn't answer: compose starts it in deploy/compose, then the script goes on.
 new_case
 rm "$fx/stack-up"
 run
-check "a stack that doesn't answer: exit 0" test "$status" = 0
-check "starts the stack with up -d --wait in deploy/compose, gateway port 8080" has_call "docker compose up -d --wait (in compose) GATEWAY_PORT=8080"
-check "creates deploy/compose/.env from .env.example" test -f "$fx/repo/deploy/compose/.env"
-check "asks health again after the stack starts" call_count "curl -f --silent --show-error http://localhost:8080/health" 2
-check "builds only after the stack is up" before "docker compose up" "dotnet build"
+expect "a stack that doesn't answer: exit 0" test "$status" = 0
+expect "starts the stack with up -d --wait in deploy/compose, gateway port 8080" has_call "docker compose up -d --wait (in compose) GATEWAY_PORT=8080"
+expect "creates deploy/compose/.env from .env.example" test -f "$fx/repo/deploy/compose/.env"
+expect "asks health again after the stack starts" call_count "curl -f --silent --show-error http://localhost:8080/health" 2
+expect "builds only after the stack is up" before "docker compose up" "dotnet build"
 
 # 3. FITLIFE_BASE_URL points at a second stack: PORT_OFFSET=100, gateway 8180, its own compose project.
 new_case
 rm "$fx/stack-up"
 FITLIFE_BASE_URL=http://localhost:8180 run
-check "a second stack: exit 0" test "$status" = 0
-check "asks health at the second stack's gateway" has_call "curl -f --silent --show-error http://localhost:8180/health"
-check "starts the second stack with PORT_OFFSET=100 (gateway 8180) under its own project name" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180"
-check "the test run reads the same gateway" has_call "FITLIFE_BASE_URL=http://localhost:8180"
-check "a native docker needs no WSLENV" no_call "WSLENV=GATEWAY_PORT"
+expect "a second stack: exit 0" test "$status" = 0
+expect "asks health at the second stack's gateway" has_call "curl -f --silent --show-error http://localhost:8180/health"
+expect "starts the second stack with PORT_OFFSET=100 (gateway 8180) under its own project name" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180"
+expect "the test run reads the same gateway" has_call "FITLIFE_BASE_URL=http://localhost:8180"
+expect "a native docker needs no WSLENV" no_call "WSLENV=GATEWAY_PORT"
 
 # 3b. On WSL a Windows docker.exe gets the ports.sh exports through WSLENV; a Windows process doesn't inherit the
 # Linux environment otherwise.
@@ -217,21 +207,21 @@ rm "$fx/stack-up"
 docker_cmd="$work/exe-bin/docker.exe"
 CASE_WSL=1
 FITLIFE_BASE_URL=http://localhost:8180 run
-check "a Windows docker.exe on WSL: exit 0" test "$status" = 0
-check "a Windows docker.exe on WSL gets every port through WSLENV" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180 WSLENV=GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
+expect "a Windows docker.exe on WSL: exit 0" test "$status" = 0
+expect "a Windows docker.exe on WSL gets every port through WSLENV" has_call "docker compose -p fitlife-browser-tests up -d --wait (in compose) GATEWAY_PORT=8180 WSLENV=GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
 rm "$fx/stack-up"
 CASE_WSLENV=KEEP_ME run
-check "the ports' WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
+expect "the ports' WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
 
 # 4. No pwsh: the Microsoft.Playwright.CLI dotnet tool installs Chromium, and the script says so.
 new_case
 pwsh_cmd=
 run
-check "no pwsh: exit 0" test "$status" = 0
-check "no pwsh: installs the Microsoft.Playwright.CLI dotnet tool" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
-check "no pwsh: runs playwright install chromium from the test project" has_call "playwright install chromium (in MemberPortal.Browser.Tests)"
-check "no pwsh: prints the route it used" has "Microsoft.Playwright.CLI"
-check "no pwsh: doesn't call pwsh" no_call "pwsh"
+expect "no pwsh: exit 0" test "$status" = 0
+expect "no pwsh: installs the Microsoft.Playwright.CLI dotnet tool" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
+expect "no pwsh: runs playwright install chromium from the test project" has_call "playwright install chromium (in MemberPortal.Browser.Tests)"
+expect "no pwsh: prints the route it used" has "Microsoft.Playwright.CLI"
+expect "no pwsh: doesn't call pwsh" no_call "pwsh"
 
 # 4b. WSL with a Windows dotnet.exe and a Linux pwsh: the build has the Windows driver, which the Linux pwsh can't
 # install, so the CLI tool through dotnet.exe matches it (its tool lands as playwright.exe). The Windows test host
@@ -245,13 +235,13 @@ dotnet_rid=win-x64
 driver_platform=win32_x64
 CASE_WSL=1
 run
-check "WSL: exit 0" test "$status" = 0
-check "WSL: installs the CLI tool through dotnet.exe, not the Linux pwsh" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
-check "WSL: doesn't use the Linux pwsh for the Windows driver" no_call "pwsh bin/Release/net10.0/playwright.ps1"
-check "WSL: runs playwright.exe install chromium from the test project" has_call "playwright.exe install chromium (in MemberPortal.Browser.Tests)"
-check "WSL: names the test host's variables in WSLENV" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo) FITLIFE_BROWSER_TESTS=1 HEADED= FITLIFE_BASE_URL= WSLENV=FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
+expect "WSL: exit 0" test "$status" = 0
+expect "WSL: installs the CLI tool through dotnet.exe, not the Linux pwsh" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
+expect "WSL: doesn't use the Linux pwsh for the Windows driver" no_call "pwsh bin/Release/net10.0/playwright.ps1"
+expect "WSL: runs playwright.exe install chromium from the test project" has_call "playwright.exe install chromium (in MemberPortal.Browser.Tests)"
+expect "WSL: names the test host's variables in WSLENV" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo) FITLIFE_BROWSER_TESTS=1 HEADED= FITLIFE_BASE_URL= WSLENV=FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
 CASE_WSLENV=KEEP_ME run
-check "WSL: the test host's WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
+expect "WSL: the test host's WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
 
 # 4c. WSL with a Windows dotnet.exe and a Windows pwsh: the pwsh matches the driver, so it installs.
 new_case
@@ -262,9 +252,9 @@ dotnet_rid=win-x64
 driver_platform=win32_x64
 CASE_WSL=1
 run
-check "a Windows pwsh with a Windows dotnet: exit 0" test "$status" = 0
-check "a Windows pwsh with a Windows dotnet: installs with playwright.ps1" has_call "pwsh.exe bin/Release/net10.0/playwright.ps1 install chromium"
-check "a Windows pwsh with a Windows dotnet: no CLI tool" no_call "dotnet tool install"
+expect "a Windows pwsh with a Windows dotnet: exit 0" test "$status" = 0
+expect "a Windows pwsh with a Windows dotnet: installs with playwright.ps1" has_call "pwsh.exe bin/Release/net10.0/playwright.ps1 install chromium"
+expect "a Windows pwsh with a Windows dotnet: no CLI tool" no_call "dotnet tool install"
 
 # 4d. WSL with a Linux dotnet and a Windows pwsh.exe: the route follows the dotnet's platform, not the pwsh's
 # name, so it uses the CLI tool through the Linux dotnet instead.
@@ -272,9 +262,9 @@ new_case
 pwsh_cmd="$work/exe-bin/pwsh.exe"
 CASE_WSL=1
 run
-check "a Linux dotnet with a Windows pwsh: exit 0" test "$status" = 0
-check "a Linux dotnet with a Windows pwsh: doesn't use pwsh" no_call "pwsh.exe"
-check "a Linux dotnet with a Windows pwsh: installs with the CLI tool" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
+expect "a Linux dotnet with a Windows pwsh: exit 0" test "$status" = 0
+expect "a Linux dotnet with a Windows pwsh: doesn't use pwsh" no_call "pwsh.exe"
+expect "a Linux dotnet with a Windows pwsh: installs with the CLI tool" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
 
 # 4e. Windows Git Bash (not WSL): `command -v` finds pwsh and dotnet without an .exe suffix, so their names can't
 # tell the platform; only WSL needs the comparison, and the pwsh route installs with the ps1 path relative to the
@@ -283,70 +273,70 @@ new_case
 dotnet_rid=win-x64
 driver_platform=win32_x64
 run
-check "Git Bash with a Windows dotnet and pwsh: exit 0" test "$status" = 0
-check "Git Bash with a Windows dotnet and pwsh: installs with playwright.ps1, not the CLI" has_call "pwsh bin/Release/net10.0/playwright.ps1 install chromium"
-check "Git Bash with a Windows dotnet and pwsh: no CLI tool" no_call "dotnet tool install"
+expect "Git Bash with a Windows dotnet and pwsh: exit 0" test "$status" = 0
+expect "Git Bash with a Windows dotnet and pwsh: installs with playwright.ps1, not the CLI" has_call "pwsh bin/Release/net10.0/playwright.ps1 install chromium"
+expect "Git Bash with a Windows dotnet and pwsh: no CLI tool" no_call "dotnet tool install"
 
 # 5. Chromium is installed: the install is skipped, the list check proves it.
 new_case
 FAKE_CHROMIUM_INSTALLED=1
 run
-check "an installed Chromium isn't installed again" no_call "install chromium"
-check "the list check asks the driver" has_call "install --list"
-check "it says Chromium is already installed" has "already installed"
+expect "an installed Chromium isn't installed again" no_call "install chromium"
+expect "the list check asks the driver" has_call "install --list"
+expect "it says Chromium is already installed" has "already installed"
 
 # 6. --headed shows the browser: HEADED=1 for the test run.
 new_case
 run --headed
-check "--headed: exit 0" test "$status" = 0
-check "--headed sets HEADED=1 for the test run" has_call "HEADED=1"
+expect "--headed: exit 0" test "$status" = 0
+expect "--headed sets HEADED=1 for the test run" has_call "HEADED=1"
 
 # 7. A failed build stops before the install and the test run.
 new_case
 FAKE_BUILD_FAILS=1
 run
-check "a failed build fails the run" test "$status" != 0
-check "a failed build installs nothing" no_call "install chromium"
-check "a failed build runs no test" no_call "dotnet test"
+expect "a failed build fails the run" test "$status" != 0
+expect "a failed build installs nothing" no_call "install chromium"
+expect "a failed build runs no test" no_call "dotnet test"
 
 # 8. A failing test run fails the script.
 new_case
 FAKE_TEST_EXIT=1
 run
-check "a failing test run fails the script" test "$status" != 0
+expect "a failing test run fails the script" test "$status" != 0
 
 # 9. A stack that doesn't start, or doesn't answer after starting, stops before the build.
 new_case
 rm "$fx/stack-up"
 FAKE_UP_FAILS=1
 run
-check "a stack that doesn't start fails the run" test "$status" != 0
-check "a stack that doesn't start runs no build" no_call "dotnet build"
+expect "a stack that doesn't start fails the run" test "$status" != 0
+expect "a stack that doesn't start runs no build" no_call "dotnet build"
 
 new_case
 rm "$fx/stack-up"
 FAKE_UP_NO_HEALTH=1
 run
-check "a stack that doesn't answer after starting fails the run" test "$status" != 0
-check "a stack that doesn't answer after starting runs no build" no_call "dotnet build"
+expect "a stack that doesn't answer after starting fails the run" test "$status" != 0
+expect "a stack that doesn't answer after starting runs no build" no_call "dotnet build"
 
 # 10. A failed tool install stops before the install command.
 new_case
 pwsh_cmd=
 FAKE_TOOL_FAILS=1
 run
-check "a failed tool install fails the run" test "$status" != 0
-check "a failed tool install runs no browser install" no_call "playwright install chromium"
+expect "a failed tool install fails the run" test "$status" != 0
+expect "a failed tool install runs no browser install" no_call "playwright install chromium"
 
 # 11. Usage.
 new_case
 run --bogus
-check "an unknown argument: usage and exit 2" test "$status" = 2
-check "an unknown argument runs nothing" no_call "dotnet"
+expect "an unknown argument: usage and exit 2" test "$status" = 2
+expect "an unknown argument runs nothing" no_call "dotnet"
 
 # 12. The script stays on request: check.sh doesn't call it.
 out=
 calls=
-check "tools/dev/check.sh doesn't call the browser tests" bash -c '! grep -q browser-tests "$1"' _ "$root/tools/dev/check.sh"
+expect "tools/dev/check.sh doesn't call the browser tests" bash -c '! grep -q browser-tests "$1"' _ "$root/tools/dev/check.sh"
 
 exit $((failures > 0))

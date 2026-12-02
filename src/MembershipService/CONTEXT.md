@@ -16,7 +16,7 @@ Membership, a supporting subdomain: who is a member of FitLife, and whether thei
 | Medlemskabets tilstand | Where the membership is in its life, on a given day: Aktiv, Betaling mangler, Pause, Opsagt, Afsluttet | `MembershipStatus` (`Active`, `PaymentMissing`, `Paused`, `Cancelled`, `Ended`) |
 | Betalingsudbyder | The external payment provider that charges the fee | `IPaymentProvider`, implemented by the ACL `PaymentProviderClient` |
 | Indmeldelse | A person with an account joins with their token | `JoinMembershipCommand` |
-| Pause | A period, both days included, in which the membership gives no access and no right to book (UC6) | `Membership.PausedFrom`, `PausedTo` |
+| Pause | A period, both days included, in which the membership gives no access and no right to book (UC6); an Aktiv membership has the tilstand Pause inside it, while an Opsagt one stays Opsagt until its last training day | `Membership.PausedFrom`, `PausedTo` |
 | Sidste træningsdag | The last day of an Opsagt membership: it ends the day after, and until and including it the member keeps the right to book | `Membership.LastTrainingDay` |
 | Opkrævning | The charge of one month's fee, on the first day of the month (UC18) | `MembershipCharge` (`Membership.LastCharge`) |
 | Skyldig opkrævning | A declined charge that a cancelled membership still has to pay (#920) | `Membership.OwedFees` |

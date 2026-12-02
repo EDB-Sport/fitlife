@@ -11,6 +11,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 | Term | Meaning here | In code |
 |---|---|---|
 | Notifikation | One message to one member about one event. Stored, so the same event never gives two | `Notification` |
+| Notifikationslog | The delivery log: a member's Notifikationer, newest first, that a Træner or Admin reads in the portal's Notifikationslog | `NotificationEndpoints` |
 | Booking oprettet | Booking's event: a member got a seat. Read only, Booking owns it | `ReservationMade` |
 | Booking afmeldt | Booking's event: a member's reservation is cancelled. A Sen afmelding gets the same text | `ReservationCancelled` |
 | Hold aflyst | Booking's event: a class session will not take place; everyone reserved or waitlisted is told | `ClassSessionCancelled` |

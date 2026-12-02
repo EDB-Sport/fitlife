@@ -132,6 +132,19 @@ for test in "$here"/*.test.sh; do
     grep -qxF '. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"' <(sed -n '2,12p' "$test")
 done
 
+# Every tools/dev/*.test.sh uses the same helper too (#1079): its case helpers, and the report unless the script
+# keeps its own PASS lines and summary with TEST_REPORT_RAW. check.test.sh waits while open PR #1168 edits it.
+for test in "$here"/../dev/*.test.sh; do
+  name=$(basename "$test")
+  [ "$name" = check.test.sh ] && continue
+  out="no such line in lines 2-12 of $test"
+  check "$name sources ../ci/test-report.sh" \
+    grep -qxF '. "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"' <(sed -n '2,12p' "$test")
+  out="$test still defines a case helper of its own"
+  check "$name defines no case helper of its own" \
+    bash -c '! grep -qE "^(expect|pass|fail|check)[a-z_]*\(\)" "$1"' _ "$test"
+done
+
 # A real script on a green run (PR #476 review): security-steps.test.sh printed the gitleaks step's output
 # and its shell on every run. It needs yq and docker, which the ci-scripts job has.
 if command -v yq >/dev/null && timeout 30 docker info >/dev/null 2>&1; then

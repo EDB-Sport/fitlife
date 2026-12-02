@@ -19,7 +19,7 @@ The repo has already chosen in practice. This ADR records what is built, with th
 
 ### Does the portal already play a BFF role?
 
-A BFF (backend for frontend) is an aggregating gateway made for one specific user interface, with one per client type such as web, Android or iOS (IT-arkitektur M14, *UI Arkitekturmønstre*; Calçado, *The Back-end for Front-end Pattern*; Newman, *Building Microservices*, 2nd ed., ch. 14). Measured against that, the portal is **a BFF in its role, but not in its shape**.
+A BFF (backend for frontend) is an aggregating gateway made for one specific user interface, with one per client type such as web, Android or iOS (IT-arkitektur M14, *UI Arkitekturmønstre*; Newman, *Building Microservices*, 2nd ed., ch. 14, "one experience, one BFF", p. 483). Newman calls a BFF "the obvious place" for a web UI that is generated on the server with templating (p. 486), and says that for an application with only a web UI it pays only when a significant amount of aggregation is needed on the server side (p. 487). Measured against that, the portal is **a BFF in its role, but not in its shape**.
 
 What is the same:
 - Server-side code sits between the browser and the services and calls them on the browser user's behalf. The browser never talks to a service: it gets HTML from the portal.
@@ -35,20 +35,19 @@ What is not the same:
 
 The PoC keeps **one monolithic frontend**: one Blazor portal for members and staff, which calls each service's API through the gateway with typed clients, and has no aggregating backend of its own. It plays the BFF's role for the web channel (token, shaping, per-page error handling) without being a separate BFF.
 
-We chose this because the course's own rule of thumb for the case fits us: "Kun ét lille team og ét produkt: Monolithic frontend kan være ok. Lav kompleksitet kan slå arkitekturidealisme" (M14, *UI Arkitekturmønstre*). The key question there is "Hvilket team skal kunne ændre dette uden at vente på andre?" Today the answer is one group, one product and about ten pages, so a split would add deployables and no independence.
+We chose this because the course's own rule of thumb for the case fits us: "Kun ét lille team og ét produkt: Monolithic frontend kan være ok. Lav kompleksitet kan slå arkitekturidealisme" (M14, *UI Arkitekturmønstre*). The key question there is "Hvilket team skal kunne ændre dette uden at vente på andre?" Today the answer is one group, one product and 11 pages (13 routes, with the error page and the dev-only status page), so a split would add deployables and no independence.
 
 ## Alternatives considered
 
-- **Micro frontends, one per bounded context** (page-based, or widget-based inside a container app). The course describes page-based decomposition as good for team-aligned teams and as needing strong integration rules, and the widget-based kind as needing a container application and events between components (M14, *UI Arkitekturmønstre*; Fowler, *Micro Frontends*). Not chosen in the PoC:
-  - The gain is that the team owning a context can change its pages without waiting for others (Newman ch. 14, end-to-end team ownership). We have one group and one reviewed flow into `develop` (ADR 006), so no team waits for another.
+- **Micro frontends, one per bounded context** (page-based, or widget-based inside a container app). The course describes page-based decomposition as good for team-aligned teams and as needing strong integration rules, and the widget-based kind as needing a container application and events between components (M14, *UI Arkitekturmønstre*). Newman calls the pattern essential for stream-aligned teams that own both a service and its UI, and less fitting when a capability does not sit neatly in one page or widget (ch. 14, pp. 464-465). Not chosen in the PoC:
+  - The gain is that the team owning a context can change its pages without waiting for others (Newman ch. 14, p. 465, stream-aligned teams). We have one group and one reviewed flow into `develop` (ADR 006), so no team waits for another.
   - Four contexts would mean four sets of pages, each needing the log-in cookie, the layout and the shared components in `Components/Shared/`, either copied or shared as a library.
   - A page such as the dashboard shows Membership and Booking together. Page-based micro frontends cut exactly there, and the widget-based kind would add runtime complexity to solve it.
   - The course's own exercise (M14.01) puts Razor pages inside a service. We keep the services free of UI (ADR 003: every UI has its own container, services stay APIs).
-- **A BFF per channel** (member web, staff web, a mobile app). The course lists it for a mobile app with its own data and latency needs (M14, *UI Arkitekturmønstre*) and warns about duplicated code. Not chosen in the PoC:
+- **A BFF per channel** (member web, staff web, a mobile app). The course lists it for a mobile app with its own data and latency needs (M14, *UI Arkitekturmønstre*) and warns about duplicated code; Newman says the same about duplication among BFFs and about merging them back into one gateway (ch. 14, pp. 483-484). Not chosen in the PoC:
   - There is only one client type. TO-BE-kontekst §6 names "medlemsapp/web" and a trainer portal, but §10 builds a web dashboard, and a native app is not in the PoC.
   - A separate staff backend would not make staff pages safer, because each service checks the role itself (ADR 009).
   - Each extra BFF is another container, cookie handling and set of typed clients to keep in step with the contracts.
-- **A central aggregating gateway** (the same slide's "Central Aggregating Gateway"). A single call that collects data from several services. Not chosen: our gateway only routes, and the course warns such a gateway grows large and becomes a bottleneck. The one page that needs two services makes two calls from the portal, and the page still works if one fails.
 
 ## Consequences
 
@@ -56,7 +55,7 @@ We chose this because the course's own rule of thumb for the case fits us: "Kun 
 - **The token lives in the portal's cookie** (ADR 003). If Interactive Server is used on a page, its components have no `HttpContext`, so they copy the token into a scoped holder when the circuit starts. That is not built, because no page uses Interactive Server yet.
 - **The MCP server is a second channel on the same APIs** (ADR 008, PA3). Anything a member does in the portal must also be possible through the services alone, so a rule belongs in a service and never in a page.
 - **A page that needs data from two services calls both,** and must decide what to show when one fails. The dashboard does that by showing the part that worked. A page that needed three services in a row would be slow and would carry more of this code.
-- **Harder:** the portal is one deployable for members and staff, so a change to a staff page releases the member pages too, and one failure in the portal takes both down. With about ten pages and one group we accept that.
+- **Harder:** the portal is one deployable for members and staff, so a change to a staff page releases the member pages too, and one failure in the portal takes both down. With 11 pages and one group we accept that.
 - **Revisit this decision if:**
   - a second client type is built (a native member app or a separate trainer app), which is where a BFF per channel starts to pay;
   - separate teams come to own contexts with their own release rhythm, which is where micro frontends start to pay;
@@ -66,4 +65,4 @@ We chose this because the course's own rule of thumb for the case fits us: "Kun 
 
 ## Sources
 
-IT-arkitektur M14, *Brugergrænseflader i microservices* (slides *UI Arkitekturmønstre* and *UI Organisering og Ejerskab*, exercise M14.01). Newman, *Building Microservices*, 2nd ed., ch. 14. Calçado, *The Back-end for Front-end Pattern (BFF)*. Fowler, *Micro Frontends*. TO-BE-kontekst §6, §10 and §11.
+Read for this ADR: IT-arkitektur M14, *Brugergrænseflader i microservices* (slides *UI Arkitekturmønstre* and *UI Organisering og Ejerskab*, exercise M14.01), Newman, *Building Microservices*, 2nd ed., ch. 14 (pp. 464-465 and 480-487, in the course's Canvas), and TO-BE-kontekst §6, §10 and §11. Not read: Calçado, *The Back-end for Front-end Pattern*, and Fowler (Cam Jackson), *Micro Frontends*, which the module lists. What this ADR says about them comes through the slides and Newman's summary of them.

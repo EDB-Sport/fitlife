@@ -18,7 +18,6 @@
 
             <EditForm Model="SearchFields" FormName="vis-notifikationer" OnValidSubmit="ShowAsync" method="post" class="notification-log-form mb-4">
                 <DataAnnotationsValidator />
-                <AntiforgeryToken />
                 <FormField Id="account-id" Label="@StaffTexts.MemberLabel" For="() => SearchFields.AccountId">
                     <InputSelect id="account-id" class="form-select" @bind-Value="SearchFields.AccountId">
                         <option value="">@StaffTexts.ChooseMember</option>

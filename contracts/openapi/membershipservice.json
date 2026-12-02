@@ -489,7 +489,8 @@
           "pausedFrom",
           "pausedTo",
           "lastTrainingDay",
-          "owesFee"
+          "owesFee",
+          "paymentDeadline"
         ],
         "type": "object",
         "properties": {
@@ -542,6 +543,14 @@
           "owesFee": {
             "type": "boolean",
             "description": "Whether a fee can be paid with `POST /members/me/payment`: Betaling mangler, or a declined charge of a cancelled membership (#920)."
+          },
+          "paymentDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Betalingsfrist: from this day the member's reservations and waitlist entries are freed. Null unless Betaling mangler (#1023).",
+            "format": "date"
           }
         },
         "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."

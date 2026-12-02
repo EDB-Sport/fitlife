@@ -203,8 +203,8 @@ jobs:
         run: tools/ci/wait-for-health.sh "$PUBLIC_URL"
 
       # A failure fails the deploy. The fix is to run this workflow by hand with the previous versions.
-      # The per-service collections and e2e/booking-flow join this step as they are written (section 9a).
-      # The collection logs in as the Medlem demo account. Its password is written to a globals file here, not
+      # It runs smoke/thin-slice, then e2e/booking-flow (#944); the per-service collections join it as they are written
+      # (section 9a). Both log in as the Medlem demo account. Its password is written to a globals file here, not
       # given with --env-var: on the command line it would show in the runner's process list.
       - name: Smoke test (Newman)
         env:
@@ -223,6 +223,12 @@ jobs:
             --env-var "memberPortal=$MEMBER_PORTAL" \
             --reporters cli,junit \
             --reporter-junit-export newman/thin-slice.xml
+          npx --yes newman@6.2.3 run tests/postman/e2e/booking-flow.postman_collection.json \
+            --environment tests/postman/environments/azure.postman_environment.json \
+            --globals "$globals" \
+            --env-var "baseUrl=$PUBLIC_URL" \
+            --reporters cli,junit \
+            --reporter-junit-export newman/booking-flow.xml
 
       - name: Upload the smoke test report
         if: always()

@@ -8,7 +8,8 @@ namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
 /// The page <c>/hold</c> (#205): the upcoming class sessions day by day, for anyone, without logging in. The filter is a
-/// GET form, so the page renders statically. The centres in the filter come from Booking's answer: no endpoint lists them.
+/// GET form, so the page renders statically. The centres and the class types in the filter (#1030) come from Booking's answer: no
+/// endpoint lists them, so the page asks for every class session and filters them itself.
 /// <c>startTime</c> is shown as Booking sends it, with no time zone conversion (the runtime image has no culture data).
 /// A logged-in member reserves a seat or joins the waitlist from it (#207): each button is a form that posts, because the
 /// <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>. Booking decides; the page shows its answer as a sentence.
@@ -34,6 +35,9 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     [SupplyParameterFromQuery(Name = "centerId")]
     private Guid? CenterId { get; set; }
 
+    [SupplyParameterFromQuery(Name = "classTypeId")]
+    private Guid? ClassTypeId { get; set; }
+
     private string? ErrorSentence { get; set; }
 
     // Booking's answer to Book or Skriv på venteliste: the schedule stays on the page
@@ -46,7 +50,9 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     // The class sessions the logged-in member holds a seat on: their rows have no button (#1049)
     private IReadOnlySet<Guid> HeldClassSessions { get; set; } = new HashSet<Guid>();
 
-    private IReadOnlyList<ScheduleCenter> Centers { get; set; } = [];
+    private IReadOnlyList<ScheduleChoice> Centers { get; set; } = [];
+
+    private IReadOnlyList<ScheduleChoice> ClassTypes { get; set; } = [];
 
     private IReadOnlyList<ScheduleDay> Days { get; set; } = [];
 
@@ -75,9 +81,16 @@ public partial class ClassSchedule(IBookingClient bookingClient)
             return;
         }
 
-        Centers = [.. sessions.DistinctBy(session => session.CenterId).Select(session => new ScheduleCenter(session.CenterId, session.CenterName))];
+        // In number order, Center 1 first (#1102): the answer is in time order, which put Center 1 last
+        Centers = [.. sessions
+            .DistinctBy(session => session.CenterId)
+            .Select(session => new ScheduleChoice(session.CenterId, session.CenterName))
+            .OrderBy(center => NameWithoutNumber(center.Name), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(center => NumberAtTheEnd(center.Name))];
+        ClassTypes = [.. sessions.DistinctBy(session => session.ClassTypeId).Select(session => new ScheduleChoice(session.ClassTypeId, session.ClassTypeName))];
         Days = [.. sessions
             .Where(session => CenterId is null || session.CenterId == CenterId)
+            .Where(session => ClassTypeId is null || session.ClassTypeId == ClassTypeId)
             .GroupBy(session => session.StartTime.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal)
             .Select(day => new ScheduleDay(day.Key, [.. day]))];
 
@@ -100,6 +113,24 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         {
             return new HashSet<Guid>();
         }
+    }
+
+    // "Center 10" without its number, "Center ". Not a culture's numeric ordering: the container runs without ICU
+    private static string NameWithoutNumber(string name)
+    {
+        return name.TrimEnd("0123456789".ToCharArray());
+    }
+
+    // 10 for "Center 10", and 0 for a name that doesn't end in a number
+    private static long NumberAtTheEnd(string name)
+    {
+        string digits = name[NameWithoutNumber(name).Length..];
+        if (digits.Length is 0 or > 18)
+        {
+            return 0;
+        }
+
+        return long.Parse(digits, CultureInfo.InvariantCulture);
     }
 
     private static string WaitlistSentence(int? position)
@@ -157,13 +188,8 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         return answer;
     }
 
-    private bool IsChosen(ScheduleCenter center)
-    {
-        return center.Id == CenterId;
-    }
-
-    /// <summary>One centre in the filter.</summary>
-    private sealed record ScheduleCenter(Guid Id, string Name);
+    /// <summary>One centre or class type in the filter.</summary>
+    private sealed record ScheduleChoice(Guid Id, string Name);
 
     /// <summary>One day of the schedule, <c>dd-MM-yyyy</c>, with its class sessions in Booking's order.</summary>
     private sealed record ScheduleDay(string Date, IReadOnlyList<ClassSessionResponse> ClassSessions);

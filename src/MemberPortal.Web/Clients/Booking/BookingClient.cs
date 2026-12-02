@@ -92,6 +92,16 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     }
 
     /// <inheritdoc />
+    public async Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ClassSessionsPath}/{classSessionId}/capacity", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new ChangeCapacityRequest(capacity)),
+        };
+        return await SendStaffAsync(message, HttpStatusCode.NoContent, StaffRejectionStatuses, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{ClassSessionsPath}/{classSessionId}/cancellation", UriKind.Relative));

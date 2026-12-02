@@ -86,7 +86,7 @@ public static class BookingEvents
     {
         ArgumentNullException.ThrowIfNull(classSession);
         return [.. classSession.DomainEvents.OfType<ClassSessionChanged>().Select(changed =>
-            PendingEvent.For(new ClassSessionChangedEvent(classSession.Id.ToString(), AsText(changed.MemberIds), changed.PreviousStartTime, changed.StartTime)))];
+            PendingEvent.For(new ClassSessionChangedEvent(classSession.Id.ToString(), AsText(changed.MemberIds), changed.PreviousStartTime, changed.StartTime, AsText(changed.WaitlistedMemberIds))))];
     }
 
     /// <summary>The integration event a pending event holds.</summary>

@@ -178,7 +178,7 @@ public sealed class BecomeMemberTests : BunitContext
     }
 
     [Test]
-    public void BecomeMember_WhenTheMembershipIsActive_GoesToTheFrontPage()
+    public void BecomeMember_WhenTheMembershipIsActive_GoesToTheDashboard()
     {
         // Arrange
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -189,8 +189,8 @@ public sealed class BecomeMemberTests : BunitContext
         // Act
         SubmitName(cut);
 
-        // Assert
-        Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri));
+        // Assert: the dashboard, not the front page, which in compose is the status page (#1100)
+        Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri + "overblik"));
     }
 
     [Test]

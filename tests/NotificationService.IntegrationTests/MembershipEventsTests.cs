@@ -10,7 +10,7 @@ using NotificationService.Repositories;
 namespace NotificationService.IntegrationTests;
 
 /// <summary>
-/// MembershipPaused, MembershipCancelled and PaymentFailed on the real RabbitMQ each become a notification,
+/// MembershipPaused, MembershipCancelled, PaymentFailed and PaymentDeadlinePassed (#1022) on the real RabbitMQ each become a notification,
 /// stored in the real MongoDB (#224).
 /// </summary>
 public sealed class MembershipEventsTests
@@ -20,6 +20,7 @@ public sealed class MembershipEventsTests
     [TestCase("MembershipPaused")]
     [TestCase("MembershipCancelled")]
     [TestCase("PaymentFailed")]
+    [TestCase("PaymentDeadlinePassed")]
     public async Task Consume_EachMembershipEventExample_StoresANotification(string kind)
     {
         // Arrange
@@ -32,6 +33,7 @@ public sealed class MembershipEventsTests
         {
             nameof(MembershipPaused) => await PublishExampleAsync<MembershipPaused>(factory, example => example.MemberId).ConfigureAwait(false),
             nameof(MembershipCancelled) => await PublishExampleAsync<MembershipCancelled>(factory, example => example.MemberId).ConfigureAwait(false),
+            nameof(PaymentDeadlinePassed) => await PublishExampleAsync<PaymentDeadlinePassed>(factory, example => example.MemberId).ConfigureAwait(false),
             _ => await PublishExampleAsync<PaymentFailed>(factory, example => example.MemberId).ConfigureAwait(false),
         };
 
@@ -40,6 +42,30 @@ public sealed class MembershipEventsTests
         IReadOnlyList<Notification> stored = await factory.Services.GetRequiredService<INotificationRepository>()
             .ListForMemberAsync(memberId, CancellationToken.None).ConfigureAwait(false);
         Assert.That(stored.Select(notification => notification.Kind), Has.One.EqualTo(kind));
+    }
+
+    [Test]
+    public async Task Consume_PaymentDeadlinePassedRedelivered_StoresOneNotification()
+    {
+        // Arrange (#1022): the member's own id, so the test doesn't see other tests' messages
+        using var logs = new WaitingLoggerProvider();
+        await using var factory = new NotificationServiceFactory(logs);
+        factory.CreateClient().Dispose();
+        await factory.Services.GetRequiredService<RabbitMqEventConsumer<PaymentDeadlinePassed>>().Consuming.WaitAsync(Timeout).ConfigureAwait(false);
+        var publisher = new RabbitMqEventPublisher(factory.Services.GetRequiredService<RabbitMqConnection>());
+        var twice = new PaymentDeadlinePassed($"member-{Guid.NewGuid()}", new DateOnly(2026, 12, 1), new DateTimeOffset(2026, 12, 8, 0, 30, 0, TimeSpan.Zero));
+        PaymentDeadlinePassed after = twice with { MemberId = $"member-{Guid.NewGuid()}" };
+        await publisher.PublishAsync(twice, CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        await publisher.PublishAsync(twice, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: one queue, one consumer, so once the next event is stored both copies have been handled
+        await publisher.PublishAsync(after, CancellationToken.None).ConfigureAwait(false);
+        await logs.WaitForAsync(after.MemberId, Timeout).ConfigureAwait(false);
+        IReadOnlyList<Notification> stored = await factory.Services.GetRequiredService<INotificationRepository>()
+            .ListForMemberAsync(twice.MemberId, CancellationToken.None).ConfigureAwait(false);
+        Assert.That(stored, Has.Count.EqualTo(1));
     }
 
     private static async Task<string> PublishExampleAsync<TEvent>(WebApplicationFactory<Program> factory, Func<TEvent, string> memberOf)

@@ -247,6 +247,11 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
             throw new NotSupportedException("A member moves no class session.");
         }
 
+        public Task<ClientResult<int?>> ChangeCapacityAsync(Guid classSessionId, int capacity, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("A member changes no capacity.");
+        }
+
         public Task<ClientResult<int?>> CancelClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("A member cancels no class session.");

@@ -15,6 +15,13 @@
         <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
+    @if (Membership?.PaymentDeadline is DateOnly paymentDeadline)
+    {
+        <div class="payment-deadline">
+            <Alert Kind="AlertKind.Error">@PaymentDeadlineSentence(paymentDeadline)</Alert>
+        </div>
+    }
+
     @if (Membership is not null)
     {
         @* Two columns on a wide screen (#972): the membership on a card, what the member can do with it beside it. Only the

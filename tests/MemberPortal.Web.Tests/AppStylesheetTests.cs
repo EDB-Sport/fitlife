@@ -101,6 +101,24 @@ public sealed partial class AppStylesheetTests
         Assert.That(heights, Is.Not.Empty.And.All.EqualTo("var(--control-height)"));
     }
 
+    [Test]
+    public void AppCss_LeavesRoomForTheSelectArrowAfterTheSharedPadding()
+    {
+        // Arrange: the shared padding of .form-control and .form-select took Bootstrap's room for the arrow, so the arrow
+        // sat on top of "Alle holdtyper" (#1103)
+        string css = Stylesheet();
+        int shared = css.IndexOf(".form-control, .form-select {", StringComparison.Ordinal);
+
+        // Act
+        Match select = SelectPaddingRight().Match(css, shared);
+
+        // Assert
+        Assert.That(shared, Is.Not.EqualTo(-1), "Found no shared rule for .form-control and .form-select.");
+        Assert.That(select.Success, Is.True, "No .form-select rule after the shared one sets padding-right.");
+        Assert.That(select.Groups["padding"].Value.Trim(), Is.EqualTo("var(--select-arrow-room)"));
+        Assert.That(Root(), Does.Contain("--select-arrow-room: 40px"));
+    }
+
     [TestCase("chip-waitlist")]
     [TestCase("chip-full")]
     public void AppCss_GivesTheWaitlistAndFullChipsTheEdgeColour(string chip)
@@ -179,6 +197,10 @@ public sealed partial class AppStylesheetTests
     // border-color in the rule for one chip class: .<chip> { ... border-color: <colour>; }
     [GeneratedRegex("\\.(?<chip>chip-[a-z]+)\\s*\\{[^}]*border-color:(?<colour>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ChipBorderColour();
+
+    // padding-right in a rule for .form-select alone: .form-select { ... padding-right: <padding>; }
+    [GeneratedRegex("\\n\\.form-select\\s*\\{[^}]*padding-right:(?<padding>[^;]*);", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex SelectPaddingRight();
 
     // A @font-face source: url("fonts/<file>.woff2")
     [GeneratedRegex("url\\(\"(?<file>fonts/[^\"]+\\.woff2)\"\\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]

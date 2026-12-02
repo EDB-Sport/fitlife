@@ -26,7 +26,7 @@ public sealed class ListClassSessionsToolTests
             Capacity: 20,
             FreeSeats: 3,
             IsCancelled: false);
-        using var factory = new McpFactory(new StubBookingClient(_ => [session]));
+        using var factory = new McpFactory(new StubBookingClient((_, _) => [session]));
         using HttpClient http = factory.CreateClient();
         await using HttpClientTransport transport = McpFactory.TransportFor(http);
         await using McpClient client = await McpClient.CreateAsync(transport).ConfigureAwait(false);
@@ -47,7 +47,7 @@ public sealed class ListClassSessionsToolTests
     public async Task CallTool_WhenBookingCantBeReached_IsAToolErrorWithOneSentence()
     {
         // Arrange
-        using var factory = new McpFactory(new StubBookingClient(_ => throw new BookingUnavailableException("Booking can't be reached.", new HttpRequestException("connection refused by gateway.internal:80"))));
+        using var factory = new McpFactory(new StubBookingClient((_, _) => throw new BookingUnavailableException("Booking can't be reached.", new HttpRequestException("connection refused by gateway.internal:80"))));
         using HttpClient http = factory.CreateClient();
         await using HttpClientTransport transport = McpFactory.TransportFor(http);
         await using McpClient client = await McpClient.CreateAsync(transport).ConfigureAwait(false);
@@ -79,11 +79,11 @@ public sealed class ListClassSessionsToolTests
         return directory?.FullName ?? throw new InvalidOperationException("No FitLife.slnx above " + AppContext.BaseDirectory);
     }
 
-    private sealed class StubBookingClient(Func<Guid?, IReadOnlyList<ClassSession>> answer) : IBookingClient
+    private sealed class StubBookingClient(Func<Guid?, Guid?, IReadOnlyList<ClassSession>> answer) : IBookingClient
     {
-        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
         {
-            return Task.FromResult(answer(centerId));
+            return Task.FromResult(answer(centerId, classTypeId));
         }
 
         public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)

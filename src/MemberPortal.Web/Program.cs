@@ -50,6 +50,24 @@ try
 
     WebApplication app = builder.Build();
 
+    // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set
+    // here, not in nginx or Caddy, so compose and Azure send the same headers. OnStarting, because the exception
+    // handler clears the headers before it renders the error page.
+    app.Use(async (context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            IHeaderDictionary headers = context.Response.Headers;
+            headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+            headers.XFrameOptions = "DENY";
+            headers.XContentTypeOptions = "nosniff";
+            headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+            return Task.CompletedTask;
+        });
+
+        await next(context).ConfigureAwait(false);
+    });
+
     // DevTools:Enabled is set only by the local compose stack (#713). Before routing, because it picks the
     // endpoint: on, the front page is the status page; off, the status page's own route answers 404 under every
     // spelling (/status/, /STATUS, #839), so the dev page never runs in Azure. Routing is called explicitly to let
@@ -99,8 +117,9 @@ try
     }
 
     app.MapStaticAssets();
+    // Blazor's own frame-ancestors 'self' is off: the headers above set frame-ancestors 'none' (#1036)
     app.MapRazorComponents<App>()
-        .AddInteractiveServerRenderMode();
+        .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null);
 
     // The startup line: which UI and which release is running (the version is also a Loki label)
     if (app.Logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))

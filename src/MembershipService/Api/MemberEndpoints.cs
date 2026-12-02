@@ -220,7 +220,8 @@ public static class MemberEndpoints
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null,
             membership.LastTrainingDay,
-            membership.OwesFee);
+            membership.OwesFee,
+            membership.PaymentDeadline);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)

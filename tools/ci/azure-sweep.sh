@@ -29,13 +29,24 @@ fi
 accounts=$(az account list --all --query "[].[id,state]" --output tsv) || exit 1
 
 # sweep_one <subscription>: the decision for the group in that subscription, and the stop when it says so.
-# The state is "Missing" when the group doesn't exist. The last deploy is the newest fitlife-<run> deployment
+# The state is "Missing" when the group doesn't exist: only az's "not found" answer (ResourceNotFound,
+# ResourceGroupNotFound) says so. Any other error, such as a missing role or a throttled call, fails this subscription,
+# so a group the identity can't read is never taken as nothing to stop (#947). The last deploy is the newest fitlife-<run> deployment
 # (deploy.yml names them so); its timestamp is when it finished.
 sweep_one() {
-  local id=$1 state finished finished_at="" decision
+  local id=$1 state finished finished_at="" decision show_error
   az account set --subscription "$id" || return 1
-  state="$(az container show --resource-group "$resource_group" --name "$container_group" \
-    --query instanceView.state --output tsv 2>/dev/null || echo Missing)"
+  show_error=$(mktemp)
+  if ! state="$(az container show --resource-group "$resource_group" --name "$container_group" \
+    --query instanceView.state --output tsv 2>"$show_error")"; then
+    if grep -qE 'ResourceNotFound|ResourceGroupNotFound' "$show_error"; then
+      state=Missing
+    else
+      cat "$show_error" >&2; rm -f "$show_error"
+      return 1
+    fi
+  fi
+  rm -f "$show_error"
   finished="$(az deployment group list --resource-group "$resource_group" \
     --query "max_by([?starts_with(name, 'fitlife-')], &properties.timestamp).properties.timestamp" --output tsv)" || return 1
   if [ -n "$finished" ]; then

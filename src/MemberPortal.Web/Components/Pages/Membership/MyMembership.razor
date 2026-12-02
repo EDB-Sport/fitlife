@@ -86,6 +86,8 @@
                     </form>
                 }
 
+                <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
+
                 @if (Membership.LastTrainingDay is null)
                 {
                     @* Static SSR: each POST builds a new component instance, so the form that submits must already be in the

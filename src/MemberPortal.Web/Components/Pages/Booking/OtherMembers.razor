@@ -1,0 +1,27 @@
+@* Who else is on one class session (#1145): the first names members chose to show, then how many more *@
+@if (IsOpen)
+{
+    <div class="other-members">
+        @if (ErrorSentence is not null)
+        {
+            <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+        }
+        else if (FirstNames.Count == 0)
+        {
+            <EmptyState Text="@WithoutNames" />
+        }
+        else
+        {
+            <ul class="list-unstyled">
+                @foreach (string name in FirstNames)
+                {
+                    <li class="chip chip-pause">@name</li>
+                }
+                @if (Hidden > 0)
+                {
+                    <li>@AndMore</li>
+                }
+            </ul>
+        }
+    </div>
+}

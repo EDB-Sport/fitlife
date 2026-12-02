@@ -1,0 +1,12 @@
+/* Who else is on the class session (#1145): its own line under the row, the names beside each other */
+.other-members {
+    flex-basis: 100%;
+}
+
+.other-members ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+}

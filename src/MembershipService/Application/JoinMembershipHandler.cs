@@ -31,7 +31,7 @@ public sealed class JoinMembershipHandler(
             return JoinResult.AlreadyAMember();
         }
 
-        var member = Member.Join(command.AccountId);
+        var member = Member.Join(command.AccountId, command.Name);
         var membership = Membership.Start(member.Id, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
 
         // The membership first: a lookup goes through the member, so a membership without one is never seen

@@ -130,11 +130,11 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         {
             if (DevToolsEnabled && Fields.DeclineFirstPayment)
             {
-                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
             else
             {
-                answer = await membershipClient.JoinAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
         }
         catch (MembershipUnavailableException)
@@ -169,8 +169,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     /// <summary>The fields of the form. A logged-in person fills in only the name.</summary>
     internal sealed class BecomeMemberForm
     {
-        // No contract takes the name yet (identityservice.json, membershipservice.json), so it isn't sent
+        // Membership keeps it, so staff see who is on a class session (#1024). 100 characters is Membership's limit
         [Required(ErrorMessage = AccountTexts.NameRequired)]
+        [StringLength(100, ErrorMessage = AccountTexts.NameTooLong)]
         public string Name { get; set; } = string.Empty;
 
         // Identity checks the e-mail address and the password (#234), not the portal

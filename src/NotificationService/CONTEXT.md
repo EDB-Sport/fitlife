@@ -18,6 +18,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 | Medlemskab pauset | Membership's event: a membership is on pause for a period; the member is told both days | `MembershipPaused` |
 | Medlemskab opsagt | Membership's event: a member gave notice; the member is told the last training day | `MembershipCancelled` |
 | Betaling fejlet | Membership's event: a charge of the fee did not go through; the member is told, with no deadline (not in the PoC) | `PaymentFailed` |
+| Betalingsfrist overskredet | Membership's event: a membership has been Betaling mangler for 7 days; the member is told the payment is still missing and their upcoming reservations and waitlist entries are freed | `PaymentDeadlinePassed` |
 
 Words we do **not** use here: *message*, *alert*, *push* for a notification (GLOSSARY Avoid column). "Message" means only the RabbitMQ message that carries an event.
 
@@ -46,6 +47,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>:<to>` |
 | Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>` |
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
+| Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md). Through the gateway at `/api/notification/notifications` |
 
 ## Talks to

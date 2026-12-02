@@ -128,6 +128,22 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt);
     }
 
+    /// <summary>The notice of a Betalingsfrist overskredet: the fee is still missing, and Booking has freed the member's seats (#1022).</summary>
+    /// <param name="paymentDeadlinePassed">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member whose fee is still missing.</returns>
+    public static Notification For(PaymentDeadlinePassed paymentDeadlinePassed, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(paymentDeadlinePassed);
+        // The schema's key is the member and the day the payment went missing: one notification per missing payment
+        return new Notification(
+            $"{PaymentDeadlinePassed.RoutingKey}:{paymentDeadlinePassed.MemberId}:{paymentDeadlinePassed.PaymentMissingSince.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            paymentDeadlinePassed.MemberId,
+            nameof(PaymentDeadlinePassed),
+            "Betalingen af dit medlemskab mangler stadig. Dine kommende bookinger og ventelistepladser er fjernet.",
+            occurredAt);
+    }
+
     // A date without a time, as dd.MM.yyyy
     private static string DayText(DateOnly day)
     {

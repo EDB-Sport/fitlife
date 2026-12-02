@@ -21,17 +21,6 @@ trigger_block() {
     inside && /^  [A-Za-z_]+:/ { exit }
     inside { print }'
 }
-# expect <description> <command...>
-expect() {
-  local description=$1
-  shift
-  if "$@"; then
-    echo "PASS  $description"
-  else
-    echo "FAIL  $description"
-    failures=$((failures + 1))
-  fi
-}
 
 push_block=$(trigger_block push)
 expect "push is limited to develop and main, so a PR push starts one run, not two" \

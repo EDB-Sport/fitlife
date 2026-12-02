@@ -97,6 +97,8 @@ git switch -c "feature/$n-$name" origin/develop --no-track
 
 If a card lands somewhere else, the board's Workflows page has changed: correct this table in a PR.
 
+**Evidence for the report** (ADR 006): the Kanban view on 2026-12-02, [`docs/evidence/board-kanban-2026-12-02.jpg`](evidence/board-kanban-2026-12-02.jpg), and the Workflows page the same day, with the six enabled workflows in the table above, [`docs/evidence/board-workflows-2026-12-02.jpg`](evidence/board-workflows-2026-12-02.jpg).
+
 **Moved by hand:** To Do → In Progress when you start before there is a PR, and Review → In Progress after a request for changes. A `Closes` PR moves the card to Review when it opens. A `Refs #<issue>` PR doesn't link the issue, so every move for it is by hand (In Progress, Review), and the card stays in Review or In Progress until the last PR for it is merged.
 
 **Milestone and assignee.**

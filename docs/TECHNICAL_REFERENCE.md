@@ -22,7 +22,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 |---|---|
 | `src/<Service>/` | BookingService, IdentityService, MembershipService, NotificationService, McpServer; each with its Dockerfile, and a `CONTEXT.md` for the four bounded contexts |
 | `src/MemberPortal.Web/` | The Blazor member portal (section 6a) |
-| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer), `FitLife.Messaging` (RabbitMQ), `FitLife.OpenApi` (the problem details' `code` and its values in each contract: `[ProblemCodes]` on an endpoint, #785), and the shared `nlog.config` |
+| `libs/` | Shared code-owned libraries: `FitLife.Authentication`, `FitLife.Configuration` (Vault), `FitLife.Correlation`, `FitLife.Health` (`/health`'s answer, and `PeriodicJob`, the loop of the background jobs with its "MongoDB isn't ready" and "run failed" logs, #1074), `FitLife.Messaging` (RabbitMQ), `FitLife.OpenApi` (the problem details' `code` and its values in each contract: `[ProblemCodes]` on an endpoint, #785), and the shared `nlog.config` |
 | `tests/` | Unit, integration and Postman tests: [`tests/README.md`](../tests/README.md), [`tests/postman/README.md`](../tests/postman/README.md) |
 | `contracts/` | `openapi/<service>.json` (generated, committed), `events/*.schema.json`, `mcp/tools.json` |
 | `deploy/compose/`, `deploy/azure/` | Local and CI stack, and production: [`deploy/compose/README.md`](../deploy/compose/README.md), [`deploy/azure/README.md`](../deploy/azure/README.md) |
@@ -31,7 +31,7 @@ One repo, so the rule files can't drift between services, there is one CODEOWNER
 The tdd-check (section 6) tells production code from tests by these paths.
 
 - **One root solution**, `FitLife.slnx`: one `dotnet build` and one `dotnet test` cover everything.
-- **`global.json`** pins SDK `10.0.203` with `rollForward: disable`. The Dockerfiles' build stage uses the matching `mcr.microsoft.com/dotnet/sdk:10.0.203-alpine3.23` (#47). A Web SDK project's lock file records an implicit package version that follows the SDK patch, so locked-mode restore needs the same patch everywhere.
+- **`global.json`** pins SDK `10.0.203` with `rollForward: disable`. The Dockerfiles' build stage uses the matching `mcr.microsoft.com/dotnet/sdk:10.0.203-alpine3.23` (#47). A Web SDK project's lock file records an implicit package version that follows the SDK patch, so locked-mode restore needs the same patch everywhere: 10.0.204 fails it with NU1004 (#1018). `tools/ci/check-sdk-pin.sh` fails a PR whose Dockerfile SDK tag differs from `global.json`, and `tools/dev/check.sh` stops first with the install command when the pinned SDK is missing (#1018).
 - **`Directory.Build.props`**: `Nullable` and `ImplicitUsings` on, `RestorePackagesWithLockFile`, `NuGetAudit` with `NuGetAuditMode=all`, `ContinuousIntegrationBuild` when `CI=true`. It adds `BannedSymbols.txt`, `SonarLint.xml` and `GLOSSARY.md` as AdditionalFiles and wires in the TEAM analyzers. CI restores with `dotnet restore --locked-mode`.
 - **`Directory.Build.targets`** holds the strictness settings (section 2). It is imported after each `.csproj`, so a project can't switch them off.
 - **`Directory.Packages.props`**: Central Package Management. A `Version=` on a `PackageReference` is error NU1008, and the analyzers are `GlobalPackageReference`s (section 3).

@@ -65,6 +65,25 @@ internal sealed class FakeBookingClient : IBookingClient
         return Answer(JoinAnswer);
     }
 
+    /// <summary>Who is on every class session (#1024).</summary>
+    public ParticipantsResponse Participants { get; set; } = new([], []);
+
+    /// <summary>When set, reading who is on a class session fails with it.</summary>
+    public Exception? ParticipantsFailure { get; set; }
+
+    public List<Guid> ParticipantsAskedFor { get; } = [];
+
+    public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        ParticipantsAskedFor.Add(classSessionId);
+        if (ParticipantsFailure is not null)
+        {
+            return Task.FromException<ParticipantsResponse>(ParticipantsFailure);
+        }
+
+        return Task.FromResult(Participants);
+    }
+
     public ClientResult<int?> StaffAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public List<ScheduleClassSessionRequest> Scheduled { get; } = [];

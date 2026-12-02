@@ -162,7 +162,7 @@ public sealed class MembershipClientTests
         using ServiceProvider services = Services(gateway);
 
         // Act
-        JoinMembershipAnswer answer = await services.GetRequiredService<IMembershipClient>().JoinWithDeclinedChargeAsync("fresh.token.signature", CancellationToken.None).ConfigureAwait(false);
+        JoinMembershipAnswer answer = await services.GetRequiredService<IMembershipClient>().JoinWithDeclinedChargeAsync("fresh.token.signature", name: null, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/membership/members")));
@@ -186,7 +186,7 @@ public sealed class MembershipClientTests
 
     private static Task<JoinMembershipAnswer> Join(ServiceProvider services, string? accessToken)
     {
-        return services.GetRequiredService<IMembershipClient>().JoinAsync(accessToken, CancellationToken.None);
+        return services.GetRequiredService<IMembershipClient>().JoinAsync(accessToken, name: null, CancellationToken.None);
     }
 
     private static ServiceProvider Services(StubGateway gateway)

@@ -220,7 +220,12 @@ public sealed class BecomeMemberTests : IDisposable
         // Set by a join that succeeded, as Membership would
         private MyMembershipResponse? Membership { get; set; }
 
-        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This page shows no names.");
+        }
+
+        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
         {
             calls.Add("POST api/membership/members");
             AccessToken = accessToken;
@@ -267,6 +272,11 @@ public sealed class BecomeMemberTests : IDisposable
     /// <summary>A member without reservations: the dashboard after joining.</summary>
     private sealed class FakeBooking : IBookingClient
     {
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse([], []));

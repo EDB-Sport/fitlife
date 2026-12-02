@@ -83,6 +83,7 @@ try
 
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapMemberEndpoints();
+    app.MapMemberNameEndpoints();
 
     // A path with no endpoint answers 404, not 401: the fallback policy of AddFitLifeAuthorization() also covers
     // requests that match no endpoint, e.g. /openapi/v1.json outside Development (#440)

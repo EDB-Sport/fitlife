@@ -6,11 +6,12 @@
 # seeded with them, so both read the same list.
 x-service-secrets: &service-secrets
   # One database and one user per service (bounded context). mongodb/init/ creates them.
-  SERVICE_DATABASES: booking membership identity notification
+  SERVICE_DATABASES: booking membership identity notification training
   BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set it in deploy/compose/.env}
   MEMBERSHIP_DB_PASSWORD: ${MEMBERSHIP_DB_PASSWORD:?set it in deploy/compose/.env}
   IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set it in deploy/compose/.env}
   NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set it in deploy/compose/.env}
+  TRAINING_DB_PASSWORD: ${TRAINING_DB_PASSWORD:?set it in deploy/compose/.env}
 
 services:
   mongodb:

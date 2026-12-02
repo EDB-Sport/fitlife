@@ -141,6 +141,7 @@ public sealed class BecomeMemberTests : BunitContext
         Assert.That(_identity.Request, Is.Null);
         Assert.That(_membership.Calls, Is.EqualTo(1));
         Assert.That(_membership.AccessToken, Is.Null);
+        Assert.That(_membership.Name, Is.EqualTo("Mette Medlem"));
     }
 
     [Test]

@@ -14,8 +14,8 @@ printf '#!/usr/bin/env bash\nexit 1\n' > "$work/bin/python3"
 chmod +x "$work/bin/python3"
 
 failures=0
-# expect <case> <want exit> <want output pattern> <CI value or "unset"> <script>
-expect() {
+# expect_guard <case> <want exit> <want output pattern> <CI value or "unset"> <script>
+expect_guard() {
   local out code
   if [ "$4" = unset ]; then
     out=$(env -u CI PATH="$work/bin:$PATH" "$root/$5" 2>&1)
@@ -24,17 +24,16 @@ expect() {
   fi
   code=$?
   if [ "$code" -eq "$2" ] && grep -qE -- "$3" <<<"$out"; then
-    echo "PASS  $1"
+    pass "$1"
   else
-    echo "FAIL  $1 (want exit $2 and output matching: $3; got exit $code)"
+    fail "$1 (want exit $2 and output matching: $3; got exit $code)"
     echo "$out" | sed 's/^/      /'
-    failures=$((failures + 1))
   fi
 }
 
 for script in tools/ci/dependabot.test.sh tools/ci/release-single-build.test.sh; do
-  expect "$script without PyYAML in CI: fails and says how to install it" 1 '^FAIL .*PyYAML.*pip install pyyaml' true "$script"
-  expect "$script without PyYAML on a laptop: skips" 0 '^SKIP: PyYAML not installed' unset "$script"
+  expect_guard "$script without PyYAML in CI: fails and says how to install it" 1 '^FAIL .*PyYAML.*pip install pyyaml' true "$script"
+  expect_guard "$script without PyYAML on a laptop: skips" 0 '^SKIP: PyYAML not installed' unset "$script"
 done
 
 [ "$failures" -eq 0 ] || exit 1

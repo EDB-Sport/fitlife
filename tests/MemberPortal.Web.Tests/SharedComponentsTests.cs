@@ -123,6 +123,22 @@ public sealed class SharedComponentsTests : BunitContext
     }
 
     [Test]
+    public void RowLabel_RendersTheVisibleTextThenTheRowInVisuallyHiddenText()
+    {
+        // Act
+        IRenderedComponent<RowLabel> cut = Render<RowLabel>(parameters => parameters
+            .Add(p => p.Text, "Book")
+            .Add(p => p.Row, "Spinning 03-12-2026 17:30"));
+
+        // Assert: the visible word comes first (WCAG 2.5.3), and the row is hidden from sight but read by a screen reader
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Markup, Does.StartWith("Book<span class=\"visually-hidden\">"));
+            Assert.That(cut.Find("span.visually-hidden").TextContent, Is.EqualTo(" Spinning 03-12-2026 17:30"));
+        });
+    }
+
+    [Test]
     public void EmptyState_RendersTheSentence()
     {
         // Act

@@ -37,7 +37,7 @@ services:
       dockerfile: src/IdentityService/Dockerfile
     image: fitlife/identityservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is identity-svc in appsettings.json
       # Secrets from Vault (#17): secret/identity-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -81,7 +81,7 @@ services:
       dockerfile: src/BookingService/Dockerfile
     image: fitlife/bookingservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is booking-svc in appsettings.json
       # Secrets from Vault (#17): secret/booking-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -113,7 +113,7 @@ services:
       dockerfile: src/MembershipService/Dockerfile
     image: fitlife/membershipservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is membership-svc in appsettings.json
       # Secrets from Vault (#17): secret/membership-svc (Vault:Path in appsettings.json), loaded at startup:
       # MongoDb:Password and Jwt:SigningKey. The service waits for Vault itself, so it needs no depends_on.

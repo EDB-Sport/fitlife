@@ -133,10 +133,9 @@ for test in "$here"/*.test.sh; do
 done
 
 # Every tools/dev/*.test.sh uses the same helper too (#1079): its case helpers, and the report unless the script
-# keeps its own PASS lines and summary with TEST_REPORT_RAW. check.test.sh waits while open PR #1168 edits it.
+# keeps its own PASS lines and summary with TEST_REPORT_RAW.
 for test in "$here"/../dev/*.test.sh; do
   name=$(basename "$test")
-  [ "$name" = check.test.sh ] && continue
   out="no such line in lines 2-12 of $test"
   check "$name sources ../ci/test-report.sh" \
     grep -qxF '. "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"' <(sed -n '2,12p' "$test")

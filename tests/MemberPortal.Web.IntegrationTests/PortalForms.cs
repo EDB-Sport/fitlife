@@ -3,7 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace MemberPortal.Web.IntegrationTests;
 
-/// <summary>What a browser does with the portal's static forms: send back the hidden fields, and read the cookie and the redirect.</summary>
+/// <summary>
+/// What a browser does with the portal's static forms: send back the hidden fields, read the field names the page
+/// renders, and read the cookie and the redirect.
+/// </summary>
 internal static partial class PortalForms
 {
     /// <summary>The name of the authentication cookie.</summary>
@@ -22,6 +25,78 @@ internal static partial class PortalForms
         }
 
         return fields;
+    }
+
+    /// <summary>The name an input of one form posts under, read from the page (#951).</summary>
+    /// <param name="page">The page's HTML.</param>
+    /// <param name="formName">The form's name, as its <c>FormName</c> renders it.</param>
+    /// <param name="id">The input's id.</param>
+    /// <returns>The input's <c>name</c> attribute, HTML-decoded.</returns>
+    public static string FieldName(string page, string formName, string id)
+    {
+        string form = FormHtml(page, formName);
+        foreach (Match tag in InputTag().Matches(form))
+        {
+            if (!string.Equals(Attribute(tag.Value, "id"), id, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string? name = Attribute(tag.Value, "name");
+            if (name is null)
+            {
+                throw new AssertionException($"The input with id {id} in the form {formName} has no name.");
+            }
+
+            return name;
+        }
+
+        throw new AssertionException($"The page's form {formName} has no input with id {id}.");
+    }
+
+    // The form's HTML: the _handler field names the form, and the form element is around it
+    private static string FormHtml(string page, string formName)
+    {
+        Match? handler = null;
+        foreach (Match field in HandlerField().Matches(page))
+        {
+            if (string.Equals(WebUtility.HtmlDecode(field.Groups["form"].Value), formName, StringComparison.Ordinal))
+            {
+                handler = field;
+                break;
+            }
+        }
+
+        if (handler is null)
+        {
+            throw new AssertionException($"The page has no form named {formName}.");
+        }
+
+        int start = page.LastIndexOf("<form", handler.Index, StringComparison.Ordinal);
+        int end = page.IndexOf("</form>", handler.Index, StringComparison.Ordinal);
+        if (start < 0 || start >= end)
+        {
+            throw new AssertionException($"The page's form {formName} is not a form element.");
+        }
+
+        return page[start..end];
+    }
+
+    // One attribute's value in a tag, HTML-decoded, or null when the tag has no such attribute
+    private static string? Attribute(string tag, string attribute)
+    {
+        Match match = AttributeValue().Match(tag);
+        while (match.Success && !string.Equals(match.Groups["attribute"].Value, attribute, StringComparison.Ordinal))
+        {
+            match = match.NextMatch();
+        }
+
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        return WebUtility.HtmlDecode(match.Groups["value"].Value);
     }
 
     /// <summary>The <c>Set-Cookie</c> header of one cookie.</summary>
@@ -54,4 +129,13 @@ internal static partial class PortalForms
 
     [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]+)" value="(?<value>[^"]*)" */?>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HiddenField();
+
+    [GeneratedRegex("""<input type="hidden" name="_handler" value="(?<form>[^"]*)" */?>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HandlerField();
+
+    [GeneratedRegex("""<(?:input|select|textarea)\b[^>]*>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex InputTag();
+
+    [GeneratedRegex("""\b(?<attribute>[a-z-]+)="(?<value>[^"]*)"(?=\s|/?>)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex AttributeValue();
 }

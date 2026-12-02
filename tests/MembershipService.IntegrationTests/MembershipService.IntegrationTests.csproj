@@ -12,8 +12,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MembershipService\MembershipService.csproj" />
+    <ProjectReference Include="..\FitLife.AspNetCore.Testing\FitLife.AspNetCore.Testing.csproj" />
     <ProjectReference Include="..\FitLife.Contracts.Testing\FitLife.Contracts.Testing.csproj" />
     <ProjectReference Include="..\FitLife.MongoDb.Testing\FitLife.MongoDb.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- TestTokens and JwtSigningKeySetUp from the shared test helper (#1069) -->
+    <Using Include="FitLife.Contracts.Testing" />
   </ItemGroup>
 
 </Project>

@@ -37,6 +37,10 @@ Check, in this order, and report only real findings:
    open PR (same lines, same numbering)?
 5. Domain: if a domain model is touched, go through the checklist in section 11.3.
 6. PR body: Closes or Refs #<issue>, "What changed and why", and the Tests section.
+7. Glossary: is every domain word in the diff (a type, event, enum, Danish UI text,
+   issue title, or a rule with a number such as days or hours) a name from
+   GLOSSARY.md, or does the PR add its row? Nothing from the Avoid column; a new
+   term is in GLOSSARY.md and the service's CONTEXT.md (sections 6 and 11).
 
 Verdict: approve, or request changes with at most three concrete reasons,
 each with file:line. Post one review per round, with its verdict and notes together:

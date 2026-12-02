@@ -14,7 +14,7 @@ namespace MemberPortal.Web.Components.Pages.Account;
 /// </summary>
 /// <param name="identityClient">Identity, through the gateway.</param>
 /// <param name="membershipClient">Membership, through the gateway.</param>
-/// <param name="navigation">Redirects to the front page after joining.</param>
+/// <param name="navigation">Redirects to the member's dashboard after joining.</param>
 /// <param name="configuration">Holds <c>DevTools:Enabled</c>, which offers the declined first fee (#901).</param>
 public partial class BecomeMember(IIdentityClient identityClient, IMembershipClient membershipClient, NavigationManager navigation, IConfiguration configuration)
 {
@@ -75,7 +75,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
 
         if (await JoinAsync(accessToken).ConfigureAwait(false))
         {
-            navigation.NavigateTo(PortalAuthentication.FrontPagePath);
+            // The dashboard, not the front page: in compose the status page owns the front page, so the new membership
+            // only showed after another click (#1100)
+            navigation.NavigateTo(PortalRoutes.Dashboard);
         }
     }
 
@@ -128,11 +130,11 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         {
             if (DevToolsEnabled && Fields.DeclineFirstPayment)
             {
-                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
             else
             {
-                answer = await membershipClient.JoinAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
         }
         catch (MembershipUnavailableException)
@@ -167,8 +169,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     /// <summary>The fields of the form. A logged-in person fills in only the name.</summary>
     internal sealed class BecomeMemberForm
     {
-        // No contract takes the name yet (identityservice.json, membershipservice.json), so it isn't sent
+        // Membership keeps it, so staff see who is on a class session (#1024). 100 characters is Membership's limit
         [Required(ErrorMessage = AccountTexts.NameRequired)]
+        [StringLength(100, ErrorMessage = AccountTexts.NameTooLong)]
         public string Name { get; set; } = string.Empty;
 
         // Identity checks the e-mail address and the password (#234), not the portal

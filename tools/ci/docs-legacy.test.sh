@@ -8,8 +8,6 @@ set -uo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
 
 failures=0
-pass() { echo "PASS  $1"; }
-fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 
 reference=docs/TECHNICAL_REFERENCE.md
 if [ -f "$reference" ]; then

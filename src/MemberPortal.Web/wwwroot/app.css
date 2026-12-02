@@ -37,6 +37,8 @@
     --radius-card: 24px;
     --radius-pill: 999px;
     --control-height: 44px;
+    /* A select's right padding: the arrow (16 px, set var(--space-2) from the edge) and a gap before the text (#1103) */
+    --select-arrow-room: 40px;
 }
 
 /* Below 900 px, where the sidebar is a top bar, the page title is smaller so it fits a phone */
@@ -273,6 +275,12 @@ a:hover, .btn-link:hover {
     color: var(--fitlife-text);
     font-size: var(--text-body);
     padding: 0 var(--space-2);
+}
+
+/* The shared padding above takes Bootstrap's room for the arrow, so a select gets it back (issue 1103) */
+.form-select {
+    padding-right: var(--select-arrow-room);
+    background-position: right var(--space-2) center;
 }
 
 .mb-3 {

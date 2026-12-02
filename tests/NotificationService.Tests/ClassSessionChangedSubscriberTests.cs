@@ -43,8 +43,28 @@ public sealed class ClassSessionChangedSubscriberTests
         // Act
         await Subscriber().HandleAsync(Moved with { MemberIds = ["member-1"] }, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the new start, not the previous one, in the offset the event carries
+        // Assert: the new start, not the previous one, in Danish time
         Assert.That(_repository.Stored.Single().Text, Is.EqualTo("Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."));
+    }
+
+    [Test]
+    public async Task HandleAsync_StartInUtc_TextNamesDanishTimeAndTheIdKeepsUtc()
+    {
+        // Arrange: 18:30 UTC is 19:30 in Danish winter time; the id keeps the UTC start (#1065)
+        ClassSessionChanged inUtc = Moved with
+        {
+            MemberIds = ["member-1"],
+            PreviousStartTime = new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.Zero),
+            StartTime = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero),
+        };
+
+        // Act
+        await Subscriber().HandleAsync(inUtc, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Notification stored = _repository.Stored.Single();
+        Assert.That(stored.Text, Is.EqualTo("Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."));
+        Assert.That(stored.Id, Is.EqualTo("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-1"));
     }
 
     [Test]
@@ -64,6 +84,41 @@ public sealed class ClassSessionChangedSubscriberTests
                 ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-1", "member-1", "ClassSessionChanged", now),
                 ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-2", "member-2", "ClassSessionChanged", now),
             }));
+    }
+
+    [Test]
+    public async Task HandleAsync_WaitlistedMembers_StoresOneNotificationEachSayingTheyAreStillOnTheWaitlist()
+    {
+        // Arrange (#1025)
+        ClassSessionChanged moved = Moved with { MemberIds = ["member-1"], WaitlistedMemberIds = ["member-3", "member-4"] };
+
+        // Act
+        await Subscriber().HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the same id pattern as for a reserved member, and a text that promises no seat
+        Assert.That(
+            _repository.Stored.Select(notification => (notification.Id, notification.MemberId, notification.Kind, notification.Text)),
+            Is.EquivalentTo(new[]
+            {
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-1", "member-1", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Din booking gælder stadig, og du kan frit afmelde den."),
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-3", "member-3", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Du står stadig på ventelisten."),
+                ("class-session-changed:class-session-1:2026-12-02T18:30:00Z:member-4", "member-4", "ClassSessionChanged", "Dit hold er flyttet til den 02.12.2026 kl. 19:30. Du står stadig på ventelisten."),
+            }));
+    }
+
+    [Test]
+    public async Task HandleAsync_TheSameChangeTwiceWithWaitlistedMembers_StoresEachMemberOnce()
+    {
+        // Arrange (#1025)
+        ClassSessionChanged moved = Moved with { WaitlistedMemberIds = ["member-3"] };
+        ClassSessionChangedSubscriber subscriber = Subscriber();
+        await subscriber.HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        await subscriber.HandleAsync(moved, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored, Has.Count.EqualTo(3));
     }
 
     [Test]

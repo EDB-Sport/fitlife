@@ -109,8 +109,38 @@ public sealed class ReservationMadeSubscriberTests
         // Act
         await subscriber.HandleAsync(Sample, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the start in the offset the event carries, and no id. A seat from the waitlist is the same event
+        // Assert: the start in Danish time, and no id. A seat from the waitlist is the same event
         Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.12.2026 kl. 18:00 er bekræftet."));
+    }
+
+    [Test]
+    public async Task HandleAsync_ReservationMade_StartInUtcInWinter_TextNamesDanishTime()
+    {
+        // Arrange: 16:00 UTC is 17:00 in Danish winter time (#1065)
+        ReservationMade inUtc = Sample with { StartTime = new DateTimeOffset(2026, 12, 1, 16, 0, 0, TimeSpan.Zero) };
+        var repository = new InMemoryNotificationRepository();
+        var subscriber = new ReservationMadeSubscriber(repository, TimeProvider.System, new CapturingLogger());
+
+        // Act
+        await subscriber.HandleAsync(inUtc, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.12.2026 kl. 17:00 er bekræftet."));
+    }
+
+    [Test]
+    public async Task HandleAsync_ReservationMade_StartInUtcInSummer_TextNamesDanishTime()
+    {
+        // Arrange: 15:00 UTC is 17:00 in Danish summer time (#1065)
+        ReservationMade inUtc = Sample with { StartTime = new DateTimeOffset(2026, 6, 1, 15, 0, 0, TimeSpan.Zero) };
+        var repository = new InMemoryNotificationRepository();
+        var subscriber = new ReservationMadeSubscriber(repository, TimeProvider.System, new CapturingLogger());
+
+        // Act
+        await subscriber.HandleAsync(inUtc, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.06.2026 kl. 17:00 er bekræftet."));
     }
 
     /// <summary>The clock, stopped at one instant.</summary>

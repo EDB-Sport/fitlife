@@ -41,8 +41,21 @@ public sealed class ReservationCancelledSubscriberTests
         // Act
         await Subscriber().HandleAsync(Early, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the start in the offset the event carries
+        // Assert: the start in Danish time
         Assert.That(_repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.12.2026 kl. 18:00 er afmeldt."));
+    }
+
+    [Test]
+    public async Task HandleAsync_TheDayTheClocksChange_TextNamesDanishTime()
+    {
+        // Arrange: Danish time goes from +01:00 to +02:00 on 29.03.2026, so 01:30 UTC is 03:30 (#1065)
+        ReservationCancelled changed = Early with { StartTime = new DateTimeOffset(2026, 3, 29, 1, 30, 0, TimeSpan.Zero) };
+
+        // Act
+        await Subscriber().HandleAsync(changed, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 29.03.2026 kl. 03:30 er afmeldt."));
     }
 
     [Test]

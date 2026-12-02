@@ -72,6 +72,27 @@ public static class StaffTexts
         };
     }
 
+    /// <summary>Opens the list of who is on a class session (#1024).</summary>
+    public const string ShowParticipants = "Vis bookinger";
+
+    /// <summary>Closes the list of who is on a class session.</summary>
+    public const string HideParticipants = "Skjul bookinger";
+
+    /// <summary>The heading over the members with a reservation.</summary>
+    public const string ReservationsHeading = "Bookinger";
+
+    /// <summary>The heading over the waitlist.</summary>
+    public const string WaitlistHeading = "Venteliste";
+
+    /// <summary>Shown when nobody has a reservation.</summary>
+    public const string NoReservations = "Ingen har booket endnu.";
+
+    /// <summary>Shown for a member who joined before names were kept.</summary>
+    public const string MemberWithoutName = "Medlem uden navn";
+
+    /// <summary>Shown when Booking or Membership can't be read for the list.</summary>
+    public const string ParticipantsUnavailable = "Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt.";
+
     /// <summary>The notification log's list of members (#894), by e-mail address.</summary>
     public const string MemberLabel = "Medlem";
 

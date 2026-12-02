@@ -6,12 +6,13 @@ namespace McpServer.Booking;
 /// </summary>
 public interface IBookingClient
 {
-    /// <summary>Asks for the upcoming class sessions of a centre, or of every centre, in the order Booking answers them.</summary>
+    /// <summary>Asks for the upcoming class sessions of a centre and a class type, or of all of them, in the order Booking answers them.</summary>
     /// <param name="centerId">The centre; <see langword="null"/> for every centre.</param>
+    /// <param name="classTypeId">The class type; <see langword="null"/> for every class type.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The class sessions Booking answers, none changed.</returns>
     /// <exception cref="BookingUnavailableException">Booking answered an error, an answer that can't be read, or didn't answer at all.</exception>
-    Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken);
 
     /// <summary>The member's upcoming reservations and waitlist entries, with <c>GET /reservations/mine</c> (#265, #704).</summary>
     /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>

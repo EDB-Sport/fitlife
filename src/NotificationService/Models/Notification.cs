@@ -21,13 +21,11 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(ReservationMade reservationMade, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(reservationMade);
-        // In the offset the event carries, not Danish local time (#545)
-        string startTime = reservationMade.StartTime.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
         return new Notification(
             $"{ReservationMade.RoutingKey}:{reservationMade.ReservationId}",
             reservationMade.MemberId,
             nameof(ReservationMade),
-            $"Din booking på holdet den {startTime} er bekræftet.",
+            $"Din booking på holdet den {StartText(reservationMade.StartTime)} er bekræftet.",
             occurredAt);
     }
 
@@ -62,7 +60,7 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt));
     }
 
-    /// <summary>The notice of a class session's new start, to everyone reserved on it. They keep their reservation.</summary>
+    /// <summary>The notice of a class session's new start, to everyone reserved or waitlisted on it. They keep their reservation or waitlist entry (#1025).</summary>
     /// <param name="classSessionChanged">The event from Booking.</param>
     /// <param name="occurredAt">When they are sent.</param>
     /// <returns>One notification per member the event lists; none when it lists none.</returns>
@@ -71,13 +69,17 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
         ArgumentNullException.ThrowIfNull(classSessionChanged);
         // The schema's key is the class session and the new start; as UTC, so one instant gives one id
         string change = $"{ClassSessionChanged.RoutingKey}:{classSessionChanged.ClassSessionId}:{classSessionChanged.StartTime.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}";
-        string text = $"Dit hold er flyttet til den {StartText(classSessionChanged.StartTime)}. Din booking gælder stadig, og du kan frit afmelde den.";
-        return classSessionChanged.MemberIds.Select(memberId => new Notification(
-            $"{change}:{memberId}",
-            memberId,
-            nameof(ClassSessionChanged),
-            text,
-            occurredAt));
+        string moved = $"Dit hold er flyttet til den {StartText(classSessionChanged.StartTime)}.";
+        string reservedText = $"{moved} Din booking gælder stadig, og du kan frit afmelde den.";
+        string waitlistedText = $"{moved} Du står stadig på ventelisten.";
+        return classSessionChanged.MemberIds.Select(memberId => (MemberId: memberId, Text: reservedText))
+            .Concat((classSessionChanged.WaitlistedMemberIds ?? []).Select(memberId => (MemberId: memberId, Text: waitlistedText)))
+            .Select(member => new Notification(
+                $"{change}:{member.MemberId}",
+                member.MemberId,
+                nameof(ClassSessionChanged),
+                member.Text,
+                occurredAt));
     }
 
     /// <summary>The notice of a paused membership, with the period of the pause.</summary>
@@ -103,9 +105,9 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(MembershipCancelled membershipCancelled, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(membershipCancelled);
-        // The schema's key is the member: a membership is cancelled once
+        // The schema's key is the member and the last training day: a member who joins again and cancels again gets a new notification (#1041, #1059), while a redelivery of the same event carries the same day
         return new Notification(
-            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}",
+            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}:{membershipCancelled.LastTrainingDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             membershipCancelled.MemberId,
             nameof(MembershipCancelled),
             $"Dit medlemskab er opsagt. Din sidste træningsdag er {DayText(membershipCancelled.LastTrainingDay)}.",
@@ -128,15 +130,41 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt);
     }
 
+    /// <summary>The notice of a Betalingsfrist overskredet: the fee is still missing, and Booking has freed the member's seats (#1022).</summary>
+    /// <param name="paymentDeadlinePassed">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member whose fee is still missing.</returns>
+    public static Notification For(PaymentDeadlinePassed paymentDeadlinePassed, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(paymentDeadlinePassed);
+        // The schema's key is the member and the day the payment went missing: one notification per missing payment
+        return new Notification(
+            $"{PaymentDeadlinePassed.RoutingKey}:{paymentDeadlinePassed.MemberId}:{paymentDeadlinePassed.PaymentMissingSince.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            paymentDeadlinePassed.MemberId,
+            nameof(PaymentDeadlinePassed),
+            "Betalingen af dit medlemskab mangler stadig. Dine kommende bookinger og ventelistepladser er fjernet.",
+            occurredAt);
+    }
+
     // A date without a time, as dd.MM.yyyy
     private static string DayText(DateOnly day)
     {
         return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
-    // In the offset the event carries, not Danish local time (#545)
+    // Danish time, whatever offset the event carries (#1065). Europe/Copenhagen is the IANA id, which .NET 10
+    // accepts on Windows and Linux; the runtime image installs tzdata for it (Dockerfile).
+    private static readonly TimeZoneInfo DanishTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
+
+    // The one place an event's time becomes Danish local time (#1065)
+    private static DateTimeOffset InDanish(DateTimeOffset time)
+    {
+        return TimeZoneInfo.ConvertTime(time, DanishTimeZone);
+    }
+
+    // A start time as dd.MM.yyyy 'kl.' HH:mm in Danish local time (#1065)
     private static string StartText(DateTimeOffset startTime)
     {
-        return startTime.ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
+        return InDanish(startTime).ToString("dd.MM.yyyy 'kl.' HH:mm", CultureInfo.InvariantCulture);
     }
 }

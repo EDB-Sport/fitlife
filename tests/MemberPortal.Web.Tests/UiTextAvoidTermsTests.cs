@@ -104,6 +104,23 @@ public sealed class UiTextAvoidTermsTests
         Assert.That(findings, Is.Empty);
     }
 
+    [TestCase("<code>npx newman run account-registration.mock-tests.postman_collection.json # hver kunde</code>")]
+    [TestCase("<pre><code>npx newman run tests/postman/mocks/account-registration.json # hver kunde</code></pre>")]
+    [TestCase("<p>Rapporten fra <code>registration/newman/</code> gælder hver kunde.</p>")]
+    [TestCase("<code class=\"cmd\">tools/registration.sh # hver kunde</code>")]
+    public void AvoidTermCheck_OnProseInACodeSample_FindsTheTermAndSkipsThePath(string line)
+    {
+        // Arrange (#1020): only a path or a file name in a code element is skipped (it can't be renamed, #717); the other
+        // words in it are read as UI text
+        string razor = $"<h1>Velkommen</h1>\n{line}\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["Kunde", "Registration"]);
+
+        // Assert
+        Assert.That(findings, Has.Count.EqualTo(1).And.Contains("Fixture.razor:2: \"Kunde\""));
+    }
+
     [TestCase("@\"Velkommen, kunde.\"")]
     [TestCase("$@\"Velkommen, {Name}, kunde.\"")]
     [TestCase("@$\"Velkommen, {Name}, kunde.\"")]

@@ -45,18 +45,37 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public string? AccessToken { get; private set; }
 
-    public int DeclinedJoins { get; private set; }
+    public string? Name { get; private set; }
 
-    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    /// <summary>The name of each member who gave one (#1024).</summary>
+    public Dictionary<Guid, string> Names { get; } = [];
+
+    /// <summary>When set, looking names up fails with it.</summary>
+    public Exception? NamesFailure { get; set; }
+
+    public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
     {
-        DeclinedJoins++;
-        return JoinAsync(accessToken, cancellationToken);
+        if (NamesFailure is not null)
+        {
+            return Task.FromException<IReadOnlyDictionary<Guid, string>>(NamesFailure);
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(Names);
     }
 
-    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+    public int DeclinedJoins { get; private set; }
+
+    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, string? name, CancellationToken cancellationToken)
+    {
+        DeclinedJoins++;
+        return JoinAsync(accessToken, name, cancellationToken);
+    }
+
+    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
     {
         Calls++;
         AccessToken = accessToken;
+        Name = name;
         if (Failure is not null)
         {
             return Task.FromException<JoinMembershipAnswer>(Failure);

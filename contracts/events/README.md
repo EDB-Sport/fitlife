@@ -23,7 +23,7 @@ RabbitMQ can deliver an event more than once, so each consumer handles it only o
 | `class-session-cancelled` | Booking | `classSessionId`, and `memberId` per notice |
 | `class-session-changed` | Booking | `classSessionId` + `startTime` |
 | `membership-paused` | Membership | `memberId` + `from` + `to` (a pause still to come can be replaced by one with the same `from`) |
-| `membership-cancelled` | Membership | `memberId` |
+| `membership-cancelled` | Membership | `memberId` + `lastTrainingDay` (a member who joins again can cancel again) |
 | `payment-failed` | Membership | `memberId` + `failedAt` |
 | `payment-deadline-passed` | Membership | `memberId` + `paymentMissingSince` |
 
@@ -47,6 +47,6 @@ Commit the changed `*.schema.json` with the record. The `contract` job (`tools/c
 
 - **Exchange:** `fitlife.events` (durable topic). The routing key is the schema's file name, e.g. `reservation-made`.
 - **Queues:** one durable quorum queue per consuming service and event, `<service>.<routing key>`, e.g. `notification.reservation-made`.
-- **Failures:** a subscriber that throws gets the message again: 6 deliveries in all, the first plus 5 redeliveries (`x-delivery-limit: 5`), straight after each other. After that, and straight away for a body that isn't the event, the message goes to `<queue>.dead-letter` (exchange `fitlife.events.dead-letter`). Nothing is dropped silently.
+- **Failures:** a subscriber that throws gets the message again: 6 deliveries in all, the first plus 5 redeliveries (`x-delivery-limit: 5`). Before each redelivery the consumer waits 1, 2, 4, 8 and then 16 s (`QueueTopology.RedeliveryWait`, by the `x-delivery-count` header), about half a minute in all, so a short outage doesn't dead-letter the event (#1204). The waiting message stays unacknowledged; the queue's other messages are handled meanwhile. After the last failed delivery, and straight away for a body that isn't the event, the message goes to `<queue>.dead-letter` (exchange `fitlife.events.dead-letter`), and one Error line says so: `... message <MessageId> is dead-lettered`, with the queue. Each failed delivery before that logs an Error too, so the Grafana `error-rate` rule fires on a dead letter. Nothing is dropped silently.
 - **Dead-lettering is at-most-once** (RabbitMQ's default for quorum queues): RabbitMQ would drop a dead letter whose target queue is missing. The consumer declares `<queue>.dead-letter` before it consumes, and it has no length limit. `x-dead-letter-strategy: at-least-once` (with `x-overflow: reject-publish`) is the setting if that is ever not enough.
 - **Dead letters:** look at them in the management UI (http://localhost:15672, *Queues and Streams*, `<queue>.dead-letter`, *Get messages*). To replay one, publish its body again to `fitlife.events` with the routing key, once the cause is fixed. The subscriber is idempotent, so a replay is safe.

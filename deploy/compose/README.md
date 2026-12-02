@@ -10,6 +10,25 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 
 `compose.yaml` includes every group. Image versions are pinned, never `:latest`.
 
+## Light stack and full stack
+
+`loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
+`COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
+three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
+container. An existing `.env` written before #1009 has no `COMPOSE_PROFILES` line: add `COMPOSE_PROFILES=full`
+to it, or a plain `up` starts the light stack.
+
+| Set | Containers | Start it with (from this folder) |
+|---|---|---|
+| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+
+Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
+so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
+mock server: without Loki the log lines are only in `docker logs`, `/grafana/` answers 502, and a payment ("Bliv
+medlem", "Betal nu") fails. Use the full stack for the Grafana dashboards, the payment flows, the mock-tests
+collections and `tools/ci/api-tests.sh`.
+
 ## On a Mac
 
 From the repo root, first generate the status page's feature progress (needs `gh` or `gh.exe`, logged in, and `jq`):
@@ -117,6 +136,7 @@ Run one service from your IDE or with `dotnet watch`, against the rest of the st
 | `member-portal` | `src/MemberPortal.Web` | 5066 | `MEMBER_PORTAL_URL` |
 | `membership-svc` | `src/MembershipService` | 5082 | `MEMBERSHIP_URL` |
 | `notification-svc` | `src/NotificationService` | 5083 | `NOTIFICATION_URL` |
+| `training-svc` | `src/TrainingService` | 5084 | `TRAINING_URL` |
 
 Booking, here. From this folder, with the stack up:
 
@@ -228,6 +248,8 @@ A new secret: add it to `.env.example`, to the `vault` service's environment in 
 
 `mongodb/init/01-service-users.js` runs the first time MongoDB starts with an empty volume. For each name in `SERVICE_DATABASES` it creates the database `<name>` and the user `<name>-svc` with `readWrite` on that database only, so a service can't read another service's data (`docs/TECHNICAL_REFERENCE.md` section 1).
 
+The container runs mongod with `--wiredTigerCacheSizeGB 0.25` and `mem_limit: 512m` (#1007): WiredTiger's cache defaults to half of (RAM − 1 GB), so a stack or a test run could take several GB of a 10 GB WSL VM and stall the machine. The integration tests' MongoDB containers cap the cache the same way (`tests/FitLife.MongoDb.Testing`, #1007). `mongodb-cache.test.sh` checks both settings.
+
 A service's connection string inside the stack:
 
 ```
@@ -253,7 +275,7 @@ mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=boo
 1. Add the service to `services.yml`: name it `<name>-svc`, listen on 8080, give it a `healthcheck` on `/health`, and pass its MongoDB and RabbitMQ hosts, the Vault address and `VAULT_DEV_ROOT_TOKEN` as environment variables. Its passwords come from Vault, at `secret/<name>-svc`.
 2. If it has a database: add its name to `SERVICE_DATABASES` in `infrastructure.yml`, add `<NAME>_DB_PASSWORD` there (under `x-service-secrets`) and to `.env.example`, then `docker compose down -v` so the init script runs again. Vault gets the new secret on its next start.
 3. If it has an HTTP API: add a `location /api/<context>/` block to the Nginx template and the `<NAME>_URL` variable to the gateway in `services.yml`.
-4. Logging: pass `LOKI_URL: http://loki:3100` to the service, log with the labels and fields below, and if `grafana/provisioning/alerting/error-rate.yml` has no rule for its name yet, add an error-rate rule for it there.
+4. Logging: pass `LOKI_URL: http://loki:3100` to the service, log with the labels and fields below, and if `grafana/provisioning/alerting/error-rate.yml` has no rule for its name yet, add an error-rate rule for it there. Register `RequestLogMiddleware` after `CorrelationIdMiddleware` in its `Program.cs`, so it shows on the request panels (it needs a `TimeProvider` in the services).
 
 ## Logging and monitoring
 
@@ -271,13 +293,17 @@ What the dashboard and alert rules expect from a service's log lines (the NLog c
 
 Only those three are labels: Loki indexes labels, so ids belong in the JSON body, where LogQL's `| json` reads them.
 
+**Request panels and latency alert (#976).** Booking, Identity, Membership and Notification write one `RequestFinished` line per finished request, with the JSON fields `Method`, `Route`, `StatusCode` and `ElapsedMs` (`libs/FitLife.Correlation/RequestLogMiddleware.cs`). `Route` is the route template, never the path, so no id from a path is logged, and `/health` and `/health/live` write no line. The row "Requests (rate, errors, duration)" at the bottom of the FitLife logs dashboard reads those lines: requests per second, the share of 5xx answers and the p95 latency per service, filtered by the Service box only. `alerting/latency.yml` fires when Booking's p95 of the last minute has been over 2 seconds for 5 minutes (TO-BE-kontekst §5: Booking answers within 2 seconds at peak load). A minute without requests counts as OK and starts the 5 minutes again. The numbers come from log lines: there is no metrics store and no tracing, so the correlation ID is how one request is followed.
+
 Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioning`; Azure mounts the same files, one secret volume per folder, so the folders hold no subfolders, #277):
 
 | File | What |
 |---|---|
 | `datasources/loki.yml` | The Loki datasource, uid `loki`. Its URL is `LOKI_URL` on the Grafana container: `http://loki:3100` here, `http://127.0.0.1:3100` in Azure. |
-| `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId. |
+| `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId; below them the request panels (#976). |
 | `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to Grafana's default contact point until the team picks a channel. |
+| `alerting/latency.yml` | One rule: Booking's p95 latency over 2 seconds for 5 minutes (#976). |
+| `alerting/server-errors.yml` | One rule per API service (Booking, Identity, Membership, Notification): more than 5 % of its answers in 5 minutes were 5xx, for 5 minutes, and only with at least 20 requests in the window (#1149). It sees what error lines miss, such as a 503 because another service is down. It can't see a service that gets no requests, or one that is stopped and so logs nothing: Azure's liveness probes restart those, and in compose `docker compose ps` shows them. |
 
 Provisioned dashboards and rules can't be saved from the Grafana UI. To change one, edit it in the UI, export the JSON (dashboard: Share → Export; rule: More → Export), put it in the file and open a PR. Grafana reloads dashboards within 30 seconds; datasources and alert rules on restart (`docker compose restart grafana`).
 

@@ -44,7 +44,7 @@
                             <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
                             <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
                             <span class="chip chip-booked">Booket</span>
-                            <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary">Afmeld</button>
+                            <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Afmeld" Row="@RowText(reservation)" /></button>
                         </li>
                     }
                 </ul>
@@ -65,7 +65,7 @@
                         <time>@When(entry.StartsAt)</time>
                         <span class="what"><strong>@entry.ClassTypeName</strong>, @entry.CenterName</span>
                         <span class="chip chip-waitlist">Nummer @entry.Position på ventelisten</span>
-                        <button type="submit" form="@LeaveFormName" name="@nameof(LeaveClassSessionId)" value="@entry.ClassSessionId" class="btn btn-sm btn-outline-secondary">Forlad ventelisten</button>
+                        <button type="submit" form="@LeaveFormName" name="@nameof(LeaveClassSessionId)" value="@entry.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Forlad ventelisten" Row="@RowText(entry)" /></button>
                     </li>
                 }
             </ul>

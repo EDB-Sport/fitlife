@@ -16,6 +16,9 @@ The rows are in `GLOSSARY.md`; this is the part Identity uses.
 | Konto | The log-in identity of a person: e-mail address (the log-in name), password hash and roles | `Account` |
 | Rolle | What an account may do: Medlem, Træner or Admin, carried as a claim in the token | `Role` |
 | Personale | The people who run the centre: an account with the role Træner or Admin. Admin may do everything Træner may. Policy in code: `TraenerOrAdmin` (see GLOSSARY.md) | `Staff` |
+| Demo-konto | A test account, one per role, that Identity seeds for the demo and the Postman collections (#237) | `DemoAccountSeeder` |
+| Log ind | A person gives the e-mail address and the password of their account and gets a token | `LogInCommand` |
+| Token | The signed JWT a log-in gives: the account id (`sub`) and its roles as claims, checked by every service | `TokenWriter` |
 
 Words from other contexts that we do **not** use here:
 

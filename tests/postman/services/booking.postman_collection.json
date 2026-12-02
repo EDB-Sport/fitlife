@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c2f4a1-9d3e-4c8a-a1f6-2e5d7c9b0a43",
     "name": "FitLife Booking",
-    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, my reservations, join and leave the waitlist, cancel my reservation and cancel the class session, with the error cases. Needs baseUrl, traenerEmail, traenerPassword, adminEmail and adminPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
+    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, my reservations, join and leave the waitlist, who is on the class session, cancel my reservation and cancel the class session, with the error cases. Needs baseUrl, traenerEmail, traenerPassword, adminEmail and adminPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -1182,6 +1182,129 @@
             "class-sessions",
             "{{classSessionId}}",
             "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "participants"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants: unknown class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Code is ClassSessionNotFound\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionNotFound\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{unknownClassSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{unknownClassSessionId}}",
+            "participants"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"M1 has the reservation, and M2 is first on the waitlist\", function () {",
+              "    const participants = pm.response.json();",
+              "    pm.expect(participants.reservations).to.eql([{ memberId: pm.collectionVariables.get(\"member1Id\") }]);",
+              "    pm.expect(participants.waitlistEntries).to.have.lengthOf(1);",
+              "    pm.expect(participants.waitlistEntries[0].position).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "participants"
           ]
         }
       }

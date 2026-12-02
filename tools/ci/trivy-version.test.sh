@@ -24,18 +24,6 @@ trivy_versions() {
   ' "$1"
 }
 
-# expect <description> <command...>
-expect() {
-  local description=$1
-  shift
-  if "$@"; then
-    echo "PASS  $description"
-  else
-    echo "FAIL  $description"
-    failures=$((failures + 1))
-  fi
-}
-
 for name in image-scan.yml release.yml; do
   versions=$(trivy_versions "$root/.github/workflows/$name")
   expect "$name has a Trivy step" test -n "$versions"

@@ -63,6 +63,9 @@ public static class ErrorSentences
     /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
     public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
 
+    /// <summary>Membership's <c>ConcurrentChange</c>: the save lost to another request on the same membership (#945, #1095).</summary>
+    public const string MembershipConcurrentChange = "Dit medlemskab blev ændret imens. Prøv igen.";
+
     /// <summary>Membership's <c>ChargeDeclined</c>: the payment provider did not accept the charge (#535).</summary>
     public const string ChargeDeclined = "Betalingen blev afvist. Prøv igen senere.";
 
@@ -87,7 +90,11 @@ public static class ErrorSentences
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
-    /// <summary>The sentence for a service's problem-details <c>code</c>, never its text. The codes are compared exactly, as the services send them.</summary>
+    /// <summary>
+    /// The sentence for a problem-details <c>code</c> of Booking (or of Identity), never its text. The codes are compared exactly, as the
+    /// services send them. A page that shows Membership's answer uses <see cref="ForMembershipCode"/>: both services answer
+    /// <c>ConcurrentChange</c>, and each has its own sentence (#1095).
+    /// </summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
     public static string ForCode(string? code)
@@ -116,5 +123,18 @@ public static class ErrorSentences
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             _ => Generic,
         };
+    }
+
+    /// <summary>The sentence for a problem-details <c>code</c> of Membership, never its text: <see cref="ForCode"/>, except that its <c>ConcurrentChange</c> is about the membership (#1095).</summary>
+    /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="Generic"/> for any code the portal has no sentence for.</returns>
+    public static string ForMembershipCode(string? code)
+    {
+        if (string.Equals(code, "ConcurrentChange", StringComparison.Ordinal))
+        {
+            return MembershipConcurrentChange;
+        }
+
+        return ForCode(code);
     }
 }

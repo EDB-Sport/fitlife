@@ -20,7 +20,7 @@ Every page follows one pattern, so a page issue doesn't invent its own:
 - A static page uses `EditForm` and a form post, with no spinner: the answer is the page.
 - Interactive Server only with a reason in the PR (ADR 003, "Must do").
 - An interactive part shows `LoadingText`, then the list, `EmptyState` or `Alert`.
-- A client call that a service can refuse returns `ClientResult<T>` (`Clients/ClientResult.cs`): ok with the value, or a problem with the status and the service's `code`, read by `ProblemDetailsReader`, the one place that parses problem details. The page shows `ErrorSentences.ForCode(result.Code)`; an unknown or empty code gives the generic sentence (#730).
+- A client call that a service can refuse returns `ClientResult<T>` (`Clients/ClientResult.cs`): ok with the value, or a problem with the status and the service's `code`, read by `ProblemDetailsReader`, the one place that parses problem details. The page shows `ErrorSentences.ForCode(result.Code)`, or `ForMembershipCode` for Membership's answer, because both services answer `ConcurrentChange` and each has its own sentence (#1095); an unknown or empty code gives the generic sentence (#730).
 
 The worked example is [`Components/Pages/Membership/MyMembership.razor`](Components/Pages/Membership/MyMembership.razor): a static page that submits with `EditForm` and form posts, shows the confirmation and the failed state in `Alert` and the empty state in `EmptyState`. `MainLayout` wraps `@Body` in an `ErrorBoundary` that shows `ErrorSentences.PageFailed` in place of a page whose component throws.
 

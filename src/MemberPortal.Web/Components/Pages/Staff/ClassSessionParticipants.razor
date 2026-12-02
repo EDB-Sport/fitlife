@@ -1,0 +1,8 @@
+@if (ErrorSentence is not null)
+{
+    <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+}
+else
+{
+    <ParticipantList Participants="Participants" Names="Names" />
+}

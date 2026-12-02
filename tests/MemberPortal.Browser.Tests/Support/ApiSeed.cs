@@ -124,18 +124,8 @@ public sealed class ApiSeed : IDisposable
     /// <returns>The account the flow logs in with.</returns>
     public async Task<SeededMember> RegisterMemberAsync(CancellationToken cancellationToken = default)
     {
-        string email = $"{Guid.NewGuid():D}@example.test";
-        string password = $"pw-{Guid.NewGuid():D}";
-
-        using (var account = new HttpRequestMessage(HttpMethod.Post, AccountsPath) { Content = JsonContent.Create(new CreateAccountRequest(email, password)) })
-        using (HttpResponseMessage response = await _http.SendAsync(account, cancellationToken).ConfigureAwait(false))
-        {
-            if (response.StatusCode != HttpStatusCode.Created)
-            {
-                throw new InvalidOperationException($"Identity answered {(int)response.StatusCode} when ApiSeed created the member's account.");
-            }
-        }
-
+        SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
+        (string email, string password) = (account.Email, account.Password);
         _memberToken = await LogInAsync(email, password, cancellationToken).ConfigureAwait(false);
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
@@ -144,6 +134,27 @@ public sealed class ApiSeed : IDisposable
         if (joined.StatusCode != HttpStatusCode.Created)
         {
             throw new InvalidOperationException($"Membership answered {(int)joined.StatusCode} when ApiSeed made the member's account a member.");
+        }
+
+        return new SeededMember(email, password);
+    }
+
+    /// <summary>
+    /// Registers a fresh account that hasn't joined (#939): a unique e-mail address and password, nothing more, so the flow
+    /// can go through Bliv medlem in the browser.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The account the flow logs in with.</returns>
+    public async Task<SeededMember> RegisterAccountAsync(CancellationToken cancellationToken = default)
+    {
+        string email = $"{Guid.NewGuid():D}@example.test";
+        string password = $"pw-{Guid.NewGuid():D}";
+
+        using var account = new HttpRequestMessage(HttpMethod.Post, AccountsPath) { Content = JsonContent.Create(new CreateAccountRequest(email, password)) };
+        using HttpResponseMessage response = await _http.SendAsync(account, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidOperationException($"Identity answered {(int)response.StatusCode} when ApiSeed created the member's account.");
         }
 
         return new SeededMember(email, password);

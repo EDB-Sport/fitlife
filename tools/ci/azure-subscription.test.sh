@@ -26,20 +26,19 @@ printf '%b' "$FAKE_ACCOUNTS"
 EOF
 chmod +x "$work/bin/az"
 
-# expect <label> <expected output> <expected exit code> <accounts> <explicit input> <list>
-expect() {
+# expect_subscription <label> <expected output> <expected exit code> <accounts> <explicit input> <list>
+expect_subscription() {
   local label=$1 want_out=$2 want_status=$3 accounts=$4 out status
   shift 4
   out=$(PATH="$work/bin:$PATH" FAKE_ACCOUNTS="$accounts" bash "$script" "$@" 2>&1)
   status=$?
   if [ "$out" = "$want_out" ] && [ "$status" -eq "$want_status" ]; then
-    echo "PASS  $label"
+    pass "$label"
   else
-    echo "FAIL  $label"
+    fail "$label"
     test_report_got "$script" "$@"
     echo "      expected: $want_out (exit $want_status)"
     echo "      got:      $out (exit $status)"
-    failures=$((failures + 1))
   fi
 }
 
@@ -47,24 +46,24 @@ a=aaaaaaaa-0000-0000-0000-000000000001
 b=bbbbbbbb-0000-0000-0000-000000000002
 c=cccccccc-0000-0000-0000-000000000003
 
-expect "the first subscription in the list is used when it is Enabled" "$a" 0 \
+expect_subscription "the first subscription in the list is used when it is Enabled" "$a" 0 \
   "$a\tEnabled\n$b\tEnabled\n" "" "$a,$b"
-expect "a Disabled one (credit used up) is skipped for the next Enabled one" "$b" 0 \
+expect_subscription "a Disabled one (credit used up) is skipped for the next Enabled one" "$b" 0 \
   "$a\tDisabled\n$b\tEnabled\n" "" "$a,$b"
-expect "the list's order wins, not the order az lists them in" "$b" 0 \
+expect_subscription "the list's order wins, not the order az lists them in" "$b" 0 \
   "$a\tEnabled\n$b\tEnabled\n" "" "$b,$a"
-expect "one the deploy identity has no role on is skipped" "$b" 0 \
+expect_subscription "one the deploy identity has no role on is skipped" "$b" 0 \
   "$b\tEnabled\n" "" "$a,$b"
-expect "spaces around the commas are allowed" "$b" 0 \
+expect_subscription "spaces around the commas are allowed" "$b" 0 \
   "$a\tDisabled\n$b\tEnabled\n" "" "$a , $b"
-expect "with none Enabled the run fails and lists what it saw" \
+expect_subscription "with none Enabled the run fails and lists what it saw" \
   "::error::No Enabled subscription in AZURE_SUBSCRIPTION_IDS: $a Disabled, $b Warned, $c not visible to the deploy identity" 1 \
   "$a\tDisabled\n$b\tWarned\n" "" "$a,$b,$c"
-expect "an explicit subscription input wins over the list" "$c" 0 \
+expect_subscription "an explicit subscription input wins over the list" "$c" 0 \
   "$a\tEnabled\n" "$c" "$a"
-expect "an explicit input needs no list" "$c" 0 \
+expect_subscription "an explicit input needs no list" "$c" 0 \
   "" "$c" ""
-expect "with no input and an empty list the run fails and says what to set" \
+expect_subscription "with no input and an empty list the run fails and says what to set" \
   "::error::No subscription to deploy to: set the repository variable AZURE_SUBSCRIPTION_IDS or give the subscription input" 1 \
   "" "" ""
 

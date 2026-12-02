@@ -11,6 +11,7 @@ services:
       BOOKING_URL: ${BOOKING_URL:-http://booking-svc:8080}
       MEMBERSHIP_URL: ${MEMBERSHIP_URL:-http://membership-svc:8080}
       NOTIFICATION_URL: ${NOTIFICATION_URL:-http://notification-svc:8080} # the delivery log for staff (#221)
+      TRAINING_URL: ${TRAINING_URL:-http://training-svc:8080} # personal training (#1109)
       IDENTITY_URL: ${IDENTITY_URL:-http://identity-svc:8080}
       MCP_SERVER_URL: ${MCP_SERVER_URL:-http://mcp-server:8080} # the MCP server (#213), on /mcp
       MEMBER_PORTAL_URL: ${MEMBER_PORTAL_URL:-http://member-portal:8080} # the Blazor UI (#8), on every path that isn't /api/ or /health
@@ -36,7 +37,7 @@ services:
       dockerfile: src/IdentityService/Dockerfile
     image: fitlife/identityservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is identity-svc in appsettings.json
       # Secrets from Vault (#17): secret/identity-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -80,7 +81,7 @@ services:
       dockerfile: src/BookingService/Dockerfile
     image: fitlife/bookingservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is booking-svc in appsettings.json
       # Secrets from Vault (#17): secret/booking-svc (Vault:Path in appsettings.json), loaded at startup.
       # The service waits for Vault and the seed job itself (Vault:WaitSeconds), so it needs no depends_on.
@@ -112,7 +113,7 @@ services:
       dockerfile: src/MembershipService/Dockerfile
     image: fitlife/membershipservice:local
     environment:
-      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
+      ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is membership-svc in appsettings.json
       # Secrets from Vault (#17): secret/membership-svc (Vault:Path in appsettings.json), loaded at startup:
       # MongoDb:Password and Jwt:SigningKey. The service waits for Vault itself, so it needs no depends_on.
@@ -177,6 +178,28 @@ services:
       # The generated feature status file (#723) and the smoke collection's report in status/newman/ (#724), read-only:
       # the script on the host and the newman service write them, never the portal
       - ../../status:/app/status:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  training-svc:
+    # TrainingService (#1109): personal training with a Træner. /health only for now; the milestone v1.1.0 adds its features.
+    # The gateway serves it at /api/training/.
+    build:
+      context: ../..
+      dockerfile: src/TrainingService/Dockerfile
+    image: fitlife/trainingservice:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717); Azure leaves it unset, so it runs Production
+      Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is training-svc in appsettings.json
+      MongoDb__Host: mongodb
+      MongoDb__Port: "27017"
+      # Secrets from Vault (#259): secret/training-svc (Vault:Path in appsettings.json) holds MongoDb:Password and
+      # Jwt:SigningKey. The service waits for Vault and the seed job itself (Vault:WaitSeconds).
+      Vault__Address: http://vault:8200 # infrastructure.yml
+      Vault__Token: ${VAULT_DEV_ROOT_TOKEN:?set it in deploy/compose/.env}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

@@ -226,14 +226,16 @@ public sealed class OpenPersonalTrainingTests : BunitContext
 
         // Act
         IElement row = Render<MyClassSessions>().Find(".my-personal-training");
+        IElement button = row.QuerySelectorAll("button").Single();
 
         // Assert
         Assert.Multiple(() =>
         {
             Assert.That(row.QuerySelector("time")?.TextContent, Is.EqualTo("09:00"));
             Assert.That(row.QuerySelector(".chip")?.TextContent, Is.EqualTo("Ledig"));
-            Assert.That(row.QuerySelector("button")?.TextContent, Is.EqualTo("Fjern"));
-            Assert.That(row.QuerySelector("button")?.GetAttribute("value"), Is.EqualTo(Free.Id.ToString()));
+            Assert.That(AccessibleName.VisibleOf(button), Is.EqualTo("Fjern"));
+            Assert.That(AccessibleName.Of(button), Is.EqualTo("Fjern Personlig træning 03-12-2026 09:00"));
+            Assert.That(button.GetAttribute("value"), Is.EqualTo(Free.Id.ToString()));
         });
     }
 

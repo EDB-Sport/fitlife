@@ -19,7 +19,7 @@ Proof of concept for FitLife Digital: .NET 10 microservices with lightweight Bla
 
 ## Run the demo
 
-Start the PoC on your own machine and walk through the main flow in the member portal. It needs Docker. Every step below works on `develop`, except the Notifikationslog, which answers HTTP 400 until #1046 is merged.
+Start the PoC on your own machine and walk through the main flow in the member portal. It needs Docker. Every step below works on `develop`.
 
 **1. Start the stack.** From the repo root, generate the feature status the status page shows (it needs `gh` and `jq`), then start the stack from `deploy/compose/`. More, such as stopping it and running one service from the IDE, is under [Start and stop](deploy/compose/README.md#start-and-stop).
 
@@ -53,7 +53,7 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 5. A waitlist needs a full class session. Log out ("Log ud"), log in as the Træner, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up member B at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".
 6. Log out, and log in again at `/log-ind` as member A. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1." `/mine-bookinger` shows the waitlist entry with its position.
 7. Log out, log in at `/log-ind` as member B, and press "Afmeld" on `/mine-bookinger`: "Din booking er afmeldt." Log out, log in as member A: `/mine-bookinger` now lists the reservation as "Booket", and the waitlist is empty.
-8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". **On `develop` today this answers HTTP 400** (#1046); once that is merged, A's log shows "Din booking på holdet den … er bekræftet." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
+8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Din booking på holdet den … er bekræftet." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
 
 **4. The membership flows.** Log in as a member you signed up (member B is done booking) and open `/mit-medlemskab` ("Mit medlemskab"). It shows the membership type, the start date and the status, "Aktiv".
 
@@ -62,7 +62,7 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 3. Cancel: press "Opsig medlemskab", read the question and press "Bekræft opsigelse": "Dit medlemskab er opsagt. Sidste træningsdag er …", and the status is "Opsagt".
 4. Betaling mangler: sign up a third member at `/bliv-medlem` with "Lokal test: afvis den første betaling" ticked (compose only, see [Mock server](deploy/compose/README.md#mock-server)). `/mit-medlemskab` shows the status "Betaling mangler" and "Betal nu". Press it: "Din betaling er modtaget." and the status is "Aktiv".
 
-**5. Staff: move and cancel a class session.** Schedule a class session as in step 3.5, and book it as a member. Then, as the Træner on `/personale/hold` (the Notifikationslog lines below show once #1046 is merged):
+**5. Staff: move and cancel a class session.** Schedule a class session as in step 3.5, and book it as a member. Then, as the Træner on `/personale/hold`:
 
 1. Move it: change its "Ny starttid" and press "Flyt": "Holdets starttid er flyttet." The member keeps the reservation (the row still shows "0 af 1"), and the member's Notifikationslog gets "Dit hold er flyttet til den … Din booking gælder stadig, og du kan frit afmelde den."
 2. Cancel it: press "Aflys": "Holdet er aflyst." and its row says "Aflyst". The reservation is freed, and the member's Notifikationslog gets "Dit hold den … er aflyst. Din booking eller ventelisteplads er fjernet."

@@ -135,6 +135,7 @@ Run one service from your IDE or with `dotnet watch`, against the rest of the st
 | `member-portal` | `src/MemberPortal.Web` | 5066 | `MEMBER_PORTAL_URL` |
 | `membership-svc` | `src/MembershipService` | 5082 | `MEMBERSHIP_URL` |
 | `notification-svc` | `src/NotificationService` | 5083 | `NOTIFICATION_URL` |
+| `training-svc` | `src/TrainingService` | 5084 | `TRAINING_URL` |
 
 Booking, here. From this folder, with the stack up:
 

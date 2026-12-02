@@ -49,7 +49,7 @@ public sealed class RecordingEventPublisher : IEventPublisher
     /// <summary>How many publishes were tried, failed ones included.</summary>
     public int Attempts => Volatile.Read(ref _attempts);
 
-    /// <summary>Completes at the first publish that is tried.</summary>
+    /// <summary>Completes at the first publish attempt, once its outcome is decided (#1214).</summary>
     public Task FirstAttempt => _firstAttempt.Task;
 
     /// <inheritdoc />
@@ -64,12 +64,15 @@ public sealed class RecordingEventPublisher : IEventPublisher
         where TEvent : IIntegrationEvent
     {
         Interlocked.Increment(ref _attempts);
-        _firstAttempt.TrySetResult();
         Exception? failure = Failure;
         if (failure is null && SucceedingPublishes is { } succeeding && Published.Count >= succeeding)
         {
             failure = new InvalidOperationException("RabbitMQ went away.");
         }
+
+        // Only once the outcome is decided: a test that changes Failure or SucceedingPublishes after this signal
+        // must not change an attempt it was told about (#1214)
+        _firstAttempt.TrySetResult();
 
         if (failure is not null)
         {

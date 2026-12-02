@@ -134,6 +134,7 @@ public sealed class PendingEventsJobTests
         _rabbitMq.Failure = new InvalidOperationException("RabbitMQ is down.");
         using PendingEventsJob job = Job();
         await job.StartAsync(CancellationToken.None).ConfigureAwait(false);
+        // FirstAttempt completes only once the attempt's outcome is decided, so this cannot make that attempt publish (#1214)
         await _rabbitMq.FirstAttempt.WaitAsync(TestTimeout).ConfigureAwait(false);
         _rabbitMq.Failure = null;
 

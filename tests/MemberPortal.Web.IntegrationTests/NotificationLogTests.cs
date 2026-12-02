@@ -186,7 +186,12 @@ public sealed class NotificationLogTests : IDisposable
             return Task.FromResult<Guid?>(accountId == AnnaAccount ? AnnaMember : null);
         }
 
-        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This page shows no names.");
+        }
+
+        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The notification log only looks up a member id.");
         }

@@ -29,6 +29,19 @@ internal sealed class NotificationHost : WebApplicationFactory<notification::Pro
             ConsumingAsync<ClassSessionChanged>()).WaitAsync(timeout);
     }
 
+    /// <summary>Starts the host and waits until its queues for Membership's events are bound, so no published event is missed.</summary>
+    /// <param name="timeout">How long to wait.</param>
+    /// <returns>A task that completes when it consumes.</returns>
+    public Task StartConsumingMembershipEventsAsync(TimeSpan timeout)
+    {
+        CreateClient().Dispose(); // starts the host; the consumers bind their queues in the background
+        return Task.WhenAll(
+            ConsumingAsync<PaymentFailed>(),
+            ConsumingAsync<MembershipPaused>(),
+            ConsumingAsync<MembershipCancelled>(),
+            ConsumingAsync<PaymentDeadlinePassed>()).WaitAsync(timeout);
+    }
+
     private Task ConsumingAsync<TEvent>()
         where TEvent : IIntegrationEvent
     {

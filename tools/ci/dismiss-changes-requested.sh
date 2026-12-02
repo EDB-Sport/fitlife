@@ -4,7 +4,8 @@
 # Run by .github/workflows/dismiss-changes-requested.yml when a review is submitted. It dismisses nothing unless
 # that review is an approval by someone other than the PR author who has write access (the repo is public, so
 # anyone can leave an approving review). Then it dismisses each other reviewer's review that still requests changes
-# and came before the approval. A reviewer's review that counts is their latest APPROVED, CHANGES_REQUESTED or
+# and came before the approval, on a different commit (the author pushed after it, METHODOLOGY section 3: a review
+# on the same commit stays, #1178). A reviewer's review that counts is their latest APPROVED, CHANGES_REQUESTED or
 # DISMISSED one; a later COMMENTED review doesn't replace it, as on GitHub. Review ids grow with time, so "before"
 # is a smaller id.
 # Usage: tools/ci/dismiss-changes-requested.sh
@@ -41,14 +42,17 @@ esac
 
 reviews=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100") || exit 1
 blocking=$(jq -rs --arg approver "$REVIEWER" --argjson approval "$REVIEW_ID" '
-  (add // [])
+  (add // []) as $all
+  | ($all | map(select(.id == $approval)) | first | .commit_id) as $approved_commit
+  | $all
   | map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))
   | group_by(.user.login) | map(max_by(.id))
-  | map(select(.state == "CHANGES_REQUESTED" and .user.login != $approver and .id < $approval))
+  | map(select(.state == "CHANGES_REQUESTED" and .user.login != $approver and .id < $approval
+    and $approved_commit != null and .commit_id != $approved_commit))
   | sort_by(.id) | .[] | "\(.id) \(.user.login)"' <<<"$reviews") || exit 1
 
 if [ -z "$blocking" ]; then
-  echo "dismiss-changes-requested: no earlier review requests changes"
+  echo "dismiss-changes-requested: no review on an earlier commit requests changes"
   exit 0
 fi
 

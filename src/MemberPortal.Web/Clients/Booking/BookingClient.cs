@@ -139,6 +139,37 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     }
 
     /// <inheritdoc />
+    public async Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var path = new Uri($"{ClassSessionsPath}/{classSessionId}/participants", UriKind.Relative);
+            using HttpResponseMessage response = await http.GetAsync(path, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            ParticipantsResponse? answer = await response.Content.ReadFromJsonAsync<ParticipantsResponse>(cancellationToken).ConfigureAwait(false);
+            if (answer?.Reservations is null || answer.WaitlistEntries is null)
+            {
+                throw new BookingUnavailableException("Booking's answer has no reservations and waitlist entries.");
+            }
+
+            return answer;
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new BookingUnavailableException("Booking's answer isn't who is on a class session.", exception);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
     {
         try

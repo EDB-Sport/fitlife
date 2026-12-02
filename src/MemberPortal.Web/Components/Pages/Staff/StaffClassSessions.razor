@@ -74,12 +74,15 @@
             <tbody>
                 @foreach (ClassSessionResponse session in ClassSessions)
                 {
-                    <tr class="class-session">
+                    <tr class="class-session" id="@($"hold-{session.Id}")">
                         <td>@StaffTime.Show(session.StartTime)</td>
                         <td>@session.ClassTypeName</td>
                         <td>@session.CenterName</td>
                         <td>@session.InstructorName</td>
-                        <td>@Seats(session)</td>
+                        <td>
+                            @Seats(session)
+                            <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)"><RowLabel Text="@ParticipantsLinkText(session.Id)" Row="@RowText(session)" /></a>
+                        </td>
                         <td>
                             @if (!session.IsCancelled)
                             {
@@ -102,6 +105,12 @@
                             }
                         </td>
                     </tr>
+                    @if (session.Id == ShownClassSessionId)
+                    {
+                        <tr class="participants">
+                            <td colspan="6"><ClassSessionParticipants ClassSessionId="session.Id" /></td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>

@@ -10,7 +10,8 @@ namespace BookingService.Api;
 
 /// <summary>
 /// The class schedule over HTTP: reading it (#254, <see cref="GetClassSessionsQueryHandler"/>), scheduling a class session on it
-/// (#238, <see cref="ScheduleClassSessionCommandHandler"/>), cancelling one (#239) and moving one to a new start (#241).
+/// (#238, <see cref="ScheduleClassSessionCommandHandler"/>), cancelling one (#239), moving one to a new start (#241)
+/// and who is on one (#1024).
 /// </summary>
 [ApiController]
 [Route("class-sessions")]
@@ -244,6 +245,33 @@ public sealed class ClassScheduleController : ControllerBase
             default:
                 throw new UnreachableException($"ChangeClassSessionCapacityOutcome.{outcome} has no status code.");
         }
+    }
+
+    /// <summary>Who is on a class session (#1024): the members who have a reservation, and the waitlist by position. Ids only: Membership knows the names.</summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="getParticipants">Reads the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="403">The token has neither the role Træner nor Admin.</response>
+    /// <response code="404">No such class session (code ClassSessionNotFound).</response>
+    [HttpGet("{id:guid}/participants")]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(CancelClassSessionOutcome.ClassSessionNotFound))]
+    [Authorize(Roles = FitLifeRoles.Traener + "," + FitLifeRoles.Admin)]
+    [ProducesResponseType<ParticipantsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<Results<Ok<ParticipantsResponse>, ProblemHttpResult>> GetParticipants(Guid id, [FromServices] GetParticipantsQueryHandler getParticipants, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getParticipants);
+        Participants? participants = await getParticipants.Handle(new GetParticipantsQuery(id), cancellationToken).ConfigureAwait(false);
+        if (participants is null)
+        {
+            return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", nameof(CancelClassSessionOutcome.ClassSessionNotFound));
+        }
+
+        return TypedResults.Ok(new ParticipantsResponse(
+            [.. participants.ReservedMemberIds.Select(memberId => new ParticipantReservationResponse(memberId))],
+            [.. participants.WaitlistEntries.Select(entry => new ParticipantWaitlistEntryResponse(entry.MemberId, entry.Position))]));
     }
 
     private static ProblemHttpResult CancellationProblem(int status, string title, CancelClassSessionOutcome outcome)

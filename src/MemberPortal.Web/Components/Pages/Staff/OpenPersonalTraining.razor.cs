@@ -46,7 +46,7 @@ public partial class OpenPersonalTraining(IBookingClient bookingClient)
         {
             // No endpoint lists the centres, so they come from the class schedule, as on /personale/hold
             IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
-            Centers = [.. sessions.DistinctBy(session => session.CenterId).Select(session => new Choice(session.CenterId, session.CenterName))];
+            Centers = [.. sessions.DistinctBy(session => session.CenterId).Select(session => new Choice(session.CenterId, session.CenterName)).OrderBy(center => center.Name, StringComparer.OrdinalIgnoreCase)];
         }
         catch (BookingUnavailableException)
         {
@@ -93,7 +93,8 @@ public partial class OpenPersonalTraining(IBookingClient bookingClient)
 
         if (opened > 0)
         {
-            await OnOpened.InvokeAsync().ConfigureAwait(false);
+            // Booking's answer comes on another thread; the page may only be changed from the renderer's
+            await InvokeAsync(OnOpened.InvokeAsync).ConfigureAwait(false);
         }
     }
 

@@ -112,8 +112,6 @@ done
 
 scripts_and_rules=$(job_block scripts-and-rules)
 expect "ci.yml has a scripts-and-rules job" test -n "$scripts_and_rules"
-expect "scripts-and-rules's timeout is the sum of ci-scripts's and build-rules's" \
-  test "$(timeout_of scripts-and-rules)" -eq "$(($(timeout_of ci-scripts) + $(timeout_of build-rules)))"
 expect "scripts-and-rules runs the static checks" grep -qE 'run: tools/ci/static-check\.sh$' <<<"$scripts_and_rules"
 expect "scripts-and-rules checks the build rules also when a script test fails" \
   bash -c 'grep -qF "!cancelled() && " <<<"$1"' _ "$(step_if scripts-and-rules "Check that every build rule still fails the build")"

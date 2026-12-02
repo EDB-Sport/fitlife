@@ -32,6 +32,10 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     [SupplyParameterFromForm]
     private int? NewCapacity { get; set; }
 
+    // The class session whose list of who is on it is open (#1024). A link, not a script: the page is static
+    [SupplyParameterFromQuery(Name = "vis")]
+    private Guid? ShownClassSessionId { get; set; }
+
     private ScheduleForm Fields => Form ??= new ScheduleForm();
 
     private IReadOnlyList<ClassSessionResponse> ClassSessions { get; set; } = [];
@@ -58,6 +62,27 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         }
 
         return $"{session.FreeSeats.ToString(CultureInfo.InvariantCulture)} af {session.Capacity.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    // Opens the class session's list, or closes it when it is open; both stay at its row
+    private string ParticipantsLink(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return $"/personale/hold#hold-{classSessionId}";
+        }
+
+        return $"/personale/hold?vis={classSessionId}#hold-{classSessionId}";
+    }
+
+    private string ParticipantsLinkText(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return StaffTexts.HideParticipants;
+        }
+
+        return StaffTexts.ShowParticipants;
     }
 
     private async Task LoadAsync()

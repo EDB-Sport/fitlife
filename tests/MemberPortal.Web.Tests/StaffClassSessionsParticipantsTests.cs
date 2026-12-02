@@ -36,7 +36,7 @@ public sealed class StaffClassSessionsParticipantsTests : BunitContext
         IReadOnlyList<IElement> links = cut.FindAll("tr.class-session a.show-participants");
         Assert.Multiple(() =>
         {
-            Assert.That(links.Select(link => link.TextContent.Trim()), Is.EqualTo(new[] { "Vis bookinger", "Vis bookinger" }));
+            Assert.That(links.Select(link => link.TextContent.Trim()), Is.EqualTo<string[]>(["Vis bookinger", "Vis bookinger"]));
             Assert.That(links[1].GetAttribute("href"), Is.EqualTo($"/personale/hold?vis={Yoga.Id}#hold-{Yoga.Id}"));
             Assert.That(cut.FindAll("tr.participants"), Is.Empty);
         });

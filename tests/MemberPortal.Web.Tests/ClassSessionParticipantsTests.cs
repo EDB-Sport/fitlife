@@ -42,7 +42,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
         {
             Assert.That(cut.Find(".reservations h3").TextContent, Is.EqualTo("Bookinger"));
             Assert.That(cut.Find(".reservations .chip").TextContent, Is.EqualTo("2"));
-            Assert.That(Rows(cut, ".reservations li"), Is.EqualTo(new[] { "Anna Holm", "Medlem uden navn" }));
+            Assert.That(Rows(cut, ".reservations li"), Is.EqualTo<string[]>(["Anna Holm", "Medlem uden navn"]));
             Assert.That(_booking.ParticipantsAskedFor, Is.EqualTo(new[] { SessionId }));
         });
     }
@@ -55,7 +55,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
 
         // Assert
         Assert.That(cut.Find(".waitlist h3").TextContent, Is.EqualTo("Venteliste"));
-        Assert.That(Rows(cut, ".waitlist li"), Is.EqualTo(new[] { "1 Bo Lund" }));
+        Assert.That(Rows(cut, ".waitlist li"), Is.EqualTo<string[]>(["1 Bo Lund"]));
     }
 
     [Test]

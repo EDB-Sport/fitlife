@@ -1,0 +1,38 @@
+@using MemberPortal.Web.Clients.Booking
+
+<div class="participant-list">
+    <section class="reservations">
+        <div class="participant-heading">
+            <h3 class="h6 mb-0">@StaffTexts.ReservationsHeading</h3>
+            <span class="chip chip-pause">@Participants.Reservations.Count</span>
+        </div>
+        @if (Participants.Reservations.Count == 0)
+        {
+            <EmptyState Text="@StaffTexts.NoReservations" />
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (ParticipantReservationResponse reservation in Participants.Reservations)
+                {
+                    <li class="list-group-item">@NameOf(reservation.MemberId)</li>
+                }
+            </ul>
+        }
+    </section>
+    @if (Participants.WaitlistEntries.Count > 0)
+    {
+        <section class="waitlist">
+            <div class="participant-heading">
+            <h3 class="h6 mb-0">@StaffTexts.WaitlistHeading</h3>
+            <span class="chip chip-pause">@Participants.WaitlistEntries.Count</span>
+        </div>
+            <ol class="list-group">
+                @foreach (ParticipantWaitlistEntryResponse entry in Participants.WaitlistEntries)
+                {
+                    <li class="list-group-item"><span class="mono">@entry.Position</span> @NameOf(entry.MemberId)</li>
+                }
+            </ol>
+        </section>
+    }
+</div>

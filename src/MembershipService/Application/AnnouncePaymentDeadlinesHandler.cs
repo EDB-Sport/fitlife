@@ -23,7 +23,15 @@ public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository member
         foreach (Guid memberId in await memberships.ListMemberIdsAsync(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await AnnounceAsync(memberId, today).ConfigureAwait(false);
+            try
+            {
+                await AnnounceAsync(memberId, today).ConfigureAwait(false);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                // The member changed the membership since it was read, perhaps by paying, so nothing is announced (#945): the
+                // next run reads it again. The other members are announced now
+            }
         }
     }
 

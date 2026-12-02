@@ -158,7 +158,8 @@
                         "code": {
                           "enum": [
                             "NothingIsOwed",
-                            "ChargeDeclined"
+                            "ChargeDeclined",
+                            "ConcurrentChange"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -233,7 +234,8 @@
                           "enum": [
                             "MembershipNotActive",
                             "PauseStartsInThePast",
-                            "PauseEndsBeforeItStarts"
+                            "PauseEndsBeforeItStarts",
+                            "ConcurrentChange"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -284,7 +286,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "NoPauseToEnd"
+                            "NoPauseToEnd",
+                            "ConcurrentChange"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -337,7 +340,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "MembershipAlreadyCancelled"
+                            "MembershipAlreadyCancelled",
+                            "ConcurrentChange"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."

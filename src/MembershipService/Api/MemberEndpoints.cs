@@ -40,7 +40,7 @@ public static class MemberEndpoints
             .WithName("PayMembership")
             .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), nameof(PayMembershipResult.PaymentInProgress), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
             .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
@@ -49,17 +49,18 @@ public static class MemberEndpoints
                 StatusCodes.Status409Conflict,
                 nameof(PauseResult.MembershipNotActive),
                 nameof(PauseResult.PauseStartsInThePast),
-                nameof(PauseResult.PauseEndsBeforeItStarts)));
+                nameof(PauseResult.PauseEndsBeforeItStarts),
+                ConcurrentChangeExceptionHandler.Code));
         members.MapDelete("/me/pause", EndPause)
             .WithName("EndMyPause")
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd), ConcurrentChangeExceptionHandler.Code));
         members.MapPost("/me/cancellation", Cancel)
             .WithName("CancelMyMembership")
             .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled)));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), ConcurrentChangeExceptionHandler.Code));
         return app;
     }
 
@@ -116,6 +117,8 @@ public static class MemberEndpoints
                 return Conflict("The membership owes no fee", nameof(PayMembershipResult.NothingIsOwed));
             case PayMembershipResult.ChargeDeclined:
                 return Conflict("The payment provider did not accept the charge", nameof(PayMembershipResult.ChargeDeclined));
+            case PayMembershipResult.PaymentInProgress:
+                return Conflict("Another payment of the fee is in progress", nameof(PayMembershipResult.PaymentInProgress));
             default:
                 break;
         }
@@ -217,7 +220,8 @@ public static class MemberEndpoints
             pauseNotOver ? membership.PausedFrom : null,
             pauseNotOver ? membership.PausedTo : null,
             membership.LastTrainingDay,
-            membership.OwesFee);
+            membership.OwesFee,
+            membership.PaymentDeadline);
     }
 
     private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)

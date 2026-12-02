@@ -4,12 +4,12 @@ Run by Newman (`docs/METHODOLOGY.md` section 7). Layout from `docs/TECHNICAL_REF
 
 ```
 services/<service>.postman_collection.json         API tests, one per service: happy path + at least one error case per endpoint
-services/mcp-server.postman_collection.json       the MCP server over /mcp: the tool list is exactly contracts/mcp/tools.json, the class schedule, reserve_seat without confirm changes nothing (list_my_reservations after it), an unknown tool, and no text/event-stream
+services/mcp-server.postman_collection.json       the MCP server over /mcp: the tool list is exactly contracts/mcp/tools.json, the class schedule, reserve_seat without confirm changes nothing (list_my_reservations after it), reserve_seat without the write scope (the Træner demo account), an unknown tool, and no text/event-stream
 integration/<a>-<b>.postman_collection.json         two or more services working together
 mocks/<system>.mock.postman_collection.json         saved examples that back a Postman Mock Server
 mocks/<system>.mock-tests.postman_collection.json   API tests against that mock server
 e2e/log-in-and-roles.postman_collection.json        create an account → log in → an Admin makes it Træner and takes it back
-e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel
+e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel; also after each Azure deploy, right after smoke/thin-slice (#944)
 e2e/waitlist-flow.postman_collection.json           member A on the waitlist of a full class session → B cancels → A has the seat → the delivery log has A's ReservationMade
 smoke/thin-slice.postman_collection.json            after each Azure deploy: HTTPS gateway, Booking, Membership, Identity and Notification, the MCP server's tool list on /mcp, the log-in of the Medlem demo account, Booking's class schedule (a read from its database), the member portal's home page and its pages /hold, /log-ind and /bliv-medlem (all skipped while it has no release)
 environments/local|ci|azure.postman_environment.json

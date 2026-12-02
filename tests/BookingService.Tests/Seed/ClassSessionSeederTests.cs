@@ -246,6 +246,11 @@ public sealed class ClassSessionSeederTests
             return Task.CompletedTask;
         }
 
+        public Task SaveAsync(ClassSession classSession, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
+            return SaveAsync(classSession, cancellationToken);
+        }
+
         public Task SaveAsync(ClassSession classSession, CancellationToken cancellationToken)
         {
             _stored[classSession.Id] = classSession;

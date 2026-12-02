@@ -249,9 +249,9 @@ check "WSL: exit 0" test "$status" = 0
 check "WSL: installs the CLI tool through dotnet.exe, not the Linux pwsh" has_call "dotnet tool install --global Microsoft.Playwright.CLI"
 check "WSL: doesn't use the Linux pwsh for the Windows driver" no_call "pwsh bin/Release/net10.0/playwright.ps1"
 check "WSL: runs playwright.exe install chromium from the test project" has_call "playwright.exe install chromium (in MemberPortal.Browser.Tests)"
-check "WSL: names the test host's variables in WSLENV" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo) FITLIFE_BROWSER_TESTS=1 HEADED= FITLIFE_BASE_URL= WSLENV=FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD"
+check "WSL: names the test host's variables in WSLENV" has_call "dotnet test tests/MemberPortal.Browser.Tests -c Release --no-build (in repo) FITLIFE_BROWSER_TESTS=1 HEADED= FITLIFE_BASE_URL= WSLENV=FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
 CASE_WSLENV=KEEP_ME run
-check "WSL: the test host's WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_MEDLEM_PASSWORD"
+check "WSL: the test host's WSLENV keeps what the shell already had" has_call "WSLENV=KEEP_ME:FITLIFE_BROWSER_TESTS:HEADED:FITLIFE_BASE_URL:FITLIFE_TRAENER_PASSWORD"
 
 # 4c. WSL with a Windows dotnet.exe and a Windows pwsh: the pwsh matches the driver, so it installs.
 new_case

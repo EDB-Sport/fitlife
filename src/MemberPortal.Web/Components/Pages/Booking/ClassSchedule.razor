@@ -24,16 +24,28 @@
 
         <form method="get" action="hold" class="row g-2 align-items-end mb-4">
             <div class="col-auto">
-                <label for="centerId" class="form-label">Center</label>
-                <select id="centerId" name="centerId" class="form-select">
-                    <option value="">Alle centre</option>
-                    @foreach (ScheduleCenter center in Centers)
-                    {
-                        <option value="@center.Id" selected="@IsChosen(center)">@center.Name</option>
-                    }
-                </select>
+                <FormField Id="centerId" Label="Center" For="() => CenterId">
+                    <select id="centerId" name="centerId" class="form-select">
+                        <option value="">Alle centre</option>
+                        @foreach (ScheduleChoice center in Centers)
+                        {
+                            <option value="@center.Id" selected="@(center.Id == CenterId)">@center.Name</option>
+                        }
+                    </select>
+                </FormField>
             </div>
             <div class="col-auto">
+                <FormField Id="classTypeId" Label="Holdtype" For="() => ClassTypeId">
+                    <select id="classTypeId" name="classTypeId" class="form-select">
+                        <option value="">Alle holdtyper</option>
+                        @foreach (ScheduleChoice classType in ClassTypes)
+                        {
+                            <option value="@classType.Id" selected="@(classType.Id == ClassTypeId)">@classType.Name</option>
+                        }
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-auto mb-3">
                 <button type="submit" class="btn btn-primary">Vis</button>
             </div>
         </form>
@@ -45,7 +57,7 @@
 
         @if (Days.Count == 0)
         {
-            <p class="empty-schedule">@EmptySentence</p>
+            <EmptyState Text="@EmptySentence" />
         }
 
         @foreach (ScheduleDay day in Days)

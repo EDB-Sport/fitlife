@@ -18,7 +18,7 @@ failures=0
 # Stub az. `az account list` prints $FAKE_ACCOUNTS (id<TAB>state lines). `az account set` makes a subscription the
 # current one, and every other answer is that subscription's: $FAKE/<id>.state is the group's state (no file: the group
 # is missing, so `az container show` fails), $FAKE/<id>.finished the last deploy's timestamp, $FAKE/<id>.broken makes
-# its deployment list fail. Every call is logged to $FAKE/calls; a stop as "stop <id> <resource group> <group>".
+# its deployment list fail, $FAKE/<id>.denied makes `az container show` fail with an authorization error (#947). Every call is logged to $FAKE/calls; a stop as "stop <id> <resource group> <group>".
 mkdir -p "$work/bin"
 cat > "$work/bin/az" <<'EOF'
 #!/usr/bin/env bash
@@ -27,7 +27,8 @@ current=$(cat "$FAKE/current" 2>/dev/null)
 case "$1 $2" in
   "account list") printf '%b' "$FAKE_ACCOUNTS" ;;
   "account set") echo "$4" > "$FAKE/current" ;;
-  "container show") [ -f "$FAKE/$current.state" ] || { echo "ERROR: (ResourceNotFound)" >&2; exit 3; }; cat "$FAKE/$current.state" ;;
+  "container show") [ ! -f "$FAKE/$current.denied" ] || { echo "ERROR: (AuthorizationFailed) The client does not have authorization" >&2; exit 1; }
+                    [ -f "$FAKE/$current.state" ] || { echo "ERROR: (ResourceNotFound)" >&2; exit 3; }; cat "$FAKE/$current.state" ;;
   "deployment group") [ ! -f "$FAKE/$current.broken" ] || { echo "ERROR: (AuthorizationFailed)" >&2; exit 1; }
                       cat "$FAKE/$current.finished" 2>/dev/null; exit 0 ;;
   "container stop") echo "stop $current $4 $6" >> "$FAKE/calls" ;;
@@ -116,6 +117,15 @@ run broken "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
 expect "a failure in one subscription fails the run" bash -c '[ "$1" -ne 0 ]' _ "$status"
 expect "the next subscription is still swept" stopped "$b"
 expect "the failure names its subscription" says "::error title=azure-sweep $a::"
+
+# A group the identity may not read is not a missing group (#947): only "not found" reads as Missing
+run denied "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+echo Running > "$FAKE/$a.state"; touch "$FAKE/$a.denied"; echo Running > "$FAKE/$b.state"
+run denied "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+expect "a group the identity can't read fails the run" bash -c '[ "$1" -ne 0 ]' _ "$status"
+expect "the failure names the subscription whose group it can't read" says "::error title=azure-sweep $a::"
+expect "the group it can't read isn't taken as Missing" bash -c '! grep -qF "azure-sweep $1::skip: the container group is Missing" <<<"$2"' _ "$a" "$out"
+expect "the next subscription is still swept after a group it can't read" stopped "$b"
 
 # Nothing to sweep is an error, so a wrong variable or identity shows as a red run
 run empty "" ""

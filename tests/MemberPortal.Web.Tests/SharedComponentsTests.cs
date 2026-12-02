@@ -57,6 +57,25 @@ public sealed class SharedComponentsTests : BunitContext
     }
 
     [Test]
+    public void FormField_OutsideAnEditForm_TiesTheLabelToTheInputWithoutAValidationMessage()
+    {
+        // Arrange: a plain GET form, such as the filter on /hold, has no EditContext (#1030)
+        var model = new FieldModel();
+
+        // Act
+        IRenderedComponent<FormField<string>> cut = Render<FormField<string>>(parameters => parameters
+            .Add(p => p.Id, "email")
+            .Add(p => p.Label, "E-mail")
+            .Add(p => p.For, () => model.Email)
+            .AddChildContent("<input id=\"email\" class=\"form-control\" />"));
+
+        // Assert
+        Assert.That(cut.Find("label[for=email]").TextContent, Is.EqualTo("E-mail"));
+        Assert.That(cut.FindAll("input#email"), Has.Count.EqualTo(1));
+        Assert.That(cut.FindAll(".validation-message"), Is.Empty);
+    }
+
+    [Test]
     public void FormField_WithAValidationMessage_ShowsItNextToTheInput()
     {
         // Arrange

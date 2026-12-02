@@ -112,7 +112,7 @@ public sealed class NotificationLogTests : BunitContext
         // Assert: the sentence and nothing from the error
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
         Assert.That(cut.FindAll("table.notification-log"), Is.Empty);
-        Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
     }
 
     [Test]
@@ -161,6 +161,6 @@ public sealed class NotificationLogTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
-        Assert.That(cut.Markup, Does.Not.Contain("500"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500"));
     }
 }

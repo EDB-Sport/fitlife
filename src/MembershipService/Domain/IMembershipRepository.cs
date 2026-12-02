@@ -15,7 +15,10 @@ public interface IMembershipRepository
     /// <returns>A task.</returns>
     Task RemoveAsync(Guid membershipId, CancellationToken cancellationToken);
 
-    /// <summary>Stores a changed membership.</summary>
+    /// <summary>
+    /// Stores a changed membership, only when the stored one is still the version it was read at (#945); else it throws
+    /// <see cref="ConcurrencyConflictException"/> and stores nothing.
+    /// </summary>
     /// <param name="membership">The membership.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task.</returns>

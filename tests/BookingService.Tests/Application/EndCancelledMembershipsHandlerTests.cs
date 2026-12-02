@@ -21,13 +21,13 @@ public sealed class EndCancelledMembershipsHandlerTests
     private FakeTimeProvider _clock = new(DayAfter);
     private readonly Mock<IClassSessionRepository> _classSessions = new();
     private readonly InMemoryCancelledMemberships _cancelledMemberships = new();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
     private readonly Guid _memberId = Guid.NewGuid();
 
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _events.Record(_classSessions);
         _cancelledMemberships.Stored.Add(new CancelledMembership(_memberId, LastTrainingDay));
     }
 
@@ -52,7 +52,7 @@ public sealed class EndCancelledMembershipsHandlerTests
             Assert.That(lastDay.Reservations.Select(reservation => reservation.MemberId), Is.EqualTo(new[] { _memberId }));
             Assert.That(dayAfter.Reservations, Is.Empty);
             Assert.That(weekAfter.Waitlist, Is.Empty);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
             Assert.That(_cancelledMemberships.Stored, Is.Empty, "forgotten once its seats are freed");
         });
     }
@@ -71,7 +71,7 @@ public sealed class EndCancelledMembershipsHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(ended, Is.Zero);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
             Assert.That(_cancelledMemberships.Stored, Has.Count.EqualTo(1));
         });
     }
@@ -92,7 +92,7 @@ public sealed class EndCancelledMembershipsHandlerTests
 
         // Assert
         Assert.That(
-            _events.Published,
+            _events.Events,
             Is.EqualTo(new object[]
             {
                 new ReservationCancelledEvent(cancelledReservationId.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
@@ -105,7 +105,7 @@ public sealed class EndCancelledMembershipsHandlerTests
     {
         // Arrange
         TheMembersClassSessionsAre(ReservedBy(_memberId, new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero), new FakeTimeProvider(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero))));
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException("MongoDB didn't answer."));
+        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException("MongoDB didn't answer."));
 
         // Act & Assert
         Assert.Multiple(() =>
@@ -132,7 +132,6 @@ public sealed class EndCancelledMembershipsHandlerTests
         return new EndCancelledMembershipsHandler(
             _cancelledMemberships,
             _classSessions.Object,
-            new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance),
             _clock);
     }
 

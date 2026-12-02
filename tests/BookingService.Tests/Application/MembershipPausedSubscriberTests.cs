@@ -22,13 +22,13 @@ public sealed class MembershipPausedSubscriberTests
 
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IClassSessionRepository> _classSessions = new();
-    private readonly RecordingEventPublisher _events = new();
+    private readonly SavedEvents _events = new();
     private readonly Guid _memberId = Guid.NewGuid();
 
     [SetUp]
     public void EverySaveSucceeds()
     {
-        _classSessions.Setup(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _events.Record(_classSessions);
     }
 
     [Test]
@@ -51,9 +51,9 @@ public sealed class MembershipPausedSubscriberTests
             Assert.That(lastDay.Reservations, Is.Empty);
             Assert.That(dayBefore.Reservations.Select(reservation => reservation.MemberId), Is.EqualTo(new[] { _memberId }));
             Assert.That(dayAfter.Reservations.Select(reservation => reservation.MemberId), Is.EqualTo(new[] { _memberId }));
-            _classSessions.Verify(repository => repository.SaveAsync(firstDay, It.IsAny<CancellationToken>()), Times.Once);
-            _classSessions.Verify(repository => repository.SaveAsync(lastDay, It.IsAny<CancellationToken>()), Times.Once);
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            _classSessions.Verify(repository => repository.SaveAsync(firstDay, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(lastDay, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         });
     }
 
@@ -72,7 +72,7 @@ public sealed class MembershipPausedSubscriberTests
         Assert.Multiple(() =>
         {
             Assert.That(classSession.Waitlist, Is.Empty);
-            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>()), Times.Once);
+            _classSessions.Verify(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
 
@@ -91,7 +91,7 @@ public sealed class MembershipPausedSubscriberTests
 
         // Assert
         Assert.That(
-            _events.Published,
+            _events.Events,
             Is.EqualTo(new object[]
             {
                 new ReservationCancelledEvent(cancelledReservationId.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
@@ -114,8 +114,8 @@ public sealed class MembershipPausedSubscriberTests
         // Assert
         Assert.Multiple(() =>
         {
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Once);
-            Assert.That(_events.Published, Has.Count.EqualTo(1));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
+            Assert.That(_events.Events, Has.Count.EqualTo(1));
         });
     }
 
@@ -125,13 +125,13 @@ public sealed class MembershipPausedSubscriberTests
         // Arrange: the message is then tried again (#257), and the redelivery finds the seat still there
         ClassSession classSession = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 3, 18, 0, 0, TimeSpan.Zero));
         TheMembersClassSessionsAre(classSession);
-        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
+        _classSessions.Setup(repository => repository.SaveAsync(classSession, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException());
 
         // Act & Assert
         Assert.Multiple(() =>
         {
             Assert.That(() => Subscriber().HandleAsync(Paused(), CancellationToken.None), Throws.TypeOf<ConcurrencyConflictException>());
-            Assert.That(_events.Published, Is.Empty);
+            Assert.That(_events.Events, Is.Empty);
         });
     }
 
@@ -148,7 +148,7 @@ public sealed class MembershipPausedSubscriberTests
         Assert.Multiple(() =>
         {
             Assert.That((example.From, example.To), Is.EqualTo((new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31))));
-            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<CancellationToken>()), Times.Never);
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
         });
     }
 
@@ -173,7 +173,6 @@ public sealed class MembershipPausedSubscriberTests
     {
         return new MembershipPausedSubscriber(
             _classSessions.Object,
-            new BookingEventPublisher(_events, NullLogger<BookingEventPublisher>.Instance),
             _clock,
             NullLogger<MembershipPausedSubscriber>.Instance);
     }

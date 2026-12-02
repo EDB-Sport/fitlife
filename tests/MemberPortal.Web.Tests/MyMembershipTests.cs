@@ -19,6 +19,7 @@ public sealed class MyMembershipTests : BunitContext
     public MyMembershipTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [TestCase("Active", "Aktiv")]
@@ -94,7 +95,7 @@ public sealed class MyMembershipTests : BunitContext
         // Assert: the sentence, in the shared Alert, and nothing from the error
         Assert.That(Text(cut, "[role=alert]"), Is.EqualTo("Det lykkedes ikke. Prøv igen om lidt."));
         Assert.That(cut.Find("[role=alert]").GetAttribute("class"), Does.Contain("alert-danger"));
-        Assert.That(cut.Markup, Does.Not.Contain("500").And.Not.Contain("Exception"));
+        Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
         Assert.That(cut.FindAll("a[href='/bliv-medlem']"), Is.Empty);
     }

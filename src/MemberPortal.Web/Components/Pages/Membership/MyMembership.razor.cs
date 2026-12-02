@@ -11,12 +11,13 @@ namespace MemberPortal.Web.Components.Pages.Membership;
 /// <summary>
 /// The page <c>/mit-medlemskab</c> (#624): the logged-in member's membership type, start date and status, "Betal nu"
 /// (#535), pausing and ending the pause (#211), and cancelling with a confirmation (#210). Every rule about the dates
-/// is Membership's. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
+/// is Membership's, the Betalingsfrist too (#1023): the page only compares it with today. It renders statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs
 /// the request's <see cref="HttpContext"/>.
 /// </summary>
 /// <param name="membershipClient">Membership, through the gateway, with the cookie's token.</param>
+/// <param name="clock">Today, to tell whether the Betalingsfrist Membership answers has passed (#1023).</param>
 [Authorize]
-public partial class MyMembership(IMembershipClient membershipClient)
+public partial class MyMembership(IMembershipClient membershipClient, TimeProvider clock)
 {
     // MembershipStatus in contracts/openapi/membershipservice.json
     private const string PaymentMissing = "PaymentMissing";
@@ -55,6 +56,19 @@ public partial class MyMembership(IMembershipClient membershipClient)
         {
             ErrorSentence = ErrorSentences.Generic;
         }
+    }
+
+    // Before the Betalingsfrist: pay before it; from that day on (Membership's PaymentDeadlinePassed, on the UTC date) the places are freed
+    private string PaymentDeadlineSentence(DateOnly paymentDeadline)
+    {
+        string day = DanishDateTimeFormat.FormatDate(paymentDeadline);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (today < paymentDeadline)
+        {
+            return MembershipTexts.PaymentDeadline(day);
+        }
+
+        return MembershipTexts.PaymentDeadlinePassed(day);
     }
 
     private Task<MyMembershipResponse?> ReadMembershipAsync()

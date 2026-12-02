@@ -39,6 +39,22 @@ public sealed class MongoDbFixtureTests
     }
 
     [Test]
+    public async Task StartAsync_RunsMongodWithAQuarterGbWiredTigerCache()
+    {
+        // Arrange
+        IConfiguration environment = new ConfigurationBuilder().Build();
+        await using var fixture = new MongoDbFixture(environment);
+
+        // Act
+        await fixture.StartAsync().ConfigureAwait(false);
+        string configured = await fixture.RunScriptAsync(
+            "print(db.adminCommand({ serverStatus: 1 }).wiredTiger.cache['maximum bytes configured'].valueOf())").ConfigureAwait(false);
+
+        // Assert: 0.25 GB, MongoDB's minimum, so the container can't grow into the host's RAM (#1007)
+        Assert.That(configured.Split('\n')[0].Trim(), Is.EqualTo("268435456"));
+    }
+
+    [Test]
     public async Task StartAsync_WhenTheFirstContainerExitsWhileStarting_StartsASecondOne()
     {
         // Arrange: the first container exits with mongod's "address in use" code while it starts, as in the port race (#643)

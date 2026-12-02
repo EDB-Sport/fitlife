@@ -3,6 +3,7 @@ using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MemberPortal.Web.Clients;
 
@@ -39,6 +40,7 @@ public static class ClientRegistration
         ArgumentNullException.ThrowIfNull(services);
         services.AddTransient<CorrelationIdHandler>();
         services.AddTransient<BearerTokenHandler>();
+        services.TryAddSingleton(TimeProvider.System); // /mit-medlemskab compares the Betalingsfrist with today (#1023)
         services.AddHttpClient<IMembershipClient, MembershipClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();

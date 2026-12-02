@@ -60,7 +60,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "The member id of an account, and whether its membership is active",
+        "summary": "The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)",
         "operationId": "GetMemberByAccount",
         "parameters": [
           {
@@ -97,7 +97,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "The membership of the account in the token: type, status and start date",
+        "summary": "The membership of the account in the token: type, status and start date. For a Træner or Admin it gives them the Personalemedlemskab first, once (#1140)",
         "operationId": "GetMyMembership",
         "responses": {
           "401": {
@@ -342,6 +342,7 @@
                         "code": {
                           "enum": [
                             "MembershipAlreadyCancelled",
+                            "StaffMembershipKept",
                             "ConcurrentChange"
                           ],
                           "type": "string",

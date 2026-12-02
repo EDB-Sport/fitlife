@@ -31,7 +31,7 @@ public sealed class Membership
     public Guid MemberId { get; }
 
     /// <summary>The kind of membership.</summary>
-    public MembershipType Type { get; }
+    public MembershipType Type { get; private set; }
 
     /// <summary>
     /// The stored status: <see cref="MembershipStatus.Active"/>, <see cref="MembershipStatus.PaymentMissing"/> or
@@ -107,6 +107,21 @@ public sealed class Membership
     public static Membership StartForStaff(Guid memberId, DateOnly startDate)
     {
         return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, startDate);
+    }
+
+    /// <summary>
+    /// A member who is given Træner or Admin (#1140, review on #1142): the membership becomes the Personalemedlemskab. It is
+    /// Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
+    /// </summary>
+    public void BecomeStaff()
+    {
+        Type = MembershipType.Staff;
+        Status = MembershipStatus.Active;
+        OwedFees = 0;
+        PaymentMissingSince = null;
+        PaymentDeadlineAnnounced = false;
+        PaymentStartedAt = null;
+        LastTrainingDay = null;
     }
 
     /// <summary>The membership fee was paid: the membership gives access and the right to book.</summary>
@@ -330,6 +345,12 @@ public sealed class Membership
     /// <returns><see cref="CancelResult.Cancelled"/>, or <see cref="CancelResult.MembershipAlreadyCancelled"/>.</returns>
     public CancelResult Cancel(DateOnly today)
     {
+        // Staff always have a membership while they hold the role (#1140)
+        if (Type == MembershipType.Staff)
+        {
+            return CancelResult.StaffMembershipKept;
+        }
+
         if (StatusOn(today) is MembershipStatus.Cancelled or MembershipStatus.Ended)
         {
             return CancelResult.MembershipAlreadyCancelled;

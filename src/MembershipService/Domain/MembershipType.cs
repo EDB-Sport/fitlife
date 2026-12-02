@@ -8,6 +8,6 @@ public enum MembershipType
     /// <summary>The one membership FitLife offers.</summary>
     Standard = 0,
 
-    /// <summary>Personalemedlemskab: the free membership a Træner or Admin holds while they have the role (#1140).</summary>
+    /// <summary>Personalemedlemskab: the free membership of a Træner or Admin, which can't be cancelled (#1140).</summary>
     Staff = 1,
 }

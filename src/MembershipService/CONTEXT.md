@@ -13,7 +13,7 @@ Membership, a supporting subdomain: who is a member of FitLife, and whether thei
 | Medlem | A person who has joined FitLife. Keeps the id of the account that joined | `Member` |
 | Medlemskab | The member's agreement: type, status and start date | `Membership` |
 | Medlemstype | The kind of membership. The case has exactly one; staff hold a Personalemedlemskab | `MembershipType` (`Standard`, `Staff`) |
-| Personalemedlemskab | The free membership a Træner or Admin holds: Aktiv from the start, never charged. Given the first time a staff token looks up its own membership (`GET /members/me`, `GET /members/by-account/{own id}`) or joins (#1140) | `Membership.StartForStaff`, `MembershipType.Staff` |
+| Personalemedlemskab | The free membership a Træner or Admin holds: Aktiv from the start, never charged. Given the first time a staff token looks up its own membership (`GET /members/me`, `GET /members/by-account/{own id}`) or joins (#1140). A member who is given Træner or Admin later gets it in place of their Standard membership, which stops their fee (`Membership.BecomeStaff`). It can't be cancelled (409 `StaffMembershipKept`), and losing the role doesn't end it yet (follow-up issue) | `Membership.StartForStaff`, `Membership.BecomeStaff`, `MembershipType.Staff` |
 | Medlemskabets tilstand | Where the membership is in its life, on a given day: Aktiv, Betaling mangler, Pause, Opsagt, Afsluttet | `MembershipStatus` (`Active`, `PaymentMissing`, `Paused`, `Cancelled`, `Ended`) |
 | Betalingsudbyder | The external payment provider that charges the fee | `IPaymentProvider`, implemented by the ACL `PaymentProviderClient` |
 | Indmeldelse | A person with an account joins with their token | `JoinMembershipCommand` |

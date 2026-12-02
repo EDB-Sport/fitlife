@@ -32,10 +32,10 @@ public static class MemberEndpoints
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
         members.MapGet("/by-account/{accountId}", GetByAccount)
             .WithName("GetMemberByAccount")
-            .WithSummary("The member id of an account, and whether its membership is active");
+            .WithSummary("The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)");
         members.MapGet("/me", GetMine)
             .WithName("GetMyMembership")
-            .WithSummary("The membership of the account in the token: type, status and start date");
+            .WithSummary("The membership of the account in the token: type, status and start date. For a Træner or Admin it gives them the Personalemedlemskab first, once (#1140)");
         members.MapPost("/me/payment", Pay)
             .WithName("PayMembership")
             .WithSummary("The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled")
@@ -60,7 +60,7 @@ public static class MemberEndpoints
             .WithName("CancelMyMembership")
             .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), ConcurrentChangeExceptionHandler.Code));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), nameof(CancelResult.StaffMembershipKept), ConcurrentChangeExceptionHandler.Code));
         return app;
     }
 
@@ -188,6 +188,11 @@ public static class MemberEndpoints
         if (result.Membership is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (result.Result == CancelResult.StaffMembershipKept)
+        {
+            return Conflict("Staff keep their membership while they hold Træner or Admin", nameof(CancelResult.StaffMembershipKept));
         }
 
         if (result.Result != CancelResult.Cancelled || result.Membership.LastTrainingDay is not { } lastTrainingDay)

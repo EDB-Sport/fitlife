@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shared report for the *.test.sh under tools/ (tools/ci since #375; tools/dev since #1079, except check.test.sh
-# while #1168 is open). Source it first, before the script prints anything:
+# Shared report for the *.test.sh under tools/ (tools/ci since #375; tools/dev since #1079). Source it first, before
+# the script prints anything:
 #   . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"          (tools/ci)
 #   . "$(dirname "${BASH_SOURCE[0]}")/../ci/test-report.sh"   (tools/dev)
 # A script that keeps its own PASS lines and summary sets TEST_REPORT_RAW=1 before sourcing; the case helpers then

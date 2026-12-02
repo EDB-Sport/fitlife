@@ -258,6 +258,11 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         }
 
         // /hold asks which class sessions the member holds (#1049): none here
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse([], []));

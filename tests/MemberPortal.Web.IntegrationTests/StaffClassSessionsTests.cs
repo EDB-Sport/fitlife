@@ -378,6 +378,11 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /personale/hold is under test.");

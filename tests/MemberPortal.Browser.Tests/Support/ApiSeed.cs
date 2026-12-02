@@ -8,10 +8,10 @@ namespace MemberPortal.Browser.Tests.Support;
 /// <summary>
 /// The set-up the browser flows do over HTTP before the browser starts (#937), and their clean-up after it: through the
 /// gateway it logs the Træner demo account in, schedules a class session, registers a fresh member with a unique e-mail
-/// and makes that account a member, and cancels what it created. The routes and request shapes are the Postman e2e
-/// collections' (tests/postman/e2e/*), and the demo centre and class type come from Booking's class schedule, since no
-/// endpoint lists them. The browser then does only the step under test, and the flow no longer depends on the seeded
-/// schedule's first free seat or on the Medlem demo account.
+/// and makes that account a member, reserves a seat for a registered member (#938), and cancels what it created. The
+/// routes and request shapes are the Postman e2e collections' (tests/postman/e2e/*), and the demo centre and class type
+/// come from Booking's class schedule, since no endpoint lists them. The browser then does only the step under test, and
+/// the flow no longer depends on the seeded schedule's first free seat or on the Medlem demo account.
 /// </summary>
 public sealed class ApiSeed : IDisposable
 {
@@ -32,7 +32,7 @@ public sealed class ApiSeed : IDisposable
     private const int StartHour = 3;
     private const int StartMinute = 17;
     private const int ClassSessionDurationMinutes = 60;
-    private const int ClassSessionCapacity = 20;
+    private const int DefaultClassSessionCapacity = 20;
 
     // Shown in the class schedule's instructor column, so the flow can find its own row among the demo sessions and the
     // cancelled rows a failed run left; unique per run, like the member's e-mail
@@ -45,7 +45,11 @@ public sealed class ApiSeed : IDisposable
     private readonly TimeProvider _clock;
     private readonly string _traenerPassword;
 
+    private readonly Dictionary<string, string> _memberTokens = new(StringComparer.Ordinal);
+
     private string? _traenerToken;
+
+    // The last member the helper registered: the existing flows have exactly one, and their clean-up cancels its seat
     private string? _memberToken;
 
     /// <summary>Creates the set-up for the portal's gateway at <paramref name="baseAddress"/>.</summary>
@@ -67,11 +71,12 @@ public sealed class ApiSeed : IDisposable
 
     /// <summary>
     /// Schedules a class session for the flow to book: it logs the Træner demo account in, takes a centre and class type
-    /// from Booking's class schedule, and creates a class session there a week ahead with a free seat.
+    /// from Booking's class schedule, and creates a class session there a week ahead with <paramref name="capacity"/> seats.
     /// </summary>
+    /// <param name="capacity">The number of seats; the waitlist flow schedules one, which member B fills (#938).</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>The class session it scheduled.</returns>
-    public async Task<SeededClassSession> ScheduleClassSessionAsync(CancellationToken cancellationToken = default)
+    public async Task<SeededClassSession> ScheduleClassSessionAsync(int capacity = DefaultClassSessionCapacity, CancellationToken cancellationToken = default)
     {
         string traenerToken = await TraenerTokenAsync(cancellationToken).ConfigureAwait(false);
 
@@ -98,7 +103,7 @@ public sealed class ApiSeed : IDisposable
             instructorName,
             StartTime(),
             ClassSessionDurationMinutes,
-            ClassSessionCapacity);
+            capacity);
         using var message = new HttpRequestMessage(HttpMethod.Post, ClassSessionsPath) { Content = JsonContent.Create(request) };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", traenerToken);
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
@@ -127,6 +132,7 @@ public sealed class ApiSeed : IDisposable
         SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
         (string email, string password) = (account.Email, account.Password);
         _memberToken = await LogInAsync(email, password, cancellationToken).ConfigureAwait(false);
+        _memberTokens[email] = _memberToken;
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
         join.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);
@@ -158,6 +164,27 @@ public sealed class ApiSeed : IDisposable
         }
 
         return new SeededMember(email, password);
+    }
+
+    /// <summary>
+    /// Reserves the class session's seat for a member the helper registered (#938): the waitlist flow fills its one-seat
+    /// class session with member B's reservation, over the API, so the browser does only member A's waitlist step.
+    /// </summary>
+    /// <param name="member">The member whose seat it becomes.</param>
+    /// <param name="classSessionId">The class session to reserve.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>A task that completes when Booking gave the member the seat.</returns>
+    public async Task ReserveSeatAsync(SeededMember member, Guid classSessionId, CancellationToken cancellationToken = default)
+    {
+        string token = await MemberTokenAsync(member, cancellationToken).ConfigureAwait(false);
+
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"{ClassSessionsPath}/{classSessionId}/reservations");
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidOperationException($"Booking answered {(int)response.StatusCode} when ApiSeed reserved the member's seat.");
+        }
     }
 
     /// <summary>Deletes the member's reservation on the class session over the API, quietly: a failed run may have none.</summary>
@@ -208,6 +235,18 @@ public sealed class ApiSeed : IDisposable
         }
 
         return _traenerToken;
+    }
+
+    // The member's token: the one its registration got, or a new log-in when the helper registered it before (#938)
+    private async Task<string> MemberTokenAsync(SeededMember member, CancellationToken cancellationToken)
+    {
+        if (!_memberTokens.TryGetValue(member.Email, out string? token))
+        {
+            token = await LogInAsync(member.Email, member.Password, cancellationToken).ConfigureAwait(false);
+            _memberTokens[member.Email] = token;
+        }
+
+        return token;
     }
 
     private async Task<string> LogInAsync(string email, string password, CancellationToken cancellationToken)

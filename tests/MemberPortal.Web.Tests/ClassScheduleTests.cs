@@ -79,6 +79,28 @@ public sealed class ClassScheduleTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_EachClassSessionRow_HasItsIdAsATestId()
+    {
+        // Arrange: two rows, so the test sees that each row carries its own class session's id
+        ClassSessionResponse first = Session(At(1, 7, 0));
+        ClassSessionResponse second = Session(At(1, 8, 0));
+        _booking.ClassSessions = [first, second];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert (#941): a browser test tells repeated rows apart by their id; the filter's fields and button have
+        // a label or their own text, so only the rows carry a test id
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                cut.FindAll("tbody tr").Select(row => row.GetAttribute("data-testid")),
+                Is.EqualTo(new[] { $"class-session-{first.Id}", $"class-session-{second.Id}" }));
+            Assert.That(cut.FindAll("[data-testid]").Select(element => element.LocalName), Is.All.EqualTo("tr"));
+        });
+    }
+
+    [Test]
     public void ClassSchedule_ShowsTheTimeAsBookingSendsIt()
     {
         // Arrange: no time zone conversion (Alpine has no culture data, and the time zone is not decided)

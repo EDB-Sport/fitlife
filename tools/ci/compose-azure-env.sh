@@ -15,6 +15,8 @@ set -uo pipefail
 # The local-only list: one entry per line, "<compose service or *>:<key or glob> <reason>".
 # A real gap in Azure is listed here with its issue, so deploy-check stays green until that issue closes it.
 LOCAL_ONLY='
+identity-svc:Smtp__* #1097: the Nulstillingslink mail goes to the local Mailpit; Azure gets the SMTP settings of the provider (ADR 012) once its resource exists
+identity-svc:PasswordReset__LinkPage #1097: set with the Smtp settings in Azure (ADR 012); in compose it points at the local gateway
 membership-svc:PaymentProvider__ForwardMockResponseName #901: asks the WireMock stand-in for a declined charge; only the local stack has the mock
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
 *:DOTNET_GCHeapHardLimit the GC heap cap is sized for the local 256m mem_limit (#1008); Azure sizes its own containers (dotnetContainer)

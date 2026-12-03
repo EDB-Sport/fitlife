@@ -57,6 +57,14 @@ services:
       Seed__MedlemPassword: ${DEMO_MEDLEM_PASSWORD:?set it in deploy/compose/.env}
       Seed__TraenerPassword: ${DEMO_TRAENER_PASSWORD:?set it in deploy/compose/.env}
       Seed__AdminPassword: ${DEMO_ADMIN_PASSWORD:?set it in deploy/compose/.env}
+      # Glemt adgangskode (#1097, ADR 012): the Nulstillingslink e-mail goes to Mailpit (infrastructure.yml), the local
+      # mail catcher, without TLS or a log-in. Read it at http://localhost:8025. The link opens the portal on this
+      # stack's gateway. Azure sends through the real provider instead. Nothing connects until a reset, so no depends_on.
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__Security: None
+      Smtp__From: noreply@fitlife.local
+      PasswordReset__LinkPage: http://localhost:${GATEWAY_PORT:-8080}/nulstil-adgangskode
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 5s

@@ -20,8 +20,8 @@ to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 15: MongoDB, RabbitMQ, Vault, Mailpit, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (12 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
@@ -87,6 +87,7 @@ docker compose up -d --wait
 | Grafana | http://localhost:8080/grafana/, user and password `GRAFANA_ADMIN_*` from `.env` |
 | Loki | http://localhost:3100 (`/ready`, push and query API), for services run outside compose |
 | Mock server | http://localhost:8090 (`MOCK_SERVER_HOST_PORT`), the stand-in for the payment provider and account registration (below) |
+| Mailpit | http://localhost:8025 (`MAILPIT_HOST_PORT`), the mail the stack sent, e.g. a Nulstillingslink (below) |
 
 Stop, keeping the data:
 
@@ -207,6 +208,14 @@ Which mock each environment uses:
 | Azure (`membership-svc`) | the Postman Mock Server in the repository variable `PAYMENT_PROVIDER_MOCK_URL` (`tests/postman/README.md`) | – (no service calls it yet) |
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.
+
+## Mailpit: the stack's e-mail
+
+Identity sends a Nulstillingslink ("Glemt adgangskode", `POST /api/identity/password-reset`, #1097) by e-mail. In compose
+it goes to Mailpit (`mailpit` in `infrastructure.yml`), a local mail catcher, over SMTP on the compose network
+(`Smtp__*` on `identity-svc` in `services.yml`), so nothing leaves the machine and no provider or secret is needed.
+Read it at http://localhost:8025 (`MAILPIT_HOST_PORT`). The link points at the stack's gateway. Azure sends through
+the real provider instead (ADR 012, `docs/adr/012-mail-provider.md`). `mail-catcher.test.sh` checks the wiring.
 
 ## Passwords
 

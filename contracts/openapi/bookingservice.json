@@ -10,8 +10,8 @@
         "tags": [
           "ClassSchedule"
         ],
-        "summary": "Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.",
-        "description": "Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.",
+        "summary": "Lists the class sessions of a window of days, of a centre and a class type, or of all of them, by start, with names and\nfree seats. No login needed. Without a window it answers today and the next 27 days, the days a member can reserve ahead (#1205).",
+        "description": "Only class sessions that are upcoming and start inside the window. A cancelled one has no free seats. An unknown centre or class type has an empty name.",
         "parameters": [
           {
             "name": "centerId",
@@ -29,6 +29,24 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The window's first day, as yyyy-MM-dd in UTC; leave it out for today.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The window's last day, as yyyy-MM-dd in UTC, at most 62 days after from; leave it out for 27 days after from.",
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -58,6 +76,33 @@
                   "items": {
                     "$ref": "#/components/schemas/ClassSessionResponse"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The window's last day is before its first day (code WindowEndsBeforeStart), or the window is longer than 62 days (code WindowTooLong).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "WindowEndsBeforeStart",
+                            "WindowTooLong"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

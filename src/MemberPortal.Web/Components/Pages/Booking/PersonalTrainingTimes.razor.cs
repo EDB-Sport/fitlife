@@ -106,7 +106,7 @@ public partial class PersonalTrainingTimes(IBookingClient bookingClient)
     {
         try
         {
-            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
             FreeTimes = [.. sessions.Where(session => session.IsPersonalTraining && !session.IsCancelled && session.FreeSeats > 0)];
         }
         catch (BookingUnavailableException)

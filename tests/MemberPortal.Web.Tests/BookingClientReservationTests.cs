@@ -179,7 +179,7 @@ public sealed class BookingClientReservationTests
         using ServiceProvider services = Services(gateway, accessToken: null);
 
         // Act
-        await Client(services).GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+        await Client(services).GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That(gateway.Authorization, Is.Null);

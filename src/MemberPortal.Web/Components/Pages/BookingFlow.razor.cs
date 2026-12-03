@@ -63,7 +63,7 @@ public partial class BookingFlow(IBookingClient booking)
 
     private async Task<string> RunAsync(string flow)
     {
-        IReadOnlyList<ClassSessionResponse> classSessions = await booking.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<ClassSessionResponse> classSessions = await booking.GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
         if (string.Equals(flow, "list", StringComparison.Ordinal))
         {
             // GetClassSessionsAsync returns only on Booking's 200

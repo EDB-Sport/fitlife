@@ -50,6 +50,30 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+        Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;
+        FilterDefinition<ClassSessionDocument> filter = filters.Gte(document => document.StartTime, from.UtcDateTime)
+            & filters.Lt(document => document.StartTime, until.UtcDateTime);
+        if (centerId is { } id)
+        {
+            filter &= filters.Eq(document => document.CenterId, id);
+        }
+
+        if (classTypeId is { } classType)
+        {
+            filter &= filters.Eq(document => document.ClassTypeId, classType);
+        }
+
+        List<ClassSessionDocument> documents = await _collection.Find(filter)
+            .SortBy(document => document.StartTime)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return documents.ConvertAll(Read);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;

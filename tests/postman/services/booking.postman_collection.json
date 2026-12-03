@@ -661,6 +661,182 @@
       }
     },
     {
+      "name": "Class schedule: a window of days",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The next 7 days, and a window one day over the longest, as UTC days (#1205).",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTo\", day(6));",
+              "pm.collectionVariables.set(\"windowTooLongTo\", day(62));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Every class session starts in the window\", function () {",
+              "    const schedule = pm.response.json();",
+              "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
+              "    const from = Date.parse(pm.collectionVariables.get(\"windowFrom\") + \"T00:00:00Z\");",
+              "    const until = Date.parse(pm.collectionVariables.get(\"windowTo\") + \"T00:00:00Z\") + 24 * 60 * 60 * 1000;",
+              "    schedule.forEach((classSession) => {",
+              "        const startsAt = Date.parse(classSession.startsAt);",
+              "        pm.expect(startsAt >= from && startsAt < until, classSession.startsAt + \" in the window\").to.be.true;",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowFrom}}&to={{windowTo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowFrom}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowTo}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Class schedule: to before from",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The next 7 days, as UTC days (#1205), so the request can be run on its own.",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTo\", day(6));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Code is WindowEndsBeforeStart\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"WindowEndsBeforeStart\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowTo}}&to={{windowFrom}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowTo}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowFrom}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Class schedule: a window over 62 days",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Today and 62 days after it, 63 days in all, as UTC days (#1205), so the request can be run on its own.",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTooLongTo\", day(62));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Code is WindowTooLong\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"WindowTooLong\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowFrom}}&to={{windowTooLongTo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowFrom}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowTooLongTo}}"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "Schedule a class session: the instructor is busy",
       "event": [
         {

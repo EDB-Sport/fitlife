@@ -27,6 +27,7 @@ public sealed class StaffClassSessionsTests : BunitContext
     public StaffClassSessionsTests()
     {
         Services.AddSingleton<IBookingClient>(_booking);
+        Services.AddSingleton(TimeProvider.System);
         _booking.ClassSessions = [Spinning];
     }
 

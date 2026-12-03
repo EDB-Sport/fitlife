@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -32,12 +33,12 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
         ClassSessionResponse[]? sessions;
         try
         {
-            sessions = await http.GetFromJsonAsync<ClassSessionResponse[]>(new Uri(ClassSessionsPath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            sessions = await http.GetFromJsonAsync<ClassSessionResponse[]>(new Uri(PathOf(from, until), UriKind.Relative), cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException exception)
         {
@@ -60,6 +61,28 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         }
 
         return sessions;
+    }
+
+    // The class schedule's path with the window it is asked for; Booking applies its defaults for what is left out (#1205)
+    private static string PathOf(DateOnly? from, DateOnly? until)
+    {
+        var query = new List<string>(2);
+        if (from is DateOnly firstDay)
+        {
+            query.Add($"from={firstDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (until is DateOnly lastDay)
+        {
+            query.Add($"to={lastDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (query.Count == 0)
+        {
+            return ClassSessionsPath;
+        }
+
+        return $"{ClassSessionsPath}?{string.Join("&", query)}";
     }
 
     /// <inheritdoc />

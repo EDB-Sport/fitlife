@@ -17,10 +17,14 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 /// no endpoint lists them.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
+/// <param name="clock">Tells today, the first day of the schedule the page shows.</param>
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
-public partial class StaffClassSessions(IBookingClient bookingClient)
+public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvider clock)
 {
     private const string ScheduleFormName = "planlaeg-hold";
+
+    // The staff page shows what is scheduled further ahead than a member can reserve: the longest window Booking answers (#1205)
+    private const int DaysInTheSchedule = 62;
 
     // Set from the posted schedule form, whose inputs are named after Fields (#892); null otherwise, and then Fields makes an empty one
     [SupplyParameterFromForm(FormName = ScheduleFormName, Name = nameof(Fields))]
@@ -114,7 +118,8 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     {
         try
         {
-            ClassSessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            ClassSessions = await bookingClient.GetClassSessionsAsync(today, today.AddDays(DaysInTheSchedule - 1), CancellationToken.None).ConfigureAwait(false);
         }
         catch (BookingUnavailableException)
         {

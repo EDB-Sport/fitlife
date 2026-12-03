@@ -314,6 +314,12 @@ public sealed class WaitlistClosingJobTests
             return Task.FromResult<IReadOnlyList<ClassSession>>(stored.StartTime > startsAfter ? [stored] : []);
         }
 
+        public Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+            Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The job lists class sessions.");
+        }
+
         public Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The job lists class sessions.");

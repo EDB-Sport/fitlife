@@ -7,16 +7,23 @@ using Microsoft.AspNetCore.Components.Authorization;
 namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
-/// The page <c>/hold</c> (#205): the upcoming class sessions day by day, for anyone, without logging in. The filter is a
+/// The page <c>/hold</c> (#205): the upcoming class sessions day by day, for anyone, without logging in. The period is a
+/// window of 28 days, today and the next 27 or the days its <c>from</c> names (#1205), one week at a time. The filter is a
 /// GET form, so the page renders statically. The centres and the class types in the filter (#1030) come from Booking's answer: no
-/// endpoint lists them, so the page asks for every class session and filters them itself.
+/// endpoint lists them, so the page asks for the period's class sessions and filters them itself.
 /// <c>startTime</c> is shown as Booking sends it, with no time zone conversion (the runtime image has no culture data).
 /// A logged-in member reserves a seat or joins the waitlist from it (#207): each button is a form that posts, because the
 /// <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>. Booking decides; the page shows its answer as a sentence.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway.</param>
-public partial class ClassSchedule(IBookingClient bookingClient)
+/// <param name="clock">Tells today, which the period starts at.</param>
+public partial class ClassSchedule(IBookingClient bookingClient, TimeProvider clock)
 {
+    /// <summary>The days the page shows at once: the same 28 days a member can reserve ahead (#1205).</summary>
+    public const int DaysInThePeriod = 28;
+
+    private const int DaysInAWeek = 7;
+
     /// <summary>Shown when Booking answers an error, or nothing.</summary>
     public const string UnavailableSentence = "Vi kan ikke hente holdene lige nu. Prøv igen om lidt.";
 
@@ -37,6 +44,28 @@ public partial class ClassSchedule(IBookingClient bookingClient)
 
     [SupplyParameterFromQuery(Name = "classTypeId")]
     private Guid? ClassTypeId { get; set; }
+
+    // The period's first day as yyyy-MM-dd; a value that isn't a day, or is before today, starts the period at today
+    [SupplyParameterFromQuery(Name = "from")]
+    private string? FromQuery { get; set; }
+
+    /// <summary>The period's first day: today, or the day <c>from</c> names when it is later.</summary>
+    private DateOnly PeriodFrom { get; set; }
+
+    /// <summary>The period's last day: 27 days after <see cref="PeriodFrom"/>.</summary>
+    private DateOnly PeriodTo { get; set; }
+
+    /// <summary>Today, which the period starts at, and which it can't move back past.</summary>
+    private DateOnly Today { get; set; }
+
+    /// <summary>The period as the filter form sends it back: <c>yyyy-MM-dd</c>.</summary>
+    private string PeriodFromValue => PeriodFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>The period's days as the days below show them, <c>dd-MM-yyyy</c>.</summary>
+    private string PeriodLabel => string.Create(CultureInfo.InvariantCulture, $"{PeriodFrom:dd-MM-yyyy} – {PeriodTo:dd-MM-yyyy}");
+
+    /// <summary>Whether the period has moved past today, so there is a week to go back to.</summary>
+    private bool HasPreviousPeriod => PeriodFrom > Today;
 
     private string? ErrorSentence { get; set; }
 
@@ -59,6 +88,15 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        Today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        PeriodFrom = Today;
+        if (DateOnly.TryParse(FromQuery, CultureInfo.InvariantCulture, out DateOnly askedFrom) && askedFrom > Today)
+        {
+            PeriodFrom = askedFrom;
+        }
+
+        PeriodTo = PeriodFrom.AddDays(DaysInThePeriod - 1);
+
         if (AuthenticationState is not null)
         {
             AuthenticationState state = await AuthenticationState.ConfigureAwait(false);
@@ -74,7 +112,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         try
         {
             // Personal training has its own page (#1144)
-            sessions = [.. (await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false)).Where(session => !session.IsPersonalTraining)];
+            sessions = [.. (await bookingClient.GetClassSessionsAsync(PeriodFrom, PeriodTo, CancellationToken.None).ConfigureAwait(false)).Where(session => !session.IsPersonalTraining)];
         }
         catch (BookingUnavailableException)
         {
@@ -114,6 +152,41 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         {
             return new HashSet<Guid>();
         }
+    }
+
+    // The period a week forward: a link, not a button, because the page is static (ADR 003)
+    private string NextPeriodLink()
+    {
+        return PeriodLink(PeriodFrom.AddDays(DaysInAWeek));
+    }
+
+    // The period a week back, but not before today: nothing before it can be shown
+    private string PreviousPeriodLink()
+    {
+        DateOnly earlier = PeriodFrom.AddDays(-DaysInAWeek);
+        if (earlier < Today)
+        {
+            earlier = Today;
+        }
+
+        return PeriodLink(earlier);
+    }
+
+    // The page's address for a period that starts on a day, with the filter kept
+    private string PeriodLink(DateOnly from)
+    {
+        var query = new List<string>(3) { $"from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" };
+        if (CenterId is Guid centerId)
+        {
+            query.Add($"centerId={centerId}");
+        }
+
+        if (ClassTypeId is Guid classTypeId)
+        {
+            query.Add($"classTypeId={classTypeId}");
+        }
+
+        return $"hold?{string.Join("&", query)}";
     }
 
     // "Center 10" without its number, "Center ". Not a culture's numeric ordering: the container runs without ICU

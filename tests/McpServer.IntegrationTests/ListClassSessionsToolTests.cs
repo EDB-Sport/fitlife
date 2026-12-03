@@ -26,7 +26,7 @@ public sealed class ListClassSessionsToolTests
             Capacity: 20,
             FreeSeats: 3,
             IsCancelled: false);
-        using var factory = new McpFactory(new StubBookingClient((_, _) => [session]));
+        using var factory = new McpFactory(new StubBookingClient((_, _, _, _) => [session]));
         using HttpClient http = factory.CreateClient();
         await using HttpClientTransport transport = McpFactory.TransportFor(http);
         await using McpClient client = await McpClient.CreateAsync(transport).ConfigureAwait(false);
@@ -44,10 +44,36 @@ public sealed class ListClassSessionsToolTests
     }
 
     [Test]
+    public async Task CallTool_WithFromAndTo_PassesThemToBooking()
+    {
+        // Arrange (#1205): the tool passes the window on unchanged, as it passes the filters
+        DateOnly? askedFrom = null;
+        DateOnly? askedTo = null;
+        using var factory = new McpFactory(new StubBookingClient((_, _, from, to) =>
+        {
+            askedFrom = from;
+            askedTo = to;
+            return [];
+        }));
+        using HttpClient http = factory.CreateClient();
+        await using HttpClientTransport transport = McpFactory.TransportFor(http);
+        await using McpClient client = await McpClient.CreateAsync(transport).ConfigureAwait(false);
+
+        // Act
+        CallToolResult result = await client.CallToolAsync(
+            "list_class_sessions",
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["from"] = "2026-12-04", ["to"] = "2026-12-06" }).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.IsError, Is.Not.True);
+        Assert.That((askedFrom, askedTo), Is.EqualTo(((DateOnly?)new DateOnly(2026, 12, 4), (DateOnly?)new DateOnly(2026, 12, 6))));
+    }
+
+    [Test]
     public async Task CallTool_WhenBookingCantBeReached_IsAToolErrorWithOneSentence()
     {
         // Arrange
-        using var factory = new McpFactory(new StubBookingClient((_, _) => throw new BookingUnavailableException("Booking can't be reached.", new HttpRequestException("connection refused by gateway.internal:80"))));
+        using var factory = new McpFactory(new StubBookingClient((_, _, _, _) => throw new BookingUnavailableException("Booking can't be reached.", new HttpRequestException("connection refused by gateway.internal:80"))));
         using HttpClient http = factory.CreateClient();
         await using HttpClientTransport transport = McpFactory.TransportFor(http);
         await using McpClient client = await McpClient.CreateAsync(transport).ConfigureAwait(false);
@@ -79,11 +105,11 @@ public sealed class ListClassSessionsToolTests
         return directory?.FullName ?? throw new InvalidOperationException("No FitLife.slnx above " + AppContext.BaseDirectory);
     }
 
-    private sealed class StubBookingClient(Func<Guid?, Guid?, IReadOnlyList<ClassSession>> answer) : IBookingClient
+    private sealed class StubBookingClient(Func<Guid?, Guid?, DateOnly?, DateOnly?, IReadOnlyList<ClassSession>> answer) : IBookingClient
     {
-        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
-            return Task.FromResult(answer(centerId, classTypeId));
+            return Task.FromResult(answer(centerId, classTypeId, from, until));
         }
 
         public Task<BookingAnswer<MyReservations>> GetMyReservationsAsync(string? authorization, CancellationToken cancellationToken)

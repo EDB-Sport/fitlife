@@ -292,7 +292,7 @@ public sealed class BecomeMemberTests : IDisposable
             throw new NotSupportedException("Becoming a member leaves no waitlist.");
         }
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member lists no class sessions.");
         }

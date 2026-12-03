@@ -8,6 +8,7 @@ using FitLife.OpenApi;
 using IdentityService.Api;
 using IdentityService.Application;
 using IdentityService.Domain;
+using IdentityService.Mail;
 using IdentityService.Repositories;
 using Microsoft.AspNetCore.Identity;
 using NLog;
@@ -41,11 +42,15 @@ try
     builder.Services.AddControllers();
     builder.Services.AddProblemDetails();
     builder.Services.AddMongoAccountRepository(); // nothing connects until the first request
+    builder.Services.AddMongoPasswordResetLinkRepository(); // after AddMongoAccountRepository, so both share its database
     builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
     builder.Services.AddScoped<CreateAccountHandler>();
     builder.Services.AddScoped<GetAccountsHandler>();
     builder.Services.AddScoped<ChangeRoleHandler>(); // an Admin gives or takes the role Træner (#365)
     builder.Services.AddScoped<ChangePasswordHandler>(); // a logged-in person changes their own password (#1195)
+    builder.Services.AddSingleton<IPasswordResetMailSender, SmtpPasswordResetMailSender>(); // reads Smtp:* when it sends (ADR 012)
+    builder.Services.AddScoped<CreatePasswordResetLinkHandler>(); // Glemt adgangskode mails a Nulstillingslink (#1097)
+    builder.Services.AddScoped<ResetPasswordHandler>(); // the link sets a new password once (#1097)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<TokenWriter>(); // reads Jwt:SigningKey when it writes a token, so the app starts without one
     builder.Services.AddScoped<LogInHandler>();

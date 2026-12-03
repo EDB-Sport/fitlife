@@ -9,12 +9,12 @@ namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// The front page for a logged-in member is a dashboard (#735): the membership's status, the first three reservations and
-/// links to <c>/hold</c>, <c>/mine-bookinger</c> and <c>/mit-medlemskab</c>.
+/// links to <c>/hold</c>, <c>/mine-hold</c> and <c>/mit-medlemskab</c>.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class MemberDashboardTests : BunitContext
 {
-    private static readonly string[] PageLinks = ["/hold", "/mine-bookinger", "/mit-medlemskab"];
+    private static readonly string[] PageLinks = ["/hold", "/mine-hold", "/mit-medlemskab"];
     private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.Zero);
 
     private readonly FakeBookingClient _booking = new();

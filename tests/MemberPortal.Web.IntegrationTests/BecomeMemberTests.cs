@@ -108,7 +108,7 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null);
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt."));
         Assert.That(page, Does.Contain("<a href=\"/mit-medlemskab\""), "The page has no way to pay the missing fee (#1099).");
         Assert.That(page, Does.Not.Contain("<form"));
     }

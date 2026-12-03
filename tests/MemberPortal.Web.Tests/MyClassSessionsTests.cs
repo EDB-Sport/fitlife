@@ -69,7 +69,7 @@ public sealed class MyClassSessionsTests : BunitContext
         IElement second = Render<MyClassSessions>().FindAll(".my-class-session")[1];
 
         // Assert
-        Assert.That(second.TextContent, Does.Contain("Ingen har booket endnu."));
+        Assert.That(second.TextContent, Does.Contain("Ingen er tilmeldt endnu."));
     }
 
     [Test]

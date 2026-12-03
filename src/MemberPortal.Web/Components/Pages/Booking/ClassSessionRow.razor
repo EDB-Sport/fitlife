@@ -41,7 +41,7 @@
                 <AntiforgeryToken />
                 @if (CanBook)
                 {
-                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Book" Row="@RowText" /></button>
+                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Tilmeld" Row="@RowText" /></button>
                 }
             </form>
             <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">

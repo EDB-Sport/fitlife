@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
-/// One class session on <c>/hold</c> (#205), and for a logged-in member its button (#207): "Book" while a seat is free,
+/// One class session on <c>/hold</c> (#205), and for a logged-in member its button (#207): "Tilmeld" while a seat is free,
 /// "Skriv på venteliste" when the class session is full, none when it is cancelled or the member holds a seat on it (#1049). Booking decides whether it may; the page
 /// shows its answer. The row opens to its Holdoplysninger through a link (#1105), with the Instruktør's picture as its
 /// initials, because Booking knows only the name.
@@ -42,7 +42,7 @@ public partial class ClassSessionRow
     [Parameter]
     public bool HoldsSeat { get; set; }
 
-    /// <summary>"Book" was pressed, with the class session's id.</summary>
+    /// <summary>"Tilmeld" was pressed, with the class session's id.</summary>
     [Parameter]
     public EventCallback<Guid> OnBook { get; set; }
 
@@ -82,7 +82,7 @@ public partial class ClassSessionRow
         .Take(2)
         .Select(word => char.ToUpperInvariant(word[0])));
 
-    // The class type and start a button or input label names, so two rows' buttons don't both read "Book" (#1123)
+    // The class type and start a button or input label names, so two rows' buttons don't both read "Tilmeld" (#1123)
     private string RowText => ClassSessionRowText.For(Session.ClassTypeName, Session.StartTime);
 
     private bool CanBook => !HoldsSeat && !Session.IsCancelled && Session.FreeSeats > 0;

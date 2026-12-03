@@ -7,7 +7,7 @@
     <PageHeading Text="@StaffTexts.MyTimesHeading" />
 
     @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; each "Fjern"
-       posts its class session's id, as on /mine-bookinger *@
+       posts its class session's id, as on /mine-hold *@
     <form id="@RemoveFormName" method="post" @formname="@RemoveFormName" @onsubmit="RemoveAsync">
         <AntiforgeryToken />
     </form>
@@ -29,7 +29,7 @@
         <EmptyState Text="@StaffTexts.NoOwnClassSessions" />
     }
 
-    @* One section per day, as on /mine-bookinger (#972); Booking sends them in order *@
+    @* One section per day, as on /mine-hold (#972); Booking sends them in order *@
     @foreach (IGrouping<DateTime, MyClassSessionResponse> day in Days)
     {
         <section class="day">

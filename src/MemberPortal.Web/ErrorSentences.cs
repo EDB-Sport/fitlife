@@ -60,6 +60,21 @@ public static class ErrorSentences
     /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
     public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";
 
+    /// <summary>Booking's <c>NoWaitlist</c>: personal training has one seat and no waitlist (#1144).</summary>
+    public const string NoWaitlist = "Personlig træning har ingen venteliste.";
+
+    /// <summary>Booking's <c>CapacityOverLimit</c>: a class session has at most 200 seats (#1206).</summary>
+    public const string CapacityOverLimit = "Der kan højst være 200 pladser på et hold.";
+
+    /// <summary>Booking's <c>DurationOverLimit</c>: a class session lasts at most 240 minutes (#1206).</summary>
+    public const string DurationOverLimit = "Et hold kan højst vare 240 minutter.";
+
+    /// <summary>Booking's <c>StartTooFarAhead</c>: a class session starts at most a year ahead (#1206).</summary>
+    public const string StartTooFarAhead = "Starttiden kan højst være et år frem.";
+
+    /// <summary>Booking's <c>InstructorNameTooLong</c>: an instructor's name is at most 100 characters (#1206).</summary>
+    public const string InstructorNameTooLong = "Instruktørens navn kan højst være 100 tegn.";
+
     /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
     public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
 
@@ -87,6 +102,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
     public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
 
+    /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
+    public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -113,6 +131,11 @@ public static class ErrorSentences
             "WaitlistClosed" => WaitlistClosed,
             "ClassSessionNotFull" => ClassSessionNotFull,
             "MemberAlreadyOnWaitlist" => MemberAlreadyOnWaitlist,
+            "NoWaitlist" => NoWaitlist,
+            "CapacityOverLimit" => CapacityOverLimit,
+            "DurationOverLimit" => DurationOverLimit,
+            "StartTooFarAhead" => StartTooFarAhead,
+            "InstructorNameTooLong" => InstructorNameTooLong,
             "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
@@ -121,6 +144,7 @@ public static class ErrorSentences
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
+            "StaffMembershipKept" => StaffMembershipKept,
             _ => Generic,
         };
     }

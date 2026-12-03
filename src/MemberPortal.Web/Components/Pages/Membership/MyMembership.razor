@@ -31,7 +31,7 @@
                 <section class="membership-card card card-body">
                     <dl class="row mx-0 mb-0">
                         <dt class="col-sm-4">Medlemstype</dt>
-                        <dd class="col-sm-8" id="membership-type">@Membership.MembershipType</dd>
+                        <dd class="col-sm-8" id="membership-type">@TypeText(Membership)</dd>
                         <dt class="col-sm-4">Startdato</dt>
                         <dd class="col-sm-8" id="membership-start-date">@StartDate(Membership)</dd>
                         <dt class="col-sm-4">Status</dt>
@@ -86,7 +86,10 @@
                     </form>
                 }
 
-                @if (Membership.LastTrainingDay is null)
+                <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
+
+                @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
+                @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))
                 {
                     @* Static SSR: each POST builds a new component instance, so the form that submits must already be in the
                        render tree. Both forms are always rendered, and IsConfirmingCancellation only shows or hides them (#210). *@

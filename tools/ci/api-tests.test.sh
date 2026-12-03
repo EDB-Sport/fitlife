@@ -23,7 +23,9 @@ unset API_TESTS_BUILD API_TESTS_CLOCK
 # 200. STUB_HEALTH_STOPPED, STUB_LIVE_STOPPED and STUB_HEALTH_AFTER replace those codes. It also answers the
 # log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_RABBITMQ_STOPPED while rabbitmq is stopped),
 # and the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
-# STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200).
+# STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200). The Medlem's pause answers 200
+# (STUB_PAUSE_RABBITMQ_STOPPED while rabbitmq is stopped) and, once rabbitmq is started, frees the outage reservation
+# in the Medlem's reservations (#1032; STUB_PAUSE_DELIVERED=0 never does); ending it answers STUB_END_PAUSE or 200.
 # For the Membership outage step (#979), `docker compose stop|start membership-svc` keeps the file membership-stopped
 # (stop fails when STUB_STOP_FAILS=1), and the stub curl answers the step's requests as the services do: the class
 # schedule, reserving (503 MembershipUnavailable while stopped, else 201) and /health. The schedule has two class
@@ -66,7 +68,16 @@ cat > "$work/bin/curl" <<'EOF'
 url=${*: -1}
 method=GET
 [[ " $* " == *" -X POST "* ]] && method=POST
-if [ "$method" = POST ]; then echo "curl POST $url" >> "$CALLS"; else echo "curl $url" >> "$CALLS"; fi
+[[ " $* " == *" -X PUT "* ]] && method=PUT
+[[ " $* " == *" -X DELETE "* ]] && method=DELETE
+# A PUT's body is logged after its url, so a case can check what was sent
+data='' previous=''
+for argument in "$@"; do [ "$previous" = --data ] && data=" $argument"; previous=$argument; done
+case $method in
+  GET) echo "curl $url" >> "$CALLS" ;;
+  PUT) echo "curl PUT $url$data" >> "$CALLS" ;;
+  *) echo "curl $method $url" >> "$CALLS" ;;
+esac
 code=200 body=''
 membership_stopped=0
 [ -f "$CALLS.membership-stopped" ] && membership_stopped=1
@@ -75,6 +86,14 @@ unavailable='{"code":"MembershipUnavailable"}'
 case $url in
   */api/identity/tokens) body='{"accessToken":"stub-token"}'; code=${STUB_LOGIN:-200} ;;
   */api/membership/members) code=${STUB_JOIN:-201}; body=${STUB_JOIN_BODY:-} ;;
+  */api/membership/members/me/pause)
+    if [ "$method" = DELETE ]; then
+      code=${STUB_END_PAUSE:-200}
+    elif [ -f "$CALLS.rabbitmq-stopped" ]; then
+      code=${STUB_PAUSE_RABBITMQ_STOPPED:-200}
+      [ "$code" = 200 ] && : > "$CALLS.paused"
+    fi
+    ;;
   */api/booking/class-sessions)
     body=${STUB_SCHEDULE:-$schedule}
     [ "$membership_stopped" = 1 ] && code=${STUB_SCHEDULE_STOPPED:-200}
@@ -94,8 +113,15 @@ case $url in
     fi
     ;;
   */api/booking/reservations/mine)
-    # The Membership step's reservation, until the booking database is dropped (#1150)
-    if [ -f "$CALLS.booking-dropped" ]; then body='{"reservations":[]}'; else body='{"reservations":[{"classSessionId":"open"}]}'; fi
+    # The Membership step's reservation, until the booking database is dropped (#1150), and the RabbitMQ step's until
+    # the pause reaches Booking (#1032)
+    body=''
+    [ -f "$CALLS.booking-dropped" ] || body='{"classSessionId":"open"}'
+    if [ -f "$CALLS.reserved" ] && ! { [ -f "$CALLS.paused" ] && [ -f "$CALLS.rabbitmq-restarted" ] && [ "${STUB_PAUSE_DELIVERED:-1}" = 1 ]; }; then
+      body="${body:+$body,}"'{"classSessionId":"cs-1"}'
+    fi
+    body='{"reservations":['"$body"']}'
+
     ;;
   */api/booking/health)
     [ "$membership_stopped" = 1 ] && code=${STUB_BOOKING_HEALTH_STOPPED:-200}
@@ -157,7 +183,7 @@ run() {
   : > "$work/calls"
   echo 0 > "$work/calls.clock"
   : > "$summary"
-  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved" "$work/calls.membership-stopped" "$work/calls.booking-dropped"
+  rm -f "$work/calls.rabbitmq-stopped" "$work/calls.rabbitmq-restarted" "$work/calls.reserved" "$work/calls.membership-stopped" "$work/calls.booking-dropped" "$work/calls.paused"
   out=$(cd "$1" && PATH="$work/bin:$PATH" CALLS="$work/calls" GITHUB_STEP_SUMMARY="$summary" "$script" 2>&1)
   status=$?
   calls=$(cat "$work/calls")
@@ -234,13 +260,14 @@ check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose --profile full
 
 # 6. Every collection logs in, and the gateway's log-in burst (.env.example: 10) must cover all of them
 #    in one run, or the collection after the limit gets 429 (#556). 11 log-ins here, one more than .env.example allows.
+#    A password change (PUT .../accounts/me/password, #1195) is in the same zone, so it counts as a log-in.
 repo=$(fixture)
 printf 'LOGIN_RATE_BURST=10\n' >> "$repo/deploy/compose/.env.example"
 logins=$(for _ in $(seq 11); do printf '{"request":{"method":"POST","url":{"raw":"{{baseUrl}}/api/identity/tokens"}}},'; done)
 echo "{\"item\":[${logins%,}]}" > "$repo/tests/postman/services/logins.postman_collection.json"
 run "$repo"
 burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
-logins_in_run=$(grep -ho 'identity/tokens' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
+logins_in_run=$(grep -hoE 'identity/(tokens|accounts/me/password)' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
 check "the CI stack's log-in burst covers every log-in of one run" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$logins_in_run"
 check "the run with 11 log-ins still passes" [ "$status" -eq 0 ]
 
@@ -252,7 +279,7 @@ for collection in "$here"/../../tests/postman/*/*.postman_collection.json; do
 done
 run "$repo"
 burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
-repo_logins=$(grep -ho 'identity/tokens' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
+repo_logins=$(grep -hoE 'identity/(tokens|accounts/me/password)' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
 check "the CI burst covers the log-ins of this repo's collections in one run ($repo_logins)" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$repo_logins"
 check "this repo's collections pass with the CI burst" [ "$status" -eq 0 ]
 
@@ -473,6 +500,41 @@ STUB_MEMBERSHIP_HEALTH_AFTER=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 outage_fails "a Membership that doesn't come back" "$api/membership/health answered 503, not 200"
 STUB_STOP_FAILS=1 run "$repo"
 outage_fails "a Membership that can't be stopped" "membership-svc couldn't be stopped"
+
+# 13b. A pause is not lost while RabbitMQ is down (#1032): the demo Medlem pauses from today for the 4 weeks one can
+#      book, while rabbitmq is stopped, and gets 200; once it is started Booking frees the Medlem's seat from the
+#      RabbitMQ step, as Membership kept MembershipPaused until RabbitMQ took it. Then the pause is ended, so the
+#      Membership step can reserve.
+pause="$api/membership/members/me/pause"
+rabbitmq_stop='^docker compose --profile full stop rabbitmq'
+rabbitmq_start='^docker compose --profile full start rabbitmq'
+today=$(jq -rn 'now | strftime("%Y-%m-%d")')
+repo=$(fixture)
+API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a pause whose seat is freed after the outage passes" [ "$status" -eq 0 ]
+check "the Medlem pauses while rabbitmq is stopped" between "$rabbitmq_stop" "^curl PUT $pause " "$rabbitmq_start"
+check "the pause is made after the outage reservation" before "^curl POST $api/booking/class-sessions/cs-1/reservations$" "^curl PUT $pause "
+check "the pause starts today, in UTC" grep -qE "^curl PUT $pause \{\"from\":\"$today\"," <<<"$calls"
+check "the pause covers the 4 weeks one can book" grep -qE "^curl PUT $pause .*\"to\":\"$(jq -rn '(now + 28 * 86400) | strftime("%Y-%m-%d")')\"" <<<"$calls"
+check "the Medlem's reservations are read after rabbitmq is started" between "$rabbitmq_start" "^curl $api/booking/reservations/mine$" "^curl DELETE $pause$"
+check "the pause is ended before Membership is stopped" before "^curl DELETE $pause$" "$stop"
+
+repo=$(fixture)
+STUB_PAUSE_RABBITMQ_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a pause that fails while rabbitmq is stopped fails the run" [ "$status" -ne 0 ]
+check "it names the pause" grep -qF "::error::api-tests: pausing with rabbitmq stopped answered 503" <<<"$out"
+check "rabbitmq is started again after a failed pause" has_call "$rabbitmq_start"
+
+repo=$(fixture)
+STUB_PAUSE_DELIVERED=0 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a seat that is never freed after the outage fails the run" [ "$status" -ne 0 ]
+check "it says Booking still has the seat" grep -qF "::error::api-tests: the Medlem's seat on cs-1 is still reserved 1 s after rabbitmq started; Membership lost MembershipPaused." <<<"$out"
+check "the pause is still ended after that failure" has_call "^curl DELETE $pause$"
+
+repo=$(fixture)
+STUB_END_PAUSE=409 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a pause that can't be ended fails the run" [ "$status" -ne 0 ]
+check "it names ending the pause" grep -qF "::error::api-tests: ending the pause answered 409" <<<"$out"
 
 # The MongoDB backup and restore (#1150): after the outage steps the demo Medlem's reservation is backed up, the booking
 # database is dropped, the archive restored, and the reservation is there again. The step prints the restore's milliseconds.

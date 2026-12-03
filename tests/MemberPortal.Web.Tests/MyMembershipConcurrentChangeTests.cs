@@ -21,6 +21,7 @@ public sealed class MyMembershipConcurrentChangeTests : BunitContext
     public MyMembershipConcurrentChangeTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
         Services.AddSingleton(TimeProvider.System);
     }
 

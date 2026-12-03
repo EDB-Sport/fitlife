@@ -32,6 +32,20 @@ public sealed class StatusPageBookingFlowTests : BunitContext
     }
 
     [Test]
+    public void StatusPage_Reserve_LeavesOutPersonalTraining()
+    {
+        // Arrange: the flow also joins a waitlist, and personal training has none (#1144)
+        _booking.ClassSessions = [ClassSession(Guid.NewGuid()) with { IsPersonalTraining = true }, ClassSession(FirstClassSession)];
+        IRenderedComponent<BookingFlow> cut = RenderLoggedIn(FitLifeRoles.Medlem);
+
+        // Act
+        Press(cut, "reserve");
+
+        // Assert
+        Assert.That(_booking.Reserved, Is.EqualTo<Guid[]>([FirstClassSession]));
+    }
+
+    [Test]
     public void StatusPage_ListHold_ShowsTheStatusCodeAndHowManyClassSessions()
     {
         // Arrange

@@ -212,12 +212,12 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         // Act: the inputs' names as the page renders them, which is what a browser posts
         fields["_handler"] = "planlaeg-hold";
-        fields["Fields.CenterId"] = First.CenterId.ToString();
-        fields["Fields.ClassTypeId"] = First.ClassTypeId.ToString();
-        fields["Fields.InstructorName"] = "Louise";
-        fields["Fields.StartsAt"] = "2026-12-04T09:15";
-        fields["Fields.DurationMinutes"] = "45";
-        fields["Fields.Capacity"] = "12";
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "center")] = First.CenterId.ToString();
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "class-type")] = First.ClassTypeId.ToString();
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "instructor")] = "Louise";
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "starts-at")] = "2026-12-04T09:15";
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "duration")] = "45";
+        fields[PortalForms.FieldName(page, "planlaeg-hold", "capacity")] = "12";
         using var form = new FormUrlEncodedContent(fields);
         using HttpResponseMessage response = await _client.PostAsync(new Uri(Page, UriKind.Relative), form).ConfigureAwait(false);
 
@@ -256,8 +256,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         _factory.Identity.Role = role;
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = "personale@fitlife.test";
-        fields["Fields.Password"] = "hemmelig-adgangskode";
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = "personale@fitlife.test";
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -288,6 +288,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
             {
                 services.AddSingleton<IIdentityClient>(Identity);
                 services.AddSingleton<IBookingClient>(Booking);
+                services.AddSingleton<IMyClassSessionsClient>(new FakeMyClassSessions());
             });
         }
     }
@@ -311,7 +312,8 @@ public sealed partial class StaffClassSessionsTests : IDisposable
 
         public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("The staff page lists no accounts.");
+            // An Admin chooses a Træner's account here (#1143)
+            return Task.FromResult<IReadOnlyList<AccountResponse>>([]);
         }
 
         public Task GiveTraenerAsync(Guid accountId, CancellationToken cancellationToken)

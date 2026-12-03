@@ -308,7 +308,10 @@
         }
       },
       "fitlife.configuration": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "MongoDB.Driver": "[3.14.1, )"
+        }
       },
       "fitlife.correlation": {
         "type": "Project"
@@ -316,12 +319,19 @@
       "fitlife.health": {
         "type": "Project"
       },
+      "fitlife.logging.testing": {
+        "type": "Project",
+        "dependencies": {
+          "NLog.Targets.Loki": "[2.7.1, )",
+          "NUnit": "[4.6.1, )"
+        }
+      },
       "trainingservice": {
         "type": "Project",
         "dependencies": {
           "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
-          "FitLife.Correlation": "[0.1.0, )",
+          "FitLife.Correlation": "[0.2.0, )",
           "FitLife.Health": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "MongoDB.Driver": "[3.14.1, )",

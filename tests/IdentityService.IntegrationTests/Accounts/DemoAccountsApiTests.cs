@@ -64,7 +64,7 @@ public sealed class DemoAccountsApiTests
         var token = new JsonWebToken(body.RootElement.GetProperty("accessToken").GetString());
         Assert.That(
             token.Claims.Where(claim => string.Equals(claim.Type, FitLifeJwt.RoleClaim, StringComparison.Ordinal)).Select(claim => claim.Value),
-            Is.EqualTo(new[] { role }));
+            Is.EquivalentTo(string.Equals(role, FitLifeRoles.Medlem, StringComparison.Ordinal) ? new[] { role } : new[] { role, "Medlem" })); // staff are always members (#1140)
     }
 
     /// <summary>Accounts in memory, but every call waits until <see cref="Open"/>, so the test can look at the app while the seed runs.</summary>
@@ -104,6 +104,11 @@ public sealed class DemoAccountsApiTests
         public Task<bool> SaveRolesAsync(Account account, CancellationToken cancellationToken)
         {
             return _accounts.SaveRolesAsync(account, cancellationToken);
+        }
+
+        public Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken)
+        {
+            return _accounts.SavePasswordHashAsync(account, cancellationToken);
         }
     }
 }

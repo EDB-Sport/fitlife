@@ -72,16 +72,17 @@
                             <th>Center</th>
                             <th>Instruktør</th>
                             <th>Ledige pladser</th>
+                            <th><span class="visually-hidden">Holdoplysninger</span></th>
                             @if (IsLoggedIn)
                             {
-                                <th></th>
+                                <th><span class="visually-hidden">Handling</span></th>
                             }
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (ClassSessionResponse session in day.ClassSessions)
                         {
-                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" HoldsSeat="HeldClassSessions.Contains(session.Id)" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" />
+                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" HoldsSeat="HeldClassSessions.Contains(session.Id)" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" IsExpanded="session.Id == ShownClassSessionId" DetailsHref="@DetailsHref(session.Id)" />
                         }
                     </tbody>
                 </table>

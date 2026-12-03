@@ -19,6 +19,7 @@ public sealed class MyMembershipTests : BunitContext
     public MyMembershipTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
         Services.AddSingleton(TimeProvider.System);
     }
 
@@ -66,6 +67,32 @@ public sealed class MyMembershipTests : BunitContext
         Assert.That(string.Join(" | ", cut.FindAll("dt").Select(term => term.TextContent.Trim())), Is.EqualTo("Medlemstype | Startdato | Status"));
         Assert.That(Text(cut, "#membership-type"), Is.EqualTo("Standard"));
         Assert.That(Text(cut, "#membership-start-date"), Is.EqualTo("03-11-2026"));
+    }
+
+    [Test]
+    public void MyMembership_ForStaff_ShowsAFreeStaffMembership()
+    {
+        // Arrange: staff are always members, free of charge (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, "#membership-type"), Is.EqualTo("Personalemedlemskab (gratis)"));
+    }
+
+    [Test]
+    public void MyMembership_ForStaff_OffersNoCancellation()
+    {
+        // Arrange: staff always have a membership while they hold the role; Membership refuses to cancel it (#1140)
+        _membership.MyMembership = new MyMembershipResponse(Guid.NewGuid(), "Staff", "Active", IsActive: true, new DateOnly(2026, 11, 3));
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(cut.FindAll("form.cancel-membership"), Is.Empty);
     }
 
     [Test]
@@ -392,6 +419,20 @@ public sealed class MyMembershipTests : BunitContext
         // Assert
         Assert.That(_membership.PauseRequest, Is.Null);
         Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
+    }
+
+    [TestCase(true, "Skjul mit fornavn")]
+    [TestCase(false, "Vis mit fornavn")]
+    public void MyMembership_ForAMember_OffersTheFirstNameChoice(bool showsFirstName, string button)
+    {
+        // Arrange
+        _membership.MyMembership = Membership("Active") with { ShowsFirstName = showsFirstName };
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, ".first-name-choice form:not([hidden]) button"), Is.EqualTo(button));
     }
 
     private static void SetPause(IRenderedComponent<MyMembership> cut, string from, string to)

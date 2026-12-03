@@ -89,6 +89,8 @@ This is what the `mutation` CI job runs. It mutates only the C# files changed si
 
 `tests/MemberPortal.Browser.Tests` (#695, #937) drives the member portal in Chromium with Playwright. Before the browser starts, the flow sets its own state up over HTTP through the gateway (`Support/ApiSeed.cs`): the Træner demo account schedules a class session, and a fresh account with a unique e-mail is registered and made a member. The one flow then logs in at `/log-ind` as that member, reserves a seat on the class session it scheduled at `/hold`, sees the reservation at `/mine-bookinger` and cancels it, so it can run twice on one stack; a failed run removes the reservation and the class session over the API. The flows run only with `FITLIFE_BROWSER_TESTS=1`; without it they are skipped (the gate test still runs), so `dotnet test -c Release` and `tools/dev/check.sh` need no browser and no stack.
 
+In CI, `browser-tests.yml` runs them on a pull request only when it has the label `run-browser-tests` (putting the label on starts a run, and each push to the PR starts another), nightly on `develop`, and by hand (Actions, *Run workflow*); never on push (#1209). It is not a required check.
+
 Run them on request with `tools/dev/browser-tests.sh` (`--headed` shows the browser). It checks `http://localhost:8080/health` (or `FITLIFE_BASE_URL`), starts the compose stack when it doesn't answer (creating `deploy/compose/.env` from `.env.example` when it is missing), builds the test project, installs Chromium when the build's revision is missing, and runs the project with `FITLIFE_BROWSER_TESTS=1`. It installs Chromium with `pwsh .../playwright.ps1 install chromium`, the Playwright .NET docs' command (https://playwright.dev/dotnet/docs/browsers), when that `pwsh` runs on the platform of the driver the build copied (a Windows `dotnet.exe` build has the Windows driver); otherwise it installs the `Microsoft.Playwright.CLI` dotnet tool through the same `dotnet` and runs its `playwright install chromium`, which the docs don't describe (they say to install PowerShell) and Microsoft marked deprecated on NuGet. A stack the script starts stays up: stop the default one with `cd deploy/compose && docker compose down -v`.
 
 - **Windows:** run it in Git Bash; the script uses the Windows `dotnet.exe` and Docker Desktop's `docker.exe` on the PATH. Chromium goes to `%USERPROFILE%\AppData\Local\ms-playwright`.
@@ -110,7 +112,7 @@ The CI workflow is #764.
 Every PR into `develop` or `main` runs `.github/workflows/tdd-check.yml`, which calls `tools/ci/tdd-check.sh`. It fails when:
 1. code under `src/` (`.cs` files) changed but no test under `tests/` was added or changed
 2. the PR adds a skipped test (`[Ignore]`, `[Explicit]`, `Assert.Ignore`, `Assert.Inconclusive`)
-3. the PR removes test cases (the test run lists fewer tests than on the base; a `[TestCase]` → `[TestCaseSource]` cleanup that keeps the same cases passes, #46)
+3. the PR removes test cases (the test run lists fewer tests than on the base; a `[TestCase]` → `[TestCaseSource]` cleanup that keeps the same cases passes, #46). The listing runs only when the PR changes a file under `tests/` (#1223).
 4. the PR's tests don't pass, or they **also pass with `src/` reset to the base branch**, so they don't test the change. A test that doesn't compile against the base counts as failing, which is fine.
 
 Run it locally before you open a PR:

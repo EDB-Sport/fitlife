@@ -64,7 +64,7 @@ public sealed class NotificationLogTests : IDisposable
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
         string page = await _client.GetStringAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["SearchFields.AccountId"] = AnnaAccount.ToString();
+        fields[PortalForms.FieldName(page, "vis-notifikationer", "account-id")] = AnnaAccount.ToString();
 
         // Act: post the field the browser sends for the chosen member (#894)
         using var form = new FormUrlEncodedContent(fields);
@@ -89,7 +89,7 @@ public sealed class NotificationLogTests : IDisposable
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
         string page = await _client.GetStringAsync(new Uri("/personale/beskeder", UriKind.Relative)).ConfigureAwait(false);
         List<KeyValuePair<string, string>> fields = HiddenFieldsOfForm(page, "vis-notifikationer");
-        fields.Add(new KeyValuePair<string, string>("SearchFields.AccountId", AnnaAccount.ToString()));
+        fields.Add(new KeyValuePair<string, string>(PortalForms.FieldName(page, "vis-notifikationer", "account-id"), AnnaAccount.ToString()));
 
         // Act
         using var form = new FormUrlEncodedContent(fields);
@@ -120,8 +120,8 @@ public sealed class NotificationLogTests : IDisposable
         _factory.Identity.Role = role;
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = Password;
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -172,6 +172,11 @@ public sealed class NotificationLogTests : IDisposable
             Calls++;
             MemberId = memberId;
             return Task.FromResult<IReadOnlyList<NotificationResponse>>([]);
+        }
+
+        public Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The staff page reads a chosen member's log, not the caller's own.");
         }
     }
 

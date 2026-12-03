@@ -50,6 +50,23 @@ public sealed class ClassSessionSeederTests
     }
 
     [Test]
+    public async Task SeedAsync_OnAnEmptyDatabase_StoresPersonalTrainingAsAClassTypeWithoutClassSessions()
+    {
+        // Arrange
+        using ClassSessionSeeder seeder = Seeder();
+
+        // Act
+        await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: a Træner opens the times (#1144)
+        Assert.Multiple(() =>
+        {
+            Assert.That(_referenceData.ClassTypes[PersonalTraining.ClassTypeId].Name, Is.EqualTo("Personlig træning"));
+            Assert.That(_classSessions.All.Any(classSession => classSession.IsPersonalTraining), Is.False);
+        });
+    }
+
+    [Test]
     public async Task SeedAsync_OnAnEmptyDatabase_StoresOnlyClassSessionsThatCanBeReservedOrHaveAWaitlist()
     {
         // Arrange
@@ -284,6 +301,11 @@ public sealed class ClassSessionSeederTests
         public Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The seeder reads no member's list.");
+        }
+
+        public Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The seeder reads no instructor's list.");
         }
 
         public Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using FitLife.Contracts.Testing;
@@ -49,6 +50,16 @@ public sealed class PaymentDeadlinePassedContractTests
 
         // Assert
         Assert.That(key, Is.EqualTo("payment-deadline-passed"));
+    }
+
+    [Test]
+    public void Description_NamesBookingAndNotificationAsConsumers()
+    {
+        // Act
+        string? description = typeof(PaymentDeadlinePassed).GetCustomAttribute<System.ComponentModel.DescriptionAttribute>()?.Description;
+
+        // Assert
+        Assert.That(description, Does.Contain("consumed by Booking and Notification"));
     }
 
     // The same values as the record's Example, written out so the test doesn't read what it checks

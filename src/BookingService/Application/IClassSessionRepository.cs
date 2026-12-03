@@ -20,6 +20,12 @@ public interface IClassSessionRepository
     /// <param name="cancellationToken">Stops the query.</param>
     Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The class sessions an account leads that start after a moment, by start time; cancelled ones too (#1143).</summary>
+    /// <param name="instructorAccountId">The Træner's account.</param>
+    /// <param name="startsAfter">Only class sessions that start later than this.</param>
+    /// <param name="cancellationToken">Stops the query.</param>
+    Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken);
+
     /// <summary>One class session, or null when there is none with that id.</summary>
     /// <param name="id">The class session's id.</param>
     /// <param name="cancellationToken">Stops the query.</param>

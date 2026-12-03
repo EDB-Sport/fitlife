@@ -25,6 +25,22 @@ public sealed class HealthEndpointTests
         Assert.That(body.RootElement.GetProperty("version").GetString(), Is.EqualTo(InformationalVersion()));
     }
 
+    [Test]
+    public async Task GetHealthLive_ReturnsOkWithNoDependencyChecks()
+    {
+        // Arrange: the liveness probe runs no dependency check, so an outage of MongoDB or RabbitMQ never restarts the
+        // container (#303, #1032). Without a MongoDB, as here, /health/live still answers
+        using var factory = new MembershipFactory();
+        using HttpClient client = factory.CreateClient();
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/health/live", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo("Healthy"));
+    }
+
     private static string? InformationalVersion()
     {
         return typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

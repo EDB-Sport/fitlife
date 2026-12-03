@@ -6,20 +6,29 @@ using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
 /// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241), changes
 /// its capacity (#1029) and cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
-/// each call (ADR 009); the page shows its answer. The centres and class types to choose from come from the class schedule:
+/// each call (ADR 009); the page shows its answer, and the buttons only where the person may change the class session (#1143). The centres and class types to choose from come from the class schedule:
 /// no endpoint lists them.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
+/// <param name="clock">Tells the time now, for the latest start the inputs allow (#1206).</param>
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
-public partial class StaffClassSessions(IBookingClient bookingClient)
+public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvider clock)
 {
     private const string ScheduleFormName = "planlaeg-hold";
+
+    // The same limits as Booking's domain (#1206). The portal doesn't reference the service, so the page keeps them for its inputs;
+    // Booking refuses a value over them anyway
+    private const int MaxCapacity = 200;
+    private const int MaxDurationMinutes = 240;
+    private const int MaxInstructorNameLength = 100;
+    private static readonly TimeSpan HowFarAheadAClassSessionCanStart = TimeSpan.FromDays(365);
 
     // Set from the posted schedule form, whose inputs are named after Fields (#892); null otherwise, and then Fields makes an empty one
     [SupplyParameterFromForm(FormName = ScheduleFormName, Name = nameof(Fields))]
@@ -37,6 +46,12 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     [SupplyParameterFromQuery(Name = "vis")]
     private Guid? ShownClassSessionId { get; set; }
 
+    // Null in a test without a log-in; the page's policy stops everyone else without one
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private StaffAccount Staff { get; set; } = new(AccountId: null, IsAdmin: false);
+
     private ScheduleForm Fields => Form ??= new ScheduleForm();
 
     private IReadOnlyList<ClassSessionResponse> ClassSessions { get; set; } = [];
@@ -49,10 +64,24 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
 
     private string? ErrorSentence { get; set; }
 
+    // The latest start the "Starttid" and "Flyt" inputs allow: a year from now (#1206)
+    private string MaxStart => StaffTime.ForInput(clock.GetUtcNow().Add(HowFarAheadAClassSessionCanStart));
+
     /// <inheritdoc />
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
-        return LoadAsync();
+        if (AuthenticationState is not null)
+        {
+            Staff = StaffAccount.Of((await AuthenticationState.ConfigureAwait(false)).User);
+        }
+
+        await LoadAsync().ConfigureAwait(false);
+    }
+
+    // Nobody can change a cancelled class session
+    private bool MayChange(ClassSessionResponse session)
+    {
+        return !session.IsCancelled && Staff.MayChange(session);
     }
 
     // The class type and start a row's buttons and input labels name, so two rows don't both read "Flyt" (#1123)
@@ -117,8 +146,9 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
             fields.InstructorName.Trim(),
             StaffTime.ToBooking(fields.StartsAt.GetValueOrDefault()),
             fields.DurationMinutes,
-            fields.Capacity);
-        bool scheduled = await ChangeAsync(token => bookingClient.ScheduleClassSessionAsync(request, token), StaffTexts.Scheduled, _ => StaffTexts.ScheduleRejected).ConfigureAwait(false);
+            fields.Capacity,
+            fields.InstructorAccountId?.ToString());
+        bool scheduled = await ChangeAsync(token => bookingClient.ScheduleClassSessionAsync(request, token), StaffTexts.Scheduled, StaffTexts.ForScheduleCode).ConfigureAwait(false);
         if (scheduled)
         {
             Form = new ScheduleForm();
@@ -190,15 +220,18 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         public Guid? ClassTypeId { get; set; }
 
         [Required(ErrorMessage = "Skriv instruktørens navn.", AllowEmptyStrings = false)]
+        [StringLength(MaxInstructorNameLength, ErrorMessage = "Instruktørens navn kan højst være 100 tegn.")]
         public string InstructorName { get; set; } = string.Empty;
+
+        public Guid? InstructorAccountId { get; set; }
 
         [Required(ErrorMessage = "Vælg en starttid.")]
         public DateTime? StartsAt { get; set; }
 
-        [Range(1, int.MaxValue, ErrorMessage = "Varigheden skal være mindst 1 minut.")]
+        [Range(1, MaxDurationMinutes, ErrorMessage = "Varigheden skal være mellem 1 og 240 minutter.")]
         public int DurationMinutes { get; set; } = 60;
 
-        [Range(1, int.MaxValue, ErrorMessage = "Pladser skal være mindst 1.")]
+        [Range(1, MaxCapacity, ErrorMessage = "Pladser skal være mellem 1 og 200.")]
         public int Capacity { get; set; } = 20;
     }
 }

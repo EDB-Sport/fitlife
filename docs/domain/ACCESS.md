@@ -69,5 +69,5 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `/ingen-adgang` | MemberPortal.Web | yes | yes | yes | yes | [#896](https://github.com/EDB-Sport/fitlife/issues/896): where the cookie sends a logged-in person without the page's role: the layout, "Ingen adgang" and one sentence with a link to `/overblik` |
 | `/admin/konti` | MemberPortal.Web | – | – | – | yes | [#741](https://github.com/EDB-Sport/fitlife/issues/741): `FitLifePolicies.Admin`; a Træner or a Medlem is sent to `/ingen-adgang` |
 | `GET /health` | every service, the portal and the gateway | yes | yes | yes | yes | – |
-| `GET /health/live` | NotificationService, BookingService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303) |
+| `GET /health/live` | NotificationService, BookingService, MembershipService | yes | yes | yes | yes | [#303](https://github.com/EDB-Sport/fitlife/issues/303), [#1032](https://github.com/EDB-Sport/fitlife/issues/1032) |
 | The OpenAPI document and Scalar, in Development only | BookingService, IdentityService, MembershipService, NotificationService | yes | yes | yes | yes | – |

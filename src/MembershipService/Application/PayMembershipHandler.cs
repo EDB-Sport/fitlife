@@ -60,14 +60,14 @@ public sealed partial class PayMembershipHandler(
         if (!await fee.ChargeAsync(member.Id, CancellationToken.None).ConfigureAwait(false))
         {
             // The member can try again at once
-            await ChargeResultSave.SaveAsync(memberships, member.Id, EndAttempt).ConfigureAwait(false);
+            await ChargeResultSave.SaveAsync(memberships, member.Id, EndAttempt, []).ConfigureAwait(false);
             return PayMembershipResult.ChargeDeclined;
         }
 
         // Read again: saving the copy from before the charge would undo what changed meanwhile, such as a cancellation. A save
         // refused because a job saved it meanwhile is made again on a fresh copy (#945)
         PaymentResult paid = PaymentResult.NothingIsOwed;
-        membership = await ChargeResultSave.SaveAsync(memberships, member.Id, copy => paid = copy.RegisterPayment()).ConfigureAwait(false);
+        membership = await ChargeResultSave.SaveAsync(memberships, member.Id, copy => paid = copy.RegisterPayment(), []).ConfigureAwait(false);
         if (membership is null)
         {
             LogChargedButNothingOwed(logger, member.Id);

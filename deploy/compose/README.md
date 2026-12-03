@@ -20,8 +20,8 @@ to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the

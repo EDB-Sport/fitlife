@@ -84,6 +84,15 @@ public static class ErrorSentences
     /// <summary>Membership's <c>PauseEndsBeforeItStarts</c> (#211).</summary>
     public const string PauseEndsBeforeItStarts = "Pausen skal slutte efter den dag, den starter.";
 
+    /// <summary>Membership's <c>PauseStartsThisMonth</c> (#1108).</summary>
+    public const string PauseStartsThisMonth = "Pausen kan tidligst starte den 1. i næste måned.";
+
+    /// <summary>Membership's <c>PauseStartsInsideAMonth</c> (#1108).</summary>
+    public const string PauseStartsInsideAMonth = "Pausen skal starte den 1. i en måned.";
+
+    /// <summary>Membership's <c>PauseEndsInsideAMonth</c> (#1108).</summary>
+    public const string PauseEndsInsideAMonth = "Pausen skal slutte den sidste dag i en måned.";
+
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
@@ -126,6 +135,9 @@ public static class ErrorSentences
             "PaymentInProgress" => PaymentInProgress,
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
+            "PauseStartsThisMonth" => PauseStartsThisMonth,
+            "PauseStartsInsideAMonth" => PauseStartsInsideAMonth,
+            "PauseEndsInsideAMonth" => PauseEndsInsideAMonth,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             "StaffMembershipKept" => StaffMembershipKept,

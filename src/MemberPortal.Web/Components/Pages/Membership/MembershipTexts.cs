@@ -21,11 +21,14 @@ public static class MembershipTexts
     /// <summary>Shown when "Afslut pause" worked.</summary>
     public const string PauseEnded = "Din pause er afsluttet.";
 
-    /// <summary>The pause form without its first day.</summary>
-    public const string PauseFromRequired = "Vælg den første dag i pausen.";
+    /// <summary>The pause form without its first month (#1108).</summary>
+    public const string PauseFromMonthRequired = "Vælg den første måned i pausen.";
 
-    /// <summary>The pause form without its last day.</summary>
-    public const string PauseToRequired = "Vælg den sidste dag i pausen.";
+    /// <summary>The pause form without its number of months (#1108).</summary>
+    public const string PauseMonthsRequired = "Skriv, hvor mange måneder pausen varer.";
+
+    /// <summary>The pause form with fewer than one month (#1108).</summary>
+    public const string PauseAtLeastOneMonth = "Pausen skal vare mindst én måned.";
 
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";

@@ -24,6 +24,12 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private const string Active = "Active";
     private const string Paused = "Paused";
 
+    // How many months the pause form offers to start in (#1108)
+    private const int MonthsOffered = 12;
+
+    private static readonly string[] DanishMonthNames =
+        ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+
     private MyMembershipResponse? Membership { get; set; }
 
     private string? ErrorSentence { get; set; }
@@ -149,10 +155,26 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         return membership.PausedFrom is not null || string.Equals(membership.MembershipStatus, Paused, StringComparison.Ordinal);
     }
 
-    // "Sæt på pause": the form's validation has checked that both days are filled in, and nothing else
+    // The months the form offers (#1108): from next month, on the UTC date as Membership's today, for a year. Membership checks the rule
+    private IEnumerable<DateOnly> PauseMonths()
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        return Enumerable.Range(0, MonthsOffered).Select(nextMonth.AddMonths);
+    }
+
+    // A month as Danes say it, e.g. "december 2026"; not from a culture, the runtime image has none
+    private static string MonthText(DateOnly month)
+    {
+        return $"{DanishMonthNames[month.Month - 1]} {month.Year.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    // "Sæt på pause": whole months, from the 1st of the chosen month to the last day of the last month (#1108). The form's
+    // validation has checked that both fields are filled in and that there is at least one month, and nothing else
     private async Task PauseAsync()
     {
-        var request = new PauseRequest(PauseFields.From.GetValueOrDefault(), PauseFields.To.GetValueOrDefault());
+        DateOnly from = PauseFields.FromMonth.GetValueOrDefault();
+        var request = new PauseRequest(from, from.AddMonths(PauseFields.Months.GetValueOrDefault()).AddDays(-1));
         await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
@@ -232,13 +254,14 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         return MembershipTexts.Cancelled(Day(lastTrainingDay));
     }
 
-    /// <summary>The fields of the pause form: both days must be filled in.</summary>
+    /// <summary>The fields of the pause form (#1108): the first month, and how many whole months, at least one.</summary>
     internal sealed class PauseForm
     {
-        [Required(ErrorMessage = MembershipTexts.PauseFromRequired)]
-        public DateOnly? From { get; set; }
+        [Required(ErrorMessage = MembershipTexts.PauseFromMonthRequired)]
+        public DateOnly? FromMonth { get; set; }
 
-        [Required(ErrorMessage = MembershipTexts.PauseToRequired)]
-        public DateOnly? To { get; set; }
+        [Required(ErrorMessage = MembershipTexts.PauseMonthsRequired)]
+        [Range(1, int.MaxValue, ErrorMessage = MembershipTexts.PauseAtLeastOneMonth)]
+        public int? Months { get; set; }
     }
 }

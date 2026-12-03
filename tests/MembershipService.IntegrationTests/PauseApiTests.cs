@@ -33,6 +33,10 @@ public sealed class PauseApiTests
 
     private DateOnly Today => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
 
+    private DateOnly ThisMonth => new(Today.Year, Today.Month, 1);
+
+    private DateOnly NextMonth => ThisMonth.AddMonths(1);
+
     private WebApplicationFactory<Program> App => _app ?? throw new InvalidOperationException("MongoDB isn't started");
 
     [OneTimeSetUp]
@@ -59,8 +63,8 @@ public sealed class PauseApiTests
     {
         // Arrange
         using HttpClient client = await JoinedClient().ConfigureAwait(false);
-        DateOnly from = Today.AddDays(7);
-        DateOnly to = Today.AddDays(37);
+        DateOnly from = NextMonth;
+        DateOnly to = LastDayOf(NextMonth);
 
         // Act
         using HttpResponseMessage response = await Pause(client, Iso(from), Iso(to)).ConfigureAwait(false);
@@ -80,14 +84,13 @@ public sealed class PauseApiTests
     {
         // Arrange
         string accountId = TestTokens.NewAccountId();
-        using HttpClient client = await JoinedClient(accountId).ConfigureAwait(false);
-        using HttpResponseMessage paused = await Pause(client, Iso(Today), Iso(Today.AddDays(30))).ConfigureAwait(false);
+        await StoreMemberPausedBetween(accountId, ThisMonth, LastDayOf(ThisMonth)).ConfigureAwait(false);
+        using HttpClient client = ClientFor(TestTokens.For(accountId));
 
         // Act
         using HttpResponseMessage response = await client.GetAsync(new Uri($"/members/by-account/{accountId}", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
-        Assert.That(paused.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using JsonDocument body = await Body(response).ConfigureAwait(false);
         Assert.That(body.RootElement.GetProperty("membershipStatus").GetString(), Is.EqualTo("Paused"));
         Assert.That(body.RootElement.GetProperty("isActive").GetBoolean(), Is.False);
@@ -99,8 +102,8 @@ public sealed class PauseApiTests
         // Arrange: Booking needs the period to refuse a class session inside a pause that hasn't started yet (#536)
         string accountId = TestTokens.NewAccountId();
         using HttpClient client = await JoinedClient(accountId).ConfigureAwait(false);
-        DateOnly from = Today.AddDays(7);
-        DateOnly to = Today.AddDays(37);
+        DateOnly from = NextMonth;
+        DateOnly to = LastDayOf(NextMonth);
         using HttpResponseMessage paused = await Pause(client, Iso(from), Iso(to)).ConfigureAwait(false);
 
         // Act
@@ -140,9 +143,9 @@ public sealed class PauseApiTests
     [Test]
     public async Task GetByAccount_WhenThePauseIsOver_HasNoPausePeriod()
     {
-        // Arrange: a pause that ended yesterday, stored as it was made ten days ago (the API refuses a start in the past)
+        // Arrange: a pause of last month, stored as it was made the month before (the API refuses a start in the past)
         string accountId = TestTokens.NewAccountId();
-        await StoreMemberPausedBetween(accountId, Today.AddDays(-10), Today.AddDays(-1)).ConfigureAwait(false);
+        await StoreMemberPausedBetween(accountId, ThisMonth.AddMonths(-1), ThisMonth.AddDays(-1)).ConfigureAwait(false);
         using HttpClient client = ClientFor(TestTokens.For(accountId));
 
         // Act
@@ -163,8 +166,9 @@ public sealed class PauseApiTests
     public async Task GetMine_InsideThePausePeriod_IsPaused()
     {
         // Arrange
-        using HttpClient client = await JoinedClient().ConfigureAwait(false);
-        using HttpResponseMessage paused = await Pause(client, Iso(Today), Iso(Today.AddDays(30))).ConfigureAwait(false);
+        string accountId = TestTokens.NewAccountId();
+        await StoreMemberPausedBetween(accountId, ThisMonth, LastDayOf(ThisMonth)).ConfigureAwait(false);
+        using HttpClient client = ClientFor(TestTokens.For(accountId));
 
         // Act
         using HttpResponseMessage response = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
@@ -180,8 +184,8 @@ public sealed class PauseApiTests
     {
         // Arrange: the member portal shows the period and "Afslut pause" after a reload, not only after the PUT (#637)
         using HttpClient client = await JoinedClient().ConfigureAwait(false);
-        DateOnly from = Today.AddDays(7);
-        DateOnly to = Today.AddDays(37);
+        DateOnly from = NextMonth;
+        DateOnly to = LastDayOf(NextMonth);
         using HttpResponseMessage paused = await Pause(client, Iso(from), Iso(to)).ConfigureAwait(false);
 
         // Act
@@ -201,9 +205,9 @@ public sealed class PauseApiTests
     [Test]
     public async Task GetMe_WithAFinishedPause_ReturnsNullForBoth()
     {
-        // Arrange: a pause that ended yesterday is hidden, as GET /members/by-account does (#676 answer A)
+        // Arrange: a pause of last month is hidden, as GET /members/by-account does (#676 answer A)
         string accountId = TestTokens.NewAccountId();
-        await StoreMemberPausedBetween(accountId, Today.AddDays(-10), Today.AddDays(-1)).ConfigureAwait(false);
+        await StoreMemberPausedBetween(accountId, ThisMonth.AddMonths(-1), ThisMonth.AddDays(-1)).ConfigureAwait(false);
         using HttpClient client = ClientFor(TestTokens.For(accountId));
 
         // Act
@@ -255,13 +259,28 @@ public sealed class PauseApiTests
     }
 
     [Test]
+    public async Task Pause_StartingThisMonth_Returns409WithItsCode()
+    {
+        // Arrange
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await Pause(client, Iso(Today), Iso(LastDayOf(NextMonth))).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("PauseStartsThisMonth"));
+    }
+
+    [Test]
     public async Task Pause_EndingOnItsStart_Returns409WithItsCode()
     {
         // Arrange
         using HttpClient client = await JoinedClient().ConfigureAwait(false);
 
         // Act
-        using HttpResponseMessage response = await Pause(client, Iso(Today.AddDays(7)), Iso(Today.AddDays(7))).ConfigureAwait(false);
+        using HttpResponseMessage response = await Pause(client, Iso(NextMonth), Iso(NextMonth)).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -326,8 +345,9 @@ public sealed class PauseApiTests
     public async Task EndPause_WhilePaused_ReturnsAnActiveMembershipWithoutAPause()
     {
         // Arrange
-        using HttpClient client = await JoinedClient().ConfigureAwait(false);
-        using HttpResponseMessage paused = await Pause(client, Iso(Today), Iso(Today.AddDays(30))).ConfigureAwait(false);
+        string accountId = TestTokens.NewAccountId();
+        await StoreMemberPausedBetween(accountId, ThisMonth, LastDayOf(ThisMonth)).ConfigureAwait(false);
+        using HttpClient client = ClientFor(TestTokens.For(accountId));
 
         // Act
         using HttpResponseMessage response = await client.DeleteAsync(PauseUri).ConfigureAwait(false);
@@ -381,6 +401,11 @@ public sealed class PauseApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
+    private static DateOnly LastDayOf(DateOnly firstDay)
+    {
+        return firstDay.AddMonths(1).AddDays(-1);
+    }
+
     private static string Iso(DateOnly day)
     {
         return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -409,12 +434,12 @@ public sealed class PauseApiTests
         return client;
     }
 
-    /// <summary>Stores a member with a paid membership whose pause period was made on its first day.</summary>
+    /// <summary>Stores a member with a paid membership whose pause period of whole months was made the day before it started.</summary>
     private async Task StoreMemberPausedBetween(string accountId, DateOnly from, DateOnly to)
     {
         var member = Member.Join(accountId);
         var membership = Membership.Restore(Guid.NewGuid(), member.Id, MembershipType.Standard, MembershipStatus.Active, from.AddDays(-30));
-        Assert.That(membership.Pause(from, to, today: from), Is.EqualTo(PauseResult.Paused));
+        Assert.That(membership.Pause(from, to, today: from.AddDays(-1)), Is.EqualTo(PauseResult.Paused));
         await App.Services.GetRequiredService<IMembershipRepository>().AddAsync(membership, CancellationToken.None).ConfigureAwait(false);
         Assert.That(await App.Services.GetRequiredService<IMemberRepository>().TryAddAsync(member, CancellationToken.None).ConfigureAwait(false), Is.True);
     }

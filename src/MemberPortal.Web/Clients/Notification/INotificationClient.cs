@@ -13,4 +13,13 @@ public interface INotificationClient
     /// <returns>The member's notifications, in Notification's order.</returns>
     /// <exception cref="NotificationUnavailableException">Notification answered an error, a body that isn't a list, or nothing.</exception>
     Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The logged-in member's own notifications with <c>GET api/notification/notifications/mine</c> (#1028): the route has
+    /// no member id, so the token's account decides whose list it is, and the cookie's token is sent.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The member's notifications, in Notification's order, newest first.</returns>
+    /// <exception cref="NotificationUnavailableException">Notification answered an error, a body that isn't a list, or nothing.</exception>
+    Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken);
 }

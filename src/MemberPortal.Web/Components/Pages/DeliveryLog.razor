@@ -27,7 +27,6 @@
         <table class="table mt-3">
             <thead>
                 <tr>
-                    <th scope="col">Begivenhed</th>
                     <th scope="col">Tid</th>
                     <th scope="col">Tekst</th>
                 </tr>
@@ -36,7 +35,6 @@
                 @foreach (NotificationResponse entry in Entries)
                 {
                     <tr>
-                        <td>@entry.Kind</td>
                         <td>@StaffTime.InDanish(entry.OccurredAt)</td>
                         <td>@entry.Text</td>
                     </tr>

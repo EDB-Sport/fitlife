@@ -18,6 +18,10 @@ public sealed class ErrorSentencesTests
     [TestCase("MemberAlreadyOnWaitlist", "Du står allerede på ventelisten.")]
     [TestCase("ConcurrentChange", "Holdet blev ændret imens. Prøv igen.")]
     [TestCase("NoWaitlist", "Personlig træning har ingen venteliste.")]
+    [TestCase("CapacityOverLimit", "Der kan højst være 200 pladser på et hold.")]
+    [TestCase("DurationOverLimit", "Et hold kan højst vare 240 minutter.")]
+    [TestCase("StartTooFarAhead", "Starttiden kan højst være et år frem.")]
+    [TestCase("InstructorNameTooLong", "Instruktørens navn kan højst være 100 tegn.")]
     public void ErrorSentences_ForEachBookingCode_GivesItsSentence(string code, string sentence)
     {
         // Act

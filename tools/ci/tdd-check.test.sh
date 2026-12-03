@@ -373,26 +373,37 @@ marked() { # marked <repo>: the fixture's runner also leaves suite-ran behind, s
 ran() { if [ -f "$2/suite-ran" ]; then echo "PASS  $1"; else echo "FAIL  $1: the suite didn't run (no $2/suite-ran)"; failures=$((failures + 1)); fi; }
 not_ran() { if [ -f "$2/suite-ran" ]; then echo "FAIL  $1: the suite ran ($2/suite-ran exists)"; failures=$((failures + 1)); else echo "PASS  $1"; fi; }
 
-# A refactor PR without the label fails a full run, so a pass here can only be the reused result.
-repo=$(marked "$(refactor_pr)")
-label_event "a label event reports an earlier success again" pass "$repo" labeled documentation "$(runs completed:success)" "reports the last tdd-check result on this commit again"
-not_ran "a reused success doesn't run the suite" "$repo"
+# The check reads the earlier runs with jq; without jq it finds none and runs in full, so these cases need jq (#949).
+# On a laptop without it they skip with one line; in CI (CI=true) a missing jq fails, so they can't pass untested.
+if ! command -v jq >/dev/null 2>&1; then
+  if [ "${CI:-}" = true ]; then
+    echo "FAIL  the label-event cases need jq, which isn't installed"
+    failures=$((failures + 1))
+  else
+    echo "SKIP: the label-event cases need jq, which isn't installed (on Windows: winget install jqlang.jq)"
+  fi
+else
+  # A refactor PR without the label fails a full run, so a pass here can only be the reused result.
+  repo=$(marked "$(refactor_pr)")
+  label_event "a label event reports an earlier success again" pass "$repo" labeled documentation "$(runs completed:success)" "reports the last tdd-check result on this commit again"
+  not_ran "a reused success doesn't run the suite" "$repo"
 
-repo=$(marked "$(feature_pr)")
-label_event "a label event reports an earlier failure again" fail "$repo" unlabeled documentation "$(runs completed:success completed:failure)" "the last tdd-check run on this commit failed"
-not_ran "a reused failure doesn't run the suite" "$repo"
+  repo=$(marked "$(feature_pr)")
+  label_event "a label event reports an earlier failure again" fail "$repo" unlabeled documentation "$(runs completed:success completed:failure)" "the last tdd-check run on this commit failed"
+  not_ran "a reused failure doesn't run the suite" "$repo"
 
-repo=$(marked "$(feature_pr)")
-label_event "a cancelled run isn't a result to report" pass "$repo" labeled documentation "$(runs completed:cancelled)" "no earlier tdd-check result on this commit"
-ran "without an earlier result the suite runs" "$repo"
+  repo=$(marked "$(feature_pr)")
+  label_event "a cancelled run isn't a result to report" pass "$repo" labeled documentation "$(runs completed:cancelled)" "no earlier tdd-check result on this commit"
+  ran "without an earlier result the suite runs" "$repo"
 
-repo=$(marked "$(feature_pr)")
-label_event "another run still going means a full run" pass "$repo" labeled documentation "$(runs completed:failure in_progress:)" "another tdd-check run on this commit is still going"
-ran "while another run is going the suite runs" "$repo"
+  repo=$(marked "$(feature_pr)")
+  label_event "another run still going means a full run" pass "$repo" labeled documentation "$(runs completed:failure in_progress:)" "another tdd-check run on this commit is still going"
+  ran "while another run is going the suite runs" "$repo"
 
-repo=$(marked "$(refactor_pr)")
-label_event "the refactor label still runs in full" fail "$repo" labeled refactor "$(runs completed:success)" "no test under tests/ was added or changed"
-ran "the refactor label runs the suite" "$repo"
+  repo=$(marked "$(refactor_pr)")
+  label_event "the refactor label still runs in full" fail "$repo" labeled refactor "$(runs completed:success)" "no test under tests/ was added or changed"
+  ran "the refactor label runs the suite" "$repo"
+fi
 
 # 4a. Comment-only changes under src/ (issue #361): checks 1 and 4 skip them, a code change still gets them.
 comment_pr() { # comment_pr <lines to add above the code line in src/Calculator.cs> [replacement for the code line]

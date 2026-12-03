@@ -37,4 +37,10 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
     {
         return Task.FromResult(_accounts.Values.Any(stored => stored.Id == account.Id));
     }
+
+    // The same: the stored account already holds the new hash
+    public Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(_accounts.Values.Any(stored => stored.Id == account.Id));
+    }
 }

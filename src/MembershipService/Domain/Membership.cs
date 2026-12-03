@@ -71,9 +71,10 @@ public sealed class Membership
 
     /// <summary>
     /// Betalingsfrist (#1023): the day <see cref="PaymentDeadlinePassed"/> becomes true, <see cref="PaymentDeadlineDays"/> days after
-    /// <see cref="PaymentMissingSince"/>. Null unless the membership is Betaling mangler with that day known.
+    /// <see cref="PaymentMissingSince"/>. Null unless that day is known and the missing fee is still owed: the membership is Betaling
+    /// mangler, or was cancelled as Betaling mangler and hasn't paid (#1174).
     /// </summary>
-    public DateOnly? PaymentDeadline => Status == MembershipStatus.PaymentMissing && PaymentMissingSince is { } since
+    public DateOnly? PaymentDeadline => PaymentMissingSince is { } since && OwesFee
         ? since.AddDays(PaymentDeadlineDays)
         : null;
 
@@ -241,8 +242,8 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// Whether the payment deadline has passed on a day (#863): the membership is Betaling mangler, and the day is at least
-    /// <see cref="PaymentDeadlineDays"/> days after payment went missing.
+    /// Whether the payment deadline has passed on a day (#863): the membership has a <see cref="PaymentDeadline"/> (#1174), and the
+    /// day is at least <see cref="PaymentDeadlineDays"/> days after payment went missing.
     /// </summary>
     /// <param name="day">The day, usually today.</param>
     /// <returns>True from day 7 on.</returns>
@@ -253,18 +254,19 @@ public sealed class Membership
 
     /// <summary>
     /// Records once that the passed payment deadline is announced (#863). A Betaling mangler stored before the day was kept gets
-    /// <paramref name="today"/> as that day instead, so nobody is announced at once. Save the membership before announcing it.
+    /// <paramref name="today"/> as that day instead, so nobody is announced at once. A Betaling mangler cancelled before its deadline
+    /// is announced the same way (#1174). Save the membership before announcing it.
     /// </summary>
     /// <param name="today">Today.</param>
     /// <returns>What to save and announce.</returns>
     public PaymentDeadlineCheck CheckPaymentDeadline(DateOnly today)
     {
-        if (Status != MembershipStatus.PaymentMissing || PaymentDeadlineAnnounced)
+        if (PaymentDeadlineAnnounced)
         {
             return PaymentDeadlineCheck.Nothing;
         }
 
-        if (PaymentMissingSince is null)
+        if (Status == MembershipStatus.PaymentMissing && PaymentMissingSince is null)
         {
             PaymentMissingSince = today;
             return PaymentDeadlineCheck.DayRecorded;
@@ -399,7 +401,8 @@ public sealed class Membership
 
     /// <summary>
     /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
-    /// one fee less, with nothing else changed, also after its last training day (#920). When no fee is owed
+    /// one fee less, with nothing else changed, also after its last training day (#920); once it owes none, its payment deadline
+    /// stops (#1174). When no fee is owed
     /// (<see cref="OwesFee"/>), nothing changes.
     /// </summary>
     /// <returns><see cref="PaymentResult.Paid"/>, or <see cref="PaymentResult.NothingIsOwed"/>.</returns>
@@ -414,9 +417,10 @@ public sealed class Membership
         {
             MarkPaid();
         }
-        else
+        else if (--OwedFees == 0)
         {
-            OwedFees--;
+            PaymentMissingSince = null;
+            PaymentDeadlineAnnounced = false;
         }
 
         PaymentStartedAt = null;

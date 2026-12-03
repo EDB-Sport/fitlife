@@ -213,6 +213,41 @@ public sealed class ClassSessionChangeCapacityTests
         Assert.That(result, Is.EqualTo(ChangeCapacityResult.Changed));
     }
 
+    [Test]
+    public void ChangeCapacity_ToTheMaximum_Changes()
+    {
+        // Arrange (#1206): a class session has at most 200 seats
+        ClassSession classSession = ClassSessionWith(capacity: 5, startTime: Now.AddDays(1));
+
+        // Act
+        ChangeCapacityResult result = classSession.ChangeCapacity(200, _clock);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChangeCapacityResult.Changed));
+            Assert.That(classSession.Capacity, Is.EqualTo(new Capacity(200)));
+        });
+    }
+
+    [Test]
+    public void ChangeCapacity_OneOverTheMaximum_IsRejectedAndChangesNothing()
+    {
+        // Arrange: one seat past the limit
+        ClassSession classSession = ClassSessionWith(capacity: 5, startTime: Now.AddDays(1));
+
+        // Act
+        ChangeCapacityResult result = classSession.ChangeCapacity(201, _clock);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChangeCapacityResult.CapacityOverLimit));
+            Assert.That(classSession.Capacity, Is.EqualTo(new Capacity(5)));
+            Assert.That(classSession.DomainEvents, Is.Empty);
+        });
+    }
+
     private static ClassSession ClassSessionWith(int capacity, DateTimeOffset startTime)
     {
         return new ClassSession(Guid.NewGuid(), new Capacity(capacity), startTime, Details);

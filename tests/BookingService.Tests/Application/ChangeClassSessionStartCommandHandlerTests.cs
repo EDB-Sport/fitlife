@@ -88,6 +88,24 @@ public sealed class ChangeClassSessionStartCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_WithAStartOverOneYearAhead_PassesTheResultOnAndSavesNothing()
+    {
+        // Arrange (#1206): a class session starts at most a year ahead
+        ClassSession classSession = Stored();
+
+        // Act
+        ChangeClassSessionStartOutcome outcome = await Handler().Handle(new ChangeClassSessionStartCommand(classSession.Id, Now.AddDays(366), Staff.Admin), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(ChangeClassSessionStartOutcome.StartTooFarAhead));
+            Assert.That(classSession.StartTime, Is.EqualTo(Now.AddDays(1)));
+        });
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
     public void Handle_WhenAnotherRequestSavedFirst_LetsTheConflictThrough()
     {
         // Arrange: the refused save is answered 409 ConcurrentChange by the exception handler, as for every write (#245)

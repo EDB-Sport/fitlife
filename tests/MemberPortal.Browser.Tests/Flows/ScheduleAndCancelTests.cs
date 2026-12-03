@@ -1,6 +1,6 @@
+using System.Globalization;
 using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
-using System.Globalization;
 
 namespace MemberPortal.Browser.Tests.Flows;
 

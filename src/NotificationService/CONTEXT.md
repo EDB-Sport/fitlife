@@ -51,6 +51,8 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md). Through the gateway at `/api/notification/notifications` |
 
+**Indexes (#1192).** `notifications`: `memberId_occurredAt` (`MemberId` ascending, `OccurredAt` descending), the order of `GET /notifications`. It is created once per process, on the repository's first use, and again after a creation that failed (`NotificationIndexTests`).
+
 ## Talks to
 
 | Other context / system | How | Pattern | Why |

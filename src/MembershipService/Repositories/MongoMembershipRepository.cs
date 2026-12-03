@@ -5,16 +5,22 @@ using MongoDB.Driver;
 
 namespace MembershipService.Repositories;
 
-/// <summary>Memberships in the collection <c>memberships</c>.</summary>
+/// <summary>
+/// Memberships in the collection <c>memberships</c>, with an index on the member id (#1192), not unique: a member who joins again
+/// has two memberships (#1041).
+/// </summary>
 /// <param name="database">The service's database.</param>
 public sealed class MongoMembershipRepository(IMongoDatabase database) : IMembershipRepository
 {
     private readonly IMongoCollection<MembershipDocument> _memberships = database.GetCollection<MembershipDocument>("memberships");
+    private readonly Lock _indexLock = new();
+    private Task? _index;
 
     /// <inheritdoc />
     public async Task AddAsync(Membership membership, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        await MemberIdIndexAsync().ConfigureAwait(false);
         await _memberships.InsertOneAsync(MembershipDocument.From(membership, version: 1), options: null, cancellationToken).ConfigureAwait(false);
         membership.Version = 1;
     }
@@ -63,9 +69,29 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     /// <inheritdoc />
     public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
     {
+        await MemberIdIndexAsync().ConfigureAwait(false);
         MembershipDocument? document = await _memberships.Find(membership => membership.MemberId == memberId)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return document?.ToMembership();
+    }
+
+    /// <summary>
+    /// Creates the index on the member id once (#1192). A creation that failed (MongoDB not answering yet) is tried again on the
+    /// next call, as the members' unique account id index is.
+    /// </summary>
+    private Task MemberIdIndexAsync()
+    {
+        lock (_indexLock)
+        {
+            if (_index is null || _index.IsFaulted || _index.IsCanceled)
+            {
+                _index = _memberships.Indexes.CreateOneAsync(new CreateIndexModel<MembershipDocument>(
+                    Builders<MembershipDocument>.IndexKeys.Ascending(membership => membership.MemberId),
+                    new CreateIndexOptions { Name = "memberId" }));
+            }
+
+            return _index;
+        }
     }
 
     /// <summary>A membership as stored. The enums are stored by name, so a stored value doesn't change meaning when one is added.</summary>

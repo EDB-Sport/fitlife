@@ -20,6 +20,7 @@ public static class RepositoryServiceCollectionExtensions
         // Ids are stored as standard UUIDs. One registration per process; the tests start the app many times.
         BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
         services.AddMongoDatabase();
+        services.AddSingleton<ClassSessionIndexes>(); // created once per process, not per request (#1192)
         services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
         services.AddScoped<IPendingEventRepository, PendingEventRepository>(); // the events saved with each class session (#980)
         services.AddScoped<ICancelledMembershipRepository, CancelledMembershipRepository>(); // until the last training day has passed (#913)

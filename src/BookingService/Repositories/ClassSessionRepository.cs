@@ -25,12 +25,15 @@ public sealed class ClassSessionRepository : IClassSessionRepository
         BsonClassMap.LookupClassMap(typeof(ClassSessionDocument)).GetMemberMap(nameof(ClassSessionDocument.PendingEvents)).ElementName;
 
     private readonly IMongoCollection<ClassSessionDocument> _collection;
+    private readonly ClassSessionIndexes _indexes;
 
     /// <summary>Creates the repository on the service's own database.</summary>
     /// <param name="database">The Booking database.</param>
-    public ClassSessionRepository(IMongoDatabase database)
+    /// <param name="indexes">The indexes of a member's upcoming class sessions, created once per process (#1192).</param>
+    public ClassSessionRepository(IMongoDatabase database, ClassSessionIndexes indexes)
     {
         _collection = database.GetCollection<ClassSessionDocument>("classSessions");
+        _indexes = indexes;
     }
 
     /// <inheritdoc />
@@ -52,10 +55,14 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        await _indexes.CreateAsync().ConfigureAwait(false);
         FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;
-        FilterDefinition<ClassSessionDocument> filter = filters.Gt(document => document.StartTime, now.UtcDateTime)
-            & (filters.ElemMatch(document => document.Reservations, reservation => reservation.MemberId == memberId)
-                | filters.AnyEq(document => document.Waitlist, memberId));
+        FilterDefinition<ClassSessionDocument> upcoming = filters.Gt(document => document.StartTime, now.UtcDateTime);
+
+        // The $or at the top, each branch with the start, so each is read through its own index (#1192)
+        FilterDefinition<ClassSessionDocument> filter =
+            (filters.ElemMatch(document => document.Reservations, reservation => reservation.MemberId == memberId) & upcoming)
+            | (filters.AnyEq(document => document.Waitlist, memberId) & upcoming);
         List<ClassSessionDocument> documents = await _collection.Find(filter)
             .SortBy(document => document.StartTime)
             .ToListAsync(cancellationToken)
@@ -92,6 +99,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     public async Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(classSession);
+        await _indexes.CreateAsync().ConfigureAwait(false);
         await _collection.InsertOneAsync(Write(classSession, version: 1), cancellationToken: cancellationToken).ConfigureAwait(false);
         classSession.Version = 1;
     }

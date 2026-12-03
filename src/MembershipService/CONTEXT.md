@@ -63,6 +63,8 @@ Words from other contexts that we do **not** use here: *user* or *login* (that i
 
 All four are published after the save, through `Application/MembershipEventPublisher` and `libs/FitLife.Messaging`, without the request's token. A failed publish is logged and the change is kept, so the member's answer is the same; there is no outbox, so that event is lost (#192's safe default).
 
+**Indexes.** `members`: unique `AccountId` (#170). `memberships`: `memberId`, ascending `MemberId`, not unique, as a member who joins again has a second membership (#1192, #1041). It serves `FindByMemberIdAsync`: every `GET /members/me` and `/by-account`, and each member in the hourly runs. Each index is created once per process, on the repository's first use, and again after a creation that failed (`MembershipIndexTests`).
+
 ## Talks to
 
 | Other context / system | How | Pattern | Why |

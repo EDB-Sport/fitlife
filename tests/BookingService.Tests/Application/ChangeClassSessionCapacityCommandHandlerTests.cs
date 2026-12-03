@@ -95,6 +95,24 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_WithACapacityOverTheLimit_PassesTheResultOnAndSavesNothing()
+    {
+        // Arrange (#1206): at most 200 seats
+        ClassSession classSession = Stored(capacity: 3);
+
+        // Act
+        ChangeClassSessionCapacityOutcome outcome = await Handler().Handle(new ChangeClassSessionCapacityCommand(classSession.Id, 201, Staff.Admin), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome, Is.EqualTo(ChangeClassSessionCapacityOutcome.CapacityOverLimit));
+            Assert.That(classSession.Capacity, Is.EqualTo(new Capacity(3)));
+        });
+        _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
     public void Handle_WhenAnotherRequestSavedFirst_LetsTheConflictThrough()
     {
         // Arrange: the refused save is answered 409 ConcurrentChange by the exception handler, as for every write (#245)

@@ -33,6 +33,18 @@ public static class MembershipTexts
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";
 
+    /// <summary>The choice when other members see the first name (#1145).</summary>
+    public const string FirstNameIsShown = "Medlemmer på samme hold som dig kan se dit fornavn.";
+
+    /// <summary>The choice when they don't, as it is until the member chooses (#1145).</summary>
+    public const string FirstNameIsHidden = "Andre medlemmer kan ikke se dit navn.";
+
+    /// <summary>Shown when "Vis mit fornavn" worked.</summary>
+    public const string FirstNameShown = "Dit fornavn vises nu.";
+
+    /// <summary>Shown when "Skjul mit fornavn" worked.</summary>
+    public const string FirstNameHidden = "Dit fornavn er skjult.";
+
     /// <summary>Shown with Betaling mangler before the Betalingsfrist (#1023).</summary>
     /// <param name="paymentDeadline">The Betalingsfrist, already formatted as Danes read a date.</param>
     /// <returns>The sentence with the day.</returns>

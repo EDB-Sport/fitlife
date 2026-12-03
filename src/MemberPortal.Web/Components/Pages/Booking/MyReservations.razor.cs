@@ -42,6 +42,12 @@ public partial class MyReservations(IBookingClient bookingClient)
     /// <summary>Shown when "Forlad ventelisten" found no waitlist entry (404).</summary>
     public const string NoWaitlistEntrySentence = "Du står ikke på ventelisten til det hold.";
 
+    /// <summary>The link that shows who else is on the class session (#1145).</summary>
+    public const string ShowOthersText = "Vis andre på holdet";
+
+    /// <summary>The link that hides them again.</summary>
+    public const string HideOthersText = "Skjul andre på holdet";
+
     /// <summary>The form "Afmeld" posts.</summary>
     public const string CancelFormName = "afmeld";
 
@@ -55,6 +61,10 @@ public partial class MyReservations(IBookingClient bookingClient)
     // The class session whose "Forlad ventelisten" was pressed: the button's value
     [SupplyParameterFromForm(FormName = LeaveFormName)]
     private Guid? LeaveClassSessionId { get; set; }
+
+    // The class session whose "Vis andre på holdet" was followed (#1145)
+    [SupplyParameterFromQuery(Name = "vis")]
+    private Guid? ShownClassSessionId { get; set; }
 
     private MyReservationsResponse? Bookings { get; set; }
 
@@ -84,6 +94,26 @@ public partial class MyReservations(IBookingClient bookingClient)
     private static string RowText(MyWaitlistEntryResponse entry)
     {
         return ClassSessionRowText.For(entry.ClassTypeName, entry.StartsAt);
+    }
+
+    private string OthersLink(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return $"/mine-bookinger#hold-{classSessionId}";
+        }
+
+        return $"/mine-bookinger?vis={classSessionId}#hold-{classSessionId}";
+    }
+
+    private string OthersLinkText(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return HideOthersText;
+        }
+
+        return ShowOthersText;
     }
 
     private async Task LoadAsync()

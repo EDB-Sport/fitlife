@@ -26,8 +26,9 @@
 #  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901, and
-#      ASPNETCORE_ENVIRONMENT, #717, are left out). Loki__Url is Loki in the group (#277), and PaymentProvider__BaseUrl
+#      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901,
+#      ASPNETCORE_ENVIRONMENT, #717, and DOTNET_GCHeapHardLimit, #1008, are left out). Loki__Url is Loki in the
+#      group (#277), and PaymentProvider__BaseUrl
 #      is the mock outside it (check 20). Only the group has PaymentProvider__MockResponseName (#762)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
@@ -579,6 +580,9 @@ LEFT_OUT = {
     # #717: compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; the group
     # leaves the key unset, so ASP.NET Core's default, Production, applies (the owner's decision on #717)
     "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; unset in the group is Production (#717)",
+    # #1008: the GC heap cap is sized for the local mem_limit of 256m, so overlapping stacks can't grow into the
+    # host's RAM; the group sizes its own containers (dotnetContainer, 0.5 GB), so it doesn't deploy the local cap
+    "DOTNET_GCHeapHardLimit": "caps the GC heap under the local compose mem_limit (256m, #1008); the group sizes its own containers (dotnetContainer), so the local cap isn't deployed",
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}

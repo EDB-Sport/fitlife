@@ -3,9 +3,12 @@ using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NotificationService.Clients;
 
 namespace NotificationService.IntegrationTests;
 
@@ -13,6 +16,9 @@ namespace NotificationService.IntegrationTests;
 /// <param name="logs">An extra logger provider, for tests that read the log lines; null for none.</param>
 public sealed class NotificationServiceFactory(ILoggerProvider? logs = null) : WebApplicationFactory<Program>
 {
+    /// <summary>Gets what Membership answers; <c>GET /notifications/mine</c> asks it who the token's account is (#1028).</summary>
+    internal FakeMembershipClient Membership { get; } = new();
+
     /// <summary>
     /// Waits until the service consumes every event it subscribes to, as /health requires (#647). Start the host first, e.g. with
     /// <c>CreateClient()</c>.
@@ -54,6 +60,9 @@ public sealed class NotificationServiceFactory(ILoggerProvider? logs = null) : W
             // The container's user is MongoDB's root user; in compose it is notification-svc in its own database.
             // The key is the one every service uses (#307)
             .UseSetting("MongoDb:AuthSource", "admin");
+
+        // Membership is not part of this stack: the fake answers the lookup behind GET /notifications/mine (#1028)
+        builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<IMembershipClient>(Membership)));
         if (logs is not null)
         {
             builder.ConfigureServices(services => services.AddSingleton(logs));

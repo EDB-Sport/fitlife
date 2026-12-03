@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
@@ -60,6 +62,9 @@ public static class StaffTexts
     /// <summary>Booking's <c>NotYourClassSession</c>: another Træner leads the class session (#1143).</summary>
     public const string NotYourClassSession = "Holdet er en anden træners. Du kan kun ændre dine egne hold.";
 
+    /// <summary>Booking's <c>PersonalTrainingShape</c>: personal training with another length or more seats (#1144).</summary>
+    public const string PersonalTrainingShape = "Personlig træning varer 30 minutter og har 1 plads.";
+
     /// <summary>The sentence for Booking's <c>code</c> on scheduling, whose 400 and 404 carry none.</summary>
     /// <param name="code">The <c>code</c>, or <see langword="null"/> when the answer had none.</param>
     /// <returns>The code's sentence, or <see cref="ScheduleRejected"/>.</returns>
@@ -68,6 +73,11 @@ public static class StaffTexts
         return code switch
         {
             "InstructorBusy" => InstructorBusy,
+            "PersonalTrainingShape" => PersonalTrainingShape,
+            "CapacityOverLimit" => ErrorSentences.CapacityOverLimit,
+            "DurationOverLimit" => ErrorSentences.DurationOverLimit,
+            "StartTooFarAhead" => ErrorSentences.StartTooFarAhead,
+            "InstructorNameTooLong" => ErrorSentences.InstructorNameTooLong,
             _ => ScheduleRejected,
         };
     }
@@ -85,9 +95,12 @@ public static class StaffTexts
             "StartNotInTheFuture" => StartNotInTheFuture,
             "CapacityUnderOne" => CapacityUnderOne,
             "CapacityUnderReservations" => CapacityUnderReservations,
+            "CapacityOverLimit" => ErrorSentences.CapacityOverLimit,
+            "StartTooFarAhead" => ErrorSentences.StartTooFarAhead,
             "ConcurrentChange" => ConcurrentChange,
             "InstructorBusy" => InstructorBusy,
             "NotYourClassSession" => NotYourClassSession,
+            "PersonalTrainingShape" => PersonalTrainingShape,
             _ => ErrorSentences.Generic,
         };
     }
@@ -127,6 +140,73 @@ public static class StaffTexts
 
     /// <summary>Shown over the times when Membership can't be read for the names.</summary>
     public const string NamesUnavailable = "Vi kan ikke hente navnene lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that opens times for personal training (#1144).</summary>
+    public const string OpenTimesHeading = "Åbn tider til personlig træning";
+
+    /// <summary>Says under the heading what the form does.</summary>
+    public const string OpenTimesHelp = "Vælg en dag og et tidsrum. Der bliver åbnet én tid pr. 30 minutter.";
+
+    /// <summary>The form's button.</summary>
+    public const string OpenTimes = "Åbn tider";
+
+    /// <summary>Shown when the class schedule can't be read for the centres.</summary>
+    public const string CentersUnavailable = "Vi kan ikke hente centrene lige nu. Prøv igen om lidt.";
+
+    /// <summary>The form posted with less than one whole time between from and to.</summary>
+    public const string AtLeastHalfAnHour = "Vælg et tidsrum på mindst 30 minutter.";
+
+    /// <summary>Booking's 400 on opening a time, which carries no code.</summary>
+    public const string OpenRejected = "Tiderne kunne ikke åbnes. De skal ligge efter nu.";
+
+    /// <summary>The chip on a time nobody has booked.</summary>
+    public const string FreeTime = "Ledig";
+
+    /// <summary>The chip on a time a member has booked.</summary>
+    public const string BookedTime = "Booket";
+
+    /// <summary>The button that removes a free time.</summary>
+    public const string RemoveTime = "Fjern";
+
+    /// <summary>Booking's 204 on removing a time.</summary>
+    public const string TimeRemoved = "Tiden er fjernet.";
+
+    /// <summary>Stands in for Booking's <c>code</c> when Booking gave no answer. Never shown.</summary>
+    internal const string UnavailableCode = "Unavailable";
+
+    /// <summary>The sentence for Booking's <c>code</c> on opening a time.</summary>
+    /// <param name="code">The <c>code</c>, empty when the answer had none, or <see cref="UnavailableCode"/>.</param>
+    /// <returns>The code's sentence, or <see cref="OpenRejected"/> for an answer without a code.</returns>
+    public static string ForOpenCode(string code)
+    {
+        if (code.Length == 0)
+        {
+            return OpenRejected;
+        }
+
+        return ForCode(code);
+    }
+
+    /// <summary>How many times were opened, and how many were skipped because the Træner was busy.</summary>
+    /// <param name="opened">How many were opened.</param>
+    /// <param name="skipped">How many were skipped.</param>
+    /// <returns>The sentence.</returns>
+    public static string Opened(int opened, int skipped)
+    {
+        string unit = "tider";
+        if (opened == 1)
+        {
+            unit = "tid";
+        }
+
+        string sentence = string.Create(CultureInfo.InvariantCulture, $"{opened} {unit} er åbnet.");
+        if (skipped == 0)
+        {
+            return sentence;
+        }
+
+        return sentence + string.Create(CultureInfo.InvariantCulture, $" {skipped} blev sprunget over, fordi du allerede har noget på det tidspunkt.");
+    }
 
     /// <summary>The notification log's list of members (#894), by e-mail address.</summary>
     public const string MemberLabel = "Medlem";

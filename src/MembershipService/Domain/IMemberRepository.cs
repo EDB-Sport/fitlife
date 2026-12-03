@@ -20,4 +20,10 @@ public interface IMemberRepository
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>False when the account is already a member.</returns>
     Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken);
+
+    /// <summary>Stores a change to a member.</summary>
+    /// <param name="member">The member.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>When the change is stored.</returns>
+    Task SaveAsync(Member member, CancellationToken cancellationToken);
 }

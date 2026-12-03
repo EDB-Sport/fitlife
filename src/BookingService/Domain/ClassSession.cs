@@ -10,9 +10,21 @@ public sealed class ClassSession
     private readonly List<WaitlistEntry> _waitlist = [];
     private readonly List<DomainEvent> _domainEvents = [];
 
+    /// <summary>How far ahead a class session may start (#1206): a year.</summary>
+    public static readonly TimeSpan HowFarAheadAClassSessionCanStart = TimeSpan.FromDays(365);
+
     private static readonly TimeSpan HowFarAheadMembersCanReserve = TimeSpan.FromDays(28);
     private static readonly TimeSpan WhenTheWaitlistClosesBeforeStart = TimeSpan.FromHours(2);
     private static readonly TimeSpan WhenACancellationIsLateBeforeStart = TimeSpan.FromHours(2);
+
+    /// <summary>Whether a start is over a year from now, so a class session may not start then (#1206).</summary>
+    /// <param name="start">When the class session would start.</param>
+    /// <param name="clock">Tells the time now.</param>
+    public static bool IsTooFarAhead(DateTimeOffset start, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        return start - clock.GetUtcNow() > HowFarAheadAClassSessionCanStart;
+    }
 
     /// <summary>Creates a class session with no reservations.</summary>
     /// <param name="id">The class session's id.</param>
@@ -42,6 +54,9 @@ public sealed class ClassSession
 
     /// <summary>The kind of class (Holdtype) this is a run of.</summary>
     public Guid ClassTypeId => Details.ClassTypeId;
+
+    /// <summary>Whether this is personal training: 30 minutes, one seat and no waitlist (#1144).</summary>
+    public bool IsPersonalTraining => ClassTypeId == PersonalTraining.ClassTypeId;
 
     /// <summary>How many members can have a reservation.</summary>
     public Capacity Capacity { get; private set; }
@@ -133,6 +148,7 @@ public sealed class ClassSession
     /// <param name="memberId">The member who wants a seat.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="WaitlistResult.NoWaitlist"/> for personal training,
     /// <see cref="WaitlistResult.ClassSessionCancelled"/>, <see cref="WaitlistResult.MemberAlreadyHasReservation"/>,
     /// <see cref="WaitlistResult.MemberAlreadyOnWaitlist"/>,
     /// <see cref="WaitlistResult.ClassSessionNotFull"/> when a seat is free, or <see cref="WaitlistResult.WaitlistClosed"/>
@@ -141,6 +157,11 @@ public sealed class ClassSession
     public WaitlistResult JoinWaitlist(Guid memberId, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return WaitlistResult.NoWaitlist;
+        }
 
         if (IsCancelled)
         {
@@ -303,8 +324,9 @@ public sealed class ClassSession
     /// <param name="newStart">When the class session starts from now on.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
-    /// <see cref="ChangeStartResult.ClassSessionCancelled"/>, <see cref="ChangeStartResult.ClassSessionStarted"/> or
-    /// <see cref="ChangeStartResult.StartNotInTheFuture"/> when the start doesn't change; then nothing changes and nothing is raised.
+    /// <see cref="ChangeStartResult.ClassSessionCancelled"/>, <see cref="ChangeStartResult.ClassSessionStarted"/>,
+    /// <see cref="ChangeStartResult.StartNotInTheFuture"/> or <see cref="ChangeStartResult.StartTooFarAhead"/> when the start
+    /// doesn't change; then nothing changes and nothing is raised.
     /// </returns>
     public ChangeStartResult ChangeStart(DateTimeOffset newStart, TimeProvider clock)
     {
@@ -323,6 +345,11 @@ public sealed class ClassSession
         if (newStart <= clock.GetUtcNow())
         {
             return ChangeStartResult.StartNotInTheFuture;
+        }
+
+        if (IsTooFarAhead(newStart, clock))
+        {
+            return ChangeStartResult.StartTooFarAhead;
         }
 
         DateTimeOffset previousStart = StartTime;
@@ -346,13 +373,20 @@ public sealed class ClassSession
     /// <param name="newCapacity">How many members can have a reservation from now on.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="ChangeCapacityResult.PersonalTrainingShape"/> for personal training,
     /// <see cref="ChangeCapacityResult.ClassSessionCancelled"/>, <see cref="ChangeCapacityResult.ClassSessionStarted"/>,
-    /// <see cref="ChangeCapacityResult.CapacityUnderOne"/> or <see cref="ChangeCapacityResult.CapacityUnderReservations"/> when
-    /// the capacity doesn't change; then nothing changes and nothing is raised.
+    /// <see cref="ChangeCapacityResult.CapacityUnderOne"/>, <see cref="ChangeCapacityResult.CapacityOverLimit"/> or
+    /// <see cref="ChangeCapacityResult.CapacityUnderReservations"/> when the capacity doesn't change; then nothing changes
+    /// and nothing is raised.
     /// </returns>
     public ChangeCapacityResult ChangeCapacity(int newCapacity, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return ChangeCapacityResult.PersonalTrainingShape;
+        }
 
         if (IsCancelled)
         {
@@ -367,6 +401,11 @@ public sealed class ClassSession
         if (newCapacity < 1)
         {
             return ChangeCapacityResult.CapacityUnderOne;
+        }
+
+        if (newCapacity > Capacity.Max)
+        {
+            return ChangeCapacityResult.CapacityOverLimit;
         }
 
         if (newCapacity < _reservations.Count)

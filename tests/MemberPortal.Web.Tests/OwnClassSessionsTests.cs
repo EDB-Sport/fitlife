@@ -31,6 +31,7 @@ public sealed class OwnClassSessionsTests : BunitContext
     {
         Services.AddSingleton<IBookingClient>(_booking);
         Services.AddSingleton<IIdentityClient>(_identity);
+        Services.AddSingleton(TimeProvider.System);
         _identity.Accounts.Add(new AccountResponse(Louise, "louise@fitlife.test", [FitLifeRoles.Traener]));
         _identity.Accounts.Add(new AccountResponse(Guid.NewGuid(), "medlem@fitlife.test", [FitLifeRoles.Medlem]));
         _authorization = AddAuthorization();
@@ -45,6 +46,16 @@ public sealed class OwnClassSessionsTests : BunitContext
 
         // Act and Assert
         Assert.That(Buttons(), Is.EqualTo<string[]>(["Flyt", "Ret pladser", "Aflys"]));
+    }
+
+    [Test]
+    public void PersonalTraining_HasNoRetPladser()
+    {
+        // Arrange: it always has one seat (#1144)
+        _booking.ClassSessions = [Own with { IsPersonalTraining = true }];
+
+        // Act and Assert
+        Assert.That(Buttons(), Is.EqualTo<string[]>(["Flyt", "Aflys"]));
     }
 
     [Test]
@@ -132,6 +143,7 @@ public sealed class OwnClassSessionsTests : BunitContext
     }
 
     [TestCase("InstructorBusy", "Instruktøren har et andet hold på det tidspunkt.")]
+    [TestCase("PersonalTrainingShape", "Personlig træning varer 30 minutter og har 1 plads.")]
     [TestCase("", StaffTexts.ScheduleRejected)]
     public void Schedule_WhenBookingRejects_ShowsTheCodesSentence(string code, string sentence)
     {

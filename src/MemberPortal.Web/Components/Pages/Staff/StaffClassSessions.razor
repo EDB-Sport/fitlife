@@ -38,7 +38,7 @@
                 </InputSelect>
             </FormField>
             <FormField Id="instructor" Label="Instruktør" For="() => Fields.InstructorName">
-                <InputText id="instructor" class="form-control" @bind-Value="Fields.InstructorName" />
+                <InputText id="instructor" class="form-control" maxlength="@MaxInstructorNameLength" @bind-Value="Fields.InstructorName" />
             </FormField>
             @if (Staff.IsAdmin)
             {
@@ -50,13 +50,13 @@
                 </FormField>
             }
             <FormField Id="starts-at" Label="Starttid" For="() => Fields.StartsAt">
-                <InputDate id="starts-at" Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="Fields.StartsAt" />
+                <InputDate id="starts-at" Type="InputDateType.DateTimeLocal" class="form-control" max="@MaxStart" @bind-Value="Fields.StartsAt" />
             </FormField>
             <FormField Id="duration" Label="Varighed (minutter)" For="() => Fields.DurationMinutes">
-                <InputNumber id="duration" class="form-control" @bind-Value="Fields.DurationMinutes" />
+                <InputNumber id="duration" class="form-control" max="@MaxDurationMinutes" @bind-Value="Fields.DurationMinutes" />
             </FormField>
             <FormField Id="capacity" Label="Pladser" For="() => Fields.Capacity">
-                <InputNumber id="capacity" class="form-control" @bind-Value="Fields.Capacity" />
+                <InputNumber id="capacity" class="form-control" max="@MaxCapacity" @bind-Value="Fields.Capacity" />
             </FormField>
             <button type="submit" class="btn btn-primary">@StaffTexts.Heading</button>
         </EditForm>
@@ -93,20 +93,26 @@
                             <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)"><RowLabel Text="@ParticipantsLinkText(session.Id)" Row="@RowText(session)" /></a>
                         </td>
                         <td>
-                            @if (!session.IsCancelled && Staff.MayChange(session))
+                            @if (MayChange(session))
                             {
                                 <form class="move d-flex gap-2 mb-2" method="post" @formname="@($"flyt-{session.Id}")" @onsubmit="() => MoveAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <label for="@($"new-start-{session.Id}")" class="visually-hidden">Ny starttid @RowText(session)</label>
-                                    <input id="@($"new-start-{session.Id}")" type="datetime-local" name="NewStart" class="form-control form-control-sm" value="@StaffTime.ForInput(session.StartTime)" />
+                                    <input id="@($"new-start-{session.Id}")" type="datetime-local" name="NewStart" class="form-control form-control-sm" max="@MaxStart" value="@StaffTime.ForInput(session.StartTime)" />
                                     <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Flyt" Row="@RowText(session)" /></button>
                                 </form>
+                            }
+                            @if (MayChange(session) && !session.IsPersonalTraining)
+                            {
                                 <form class="capacity d-flex gap-2 mb-2" method="post" @formname="@($"pladser-{session.Id}")" @onsubmit="() => ChangeCapacityAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <label for="@($"new-capacity-{session.Id}")" class="visually-hidden">Nye pladser @RowText(session)</label>
-                                    <input id="@($"new-capacity-{session.Id}")" type="number" min="1" name="NewCapacity" class="form-control form-control-sm" value="@session.Capacity" />
+                                    <input id="@($"new-capacity-{session.Id}")" type="number" min="1" max="@MaxCapacity" name="NewCapacity" class="form-control form-control-sm" value="@session.Capacity" />
                                     <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Ret pladser" Row="@RowText(session)" /></button>
                                 </form>
+                            }
+                            @if (MayChange(session))
+                            {
                                 <form class="cancel" method="post" @formname="@($"aflys-{session.Id}")" @onsubmit="() => CancelAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><RowLabel Text="Aflys" Row="@RowText(session)" /></button>

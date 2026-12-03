@@ -73,7 +73,8 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         IReadOnlyList<ClassSessionResponse> sessions;
         try
         {
-            sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            // Personal training has its own page (#1144)
+            sessions = [.. (await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false)).Where(session => !session.IsPersonalTraining)];
         }
         catch (BookingUnavailableException)
         {

@@ -19,6 +19,7 @@ public sealed class MyMembershipTests : BunitContext
     public MyMembershipTests()
     {
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
         Services.AddSingleton(TimeProvider.System);
     }
 
@@ -445,6 +446,20 @@ public sealed class MyMembershipTests : BunitContext
         // Assert
         Assert.That(_membership.PauseRequest, Is.Null);
         Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
+    }
+
+    [TestCase(true, "Skjul mit fornavn")]
+    [TestCase(false, "Vis mit fornavn")]
+    public void MyMembership_ForAMember_OffersTheFirstNameChoice(bool showsFirstName, string button)
+    {
+        // Arrange
+        _membership.MyMembership = Membership("Active") with { ShowsFirstName = showsFirstName };
+
+        // Act
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+
+        // Assert
+        Assert.That(Text(cut, ".first-name-choice form:not([hidden]) button"), Is.EqualTo(button));
     }
 
     private static void SetPause(IRenderedComponent<MyMembership> cut, string from, string to)

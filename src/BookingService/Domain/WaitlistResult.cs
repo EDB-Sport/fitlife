@@ -20,4 +20,7 @@ public enum WaitlistResult
 
     /// <summary>The class session starts in less than 2 hours, so the waitlist is closed; no waitlist entry was made.</summary>
     WaitlistClosed,
+
+    /// <summary>Personal training has no waitlist (#1144).</summary>
+    NoWaitlist,
 }

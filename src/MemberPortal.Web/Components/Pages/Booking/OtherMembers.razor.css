@@ -1,0 +1,18 @@
+/* Who else is on the class session (#1145): its own line under the row, indented past the time (4em wide) and the gap after it */
+.other-members {
+    flex-basis: 100%;
+    padding-left: calc(4 * var(--text-heading) + var(--space-2));
+}
+
+/* A name is written as the member wrote it, not in capitals as the status chips */
+.other-members .chip {
+    text-transform: none;
+}
+
+.other-members ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+}

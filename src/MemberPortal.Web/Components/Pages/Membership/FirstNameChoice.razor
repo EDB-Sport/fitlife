@@ -1,0 +1,25 @@
+<section class="first-name-choice">
+    <h2 class="h4 mt-0">Dit navn på hold</h2>
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <div class="card card-body mb-4 align-items-start">
+        <p>@Sentence</p>
+        @* Static SSR: both forms are always rendered, so the posted one is on the page, and hidden only shows one of them *@
+        <form class="show-first-name" method="post" @formname="vis-fornavn" @onsubmit="() => ChooseAsync(visible: true)" hidden="@IsShown">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-secondary">Vis mit fornavn</button>
+        </form>
+        <form class="hide-first-name" method="post" @formname="skjul-fornavn" @onsubmit="() => ChooseAsync(visible: false)" hidden="@(!IsShown)">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-secondary">Skjul mit fornavn</button>
+        </form>
+    </div>
+</section>

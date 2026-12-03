@@ -15,6 +15,7 @@ namespace BookingService.Application;
 /// <param name="FreeSeats">How many seats are not reserved yet; 0 when the class session is cancelled.</param>
 /// <param name="IsCancelled">The class session will not take place (Hold aflyst).</param>
 /// <param name="InstructorAccountId">The account of the Træner who leads it, or null when it isn't known (#1143).</param>
+/// <param name="IsPersonalTraining">Whether it is personal training: 30 minutes, one seat and no waitlist (#1144).</param>
 public sealed record ClassSessionSummary(
     Guid Id,
     Guid CenterId,
@@ -27,7 +28,8 @@ public sealed record ClassSessionSummary(
     int Capacity,
     int FreeSeats,
     bool IsCancelled,
-    string? InstructorAccountId = null)
+    string? InstructorAccountId = null,
+    bool IsPersonalTraining = false)
 {
     /// <summary>The summary of a class session, with the names of its centre and class type.</summary>
     /// <param name="classSession">The class session.</param>
@@ -48,6 +50,7 @@ public sealed record ClassSessionSummary(
             classSession.Capacity.Value,
             classSession.FreeSeats,
             classSession.IsCancelled,
-            classSession.Details.Instructor.AccountId);
+            classSession.Details.Instructor.AccountId,
+            classSession.IsPersonalTraining);
     }
 }

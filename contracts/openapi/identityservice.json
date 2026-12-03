@@ -5,6 +5,106 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/accounts/me/password": {
+      "put": {
+        "tags": [
+          "AccountPassword"
+        ],
+        "summary": "Changes the logged-in account's password, given the current one. A token issued before stays valid until it expires. The\ngateway limits the calls per client address, as it does log-ins.",
+        "requestBody": {
+          "description": "Stops the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is changed: the next log-in takes the new one."
+          },
+          "400": {
+            "description": "The new password is shorter than 8 characters, or a password is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account has the token's id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The current password is wrong, and nothing changed (code WrongPassword). Not 401, which means the token is missing or invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "WrongPassword"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/accounts/{id}/roles/traener": {
       "put": {
         "tags": [
@@ -415,6 +515,24 @@
         },
         "description": "An account, as POST /accounts and GET /accounts answer. Never the password or its hash."
       },
+      "ChangePasswordRequest": {
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "The password the account has now."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "At least 8 characters, the rule of `POST /accounts`. Only its hash is stored."
+          }
+        },
+        "description": "A logged-in person changes their own password (#1195). The account is the token's, never named here."
+      },
       "CreateAccountRequest": {
         "required": [
           "email",
@@ -566,6 +684,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AccountPassword"
+    },
     {
       "name": "AccountRoles"
     },

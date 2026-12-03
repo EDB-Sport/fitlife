@@ -50,6 +50,23 @@ public sealed class ClassSessionSeederTests
     }
 
     [Test]
+    public async Task SeedAsync_OnAnEmptyDatabase_StoresPersonalTrainingAsAClassTypeWithoutClassSessions()
+    {
+        // Arrange
+        using ClassSessionSeeder seeder = Seeder();
+
+        // Act
+        await seeder.SeedAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: a Træner opens the times (#1144)
+        Assert.Multiple(() =>
+        {
+            Assert.That(_referenceData.ClassTypes[PersonalTraining.ClassTypeId].Name, Is.EqualTo("Personlig træning"));
+            Assert.That(_classSessions.All.Any(classSession => classSession.IsPersonalTraining), Is.False);
+        });
+    }
+
+    [Test]
     public async Task SeedAsync_OnAnEmptyDatabase_StoresOnlyClassSessionsThatCanBeReservedOrHaveAWaitlist()
     {
         // Arrange

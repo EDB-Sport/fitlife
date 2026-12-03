@@ -15,11 +15,24 @@ internal sealed class FakeNotificationClient : INotificationClient
 
     public int Calls { get; private set; }
 
+    public int MineCalls { get; private set; }
+
     public Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
     {
         Calls++;
         MemberId = memberId;
         AccessToken = accessToken;
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<NotificationResponse>>(Failure);
+        }
+
+        return Task.FromResult(Entries);
+    }
+
+    public Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken)
+    {
+        MineCalls++;
         if (Failure is not null)
         {
             return Task.FromException<IReadOnlyList<NotificationResponse>>(Failure);

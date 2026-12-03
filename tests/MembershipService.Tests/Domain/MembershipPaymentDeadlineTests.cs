@@ -189,6 +189,51 @@ public sealed class MembershipPaymentDeadlineTests
         Assert.That(deadline, Is.Null);
     }
 
+    [Test]
+    public void CheckPaymentDeadline_ForBetalingManglerCancelledBeforeDaySeven_PassesOnDaySeven()
+    {
+        // Arrange (#1174): the member cancels on day 6, so the cancelled membership still owes the missing fee
+        Membership membership = DeclinedOn(Declined);
+        membership.Cancel(Declined.AddDays(6));
+        DateOnly daySeven = Declined.AddDays(7);
+        PaymentDeadlineCheck first = membership.CheckPaymentDeadline(daySeven);
+
+        // Act
+        PaymentDeadlineCheck second = membership.CheckPaymentDeadline(daySeven);
+
+        // Assert: passed and announced once, as for Betaling mangler
+        Assert.That((membership.Status, first, second), Is.EqualTo((MembershipStatus.Cancelled, PaymentDeadlineCheck.Passed, PaymentDeadlineCheck.Nothing)));
+    }
+
+    [Test]
+    public void PaymentDeadline_ForBetalingManglerCancelled_IsSevenDaysAfterThePaymentWentMissing()
+    {
+        // Arrange (#1174)
+        Membership membership = DeclinedOn(Declined);
+        membership.Cancel(Declined.AddDays(2));
+
+        // Act
+        DateOnly? deadline = membership.PaymentDeadline;
+
+        // Assert
+        Assert.That(deadline, Is.EqualTo(Declined.AddDays(7)));
+    }
+
+    [Test]
+    public void RegisterPayment_ForBetalingManglerCancelledBeforeDaySeven_StopsTheDeadline()
+    {
+        // Arrange (#1174): the cancelled membership pays the missing fee before day 7
+        Membership membership = DeclinedOn(Declined);
+        membership.Cancel(Declined.AddDays(5));
+        membership.RegisterPayment();
+
+        // Act
+        PaymentDeadlineCheck check = membership.CheckPaymentDeadline(Declined.AddDays(7));
+
+        // Assert
+        Assert.That((check, membership.PaymentDeadline, membership.PaymentMissingSince), Is.EqualTo((PaymentDeadlineCheck.Nothing, (DateOnly?)null, (DateOnly?)null)));
+    }
+
     private static Membership Active()
     {
         var membership = Membership.Start(Guid.NewGuid(), Joined);

@@ -50,6 +50,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
 | Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md). Through the gateway at `/api/notification/notifications` |
+| Query | `GET /notifications/mine` | The member's own notifications, newest first: the account in the token through Membership's `GET /members/by-account/{accountId}` (#1028). An account that isn't a member gets an empty list; Membership unavailable is 503 `MembershipUnavailable`. Medlem only. Through the gateway at `/api/notification/notifications/mine` |
 
 ## Talks to
 
@@ -57,6 +58,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 |---|---|---|---|
 | Booking | RabbitMQ events (`libs/FitLife.Messaging`) | Customer–Supplier | A reservation must not wait for a message to be sent |
 | Membership | RabbitMQ events (`libs/FitLife.Messaging`) | Customer–Supplier | Same reason: a pause, a notice or a failed charge must not wait for a message to be sent |
+| Membership | `GET /members/by-account/{accountId}` over REST (`Clients/MembershipClient`) | Open Host Service | The member behind a token's account, for `GET /notifications/mine` (#1028) |
 | Identity | The token, checked with `libs/FitLife.Authentication` | Conformist | Every service checks the same token (CONTEXT-MAP section 4) |
 | Messaging channels (SMS, e-mail, push) | Log only, in the PoC | ACL | External formats stay outside our model |
 
@@ -67,5 +69,5 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 - MongoDB only in `NotificationService.Repositories` (TEAM001).
 - `notifications` has the index `memberId_occurredAt` (`MemberId` ascending, `OccurredAt` descending), which serves the delivery log's filter and sort (#1192). It is created on the repository's first use, once per process, and tried again on the next use after a failed creation.
 - `/health` stays mapped and open (`AllowAnonymous()`): every check, what `docker compose up --wait` and the readiness probe use. `/health/live` runs no dependency checks and serves the liveness probe, so a RabbitMQ outage doesn't restart the container (#303).
-- Every other endpoint needs a token (`AddFitLifeAuthorization()`); the delivery log needs Træner or Admin.
+- Every other endpoint needs a token (`AddFitLifeAuthorization()`); the delivery log needs Træner or Admin, and `GET /notifications/mine` needs Medlem.
 - The OpenAPI document and Scalar are mapped in Development only (course rule #7). `ApiDocumentationTests` checks it.

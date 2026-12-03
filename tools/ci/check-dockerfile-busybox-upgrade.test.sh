@@ -7,7 +7,6 @@
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../.." && pwd)
 script="$here/check-dockerfile-busybox-upgrade.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

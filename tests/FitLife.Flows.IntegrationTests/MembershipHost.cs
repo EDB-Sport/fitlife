@@ -3,6 +3,7 @@ extern alias membership;
 using DotNet.Testcontainers.Containers;
 using membership::MembershipService.Application;
 using membership::MembershipService.Domain;
+using membership::MembershipService.Jobs;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -28,7 +29,8 @@ internal sealed class MembershipHost : WebApplicationFactory<membership::Program
 
     /// <summary>
     /// Runs Membership's payment deadline job once, with a clock of the test's: every membership Betaling mangler for 7 days on
-    /// that day is announced, and <c>PaymentDeadlinePassed</c> is published as the job publishes it.
+    /// that day is announced with <c>PaymentDeadlinePassed</c> saved alongside, and the job that publishes the saved events runs
+    /// once, so the event is published now rather than at its next interval (#1032).
     /// </summary>
     /// <param name="now">The time the run thinks it is.</param>
     /// <returns>A task that completes when the run is done.</returns>
@@ -37,9 +39,9 @@ internal sealed class MembershipHost : WebApplicationFactory<membership::Program
         using IServiceScope scope = Services.CreateScope();
         var handler = new AnnouncePaymentDeadlinesHandler(
             scope.ServiceProvider.GetRequiredService<IMembershipRepository>(),
-            new FakeTimeProvider(now),
-            scope.ServiceProvider.GetRequiredService<MembershipEventPublisher>());
+            new FakeTimeProvider(now));
         await handler.HandleAsync(CancellationToken.None).ConfigureAwait(false);
+        await Services.GetRequiredService<PendingEventsJob>().RunOnceAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>

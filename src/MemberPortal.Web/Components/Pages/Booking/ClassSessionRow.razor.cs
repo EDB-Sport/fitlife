@@ -8,12 +8,19 @@ namespace MemberPortal.Web.Components.Pages.Booking;
 /// <summary>
 /// One class session on <c>/hold</c> (#205), and for a logged-in member its button (#207): "Tilmeld" while a seat is free,
 /// "Skriv på venteliste" when the class session is full, none when it is cancelled or the member holds a seat on it (#1049). Booking decides whether it may; the page
-/// shows its answer.
+/// shows its answer. The row opens to its Holdoplysninger through a link (#1105), with the Instruktør's picture as its
+/// initials, because Booking knows only the name.
 /// </summary>
 public partial class ClassSessionRow
 {
     /// <summary>Shown instead of the free seats when none is left.</summary>
     public const string FullText = "Fuldt hold";
+
+    /// <summary>The link's text while the row is closed (#1105).</summary>
+    public const string ShowDetailsText = "Vis holdoplysninger";
+
+    /// <summary>The link's text while the row is open (#1105).</summary>
+    public const string HideDetailsText = "Skjul holdoplysninger";
 
     /// <summary>Shown instead of the free seats when the class session is cancelled (Hold aflyst).</summary>
     public const string CancelledText = "Aflyst";
@@ -43,7 +50,37 @@ public partial class ClassSessionRow
     [Parameter]
     public EventCallback<Guid> OnJoinWaitlist { get; set; }
 
+    /// <summary>Whether the row is open: then its Holdoplysninger show beneath it (#1105).</summary>
+    [Parameter]
+    public bool IsExpanded { get; set; }
+
+    /// <summary>The link that opens the row, or closes it again when it is open (#1105).</summary>
+    [Parameter]
+    [EditorRequired]
+    public string DetailsHref { get; set; } = string.Empty;
+
     private string Time => Session.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private string ToggleText => IsExpanded ? HideDetailsText : ShowDetailsText;
+
+    // The row's anchor, so the link returns to it (#1105)
+    private string RowId => $"hold-{Session.Id}";
+
+    private string DetailsId => $"holdoplysninger-{Session.Id}";
+
+    // The details row spans the schedule's cells: the five, the toggle's, and the actions' when someone is logged in
+    private int ColumnCount => IsLoggedIn ? 7 : 6;
+
+    // Starttid as Booking sends it, with no time zone conversion (the runtime image has no culture data)
+    private string StartTimeText => DanishDateTimeFormat.Format(Session.StartTime.DateTime);
+
+    private string DurationText => string.Create(CultureInfo.InvariantCulture, $"{Session.DurationMinutes} minutter");
+
+    // The picture of the Instruktør (#1105): Booking knows only the name, so its first two words' initials
+    private string InstructorInitials => string.Concat(Session.InstructorName
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(word => char.ToUpperInvariant(word[0])));
 
     // The class type and start a button or input label names, so two rows' buttons don't both read "Tilmeld" (#1123)
     private string RowText => ClassSessionRowText.For(Session.ClassTypeName, Session.StartTime);

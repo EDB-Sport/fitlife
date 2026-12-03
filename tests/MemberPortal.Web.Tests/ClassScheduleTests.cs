@@ -34,7 +34,7 @@ public sealed class ClassScheduleTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Holdplan"));
-        Assert.That(Joined(cut.FindAll("th")), Is.EqualTo("Tid | Hold | Center | Instruktør | Ledige pladser"));
+        Assert.That(Joined(cut.FindAll("th")), Is.EqualTo("Tid | Hold | Center | Instruktør | Ledige pladser | Holdoplysninger"));
     }
 
     [Test]
@@ -381,10 +381,10 @@ public sealed class ClassScheduleTests : BunitContext
         return session with { ClassTypeId = classTypeId, ClassTypeName = classTypeName };
     }
 
-    // Each row's cells, " | " between cells and a new line between rows
+    // Each row's data cells, " | " between cells and a new line between rows; the holdoplysninger toggle (#1105) is not one
     private static string Rows(IElement table)
     {
-        return string.Join(Environment.NewLine, table.QuerySelectorAll("tbody tr").Select(row => Joined(row.QuerySelectorAll("td"))));
+        return string.Join(Environment.NewLine, table.QuerySelectorAll("tbody tr").Select(row => Joined(row.QuerySelectorAll("td:not(.details-toggle)"))));
     }
 
     private static string Joined(IEnumerable<IElement> elements)

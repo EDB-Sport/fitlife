@@ -65,6 +65,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 - Other services are reached over HTTP or RabbitMQ events only, never by a `ProjectReference` (FITLIFE001). Events come in through `libs/FitLife.Messaging`, never RabbitMQ.Client directly.
 - A text that names a class session's start writes it in Danish local time (`Europe/Copenhagen` through `TimeZoneInfo`, whatever offset the event carries; the image has `tzdata`, #1065). The notification ids keep the event's UTC time.
 - MongoDB only in `NotificationService.Repositories` (TEAM001).
+- `notifications` has the index `memberId_occurredAt` (`MemberId` ascending, `OccurredAt` descending), which serves the delivery log's filter and sort (#1192). It is created on the repository's first use, once per process, and tried again on the next use after a failed creation.
 - `/health` stays mapped and open (`AllowAnonymous()`): every check, what `docker compose up --wait` and the readiness probe use. `/health/live` runs no dependency checks and serves the liveness probe, so a RabbitMQ outage doesn't restart the container (#303).
 - Every other endpoint needs a token (`AddFitLifeAuthorization()`); the delivery log needs Træner or Admin.
 - The OpenAPI document and Scalar are mapped in Development only (course rule #7). `ApiDocumentationTests` checks it.

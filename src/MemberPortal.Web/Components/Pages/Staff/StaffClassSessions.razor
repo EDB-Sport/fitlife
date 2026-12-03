@@ -40,6 +40,15 @@
             <FormField Id="instructor" Label="Instruktør" For="() => Fields.InstructorName">
                 <InputText id="instructor" class="form-control" @bind-Value="Fields.InstructorName" />
             </FormField>
+            @if (Staff.IsAdmin)
+            {
+                <FormField Id="instructor-account" Label="@StaffTexts.InstructorAccountLabel" For="() => Fields.InstructorAccountId">
+                    <InputSelect id="instructor-account" class="form-select" @bind-Value="Fields.InstructorAccountId">
+                        <option value="">@StaffTexts.NoAccount</option>
+                        <TraenerAccountOptions />
+                    </InputSelect>
+                </FormField>
+            }
             <FormField Id="starts-at" Label="Starttid" For="() => Fields.StartsAt">
                 <InputDate id="starts-at" Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="Fields.StartsAt" />
             </FormField>
@@ -84,7 +93,7 @@
                             <a class="show-participants d-block small" href="@ParticipantsLink(session.Id)"><RowLabel Text="@ParticipantsLinkText(session.Id)" Row="@RowText(session)" /></a>
                         </td>
                         <td>
-                            @if (!session.IsCancelled)
+                            @if (MayChange(session))
                             {
                                 <form class="move d-flex gap-2 mb-2" method="post" @formname="@($"flyt-{session.Id}")" @onsubmit="() => MoveAsync(session.Id)">
                                     <AntiforgeryToken />
@@ -92,12 +101,18 @@
                                     <input id="@($"new-start-{session.Id}")" type="datetime-local" name="NewStart" class="form-control form-control-sm" value="@StaffTime.ForInput(session.StartTime)" />
                                     <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Flyt" Row="@RowText(session)" /></button>
                                 </form>
+                            }
+                            @if (MayChange(session) && !session.IsPersonalTraining)
+                            {
                                 <form class="capacity d-flex gap-2 mb-2" method="post" @formname="@($"pladser-{session.Id}")" @onsubmit="() => ChangeCapacityAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <label for="@($"new-capacity-{session.Id}")" class="visually-hidden">Nye pladser @RowText(session)</label>
                                     <input id="@($"new-capacity-{session.Id}")" type="number" min="1" name="NewCapacity" class="form-control form-control-sm" value="@session.Capacity" />
                                     <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Ret pladser" Row="@RowText(session)" /></button>
                                 </form>
+                            }
+                            @if (MayChange(session))
+                            {
                                 <form class="cancel" method="post" @formname="@($"aflys-{session.Id}")" @onsubmit="() => CancelAsync(session.Id)">
                                     <AntiforgeryToken />
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><RowLabel Text="Aflys" Row="@RowText(session)" /></button>

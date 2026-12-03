@@ -4,7 +4,8 @@ namespace BookingService.Application;
 
 /// <summary>
 /// Handles <see cref="ChangeClassSessionStartCommand"/> (#241): lets <see cref="ClassSession.ChangeStart"/> move the class session,
-/// and saves once; then publishes ClassSessionChanged (#242). A start the class session refuses is not saved.
+/// and saves once; then publishes ClassSessionChanged (#242). A start the class session refuses, or where
+/// the instructor leads another class session (#1143), is not saved.
 /// </summary>
 public sealed class ChangeClassSessionStartCommandHandler
 {
@@ -33,6 +34,11 @@ public sealed class ChangeClassSessionStartCommandHandler
             return ChangeClassSessionStartOutcome.ClassSessionNotFound;
         }
 
+        if (!classSession.MayBeChangedBy(command.By))
+        {
+            return ChangeClassSessionStartOutcome.NotYourClassSession;
+        }
+
         switch (classSession.ChangeStart(command.NewStart, _clock))
         {
             case ChangeStartResult.ClassSessionCancelled:
@@ -43,6 +49,11 @@ public sealed class ChangeClassSessionStartCommandHandler
                 return ChangeClassSessionStartOutcome.ClassSessionStarted;
             default:
                 break;
+        }
+
+        if (await _classSessions.IsInstructorBusyAsync(classSession.Details, command.NewStart, exceptId: classSession.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return ChangeClassSessionStartOutcome.InstructorBusy;
         }
 
         // With its event (#242, #980). A refused save throws ConcurrencyConflictException: 409 ConcurrentChange (#245)

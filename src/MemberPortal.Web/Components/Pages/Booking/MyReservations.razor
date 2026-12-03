@@ -40,11 +40,15 @@
                 <ul class="reservations list-unstyled">
                     @foreach (MyReservationResponse reservation in day)
                     {
-                        <li class="list-group-item">
+                        <li class="list-group-item" id="@($"hold-{reservation.ClassSessionId}")">
                             <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
-                            <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
+                            <span class="what">
+                                <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName
+                                <a class="show-others d-block small" href="@OthersLink(reservation.ClassSessionId)"><RowLabel Text="@OthersLinkText(reservation.ClassSessionId)" Row="@RowText(reservation)" /></a>
+                            </span>
                             <span class="chip chip-booked">Booket</span>
                             <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Afmeld" Row="@RowText(reservation)" /></button>
+                            <OtherMembers ClassSessionId="reservation.ClassSessionId" IsOpen="reservation.ClassSessionId == ShownClassSessionId" />
                         </li>
                     }
                 </ul>

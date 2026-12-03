@@ -34,6 +34,11 @@ public sealed class ChangeClassSessionCapacityCommandHandler
             return ChangeClassSessionCapacityOutcome.ClassSessionNotFound;
         }
 
+        if (!classSession.MayBeChangedBy(command.By))
+        {
+            return ChangeClassSessionCapacityOutcome.NotYourClassSession;
+        }
+
         switch (classSession.ChangeCapacity(command.NewCapacity, _clock))
         {
             case ChangeCapacityResult.ClassSessionCancelled:
@@ -44,6 +49,8 @@ public sealed class ChangeClassSessionCapacityCommandHandler
                 return ChangeClassSessionCapacityOutcome.CapacityUnderOne;
             case ChangeCapacityResult.CapacityUnderReservations:
                 return ChangeClassSessionCapacityOutcome.CapacityUnderReservations;
+            case ChangeCapacityResult.PersonalTrainingShape:
+                return ChangeClassSessionCapacityOutcome.PersonalTrainingShape;
             default:
                 break;
         }

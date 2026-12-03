@@ -43,6 +43,9 @@ public sealed class ClassSession
     /// <summary>The kind of class (Holdtype) this is a run of.</summary>
     public Guid ClassTypeId => Details.ClassTypeId;
 
+    /// <summary>Whether this is personal training: 30 minutes, one seat and no waitlist (#1144).</summary>
+    public bool IsPersonalTraining => ClassTypeId == PersonalTraining.ClassTypeId;
+
     /// <summary>How many members can have a reservation.</summary>
     public Capacity Capacity { get; private set; }
 
@@ -63,6 +66,23 @@ public sealed class ClassSession
 
     /// <summary>What happened to the class session, in order, for the service to publish.</summary>
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
+
+    /// <summary>Whether the account may move it, change its capacity or cancel it (#1143): an Admin always, a Træner when it is their own or nobody's.</summary>
+    /// <param name="account">Who asks.</param>
+    public bool MayBeChangedBy(StaffAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        string? instructorAccountId = Details.Instructor.AccountId;
+        return account.IsAdmin || instructorAccountId is null || string.Equals(instructorAccountId, account.AccountId, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether it shares time with a stretch of time (#1143). Back to back shares none, and a cancelled class session takes no time.</summary>
+    /// <param name="start">When the stretch starts.</param>
+    /// <param name="duration">How long it lasts.</param>
+    public bool Overlaps(DateTimeOffset start, TimeSpan duration)
+    {
+        return !IsCancelled && StartTime < start + duration && start < StartTime + Details.Duration;
+    }
 
     /// <summary>
     /// Reserves a seat for the member, unless the member already has one, the class session has started or starts more than
@@ -116,6 +136,7 @@ public sealed class ClassSession
     /// <param name="memberId">The member who wants a seat.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="WaitlistResult.NoWaitlist"/> for personal training,
     /// <see cref="WaitlistResult.ClassSessionCancelled"/>, <see cref="WaitlistResult.MemberAlreadyHasReservation"/>,
     /// <see cref="WaitlistResult.MemberAlreadyOnWaitlist"/>,
     /// <see cref="WaitlistResult.ClassSessionNotFull"/> when a seat is free, or <see cref="WaitlistResult.WaitlistClosed"/>
@@ -124,6 +145,11 @@ public sealed class ClassSession
     public WaitlistResult JoinWaitlist(Guid memberId, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return WaitlistResult.NoWaitlist;
+        }
 
         if (IsCancelled)
         {
@@ -329,6 +355,7 @@ public sealed class ClassSession
     /// <param name="newCapacity">How many members can have a reservation from now on.</param>
     /// <param name="clock">Tells the time now.</param>
     /// <returns>
+    /// <see cref="ChangeCapacityResult.PersonalTrainingShape"/> for personal training,
     /// <see cref="ChangeCapacityResult.ClassSessionCancelled"/>, <see cref="ChangeCapacityResult.ClassSessionStarted"/>,
     /// <see cref="ChangeCapacityResult.CapacityUnderOne"/> or <see cref="ChangeCapacityResult.CapacityUnderReservations"/> when
     /// the capacity doesn't change; then nothing changes and nothing is raised.
@@ -336,6 +363,11 @@ public sealed class ClassSession
     public ChangeCapacityResult ChangeCapacity(int newCapacity, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
+
+        if (IsPersonalTraining)
+        {
+            return ChangeCapacityResult.PersonalTrainingShape;
+        }
 
         if (IsCancelled)
         {

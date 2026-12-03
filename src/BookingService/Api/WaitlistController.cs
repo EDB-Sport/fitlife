@@ -31,7 +31,7 @@ public sealed class WaitlistController : ControllerBase
     /// <response code="201">The member is on the waitlist; position is the entry's place, 1 for the first.</response>
     /// <response code="403">The token has no role Medlem, or the account has no active membership (code MembershipNotActive).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
-    /// <response code="409">The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull or WaitlistClosed.</response>
+    /// <response code="409">The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull, WaitlistClosed or NoWaitlist (personal training).</response>
     /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
     [HttpPost("{id:guid}/waitlist")]
     [Authorize(Policy = FitLifePolicies.Medlem)]
@@ -43,6 +43,7 @@ public sealed class WaitlistController : ControllerBase
         nameof(WaitlistResult.ClassSessionNotFull),
         nameof(WaitlistResult.MemberAlreadyHasReservation),
         nameof(WaitlistResult.MemberAlreadyOnWaitlist),
+        nameof(WaitlistResult.NoWaitlist),
         nameof(WaitlistResult.WaitlistClosed),
         nameof(ReserveSeatOutcome.ConcurrentChange))]
     [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(JoinWaitlistOutcome.MembershipUnavailable))]
@@ -142,6 +143,8 @@ public sealed class WaitlistController : ControllerBase
                 return "The member already has a seat on this class session.";
             case WaitlistResult.MemberAlreadyOnWaitlist:
                 return "The member is already on the waitlist of this class session.";
+            case WaitlistResult.NoWaitlist:
+                return "Personal training has no waitlist.";
             case WaitlistResult.ClassSessionCancelled:
                 return "The class session is cancelled.";
             default:

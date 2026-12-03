@@ -23,4 +23,13 @@ public enum ScheduleClassSessionOutcome
 
     /// <summary>The class type is not in the reference data.</summary>
     ClassTypeNotFound,
+
+    /// <summary>A Træner chose another account to lead it (#1143).</summary>
+    NotYourClassSession,
+
+    /// <summary>The instructor leads another class session at that time (#1143).</summary>
+    InstructorBusy,
+
+    /// <summary>Personal training lasts 30 minutes and has one seat (#1144).</summary>
+    PersonalTrainingShape,
 }

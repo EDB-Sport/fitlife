@@ -5,7 +5,7 @@ using BookingService.Models;
 namespace BookingService.Seed;
 
 /// <summary>
-/// Loads the demo data in the background after start-up, when <c>Seed:Enabled</c> is true (Development and compose): six centres, three class types,
+/// Loads the demo data in the background after start-up, when <c>Seed:Enabled</c> is true (Development and compose): six centres, four class types,
 /// and two class sessions per centre and day for the next 4 weeks (#255). A few of them are full, some with a waitlist, so the
 /// waitlist can be tried (#1107). Every run tops the schedule up to 4 weeks from that
 /// run's now and keeps what is stored, reservations included, so a restart or a redeploy refreshes it (decision on #217). Until
@@ -20,7 +20,7 @@ public sealed partial class ClassSessionSeeder : BackgroundService
     private const int DaysAhead = 27;
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(2);
 
-    // The six centres and three class types of the demo. The case gives six centres but no names [PB p. 3]: made up
+    // The six centres and the class types of the demo. The case gives six centres but no names [PB p. 3]: made up
     private static readonly Center[] Centers =
     [
         new(new Guid("6f1c2d1e-0000-4000-8000-000000000001"), "FitLife Center 1"),
@@ -37,6 +37,9 @@ public sealed partial class ClassSessionSeeder : BackgroundService
         new(new Guid("7a2b3c4d-0000-4000-8000-000000000002"), "Yoga"),
         new(new Guid("7a2b3c4d-0000-4000-8000-000000000003"), "Crossfit"),
     ];
+
+    // Not one of the class types above: they get class sessions, but a Træner opens the times for personal training (#1144)
+    private static readonly ClassType PersonalTrainingType = new(PersonalTraining.ClassTypeId, "Personlig træning");
 
     // The last 8 bytes of every seeded class session id, so the ids can't clash with ids Guid.NewGuid() gives
     private static readonly byte[] SeededIdTail = [0x5e, 0xed, 0xde, 0x00, 0x00, 0x00, 0x02, 0x55];
@@ -102,7 +105,7 @@ public sealed partial class ClassSessionSeeder : BackgroundService
             await referenceData.SaveCenterAsync(center, cancellationToken).ConfigureAwait(false);
         }
 
-        foreach (ClassType classType in ClassTypes)
+        foreach (ClassType classType in ClassTypes.Append(PersonalTrainingType))
         {
             await referenceData.SaveClassTypeAsync(classType, cancellationToken).ConfigureAwait(false);
         }

@@ -1,0 +1,45 @@
+@using MemberPortal.Web.Clients.Booking
+
+@if (ConfirmationSentence is not null)
+{
+    <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+}
+
+@if (ErrorSentence is not null)
+{
+    <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+}
+
+<section class="open-personal-training card">
+    <div class="card-body">
+        <h2>@StaffTexts.OpenTimesHeading</h2>
+        <p class="text-muted">@StaffTexts.OpenTimesHelp</p>
+        <EditForm Model="Fields" FormName="@OpenFormName" OnValidSubmit="OpenAsync" method="post" class="open-times">
+            <DataAnnotationsValidator />
+            <FormField Id="pt-center" Label="Center" For="() => Fields.CenterId">
+                <InputSelect id="pt-center" class="form-select" @bind-Value="Fields.CenterId">
+                    <option value="">Vælg center</option>
+                    @foreach (Choice center in Centers)
+                    {
+                        <option value="@center.Id">@center.Name</option>
+                    }
+                </InputSelect>
+            </FormField>
+            <FormField Id="pt-instructor" Label="Dit navn" For="() => Fields.InstructorName">
+                <InputText id="pt-instructor" class="form-control" @bind-Value="Fields.InstructorName" />
+            </FormField>
+            <FormField Id="pt-day" Label="Dag" For="() => Fields.Day">
+                <InputDate id="pt-day" class="form-control" @bind-Value="Fields.Day" />
+            </FormField>
+            <FormField Id="pt-from" Label="Fra" For="() => Fields.From">
+                <InputDate id="pt-from" Type="InputDateType.Time" class="form-control" @bind-Value="Fields.From" />
+            </FormField>
+            <FormField Id="pt-until" Label="Til" For="() => Fields.Until">
+                <InputDate id="pt-until" Type="InputDateType.Time" class="form-control" @bind-Value="Fields.Until" />
+            </FormField>
+            <div class="mb-3">
+                <button type="submit" class="btn btn-primary">@StaffTexts.OpenTimes</button>
+            </div>
+        </EditForm>
+    </div>
+</section>

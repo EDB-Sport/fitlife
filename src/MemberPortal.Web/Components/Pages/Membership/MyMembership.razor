@@ -86,6 +86,8 @@
                     </form>
                 }
 
+                <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
+
                 @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
                 @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))
                 {

@@ -181,6 +181,7 @@ elif [ ! -f "$file" ]; then
   failures=$((failures + 1))
 else
   python3 -I - "$file" <<'PY' || failures=$((failures + 1))
+import re
 import sys
 import yaml
 
@@ -232,6 +233,20 @@ check("--force" not in runs and " -f " not in runs, "it never force-pushes")
 check("gh pr create" in runs and "--base main" in runs and "--body-file" in runs, "it opens the PR into main with the body file")
 gh_step = next((s for s in steps if "gh pr create" in str(s.get("run", ""))), {})
 check(((gh_step.get("env") or {}).get("GH_TOKEN")) == token_ref, "gh opens the PR with the App token, so the required checks run on it")
+# The release commit's author is the App's bot user, which pushes it, not github-actions[bot] (#1017). The pinned
+# create-github-app-token has the output app-slug but no user id, so the id comes from the API with the App token.
+commit_step = next((s for s in steps if "git commit" in str(s.get("run", ""))), {})
+commit_run, commit_env = str(commit_step.get("run", "")), commit_step.get("env") or {}
+check("github-actions[bot]" not in runs, "the release commit isn't authored as github-actions[bot]")
+check(commit_env.get("BOT_SLUG") == "${{ steps.%s.outputs.app-slug }}" % (token or {}).get("id", "<no id>"),
+      "the commit step gets the App's slug from the token step (env BOT_SLUG)")
+check(commit_env.get("GH_TOKEN") == token_ref, "the commit step asks the API with the App token")
+check('gh api "users/${BOT_SLUG}[bot]" --jq .id' in commit_run, "the bot user's id comes from gh api users/<app-slug>[bot]")
+check('git config user.name "${BOT_SLUG}[bot]"' in commit_run, "the author's name is <app-slug>[bot]")
+check('git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"' in commit_run,
+      "the author's e-mail is <user-id>+<app-slug>[bot]@users.noreply.github.com")
+check(re.search(r"\d{5,}\+", commit_run) is None, "no user id is hard-coded")
+check(commit_run.find("git config user.email") < commit_run.find("git commit"), "the author is set before the commit")
 sys.exit(1 if failures else 0)
 PY
 fi

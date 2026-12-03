@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for the rules of issue #771: the coverage
 # report and the Newman htmlextra reports of develop go to GitHub Pages after a push run of CI or api-tests on develop
-# (never from a pull request), with SHA-pinned actions/upload-pages-artifact and actions/deploy-pages, and
-# pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report.
+# (never from a pull request), and nightly for the stats page (#1185), with SHA-pinned actions/upload-pages-artifact and actions/deploy-pages, and
+# pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report and
+# to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -32,7 +33,11 @@ def check(ok, message):
         failures.append(message)
 
 triggers = workflow.get(True, workflow.get("on", {}))  # YAML reads a bare `on` as True
-check(sorted(triggers) == ["workflow_run"], f"the only trigger is workflow_run, never pull_request (found {sorted(triggers)})")
+check(sorted(triggers) == ["schedule", "workflow_run"],
+      f"the triggers are workflow_run and schedule, never pull_request (found {sorted(triggers)})")
+schedule = triggers.get("schedule") or []
+check(len(schedule) == 1 and re.fullmatch(r"\d+ \d+ \* \* \*", str(schedule[0].get("cron", ""))) is not None,
+      f"it also runs nightly, for the stats page (found {schedule})")
 run = triggers.get("workflow_run") or {}
 check(sorted(run.get("workflows") or []) == ["CI", "api-tests"], f"it runs after CI and api-tests (found {run.get('workflows')})")
 check(run.get("types") == ["completed"], f"it runs when they have completed (found {run.get('types')})")
@@ -52,11 +57,13 @@ deploy = jobs.get("pages-deploy") or {}
 
 check("github.event.workflow_run.event == 'push'" in str(build.get("if", "")),
       f"build runs only after a push run, not a pull request from a branch named develop (found {build.get('if')!r})")
+check("github.event_name == 'schedule'" in str(build.get("if", "")),
+      f"build runs on the nightly schedule too, not skipped by the workflow_run condition (found {build.get('if')!r})")
 check(deploy.get("needs") in ("pages-build", ["pages-build"]), f"deploy needs build (found {deploy.get('needs')})")
 check(deploy.get("permissions") == {"pages": "write", "id-token": "write", "contents": "read"},
       f"deploy has pages: write, id-token: write, contents: read (found {deploy.get('permissions')})")
-check(build.get("permissions") == {"actions": "read", "contents": "read"},
-      f"build only reads the runs and the repo (found {build.get('permissions')})")
+check(build.get("permissions") == {"actions": "read", "contents": "read", "issues": "read", "pull-requests": "read"},
+      f"build only reads the runs, the repo, the issues and the pull requests (found {build.get('permissions')})")
 check(((deploy.get("environment") or {}).get("name")) == "github-pages", "deploy uses the github-pages environment")
 for name, job in jobs.items():
     check(isinstance(job.get("timeout-minutes"), int) and job["timeout-minutes"] <= 10,
@@ -99,12 +106,17 @@ while [ $# -gt 0 ]; do case $1 in -n) artifact=$2 ;; -D) dir=$2 ;; esac; shift; 
 mkdir -p "$dir" && cp -R "$STUB_DIR/$id/$artifact/." "$dir/"
 EOF
   chmod +x "$work/gh"
+  # Stub stats pages: one writes $SITE/stats/index.html, the other fails as stats-pages.sh does when the API does
+  printf '#!/usr/bin/env bash\nmkdir -p "$SITE/stats" && echo "<html>stats</html>" > "$SITE/stats/index.html"\n' > "$work/stats-ok"
+  printf '#!/usr/bin/env bash\necho "API rate limit exceeded" >&2\nexit 1\n' > "$work/stats-fail"
+  chmod +x "$work/stats-ok" "$work/stats-fail"
 
   # setup <case>: a fresh stub dir in $stub; then run_script runs the script there, its exit code in $status
   setup() { stub="$work/$1"; mkdir -p "$stub"; }
   artifact() { mkdir -p "$stub/$1/$2" && echo "<html>$3</html>" > "$stub/$1/$2/$3"; } # artifact <run> <name> <file>
   run_script() {
-    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site "$OLDPWD/$script") > "$stub/out" 2>&1
+    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \
+      "$OLDPWD/$script") > "$stub/out" 2>&1
     status=$?
   }
 
@@ -122,6 +134,8 @@ EOF
   grep -q 'href="coverage/index.html"' "$index" 2>/dev/null && pass "index.html links to the coverage report" || fail "index.html links to the coverage report"
   grep -q 'href="newman/identity.html"' "$index" 2>/dev/null && grep -q 'href="newman/booking-flow.html"' "$index" &&
     pass "index.html links to each Newman report" || fail "index.html links to each Newman report"
+  grep -q 'href="stats/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/stats/index.html" ] &&
+    pass "index.html links to the stats page" || fail "index.html links to the stats page"
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 
@@ -144,6 +158,21 @@ EOF
   grep -qi 'newman.*not available' "$stub/site/index.html" 2>/dev/null && pass "index.html says the Newman report is not available" ||
     fail "index.html says the Newman report is not available"
   grep -q '::warning::' "$stub/out" && pass "a missing report is a warning in the run" || fail "a missing report is a warning in the run"
+
+  setup stats-failing
+  printf '61\n' > "$stub/ci.yml.runs"
+  printf '62\n' > "$stub/api-tests.yml.runs"
+  artifact 61 coverage-report index.html
+  artifact 62 newman-reports identity.html
+  stats_pages=$work/stats-fail run_script
+  [ "$status" -eq 0 ] && pass "the stats page fails: exit 0" || { fail "the stats page fails: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
+  grep -q 'href="coverage/index.html"' "$stub/site/index.html" 2>/dev/null && grep -q 'href="newman/identity.html"' "$stub/site/index.html" &&
+    pass "the stats page fails: the reports are still published" || fail "the stats page fails: the reports are still published"
+  grep -qi 'stats page.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="stats/' "$stub/site/index.html" &&
+    pass "the stats page fails: index.html says it is not available" || fail "the stats page fails: index.html says it is not available"
+  grep -q '::warning::.*stats' "$stub/out" && pass "the stats page fails: a warning in the run" || fail "the stats page fails: a warning in the run"
+  grep -qF '${STATS_PAGES:-$(dirname "$0")/stats-pages.sh}' "$script" &&
+    pass "reports-pages.sh calls tools/ci/stats-pages.sh" || fail "reports-pages.sh calls tools/ci/stats-pages.sh"
 
   setup none
   : > "$stub/ci.yml.runs"

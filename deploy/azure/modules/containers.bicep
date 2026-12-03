@@ -251,6 +251,10 @@ var serviceSettings = {
       name: 'RabbitMq__Port'
       value: string(rabbitmqPort)
     }
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
   ]
   mcp: [
     {

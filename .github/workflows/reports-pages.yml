@@ -1,5 +1,6 @@
 # Publishes the coverage report and the Newman htmlextra reports of develop on GitHub Pages (#771), for the exam demo:
-# https://edb-sport.github.io/fitlife/
+# https://edb-sport.github.io/fitlife/ , with the team stats page https://edb-sport.github.io/fitlife/stats/ (#1185,
+# tools/ci/stats-pages.sh), which the nightly schedule keeps current on days without a push to develop.
 # It runs after a push run of CI or api-tests on develop has completed, so it adds no time to the PR checks and is not
 # a required check. It takes the reports those runs uploaded as artifacts (tools/ci/reports-pages.sh) instead of
 # running the tests again. workflow_run takes this file and the script from the default branch, develop.
@@ -10,6 +11,8 @@ on:
     workflows: [CI, api-tests]
     types: [completed]
     branches: [develop]
+  schedule:
+    - cron: "30 2 * * *" # nightly 02:30 UTC
 
 permissions: {}
 
@@ -20,13 +23,15 @@ concurrency:
 
 jobs:
   pages-build:
-    # A pull request from a branch named develop is not a push to develop.
-    if: github.event.workflow_run.event == 'push'
+    # A pull request from a branch named develop is not a push to develop. A scheduled run has no workflow_run.
+    if: github.event_name == 'schedule' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read
       contents: read
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

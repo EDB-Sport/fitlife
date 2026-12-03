@@ -1,10 +1,10 @@
 ﻿@using FitLife.Authentication
 
 @* Design v3's sidebar (2026-12-01): the logo, the member's pages, and the name and Log ud at the bottom *@
-<div class="top-row">
+<header class="top-row">
     @* The logo leads to the front page; it takes the place of the Forside link *@
     <a class="brand" href=""><span class="brand-mark" aria-hidden="true"></span>fitlife</a>
-</div>
+</header>
 
 <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-controls="nav-menu" />
 <label for="nav-toggle" class="navbar-toggler" aria-label="Vis navigation">☰</label>
@@ -64,7 +64,8 @@
                     </div>
                 </AuthorizeView>
             </nav>
-            <div class="account">
+            @* A landmark of its own: the name and Log ud are not part of the menu above (#965) *@
+            <aside class="account" aria-label="Konto">
                 <span class="logged-in-email">@context.User.Identity?.Name</span>
                 @* Any role (#1195), so by the e-mail address rather than among the pages *@
                 <a class="account-link" href="skift-adgangskode">Skift adgangskode</a>
@@ -72,7 +73,7 @@
                     <AntiforgeryToken />
                     <button type="submit" class="btn btn-link">Log ud</button>
                 </form>
-            </div>
+            </aside>
         </Authorized>
         <NotAuthorized>
             <nav class="nav flex-column" aria-label="Hovedmenu">

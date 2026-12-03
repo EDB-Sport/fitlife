@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using FitLife.Authentication;
 using MemberPortal.Web.Components.Layout;
@@ -403,6 +404,37 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("a.brand").GetAttribute("href"), Is.EqualTo(string.Empty));
         Assert.That(cut.Find("a.brand").TextContent.Trim(), Is.EqualTo("fitlife"));
+    }
+
+    [Test]
+    public void NavMenu_TheLogo_IsInABannerLandmark()
+    {
+        // Arrange: axe's region rule wants all page content in a landmark (#965)
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("header.top-row a.brand").TextContent.Trim(), Is.EqualTo("fitlife"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_TheNameAndLogUd_AreInAComplementaryLandmark()
+    {
+        // Arrange: axe's region rule wants all page content in a landmark (#965)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert: the name and Log ud are a landmark of their own, beside the menu
+        IElement account = cut.Find("aside[aria-label=Konto]");
+        Assert.Multiple(() =>
+        {
+            Assert.That(account.QuerySelector(".logged-in-email")?.TextContent, Is.EqualTo("medlem@fitlife.test"));
+            Assert.That(account.QuerySelector("form[action=log-ud] button[type=submit]")?.TextContent, Is.EqualTo("Log ud"));
+        });
     }
 
     private sealed class FakeAntiforgery : AntiforgeryStateProvider

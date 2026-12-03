@@ -86,6 +86,12 @@
                     </form>
                 }
 
+                @if (HasEnded(Membership))
+                {
+                    @* Afsluttet: the account joins again, as the same member (#1041) *@
+                    <p class="join-again"><a href="/bliv-medlem">@MembershipTexts.JoinAgain</a></p>
+                }
+
                 @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
                 @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))
                 {

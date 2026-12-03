@@ -159,6 +159,17 @@ public sealed class Membership
         return MembershipStatus.Active;
     }
 
+    /// <summary>
+    /// Whether the membership is Afsluttet on a day: then the member may join again, with a new membership (#1041). Every
+    /// other status is already a member.
+    /// </summary>
+    /// <param name="day">The day, usually today.</param>
+    /// <returns>True when the status on that day is <see cref="MembershipStatus.Ended"/>.</returns>
+    public bool HasEndedOn(DateOnly day)
+    {
+        return StatusOn(day) == MembershipStatus.Ended;
+    }
+
     /// <summary>Whether the membership gives access and the right to book on a day.</summary>
     /// <param name="day">The day.</param>
     /// <returns>True when the status on that day is Aktiv.</returns>

@@ -42,11 +42,16 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.4.1-management
+    # #1008: every container has a memory ceiling, so a stack can't grow into the host's RAM. The high-water
+    # mark is absolute and below the limit (rabbitmq/rabbitmq.conf): its default is a fraction of the RAM the
+    # container sees, not of this.
+    mem_limit: 512m
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?set it in deploy/compose/.env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set it in deploy/compose/.env}
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     ports:
       - "127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672"              # AMQP
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}:15672" # management UI
@@ -62,6 +67,7 @@ services:
     # secrets from .env into it (vault/seed.sh) on every start, because a restart empties it. The
     # healthcheck passes only once that is done. Not for production (README.md, "Vault").
     image: hashicorp/vault:2.2.2
+    mem_limit: 128m # #1008: dev-mode Vault keeps its secrets in memory; 128 MB is several times what it holds
     user: vault
     entrypoint: ["/bin/sh", "/vault/config/start.sh"]
     environment:
@@ -92,6 +98,7 @@ services:
     # In the profile `full` (#1009): only a payment calls it, so startup, /health and log-in never need it; a join,
     # "Betal nu" and the mock-tests collections do. .env.example enables the profile, so a plain `up` still starts it.
     image: wiremock/wiremock:3.13.2-3
+    mem_limit: 256m # #1008: WireMock holds the saved mock responses in memory
     profiles: [full]
     volumes:
       - ./mock-server/mappings:/home/wiremock/mappings:ro

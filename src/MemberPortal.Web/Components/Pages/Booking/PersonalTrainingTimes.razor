@@ -1,0 +1,112 @@
+@page "/personlig-traening"
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>@Heading - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@Heading" />
+
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; "Book" posts it
+       to the page's own address, which holds the chosen time *@
+    <form id="@BookFormName" class="book" method="post" @formname="@BookFormName" @onsubmit="BookAsync">
+        <AntiforgeryToken />
+    </form>
+
+    @if (IsBooked)
+    {
+        <Alert Kind="AlertKind.Success">@BookedSentence <a href="/mine-bookinger">Se dine bookinger</a></Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (FreeTimes is { Count: 0 })
+    {
+        <EmptyState Text="@NoTimesSentence" />
+    }
+    else if (FreeTimes is not null)
+    {
+        <form method="get" action="personlig-traening" class="row g-2 align-items-end mb-4">
+            <div class="col-auto">
+                <FormField Id="traener" Label="Træner" For="() => Trainer">
+                    <select id="traener" name="traener" class="form-select">
+                        <option value="">Alle trænere</option>
+                        @foreach (TimeChoice trainer in Trainers)
+                        {
+                            <option value="@trainer.Key" selected="@(trainer.Key == Trainer)">@trainer.Name</option>
+                        }
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-auto">
+                <FormField Id="center" Label="Center" For="() => CenterId">
+                    <select id="center" name="center" class="form-select">
+                        <option value="">Alle centre</option>
+                        @foreach (TimeChoice center in Centers)
+                        {
+                            <option value="@center.Key" selected="@(center.Key == CenterId?.ToString())">@center.Name</option>
+                        }
+                    </select>
+                </FormField>
+            </div>
+            <div class="col-auto mb-3">
+                <button type="submit" class="btn btn-outline-primary">Vis</button>
+            </div>
+        </form>
+    }
+
+    @if (FreeTimes is { Count: > 0 } && Days.Count == 0)
+    {
+        <EmptyState Text="@NoMatchSentence" />
+    }
+    else if (Days.Count > 0)
+    {
+        <div class="choose">
+            <div>
+                <nav class="days" aria-label="Dage med ledige tider">
+                    @foreach (DateOnly day in Days)
+                    {
+                        <a href="@Link(day, null)" aria-current="@Current(day == ShownDay, "date")"><span class="label">@DanishDateTimeFormat.FormatDayOfWeek(day)</span> <span class="number">@day.Day</span></a>
+                    }
+                </nav>
+
+                <h2 class="day">@DanishDateTimeFormat.FormatDate(ShownDay)</h2>
+                @foreach (IGrouping<string, ClassSessionResponse> times in TimesOfTheDay())
+                {
+                    <section class="trainer">
+                        <h3>@times.Key</h3>
+                        <div class="times">
+                            @foreach (ClassSessionResponse time in times)
+                            {
+                                <a href="@Link(ShownDay, time.Id)" aria-current="@Current(time.Id == Chosen?.Id, "true")"><time>@DanishDateTimeFormat.FormatTime(time.StartTime.DateTime)</time></a>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+
+            <aside id="valgt" class="chosen" aria-labelledby="valgt-overskrift">
+                <h2 id="valgt-overskrift" class="label">Din tid</h2>
+                @if (Chosen is null)
+                {
+                    <p class="mb-0">@ChooseSentence</p>
+                }
+                else
+                {
+                    <p class="chosen-time"><time>@DanishDateTimeFormat.FormatTime(Chosen.StartTime.DateTime)</time></p>
+                    <p class="chosen-what">@DanishDateTimeFormat.FormatDate(ShownDay), @Chosen.DurationMinutes minutter<br />@Chosen.InstructorName, @Chosen.CenterName</p>
+                    @if (IsLoggedIn)
+                    {
+                        <button type="submit" form="@BookFormName" class="btn btn-light">Book</button>
+                    }
+                    else
+                    {
+                        <a class="btn btn-light" href="/log-ind">Log ind for at booke</a>
+                    }
+                }
+            </aside>
+        </div>
+    }
+</div>

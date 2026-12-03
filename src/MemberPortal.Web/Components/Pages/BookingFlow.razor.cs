@@ -70,7 +70,7 @@ public partial class BookingFlow(IBookingClient booking)
             return string.Create(CultureInfo.InvariantCulture, $"200{Separator}{classSessions.Count} hold");
         }
 
-        if (classSessions.FirstOrDefault(classSession => !classSession.IsCancelled) is not { } first)
+        if (classSessions.FirstOrDefault(classSession => !classSession.IsCancelled && !classSession.IsPersonalTraining) is not { } first)
         {
             return NoClassSession;
         }

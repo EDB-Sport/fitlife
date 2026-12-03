@@ -27,8 +27,6 @@ public sealed class GetParticipantsQueryHandler
             return null;
         }
 
-        return new Participants(
-            [.. classSession.Reservations.Select(reservation => reservation.MemberId)],
-            [.. classSession.Waitlist.Select((waitlistEntry, index) => new WaitlistPosition(waitlistEntry.MemberId, index + 1))]);
+        return Participants.Of(classSession);
     }
 }

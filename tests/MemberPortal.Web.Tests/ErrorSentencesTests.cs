@@ -17,6 +17,7 @@ public sealed class ErrorSentencesTests
     [TestCase("ClassSessionNotFull", "Der er en ledig plads. Book den i stedet.")]
     [TestCase("MemberAlreadyOnWaitlist", "Du står allerede på ventelisten.")]
     [TestCase("ConcurrentChange", "Holdet blev ændret imens. Prøv igen.")]
+    [TestCase("NoWaitlist", "Personlig træning har ingen venteliste.")]
     public void ErrorSentences_ForEachBookingCode_GivesItsSentence(string code, string sentence)
     {
         // Act

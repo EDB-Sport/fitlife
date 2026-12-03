@@ -38,6 +38,23 @@ public sealed class ClassScheduleTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_LeavesOutPersonalTraining()
+    {
+        // Arrange: it has its own page (#1144)
+        _booking.ClassSessions = [Session(At(1, 17, 30)), InOdense(Session(At(2, 9, 0))) with { ClassTypeName = "Personlig træning", IsPersonalTraining = true }];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(Joined(cut.FindAll("h2")), Is.EqualTo("01-12-2026"));
+            Assert.That(cut.Markup, Does.Not.Contain("Personlig træning").And.Not.Contain("FitLife Odense"));
+        });
+    }
+
+    [Test]
     public void ClassSchedule_WithClassSessions_ShowsThemPerDay()
     {
         // Arrange

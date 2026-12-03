@@ -4,8 +4,8 @@ using BookingService.Models;
 namespace BookingService.Application;
 
 /// <summary>
-/// Handles <see cref="ScheduleClassSessionCommand"/> (#238): checks the values and that the centre and class type exist, then saves
-/// a new <see cref="ClassSession"/>. It doesn't check whether class sessions overlap.
+/// Handles <see cref="ScheduleClassSessionCommand"/> (#238): checks the values and that the centre and class type exist, and that
+/// the instructor leads no other class session at that time (#1143), then saves a new <see cref="ClassSession"/>.
 /// </summary>
 public sealed class ScheduleClassSessionCommandHandler
 {
@@ -31,24 +31,9 @@ public sealed class ScheduleClassSessionCommandHandler
     public async Task<ScheduleClassSessionResult> Handle(ScheduleClassSessionCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command.StartsAt <= _clock.GetUtcNow())
+        if (WhyRefused(command) is { } refused)
         {
-            return Rejected(ScheduleClassSessionOutcome.StartNotInTheFuture);
-        }
-
-        if (command.Capacity < 1)
-        {
-            return Rejected(ScheduleClassSessionOutcome.CapacityUnderOne);
-        }
-
-        if (command.DurationMinutes < 1)
-        {
-            return Rejected(ScheduleClassSessionOutcome.DurationUnderOneMinute);
-        }
-
-        if (string.IsNullOrWhiteSpace(command.InstructorName))
-        {
-            return Rejected(ScheduleClassSessionOutcome.InstructorNameMissing);
+            return Rejected(refused);
         }
 
         IReadOnlyList<Center> centers = await _referenceData.ListCentersAsync(cancellationToken).ConfigureAwait(false);
@@ -65,10 +50,68 @@ public sealed class ScheduleClassSessionCommandHandler
             return Rejected(ScheduleClassSessionOutcome.ClassTypeNotFound);
         }
 
-        var details = new ClassSessionDetails(center.Id, classType.Id, new Instructor(command.InstructorName), TimeSpan.FromMinutes(command.DurationMinutes));
+        var instructor = new Instructor(command.InstructorName, InstructorAccountOf(command));
+        var details = new ClassSessionDetails(center.Id, classType.Id, instructor, TimeSpan.FromMinutes(command.DurationMinutes));
+        if (await _classSessions.IsInstructorBusyAsync(details, command.StartsAt, exceptId: null, cancellationToken).ConfigureAwait(false))
+        {
+            return Rejected(ScheduleClassSessionOutcome.InstructorBusy);
+        }
+
         var classSession = new ClassSession(Guid.NewGuid(), new Capacity(command.Capacity), command.StartsAt, details);
         await _classSessions.AddAsync(classSession, cancellationToken).ConfigureAwait(false);
         return new ScheduleClassSessionResult(ScheduleClassSessionOutcome.Scheduled, ClassSessionSummary.Of(classSession, center.Name, classType.Name));
+    }
+
+    // What the values alone tell, before anything is read
+    private ScheduleClassSessionOutcome? WhyRefused(ScheduleClassSessionCommand command)
+    {
+        if (!command.By.IsAdmin && command.InstructorAccountId is { } chosen && !string.Equals(chosen, command.By.AccountId, StringComparison.Ordinal))
+        {
+            return ScheduleClassSessionOutcome.NotYourClassSession;
+        }
+
+        if (command.StartsAt <= _clock.GetUtcNow())
+        {
+            return ScheduleClassSessionOutcome.StartNotInTheFuture;
+        }
+
+        if (command.Capacity < 1)
+        {
+            return ScheduleClassSessionOutcome.CapacityUnderOne;
+        }
+
+        if (command.DurationMinutes < 1)
+        {
+            return ScheduleClassSessionOutcome.DurationUnderOneMinute;
+        }
+
+        if (string.IsNullOrWhiteSpace(command.InstructorName))
+        {
+            return ScheduleClassSessionOutcome.InstructorNameMissing;
+        }
+
+        if (command.ClassTypeId == PersonalTraining.ClassTypeId && !PersonalTraining.HasItsShape(command.DurationMinutes, command.Capacity))
+        {
+            return ScheduleClassSessionOutcome.PersonalTrainingShape;
+        }
+
+        return null;
+    }
+
+    // A Træner leads what they schedule themselves; an Admin chooses a Træner, or nobody's account
+    private static string? InstructorAccountOf(ScheduleClassSessionCommand command)
+    {
+        if (!command.By.IsAdmin)
+        {
+            return command.By.AccountId;
+        }
+
+        if (string.IsNullOrWhiteSpace(command.InstructorAccountId))
+        {
+            return null;
+        }
+
+        return command.InstructorAccountId;
     }
 
     private static ScheduleClassSessionResult Rejected(ScheduleClassSessionOutcome outcome)

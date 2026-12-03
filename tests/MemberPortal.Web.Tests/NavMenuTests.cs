@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Mine bookinger", "Mit medlemskab"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine bookinger", "Mit medlemskab"];
 
     public NavMenuTests()
     {
@@ -84,6 +84,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=hold]").TextContent.Trim(), Is.EqualTo("Holdplan"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_ShowsPersonligTraening()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=personlig-traening]").TextContent.Trim(), Is.EqualTo("Personlig træning"));
     }
 
     [Test]
@@ -285,6 +298,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("a[href=\"personale/hold\"]").TextContent.Trim(), Is.EqualTo("Planlæg hold"));
+    }
+
+    [Test]
+    public void NavMenu_ForStaff_ShowsMineTider()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/mine-tider\"]").TextContent.Trim(), Is.EqualTo("Mine tider"));
     }
 
     [Test]

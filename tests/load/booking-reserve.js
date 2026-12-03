@@ -65,7 +65,7 @@ const classSchedule = () => call('GET', '/api/booking/class-sessions', 200);
 // A class session of its own with CAPACITY seats, and MEMBERS new members, each signed up, logged in and joined
 export function setup() {
   const admin = logIn(demo('adminEmail'), demo('adminPassword'));
-  const seeded = classSchedule()[0];
+  const seeded = classSchedule().find((session) => !session.isPersonalTraining);
   if (!seeded) fail('The class schedule is empty, so there is no centre and class type to schedule on.');
   const classSession = call('POST', '/api/booking/class-sessions', 201, {
     centerId: seeded.centerId,

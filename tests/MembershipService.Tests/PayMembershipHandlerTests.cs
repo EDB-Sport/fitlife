@@ -281,6 +281,11 @@ public sealed class PayMembershipHandlerTests
             throw new NotSupportedException("Paying never looks members up by id.");
         }
 
+        public Task SaveAsync(Member member, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Paying never changes a member.");
+        }
+
         public Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Paying never adds a member.");

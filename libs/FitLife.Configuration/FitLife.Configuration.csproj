@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- Shared code has its own version (docs/TECHNICAL_REFERENCE.md section 1), raised when it changes -->
+    <!-- Bookkeeping only: nothing reads it. A release or hotfix branch may raise it; a feature PR leaves it alone (METHODOLOGY section 2.1, #482) -->
     <Version>0.1.0</Version>
   </PropertyGroup>
 

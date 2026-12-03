@@ -42,4 +42,42 @@ public sealed class MemberTests
         // Assert
         Assert.That(member.Name, Is.EqualTo(expected));
     }
+
+    [Test]
+    public void Join_HidesTheFirstName()
+    {
+        // Act
+        var member = Member.Join("account-1", "Anna Holm");
+
+        // Assert
+        Assert.That(member.ShowsFirstName, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ChooseNameVisibility_KeepsTheLatestChoice(bool visible)
+    {
+        // Arrange
+        var member = Member.Join("account-1", "Anna Holm");
+        member.ChooseNameVisibility(!visible);
+
+        // Act
+        member.ChooseNameVisibility(visible);
+
+        // Assert
+        Assert.That(member.ShowsFirstName, Is.EqualTo(visible));
+    }
+
+    [TestCase("Anna Holm", "Anna")]
+    [TestCase("Anna", "Anna")]
+    [TestCase("Anna-Marie Holm Lund", "Anna-Marie")]
+    [TestCase(null, null)]
+    public void FirstName_IsTheFirstWordOfTheName(string? name, string? expected)
+    {
+        // Act
+        var member = Member.Join("account-1", name);
+
+        // Assert
+        Assert.That(member.FirstName, Is.EqualTo(expected));
+    }
 }

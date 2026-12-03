@@ -4,9 +4,10 @@
 # (artifact newman-reports of api-tests.yml) from completed push runs on develop, and writes an index.html that links
 # to each. A run without the artifact (cancelled, expired) is skipped for the run before it, up to 5 runs back.
 # A missing report is a warning and is named on the index page; with no report at all the script fails, so an empty
-# site is never deployed.
+# site is never deployed. Then it writes the stats page into stats/ (tools/ci/stats-pages.sh, #1185) and links it; a
+# stats page that fails is a warning too, named on the index page, and the reports are still deployed.
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
-#        gh). Tests: reports-pages.test.sh
+#        gh; STATS_PAGES another stats script). Tests: reports-pages.test.sh
 #   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing
 set -uo pipefail
 
@@ -66,6 +67,14 @@ if [ "$found" -eq 0 ]; then
   exit 1
 fi
 
+if REPO=$repo SITE=$site GH=$gh_cmd "${STATS_PAGES:-$(dirname "$0")/stats-pages.sh}"; then
+  stats="<li><a href=\"stats/index.html\">Team stats</a> (pull requests, commits, CI, delivery and flow)</li>"
+else
+  echo "::warning::reports-pages: the stats page could not be written (tools/ci/stats-pages.sh failed)"
+  rm -rf "$site/stats"
+  stats="<li>Stats page: not available</li>"
+fi
+
 cat > "$site/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="en">
@@ -74,7 +83,8 @@ cat > "$site/index.html" <<EOF
 <h1>FitLife reports from develop</h1>
 <ul>
 $coverage
-$newman</ul>
+$newman$stats
+</ul>
 </body>
 </html>
 EOF

@@ -28,7 +28,7 @@ public sealed class Account
     public string Email { get; }
 
     /// <summary>The hash of the password.</summary>
-    public string PasswordHash { get; }
+    public string PasswordHash { get; private set; }
 
     /// <summary>What the account may do.</summary>
     public IReadOnlyList<Role> Roles => _roles.AsReadOnly();
@@ -75,6 +75,18 @@ public sealed class Account
 
         _roles.Remove(role);
         return RoleChange.Changed;
+    }
+
+    /// <summary>
+    /// Gives the account a new password, as its hash (#1195). The caller has checked that the person may: with the current
+    /// password when they change it themselves. A token issued before stays valid until it expires (ADR 009).
+    /// </summary>
+    /// <param name="passwordHash">The hash of the new password. The password itself never reaches the model.</param>
+    /// <exception cref="ArgumentException">The hash is missing; the old one stays.</exception>
+    public void SetPasswordHash(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        PasswordHash = passwordHash;
     }
 
     /// <summary>Creates a new account with the role <see cref="Role.Medlem"/>.</summary>

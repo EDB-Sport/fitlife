@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "MembershipCancelled",
-  "description": "Medlemskab opsagt: a member cancelled the membership with notice. Published by Membership, consumed by Booking, which frees the member's seats after the last training day (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "description": "Medlemskab opsagt: a member cancelled the membership with notice. Published by Membership, consumed by Booking and Notification: Booking frees the member's seats after the last training day, and Notification tells the member (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
   "type": "object",
   "properties": {
     "memberId": {

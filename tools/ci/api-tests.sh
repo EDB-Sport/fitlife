@@ -316,7 +316,8 @@ backup_and_restore() {
 # The made-up passwords in .env.example are what CI uses (deploy/compose/README.md). A local .env is kept.
 # Every collection logs in, and one run makes more log-ins than .env.example's burst (10) allows: the collection
 # after the limit would get 429 (#556). So the .env CI creates gets a higher burst; production keeps .env.example's.
-# The collections make 29 log-ins, the two outage steps 3 more and the backup step 1 (tools/ci/api-tests.test.sh checks the sum).
+# The collections make 33 requests in the log-in zone (log-ins, and password changes, #1195), the two outage steps 3 more and
+# the backup step 1 (tools/ci/api-tests.test.sh checks the sum).
 ci_login_burst=40
 if [ ! -f "$compose_dir/.env" ]; then
   grep -v '^LOGIN_RATE_BURST=' "$compose_dir/.env.example" > "$compose_dir/.env"

@@ -15,11 +15,10 @@ namespace MembershipService.Tests.Jobs;
 public sealed class PaymentDeadlineJobTests
 {
     private readonly StoredMemberships _memberships = new();
-    private readonly RecordingEventPublisher _events = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 0, 30, 0, TimeSpan.Zero));
 
     [Test]
-    public async Task RunOnceAsync_OnDaySeven_PublishesPaymentDeadlinePassed()
+    public async Task RunOnceAsync_OnDaySeven_SavesPaymentDeadlinePassed()
     {
         // Arrange
         var membership = Membership.Start(Guid.NewGuid(), new DateOnly(2026, 11, 2));
@@ -27,8 +26,7 @@ public sealed class PaymentDeadlineJobTests
         membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
         _memberships.Put(membership);
         var services = new ServiceCollection();
-        services.AddScoped(_ => new AnnouncePaymentDeadlinesHandler(
-            _memberships, _clock, new MembershipEventPublisher(_events, NullLogger<MembershipEventPublisher>.Instance)));
+        services.AddScoped(_ => new AnnouncePaymentDeadlinesHandler(_memberships, _clock));
         using ServiceProvider provider = services.BuildServiceProvider();
         using var job = new PaymentDeadlineJob(provider.GetRequiredService<IServiceScopeFactory>(), _clock, NullLogger<PaymentDeadlineJob>.Instance);
 
@@ -36,7 +34,7 @@ public sealed class PaymentDeadlineJobTests
         await job.RunOnceAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published.OfType<PaymentDeadlinePassed>().Select(passed => passed.MemberId), Is.EqualTo(new[] { membership.MemberId.ToString() }));
+        Assert.That(_memberships.Saved.Events.OfType<PaymentDeadlinePassed>().Select(passed => passed.MemberId), Is.EqualTo(new[] { membership.MemberId.ToString() }));
     }
 
     [TestCase("true", 1)]

@@ -338,6 +338,27 @@ public sealed class Membership
     }
 
     /// <summary>
+    /// The account no longer holds Træner or Admin (#1162, Lucas's decision): the Personalemedlemskab ends that day, so it is
+    /// Afsluttet from <paramref name="today"/> and its last training day is the day before. The account keeps its log-in and
+    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is.
+    /// </summary>
+    /// <param name="today">Today, the first day without a staff role.</param>
+    /// <returns>True when the Personalemedlemskab was ended.</returns>
+    public bool EndStaffMembership(DateOnly today)
+    {
+        if (Type != MembershipType.Staff || StatusOn(today) is MembershipStatus.Cancelled or MembershipStatus.Ended)
+        {
+            return false;
+        }
+
+        LastTrainingDay = today.AddDays(-1);
+        PausedFrom = null;
+        PausedTo = null;
+        Status = MembershipStatus.Cancelled;
+        return true;
+    }
+
+    /// <summary>
     /// The member cancels the membership with one month's notice from the first day of the coming month (TO-BE-kontekst §8,
     /// UC8): the last training day is the last day of the month after <paramref name="today"/>'s month, and the membership is
     /// Opsagt until then. Aktiv, Pause and Betaling mangler can all be cancelled. The missing fee of Betaling mangler is

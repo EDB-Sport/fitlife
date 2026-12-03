@@ -3,6 +3,7 @@
 services:
   gateway:
     image: nginx:1.30.7-alpine
+    mem_limit: 128m # #1008: Nginx only proxies; a few connections need a fraction of this
     environment:
       # Rendered into nginx/default.conf.template by the image's envsubst at start.
       # In compose a service is reached by its container name; in Azure by http://127.0.0.1:<port> (section 9a).
@@ -36,7 +37,11 @@ services:
       context: ../..
       dockerfile: src/IdentityService/Dockerfile
     image: fitlife/identityservice:local
+    # #1008: a memory ceiling and a GC heap hard limit below it (192 MiB, three quarters of the limit), so one
+    # service can't grow into the host's RAM (mem_limit and DOTNET_GCHeapHardLimit, as every service here).
+    mem_limit: 256m
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is identity-svc in appsettings.json
       # Secrets from Vault (#17): secret/identity-svc (Vault:Path in appsettings.json), loaded at startup.
@@ -65,7 +70,9 @@ services:
       context: ../..
       dockerfile: src/McpServer/Dockerfile
     image: fitlife/mcpserver:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is mcp-server in appsettings.json
       Gateway__BaseUrl: http://gateway:80 # it reaches Booking through the gateway (#214)
     healthcheck:
@@ -80,7 +87,9 @@ services:
       context: ../..
       dockerfile: src/BookingService/Dockerfile
     image: fitlife/bookingservice:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is booking-svc in appsettings.json
       # Secrets from Vault (#17): secret/booking-svc (Vault:Path in appsettings.json), loaded at startup.
@@ -112,7 +121,9 @@ services:
       context: ../..
       dockerfile: src/MembershipService/Dockerfile
     image: fitlife/membershipservice:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       ASPNETCORE_ENVIRONMENT: Development # MapOpenApi and MapScalarApiReference are called only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is membership-svc in appsettings.json
       # Secrets from Vault (#17): secret/membership-svc (Vault:Path in appsettings.json), loaded at startup:
@@ -144,7 +155,9 @@ services:
       context: ../..
       dockerfile: src/MemberPortal.Web/Dockerfile
     image: fitlife/memberportal:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       Gateway__BaseUrl: http://gateway:80 # where the portal's clients reach the services' APIs (#205 on)
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is member-portal in appsettings.json
       DevTools__Enabled: "true" # the status page at / in the local stack (#713); tools/ci/devtools-guard.sh keeps it out of Azure
@@ -191,7 +204,9 @@ services:
       context: ../..
       dockerfile: src/TrainingService/Dockerfile
     image: fitlife/trainingservice:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is training-svc in appsettings.json
       MongoDb__Host: mongodb
@@ -213,7 +228,9 @@ services:
       context: ../..
       dockerfile: src/NotificationService/Dockerfile
     image: fitlife/notificationservice:local
+    mem_limit: 256m # #1008, as every service here
     environment:
+      DOTNET_GCHeapHardLimit: 0xC000000 # 192 MiB, under the 256m mem_limit (#1008)
       ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is notification-svc in appsettings.json
       RabbitMq__HostName: rabbitmq

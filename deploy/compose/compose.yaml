@@ -16,6 +16,7 @@ services:
     # runs the same collection with the Newman it installs, so the collection never runs twice. Newman and htmlextra are
     # CI's versions (.github/workflows/api-tests.yml); npx fetches them on each run.
     image: node:26.13.1-alpine
+    mem_limit: 512m # #1008: Node's heap would otherwise grow into the host's RAM during a run
     profiles: [newman]
     volumes:
       - ../../tests/postman:/etc/postman:ro

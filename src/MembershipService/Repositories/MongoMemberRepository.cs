@@ -52,6 +52,14 @@ public sealed class MongoMemberRepository : IMemberRepository
         }
     }
 
+    /// <inheritdoc />
+    public Task SaveAsync(Member member, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return _members.ReplaceOneAsync(
+            stored => stored.Id == member.Id, MemberDocument.From(member), cancellationToken: cancellationToken);
+    }
+
     /// <summary>
     /// Creates the unique index on the account id once. A creation that failed (MongoDB not answering yet) is tried again on
     /// the next join, instead of failing every join until the service restarts.
@@ -83,14 +91,17 @@ public sealed class MongoMemberRepository : IMemberRepository
         // A member stored before #1024 has no name
         public string? Name { get; init; }
 
+        // A member stored before #1145 has none, which reads as false: hidden
+        public bool ShowsFirstName { get; init; }
+
         public static MemberDocument From(Member member)
         {
-            return new MemberDocument { Id = member.Id, AccountId = member.AccountId, Name = member.Name };
+            return new MemberDocument { Id = member.Id, AccountId = member.AccountId, Name = member.Name, ShowsFirstName = member.ShowsFirstName };
         }
 
         public Member ToMember()
         {
-            return Member.Restore(Id, AccountId, Name);
+            return Member.Restore(Id, AccountId, Name, ShowsFirstName);
         }
     }
 }

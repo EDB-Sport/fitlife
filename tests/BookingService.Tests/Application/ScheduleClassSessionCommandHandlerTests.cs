@@ -13,7 +13,7 @@ public sealed class ScheduleClassSessionCommandHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
     private static readonly Center Center = new(Guid.NewGuid(), "FitLife Center 1");
     private static readonly ClassType Yoga = new(Guid.NewGuid(), "Yoga");
-    private static readonly ScheduleClassSessionCommand Valid = new(Center.Id, Yoga.Id, "Mette", Now.AddDays(1), DurationMinutes: 60, Capacity: 20);
+    private static readonly ScheduleClassSessionCommand Valid = new(Center.Id, Yoga.Id, "Mette", Now.AddDays(1), DurationMinutes: 60, Capacity: 20, Staff.Admin);
 
     private readonly FakeTimeProvider _clock = new(Now);
     private readonly Mock<IClassSessionRepository> _classSessions = new();
@@ -134,6 +134,86 @@ public sealed class ScheduleClassSessionCommandHandlerTests
 
         // Assert
         Assert.That(result.Outcome, Is.EqualTo(ScheduleClassSessionOutcome.Scheduled));
+    }
+
+    [Test]
+    public async Task Handle_WithTheLargestCapacity_IsScheduled()
+    {
+        // Act (#1206): a class session has at most 200 seats
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { Capacity = 200 }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(ScheduleClassSessionOutcome.Scheduled));
+    }
+
+    [Test]
+    public async Task Handle_WithACapacityOverTheLimit_IsRejected()
+    {
+        // Act: one seat past the limit
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { Capacity = 201 }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((result, _classSessions.Invocations.Count), Is.EqualTo((Rejected(ScheduleClassSessionOutcome.CapacityOverLimit), 0)));
+    }
+
+    [Test]
+    public async Task Handle_WithTheLongestDuration_IsScheduled()
+    {
+        // Act (#1206): a class session lasts at most 240 minutes
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { DurationMinutes = 240 }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(ScheduleClassSessionOutcome.Scheduled));
+    }
+
+    [Test]
+    public async Task Handle_WithADurationOverTheLimit_IsRejected()
+    {
+        // Act: one minute past the limit
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { DurationMinutes = 241 }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((result, _classSessions.Invocations.Count), Is.EqualTo((Rejected(ScheduleClassSessionOutcome.DurationOverLimit), 0)));
+    }
+
+    [Test]
+    public async Task Handle_WithAStartExactlyOneYearAhead_IsScheduled()
+    {
+        // Act (#1206): a class session starts at most a year ahead
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { StartsAt = Now.AddDays(365) }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(ScheduleClassSessionOutcome.Scheduled));
+    }
+
+    [Test]
+    public async Task Handle_WithAStartOverOneYearAhead_IsRejected()
+    {
+        // Act: one day past the limit
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { StartsAt = Now.AddDays(366) }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((result, _classSessions.Invocations.Count), Is.EqualTo((Rejected(ScheduleClassSessionOutcome.StartTooFarAhead), 0)));
+    }
+
+    [Test]
+    public async Task Handle_WithAnInstructorNameOfTheLongestLength_IsScheduled()
+    {
+        // Act (#1206): a name is at most 100 characters
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { InstructorName = new string('a', 100) }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(ScheduleClassSessionOutcome.Scheduled));
+    }
+
+    [Test]
+    public async Task Handle_WithAnInstructorNameOverTheLimit_IsRejected()
+    {
+        // Act: one character past the limit
+        ScheduleClassSessionResult result = await Handler().Handle(Valid with { InstructorName = new string('a', 101) }, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That((result, _classSessions.Invocations.Count), Is.EqualTo((Rejected(ScheduleClassSessionOutcome.InstructorNameTooLong), 0)));
     }
 
     private static ScheduleClassSessionResult Rejected(ScheduleClassSessionOutcome outcome)

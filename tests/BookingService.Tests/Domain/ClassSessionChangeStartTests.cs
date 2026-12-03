@@ -16,6 +16,41 @@ public sealed class ClassSessionChangeStartTests
     }
 
     [Test]
+    public void ChangeStart_ExactlyOneYearAhead_Changes()
+    {
+        // Arrange (#1206): a class session starts at most a year ahead
+        ClassSession classSession = ClassSessionStartingAt(Now.AddDays(1));
+
+        // Act
+        ChangeStartResult result = classSession.ChangeStart(Now.AddDays(365), _clock);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChangeStartResult.Changed));
+            Assert.That(classSession.StartTime, Is.EqualTo(Now.AddDays(365)));
+        });
+    }
+
+    [Test]
+    public void ChangeStart_OneDayOverOneYearAhead_IsRejectedAndChangesNothing()
+    {
+        // Arrange: one day past the limit
+        ClassSession classSession = ClassSessionStartingAt(Now.AddDays(1));
+
+        // Act
+        ChangeStartResult result = classSession.ChangeStart(Now.AddDays(366), _clock);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChangeStartResult.StartTooFarAhead));
+            Assert.That(classSession.StartTime, Is.EqualTo(Now.AddDays(1)));
+            Assert.That(classSession.DomainEvents, Is.Empty);
+        });
+    }
+
+    [Test]
     public void ChangeStart_ThenAMemberWhoHadAReservationCancelsUnderTwoHoursBeforeStart_IsNotALateCancellation()
     {
         // Arrange

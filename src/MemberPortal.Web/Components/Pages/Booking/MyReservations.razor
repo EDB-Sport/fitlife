@@ -1,10 +1,10 @@
-@page "/mine-bookinger"
+@attribute [Route(PortalRoutes.MyHold)]
 @using MemberPortal.Web.Clients.Booking
 
-<PageTitle>Mine bookinger - FitLife Digital</PageTitle>
+<PageTitle>Mine hold - FitLife Digital</PageTitle>
 
 <div class="container py-4">
-    <PageHeading Text="Mine bookinger" />
+    <PageHeading Text="Mine hold" />
 
     @* Static SSR: each POST is a new component, and the posted form must be on the page then. So there is one form per
        action, always rendered, and each button posts its class session's id; a reservation that is gone still gets its 404 sentence *@
@@ -27,7 +27,7 @@
 
     @if (Bookings is not null)
     {
-        <h2 class="h4">Bookinger</h2>
+        <h2 class="h4">Hold</h2>
         @if (Bookings.Reservations.Count == 0)
         {
             <EmptyState Text="@NoReservationsSentence" />
@@ -40,11 +40,15 @@
                 <ul class="reservations list-unstyled">
                     @foreach (MyReservationResponse reservation in day)
                     {
-                        <li class="list-group-item">
+                        <li class="list-group-item" id="@($"hold-{reservation.ClassSessionId}")">
                             <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
-                            <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
-                            <span class="chip chip-booked">Booket</span>
+                            <span class="what">
+                                <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName
+                                <a class="show-others d-block small" href="@OthersLink(reservation.ClassSessionId)"><RowLabel Text="@OthersLinkText(reservation.ClassSessionId)" Row="@RowText(reservation)" /></a>
+                            </span>
+                            <span class="chip chip-booked">Tilmeldt</span>
                             <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Afmeld" Row="@RowText(reservation)" /></button>
+                            <OtherMembers ClassSessionId="reservation.ClassSessionId" IsOpen="reservation.ClassSessionId == ShownClassSessionId" />
                         </li>
                     }
                 </ul>

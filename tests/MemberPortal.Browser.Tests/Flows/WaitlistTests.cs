@@ -7,7 +7,7 @@ namespace MemberPortal.Browser.Tests.Flows;
 /// The waitlist flow (#938): <see cref="ApiSeed"/> schedules a class session with one seat, registers member B and
 /// member A, and B reserves the seat over the API, so the class session is full before a browser starts. Member A then
 /// does only the step under test: "Skriv på venteliste" on that class session at <c>/hold</c>, the entry under
-/// "Venteliste" at <c>/mine-bookinger</c>, and "Forlad ventelisten" back out. The flow runs again on the same stack, and
+/// "Venteliste" at <c>/mine-hold</c>, and "Forlad ventelisten" back out. The flow runs again on the same stack, and
 /// a failed run cancels the class session it scheduled through the API.
 /// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class WaitlistTests : TracedPageTest
     /// <summary>Joins A to the waitlist of the class session B filled, sees it under "Venteliste", and leaves it.</summary>
     /// <returns>A task that completes when A has left the waitlist.</returns>
     [Test]
-    public async Task Waitlist_AFullClassSession_JoinsFromHoldAndLeavesFromMineBookinger()
+    public async Task Waitlist_AFullClassSession_JoinsFromHoldAndLeavesFromMineHold()
     {
         using var seed = new ApiSeed(BrowserTestGate.BaseAddress);
         SeededClassSession? classSession = null;
@@ -55,8 +55,8 @@ public sealed class WaitlistTests : TracedPageTest
             await join.ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(JoinedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
-            // Act: the entry shows under "Venteliste" at /mine-bookinger
-            await Page.GotoAsync(new Uri(BrowserTestGate.BaseAddress, "/mine-bookinger").ToString()).ConfigureAwait(false);
+            // Act: the entry shows under "Venteliste" at /mine-hold
+            await Page.GotoAsync(new Uri(BrowserTestGate.BaseAddress, "/mine-hold").ToString()).ConfigureAwait(false);
             await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = WaitlistHeading })).ToBeVisibleAsync().ConfigureAwait(false);
             ILocator entry = WaitlistEntry(classSession);
             await Expect(entry).ToHaveCountAsync(1).ConfigureAwait(false);

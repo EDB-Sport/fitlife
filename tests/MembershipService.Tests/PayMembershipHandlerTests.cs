@@ -281,6 +281,11 @@ public sealed class PayMembershipHandlerTests
             throw new NotSupportedException("Paying never looks members up by id.");
         }
 
+        public Task SaveAsync(Member member, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Paying never changes a member.");
+        }
+
         public Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Paying never adds a member.");
@@ -315,6 +320,17 @@ public sealed class PayMembershipHandlerTests
         public Task RemoveAsync(Guid membershipId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Paying never removes a membership.");
+        }
+
+        public Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
+            // Paying raises no integration event (#1032): a save with one is a mistake of the handler
+            if (pendingEvents.Count > 0)
+            {
+                throw new NotSupportedException("Paying saves no event.");
+            }
+
+            return SaveAsync(membership, cancellationToken);
         }
 
         public Task SaveAsync(Membership membership, CancellationToken cancellationToken)

@@ -251,6 +251,10 @@ var serviceSettings = {
       name: 'RabbitMq__Port'
       value: string(rabbitmqPort)
     }
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
   ]
   mcp: [
     {
@@ -265,9 +269,11 @@ var serviceSettings = {
 // member portal (deploy/compose/services.yml).
 var readsNoSecret = ['mcp']
 
-// The services that read from RabbitMQ: /health fails while it is away, so their liveness probe, which restarts the
-// container, asks /health/live, which runs no dependency check (#303, #697). topology.test.sh finds them in src/.
-var rabbitmqReaders = ['booking', 'notification']
+// The services that map /health/live, which runs no dependency check: their liveness probe, which restarts the container,
+// asks it, so a RabbitMQ outage doesn't restart them (#303, #697). Those that read from RabbitMQ, whose /health fails while
+// it is away, and Membership, whose job publishes its saved events once RabbitMQ is back (#1032). topology.test.sh finds
+// them in src/.
+var liveEndpointServices = ['booking', 'membership', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
@@ -431,7 +437,7 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${grafanaPort}'
         }
         {
-          // Log-ins per client address on POST /api/identity/tokens (#366), as in compose. Above them: 429.
+          // Log-ins per client address on POST /api/identity/tokens (#366) and PUT /api/identity/accounts/me/password (#1195), as in compose. Above them: 429.
           name: 'LOGIN_RATE_LIMIT'
           value: '10r/m'
         }
@@ -812,7 +818,7 @@ var serviceContainers = [
         ],
         serviceSettings[service.context]
       )
-      livenessProbe: healthProbe(contains(rabbitmqReaders, service.context) ? '/health/live' : '/health', servicePorts[service.context], 30)
+      livenessProbe: healthProbe(contains(liveEndpointServices, service.context) ? '/health/live' : '/health', servicePorts[service.context], 30)
       readinessProbe: healthProbe('/health', servicePorts[service.context], 10)
     }
   }

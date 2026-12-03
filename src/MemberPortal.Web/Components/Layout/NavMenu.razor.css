@@ -93,9 +93,10 @@
     color: var(--fitlife-text);
 }
 
-/* The name and Log ud: one row in the top bar's menu, two lines at the bottom of the sidebar */
+/* The name, Skift adgangskode (#1195) and Log ud: one row in the top bar's menu, wrapped when it is narrow; lines at the bottom of the sidebar */
 .account {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1);
@@ -115,7 +116,8 @@
     font-weight: 600;
 }
 
-.account .btn-link {
+.account .btn-link,
+.account .account-link {
     font-size: var(--text-small);
     color: var(--fitlife-muted);
     text-decoration: none;

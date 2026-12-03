@@ -14,4 +14,7 @@ public enum CancelClassSessionOutcome
 
     /// <summary>The class session has started, so it can't be cancelled (#538).</summary>
     ClassSessionStarted,
+
+    /// <summary>The class session is another Træner's (#1143).</summary>
+    NotYourClassSession,
 }

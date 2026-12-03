@@ -34,7 +34,24 @@ public sealed class ClassScheduleTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Holdplan"));
-        Assert.That(Joined(cut.FindAll("th")), Is.EqualTo("Tid | Hold | Center | Instruktør | Ledige pladser"));
+        Assert.That(Joined(cut.FindAll("th")), Is.EqualTo("Tid | Hold | Center | Instruktør | Ledige pladser | Holdoplysninger"));
+    }
+
+    [Test]
+    public void ClassSchedule_LeavesOutPersonalTraining()
+    {
+        // Arrange: it has its own page (#1144)
+        _booking.ClassSessions = [Session(At(1, 17, 30)), InOdense(Session(At(2, 9, 0))) with { ClassTypeName = "Personlig træning", IsPersonalTraining = true }];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(Joined(cut.FindAll("h2")), Is.EqualTo("01-12-2026"));
+            Assert.That(cut.Markup, Does.Not.Contain("Personlig træning").And.Not.Contain("FitLife Odense"));
+        });
     }
 
     [Test]
@@ -59,6 +76,28 @@ public sealed class ClassScheduleTests : BunitContext
             "07:00 | Spinning | FitLife Aarhus | Louise | 12" + Environment.NewLine +
             "17:30 | Yoga | FitLife Odense | Henrik | 3"));
         Assert.That(Rows(tables[1]), Is.EqualTo("09:15 | Power Circuit | FitLife Aarhus | Amir | 20"));
+    }
+
+    [Test]
+    public void ClassSchedule_EachClassSessionRow_HasItsIdAsATestId()
+    {
+        // Arrange: two rows, so the test sees that each row carries its own class session's id
+        ClassSessionResponse first = Session(At(1, 7, 0));
+        ClassSessionResponse second = Session(At(1, 8, 0));
+        _booking.ClassSessions = [first, second];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert (#941): a browser test tells repeated rows apart by their id; the filter's fields and button have
+        // a label or their own text, so only the rows carry a test id
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                cut.FindAll("tbody tr").Select(row => row.GetAttribute("data-testid")),
+                Is.EqualTo(new[] { $"class-session-{first.Id}", $"class-session-{second.Id}" }));
+            Assert.That(cut.FindAll("[data-testid]").Select(element => element.LocalName), Is.All.EqualTo("tr"));
+        });
     }
 
     [Test]
@@ -342,10 +381,10 @@ public sealed class ClassScheduleTests : BunitContext
         return session with { ClassTypeId = classTypeId, ClassTypeName = classTypeName };
     }
 
-    // Each row's cells, " | " between cells and a new line between rows
+    // Each row's data cells, " | " between cells and a new line between rows; the holdoplysninger toggle (#1105) is not one
     private static string Rows(IElement table)
     {
-        return string.Join(Environment.NewLine, table.QuerySelectorAll("tbody tr").Select(row => Joined(row.QuerySelectorAll("td"))));
+        return string.Join(Environment.NewLine, table.QuerySelectorAll("tbody tr").Select(row => Joined(row.QuerySelectorAll("td:not(.details-toggle)"))));
     }
 
     private static string Joined(IEnumerable<IElement> elements)

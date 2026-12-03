@@ -38,9 +38,13 @@ public partial class ClassSchedule(IBookingClient bookingClient)
     [SupplyParameterFromQuery(Name = "classTypeId")]
     private Guid? ClassTypeId { get; set; }
 
+    // The class session whose row is open: the "Vis holdoplysninger" link's query (#1105)
+    [SupplyParameterFromQuery(Name = "vis")]
+    private Guid? ShownClassSessionId { get; set; }
+
     private string? ErrorSentence { get; set; }
 
-    // Booking's answer to Book or Skriv på venteliste: the schedule stays on the page
+    // Booking's answer to Tilmeld or Skriv på venteliste: the schedule stays on the page
     private string? BookingSentence { get; set; }
 
     private string? ConfirmationSentence { get; set; }
@@ -73,7 +77,8 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         IReadOnlyList<ClassSessionResponse> sessions;
         try
         {
-            sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            // Personal training has its own page (#1144)
+            sessions = [.. (await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false)).Where(session => !session.IsPersonalTraining)];
         }
         catch (BookingUnavailableException)
         {
@@ -100,7 +105,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         }
     }
 
-    // The member's seats, from the same call as /mine-bookinger. Without an answer (a staff-only account, or no answer) the
+    // The member's seats, from the same call as /mine-hold. Without an answer (a staff-only account, or no answer) the
     // rows keep their buttons: Booking still decides when one is pressed
     private async Task<IReadOnlySet<Guid>> HeldClassSessionsAsync()
     {
@@ -113,6 +118,39 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         {
             return new HashSet<Guid>();
         }
+    }
+
+    // "Vis holdoplysninger": a page request, so the row opens without a script (#1105). The link keeps the filter's
+    // choices and returns to the row; following it again closes the row.
+    private string DetailsHref(Guid classSessionId)
+    {
+        List<string> query = [];
+        if (CenterId is not null)
+        {
+            query.Add($"centerId={CenterId}");
+        }
+
+        if (ClassTypeId is not null)
+        {
+            query.Add($"classTypeId={ClassTypeId}");
+        }
+
+        if (classSessionId != ShownClassSessionId)
+        {
+            query.Add($"vis={classSessionId}");
+        }
+
+        string page;
+        if (query.Count == 0)
+        {
+            page = "/hold";
+        }
+        else
+        {
+            page = $"/hold?{string.Join("&", query)}";
+        }
+
+        return $"{page}#hold-{classSessionId}";
     }
 
     // "Center 10" without its number, "Center ". Not a culture's numeric ordering: the container runs without ICU
@@ -143,7 +181,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         return string.Create(CultureInfo.InvariantCulture, $"Du står på ventelisten som nummer {position}.");
     }
 
-    // "Book": the seat, then today's schedule again; or the code's sentence
+    // "Tilmeld": the seat, then today's schedule again; or the code's sentence
     private async Task BookAsync(Guid classSessionId)
     {
         ClientResult<int?>? answer = await AnswerOfAsync(client => client.ReserveAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);

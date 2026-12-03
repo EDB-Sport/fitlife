@@ -15,6 +15,8 @@ namespace MemberPortal.Web.Tests;
 /// </summary>
 public sealed class NotificationClientTests
 {
+    private static readonly string[] ExpectedIds = ["notification-1", "notification-2"];
+
     private const string TwoNotifications = """
         [
           {"id":"notification-1","memberId":"member-1","kind":"ReservationMade","text":"Du har fået en plads på Hold.","occurredAt":"2026-11-30T09:05:00+00:00"},
@@ -133,6 +135,59 @@ public sealed class NotificationClientTests
     }
 
     [Test]
+    public async Task GetMineAsync_GetsTheCallersOwnNotificationsThroughTheGateway()
+    {
+        // Arrange: the route has no member id, so a member can't read another member's list (#1028)
+        using var gateway = new StubGateway(HttpStatusCode.OK, TwoNotifications);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await GetMine(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/notification/notifications/mine")));
+    }
+
+    [Test]
+    public async Task GetMineAsync_On200_ReadsTheNotifications()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, TwoNotifications);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        IReadOnlyList<NotificationResponse> notifications = await GetMine(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(notifications.Select(notification => notification.Id), Is.EqualTo(ExpectedIds));
+    }
+
+    [TestCase(HttpStatusCode.Unauthorized)]
+    [TestCase(HttpStatusCode.Forbidden)]
+    [TestCase(HttpStatusCode.ServiceUnavailable)]
+    public async Task GetMineAsync_OnAnError_ThrowsNotificationUnavailable(HttpStatusCode status)
+    {
+        // Arrange
+        using var gateway = new StubGateway(status, "{}");
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => GetMine(services), Throws.TypeOf<NotificationUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task GetMineAsync_WhenTheGatewayCantBeReached_ThrowsNotificationUnavailable()
+    {
+        // Arrange
+        using var gateway = new StubGateway(new HttpRequestException("No connection could be made."));
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => GetMine(services), Throws.TypeOf<NotificationUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
     public void NotificationResponse_HasTheFieldsOfNotificationsContract()
     {
         // Arrange
@@ -148,6 +203,11 @@ public sealed class NotificationClientTests
     private static Task<IReadOnlyList<NotificationResponse>> GetForMember(ServiceProvider services, string? accessToken = null)
     {
         return services.GetRequiredService<INotificationClient>().GetForMemberAsync("member-1", accessToken, CancellationToken.None);
+    }
+
+    private static Task<IReadOnlyList<NotificationResponse>> GetMine(ServiceProvider services)
+    {
+        return services.GetRequiredService<INotificationClient>().GetMineAsync(CancellationToken.None);
     }
 
     // The property names of one schema in the committed contracts/openapi/notificationservice.json, sorted

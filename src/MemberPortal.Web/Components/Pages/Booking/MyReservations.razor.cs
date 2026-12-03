@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Components;
 namespace MemberPortal.Web.Components.Pages.Booking;
 
 /// <summary>
-/// The page <c>/mine-bookinger</c> (#208): the logged-in member's upcoming reservations and waitlist entries. "Afmeld"
+/// The page <c>/mine-hold</c> (#208, #1104): the logged-in member's upcoming reservations and waitlist entries. "Afmeld"
 /// cancels a reservation and "Forlad ventelisten" leaves a waitlist; who gets a freed seat is Booking's. It renders
 /// statically, because the <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>.
 /// There is one form per action, always rendered, and each button posts its class session's id: the form must be on the
@@ -19,28 +19,34 @@ namespace MemberPortal.Web.Components.Pages.Booking;
 public partial class MyReservations(IBookingClient bookingClient)
 {
     /// <summary>Shown when the list can't be fetched.</summary>
-    public const string UnavailableSentence = "Vi kan ikke hente dine bookinger lige nu. Prøv igen om lidt.";
+    public const string UnavailableSentence = "Vi kan ikke hente dine hold lige nu. Prøv igen om lidt.";
 
     /// <summary>Shown when Booking answers 403: a staff-only account has no reservations of its own.</summary>
-    public const string NotAMemberSentence = "Du skal være medlem for at se dine bookinger.";
+    public const string NotAMemberSentence = "Du skal være medlem for at se dine hold.";
 
-    /// <summary>Shown under "Bookinger" when there are none.</summary>
-    public const string NoReservationsSentence = "Du har ingen bookinger.";
+    /// <summary>Shown under "Hold" when there are none.</summary>
+    public const string NoReservationsSentence = "Du er ikke tilmeldt nogen hold.";
 
     /// <summary>Shown under "Venteliste" when there are none.</summary>
     public const string NoWaitlistEntriesSentence = "Du står ikke på nogen venteliste.";
 
     /// <summary>Shown when "Afmeld" worked.</summary>
-    public const string CancelledSentence = "Din booking er afmeldt.";
+    public const string CancelledSentence = "Din tilmelding er afmeldt.";
 
     /// <summary>Shown when "Afmeld" found no reservation (404).</summary>
-    public const string NoReservationSentence = "Du har ingen booking på det hold.";
+    public const string NoReservationSentence = "Du er ikke tilmeldt det hold.";
 
     /// <summary>Shown when "Forlad ventelisten" worked.</summary>
     public const string LeftWaitlistSentence = "Du står ikke længere på ventelisten.";
 
     /// <summary>Shown when "Forlad ventelisten" found no waitlist entry (404).</summary>
     public const string NoWaitlistEntrySentence = "Du står ikke på ventelisten til det hold.";
+
+    /// <summary>The link that shows who else is on the class session (#1145).</summary>
+    public const string ShowOthersText = "Vis andre på holdet";
+
+    /// <summary>The link that hides them again.</summary>
+    public const string HideOthersText = "Skjul andre på holdet";
 
     /// <summary>The form "Afmeld" posts.</summary>
     public const string CancelFormName = "afmeld";
@@ -55,6 +61,10 @@ public partial class MyReservations(IBookingClient bookingClient)
     // The class session whose "Forlad ventelisten" was pressed: the button's value
     [SupplyParameterFromForm(FormName = LeaveFormName)]
     private Guid? LeaveClassSessionId { get; set; }
+
+    // The class session whose "Vis andre på holdet" was followed (#1145)
+    [SupplyParameterFromQuery(Name = "vis")]
+    private Guid? ShownClassSessionId { get; set; }
 
     private MyReservationsResponse? Bookings { get; set; }
 
@@ -84,6 +94,26 @@ public partial class MyReservations(IBookingClient bookingClient)
     private static string RowText(MyWaitlistEntryResponse entry)
     {
         return ClassSessionRowText.For(entry.ClassTypeName, entry.StartsAt);
+    }
+
+    private string OthersLink(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return $"/mine-hold#hold-{classSessionId}";
+        }
+
+        return $"/mine-hold?vis={classSessionId}#hold-{classSessionId}";
+    }
+
+    private string OthersLinkText(Guid classSessionId)
+    {
+        if (classSessionId == ShownClassSessionId)
+        {
+            return HideOthersText;
+        }
+
+        return ShowOthersText;
     }
 
     private async Task LoadAsync()

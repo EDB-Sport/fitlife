@@ -33,7 +33,7 @@ public sealed class ScheduleClassSessionApiTests
         ClassSessionResponse? created = await response.Content.ReadFromJsonAsync<ClassSessionResponse>().ConfigureAwait(false);
         List<ClassSessionResponse>? schedule = await client.GetFromJsonAsync<List<ClassSessionResponse>>(ClassSessions).ConfigureAwait(false);
         var expected = new ClassSessionResponse(
-            created?.Id ?? Guid.Empty, CenterId, "FitLife Center 1", ClassTypeId, "Yoga", "Mette", Now.AddDays(1), 60, 20, FreeSeats: 20, IsCancelled: false);
+            created?.Id ?? Guid.Empty, CenterId, "FitLife Center 1", ClassTypeId, "Yoga", "Mette", Now.AddDays(1), 60, 20, FreeSeats: 20, IsCancelled: false, created?.InstructorAccountId);
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -162,6 +162,10 @@ public sealed class ScheduleClassSessionApiTests
     [TestCase("CapacityUnderOne", HttpStatusCode.BadRequest)]
     [TestCase("DurationUnderOneMinute", HttpStatusCode.BadRequest)]
     [TestCase("InstructorNameMissing", HttpStatusCode.BadRequest)]
+    [TestCase("CapacityOverLimit", HttpStatusCode.BadRequest)]
+    [TestCase("DurationOverLimit", HttpStatusCode.BadRequest)]
+    [TestCase("StartTooFarAhead", HttpStatusCode.BadRequest)]
+    [TestCase("InstructorNameTooLong", HttpStatusCode.BadRequest)]
     [TestCase("CenterNotFound", HttpStatusCode.NotFound)]
     [TestCase("ClassTypeNotFound", HttpStatusCode.NotFound)]
     public async Task PostClassSession_Rejected_AnswersTheOutcomeAsTheCode(string code, HttpStatusCode status)
@@ -175,6 +179,10 @@ public sealed class ScheduleClassSessionApiTests
             "CapacityUnderOne" => Request() with { Capacity = 0 },
             "DurationUnderOneMinute" => Request() with { DurationMinutes = 0 },
             "InstructorNameMissing" => Request() with { InstructorName = " " },
+            "CapacityOverLimit" => Request() with { Capacity = 201 },
+            "DurationOverLimit" => Request() with { DurationMinutes = 241 },
+            "StartTooFarAhead" => Request() with { StartsAt = Now.AddDays(366) },
+            "InstructorNameTooLong" => Request() with { InstructorName = new string('a', 101) },
             "CenterNotFound" => Request() with { CenterId = Guid.NewGuid() },
             _ => Request() with { ClassTypeId = Guid.NewGuid() },
         };

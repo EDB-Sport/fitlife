@@ -1,13 +1,15 @@
 using AngleSharp.Dom;
 using Bunit;
 using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Pages.Booking;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;
 
 /// <summary>
-/// The member's reservations and waitlist entries at <c>/mine-bookinger</c> (#208): "Afmeld" and "Forlad ventelisten" are
+/// The member's reservations and waitlist entries at <c>/mine-hold</c> (#208, #1104): "Afmeld" and "Forlad ventelisten" are
 /// buttons of two always-rendered forms; their posts are tested through the real pipeline in the integration tests.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
@@ -18,10 +20,14 @@ public sealed class MyReservationsTests : BunitContext
     private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.Zero);
 
     private readonly FakeBookingClient _booking = new();
+    private readonly FakeOtherMembersClient _others = new();
+    private readonly FakeNameVisibilityClient _names = new();
 
     public MyReservationsTests()
     {
         Services.AddSingleton<IBookingClient>(_booking);
+        Services.AddSingleton<IOtherMembersClient>(_others);
+        Services.AddSingleton<INameVisibilityClient>(_names);
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
     }
 
@@ -38,7 +44,7 @@ public sealed class MyReservationsTests : BunitContext
         string row = cut.Find(".reservations li").TextContent;
         Assert.Multiple(() =>
         {
-            Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine bookinger"));
+            Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine hold"));
             Assert.That(cut.Find(".reservation-day h3").TextContent, Is.EqualTo("01-12-2026"));
             Assert.That(row, Does.Contain("Yoga").And.Contain("Odense").And.Contain("17:30"));
             Assert.That(AccessibleName.VisibleOf(cut.Find(".reservations button")), Is.EqualTo("Afmeld"));
@@ -92,7 +98,7 @@ public sealed class MyReservationsTests : BunitContext
         {
             Assert.That(days, Is.EqualTo("01-12-2026 (2) | 02-12-2026 (1)"));
             Assert.That(string.Join(" | ", cut.FindAll(".reservations li time").Select(time => time.TextContent)), Is.EqualTo("17:30 | 19:30 | 17:30"));
-            Assert.That(cut.FindAll(".reservations .chip-booked").Select(chip => chip.TextContent), Is.All.EqualTo("Booket"));
+            Assert.That(cut.FindAll(".reservations .chip-booked").Select(chip => chip.TextContent), Is.All.EqualTo("Tilmeldt"));
         });
     }
 
@@ -198,5 +204,53 @@ public sealed class MyReservationsTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("form.cancel-reservation, form.leave-waitlist"), Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void MyReservations_EachReservation_LinksToWhoElseIsOnTheClassSession()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse([new MyReservationResponse(Yoga, "Yoga", "Odense", Start)], []);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert: nobody is looked up before the link is followed
+        IElement link = cut.Find(".reservations a.show-others");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AccessibleName.Of(link), Is.EqualTo("Vis andre på holdet Yoga 01-12-2026 17:30"));
+            Assert.That(link.GetAttribute("href"), Is.EqualTo($"/mine-hold?vis={Yoga}#hold-{Yoga}"));
+            Assert.That(cut.Find($"#hold-{Yoga}").LocalName, Is.EqualTo("li"));
+            Assert.That(_others.AskedFor, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void MyReservations_WithTheLinkFollowed_ShowsTheOthersOnThatClassSessionOnly()
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse(
+            [
+                new MyReservationResponse(Yoga, "Yoga", "Odense", Start),
+                new MyReservationResponse(Spinning, "Spinning", "Vejle", Start.AddHours(2)),
+            ],
+            []);
+        _others.Answer = [Guid.NewGuid()];
+        _names.FirstNames = ["Anna"];
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/mine-hold?vis={Spinning}");
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(_others.AskedFor, Is.EqualTo(new[] { Spinning }));
+            Assert.That(cut.FindAll(".other-members"), Has.Count.EqualTo(1));
+            Assert.That(cut.Find($"#hold-{Spinning} .other-members li").TextContent, Is.EqualTo("Anna"));
+            Assert.That(AccessibleName.VisibleOf(cut.Find($"#hold-{Spinning} a.show-others")), Is.EqualTo("Skjul andre på holdet"));
+            Assert.That(cut.Find($"#hold-{Spinning} a.show-others").GetAttribute("href"), Is.EqualTo($"/mine-hold#hold-{Spinning}"));
+        });
     }
 }

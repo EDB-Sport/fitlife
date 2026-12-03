@@ -24,6 +24,32 @@ public sealed class ClassSessionDetailsTests
     }
 
     [Test]
+    public void ClassSessionDetails_WithTheLongestDuration_IsCreated()
+    {
+        // Arrange (#1206): a class session lasts at most 240 minutes
+        var duration = TimeSpan.FromMinutes(240);
+
+        // Act
+        var details = new ClassSessionDetails(CenterId, ClassTypeId, Instructor, duration);
+
+        // Assert
+        Assert.That(details.Duration, Is.EqualTo(duration));
+    }
+
+    [Test]
+    public void ClassSessionDetails_WithADurationOverTheLongest_IsRejected()
+    {
+        // Arrange: one minute past the limit
+        var duration = TimeSpan.FromMinutes(241);
+
+        // Act
+        Action create = () => _ = new ClassSessionDetails(CenterId, ClassTypeId, Instructor, duration);
+
+        // Assert
+        Assert.That(create, Throws.InstanceOf<ArgumentOutOfRangeException>());
+    }
+
+    [Test]
     public void ClassSessionDetails_WithAPositiveDuration_IsCreated()
     {
         // Arrange

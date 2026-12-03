@@ -47,6 +47,8 @@ public sealed class ChangeClassSessionCapacityCommandHandler
                 return ChangeClassSessionCapacityOutcome.ClassSessionStarted;
             case ChangeCapacityResult.CapacityUnderOne:
                 return ChangeClassSessionCapacityOutcome.CapacityUnderOne;
+            case ChangeCapacityResult.CapacityOverLimit:
+                return ChangeClassSessionCapacityOutcome.CapacityOverLimit;
             case ChangeCapacityResult.CapacityUnderReservations:
                 return ChangeClassSessionCapacityOutcome.CapacityUnderReservations;
             case ChangeCapacityResult.PersonalTrainingShape:

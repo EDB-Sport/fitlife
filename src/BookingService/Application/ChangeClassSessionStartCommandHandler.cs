@@ -45,6 +45,8 @@ public sealed class ChangeClassSessionStartCommandHandler
                 return ChangeClassSessionStartOutcome.ClassSessionCancelled;
             case ChangeStartResult.StartNotInTheFuture:
                 return ChangeClassSessionStartOutcome.StartNotInTheFuture;
+            case ChangeStartResult.StartTooFarAhead:
+                return ChangeClassSessionStartOutcome.StartTooFarAhead;
             case ChangeStartResult.ClassSessionStarted:
                 return ChangeClassSessionStartOutcome.ClassSessionStarted;
             default:

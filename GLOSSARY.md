@@ -32,6 +32,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Demo-konto | A test account, one per role, that Identity seeds for the demo and the Postman collections (#237) | `DemoAccountSeeder` | – | Identity | Term | Test user, Fake account |
 | Log ind | A person gives the e-mail address and the password of their account and gets a token | `LogInCommand` | – | Identity | Command | Sign in, Log on |
 | Token | The signed JWT a log-in gives: the account id (`sub`) and its roles as claims, checked by every service | `TokenWriter` | – | Identity | Term | Session token |
+| Nulstillingslink | A link, sent by e-mail to the address of a Konto, that sets a new password for that account once, within 1 hour (#1097). Identity keeps only the hash of its token | `PasswordResetLink` | – | Identity | Aggregate root | Recovery link, Magic link, Reset code |
 | Center | One of FitLife's six centres [PB p. 3] | `Center` | ExerciseGym | Booking | Entity | Gym, Location, Club, Site |
 | Holdtype | A kind of class that recurs in the schedule, e.g. spinning or yoga | `ClassType` | – | Booking | Entity | Activity, Program, Course |
 | Hold | One scheduled run of a class: centre, class type, instructor, start time, duration and capacity | `ClassSession` | Event | Booking | Aggregate root | Session, Class, Lesson, Event |

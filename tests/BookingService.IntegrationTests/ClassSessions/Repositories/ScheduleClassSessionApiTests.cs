@@ -33,7 +33,7 @@ public sealed class ScheduleClassSessionApiTests
         ClassSessionResponse? created = await response.Content.ReadFromJsonAsync<ClassSessionResponse>().ConfigureAwait(false);
         List<ClassSessionResponse>? schedule = await client.GetFromJsonAsync<List<ClassSessionResponse>>(ClassSessions).ConfigureAwait(false);
         var expected = new ClassSessionResponse(
-            created?.Id ?? Guid.Empty, CenterId, "FitLife Center 1", ClassTypeId, "Yoga", "Mette", Now.AddDays(1), 60, 20, FreeSeats: 20, IsCancelled: false);
+            created?.Id ?? Guid.Empty, CenterId, "FitLife Center 1", ClassTypeId, "Yoga", "Mette", Now.AddDays(1), 60, 20, FreeSeats: 20, IsCancelled: false, created?.InstructorAccountId);
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));

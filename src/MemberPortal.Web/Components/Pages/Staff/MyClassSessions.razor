@@ -1,0 +1,59 @@
+@page "/personale/mine-tider"
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>Mine tider - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@StaffTexts.MyTimesHeading" />
+
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; each "Fjern"
+       posts its class session's id, as on /mine-bookinger *@
+    <form id="@RemoveFormName" method="post" @formname="@RemoveFormName" @onsubmit="RemoveAsync">
+        <AntiforgeryToken />
+    </form>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <OpenPersonalTraining InstructorAccountId="@Staff.AccountId" InstructorName="@OwnName" OnOpened="LoadAsync" />
+
+    @if (Mine is { Count: 0 })
+    {
+        <EmptyState Text="@StaffTexts.NoOwnClassSessions" />
+    }
+
+    @* One section per day, as on /mine-bookinger (#972); Booking sends them in order *@
+    @foreach (IGrouping<DateTime, MyClassSessionResponse> day in Days)
+    {
+        <section class="day">
+            <h2 class="label">@DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(day.Key))</h2>
+            @foreach (MyClassSessionResponse led in day)
+            {
+                @if (led.ClassSession.IsPersonalTraining)
+                {
+                    <MyPersonalTraining ClassSession="led.ClassSession" MemberName="@BookedBy(led)" RemoveFormName="@RemoveFormName" RemoveFieldName="@nameof(RemoveClassSessionId)" />
+                }
+                else
+                {
+                    <article class="my-class-session card">
+                        <div class="card-body">
+                            <div class="summary">
+                                <time>@DanishDateTimeFormat.FormatTime(led.ClassSession.StartTime.DateTime)</time>
+                                <span class="what"><strong>@led.ClassSession.ClassTypeName</strong>, @led.ClassSession.CenterName</span>
+                                <span class="chip chip-booked">@Seats(led)</span>
+                            </div>
+                            <ParticipantList Participants="led.Participants" Names="Names" />
+                        </div>
+                    </article>
+                }
+            }
+        </section>
+    }
+</div>

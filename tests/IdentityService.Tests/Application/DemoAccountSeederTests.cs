@@ -53,7 +53,9 @@ public sealed class DemoAccountSeederTests
 
         // Assert
         Assert.That(added.Select(account => account.Email), Is.EqualTo(AllDemoEmails));
-        Assert.That(added.Select(account => account.Roles.Single()), Is.EqualTo(new[] { Role.Medlem, Role.Traener, Role.Admin }));
+        Assert.That(added.Select(account => account.Roles[0]), Is.EqualTo(new[] { Role.Medlem, Role.Traener, Role.Admin }));
+        // The demo Træner and Admin are members too (#1140)
+        Assert.That(added.Select(account => account.Roles.Contains(Role.Medlem)), Is.All.True);
     }
 
     [Test]

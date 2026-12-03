@@ -11,4 +11,7 @@ public enum RoleChange
 
     /// <summary>The role is the account's only one, so it stays: an account always has a role.</summary>
     LastRoleKept,
+
+    /// <summary>The role is Medlem and the account holds Træner or Admin, so it stays: staff are always members (#1140).</summary>
+    MedlemKeptForStaff,
 }

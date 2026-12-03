@@ -34,13 +34,13 @@ The first `--build` takes a few minutes. Without `--build`, `up` reuses the `fit
 
 The portal is at http://localhost:8080 through the gateway. In the local stack, `/` is the status page, which shows every service up or down. A logged-in member's own overview is at `/overblik`.
 
-**2. The demo accounts.** Identity seeds one account per role: `medlem@fitlife.example` (Medlem), `traener@fitlife.example` (Træner) and `admin@fitlife.example` (Admin). Their passwords are `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `deploy/compose/.env`. In the local stack the status page at `/` also has "Log ind som demo-Træner" and "Log ind som demo-Admin", which log you in without typing the password. The demo accounts exist in Identity only and have no membership, and only an active membership may book. So the walk-through signs up new members, and uses the Træner and Admin accounts for the staff steps.
+**2. The demo accounts.** Identity seeds one account per role: `medlem@fitlife.example` (Medlem), `traener@fitlife.example` (Træner) and `admin@fitlife.example` (Admin). Their passwords are `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `deploy/compose/.env`. In the local stack the status page at `/` also has "Log ind som demo-Træner" and "Log ind som demo-Admin", which log you in without typing the password. The demo Medlem exists in Identity only and has no membership until it joins, and only an active membership may book. Træner and Admin are members too, with a free Personalemedlemskab they get at their first visit, so they may book like any Medlem (#1140). The walk-through signs up new members, and uses the Træner and Admin accounts for the staff steps.
 
 | Demo role | In the portal | Through `/mcp` |
 |---|---|---|
 | Medlem | `/hold`, `/mine-bookinger`, `/mit-medlemskab`, `/overblik`: book, cancel, join and leave a waitlist; pause, end the pause, cancel the membership, "Betal nu" | `list_class_sessions` and the five member tools |
-| Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog) | `list_class_sessions` only |
-| Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` only |
+| Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog), and as a member (#1140) the Medlem pages, without "Betal nu" or cancelling the free membership | `list_class_sessions` and the five member tools |
+| Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` and the five member tools |
 
 Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](docs/domain/ACCESS.md).
 

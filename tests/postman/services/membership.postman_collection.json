@@ -491,6 +491,270 @@
       }
     },
     {
+      "name": "First names: not chosen yet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"No name before the choice\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visible\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name: no choice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visible\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "First names",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Only the first name\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([\"Anna\"]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "First names: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "Look up my account",
       "event": [
         {

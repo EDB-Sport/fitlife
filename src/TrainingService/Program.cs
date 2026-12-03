@@ -30,7 +30,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
 
     // The service's own database (#1109); the features of the Træner og personlig træning milestone store their aggregates in it
-    builder.Services.AddTrainingDatabase(builder.Configuration);
+    builder.Services.AddTrainingDatabase();
 
     WebApplication app = builder.Build();
 

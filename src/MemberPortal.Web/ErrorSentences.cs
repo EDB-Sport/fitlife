@@ -60,6 +60,9 @@ public static class ErrorSentences
     /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
     public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";
 
+    /// <summary>Booking's <c>NoWaitlist</c>: personal training has one seat and no waitlist (#1144).</summary>
+    public const string NoWaitlist = "Personlig træning har ingen venteliste.";
+
     /// <summary>Booking's <c>ConcurrentChange</c>: the save lost to another request on the same class session (#540).</summary>
     public const string ConcurrentChange = "Holdet blev ændret imens. Prøv igen.";
 
@@ -87,6 +90,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>MembershipAlreadyCancelled</c>: the membership is already cancelled (#210).</summary>
     public const string MembershipAlreadyCancelled = "Dit medlemskab er allerede opsagt.";
 
+    /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
+    public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -113,6 +119,7 @@ public static class ErrorSentences
             "WaitlistClosed" => WaitlistClosed,
             "ClassSessionNotFull" => ClassSessionNotFull,
             "MemberAlreadyOnWaitlist" => MemberAlreadyOnWaitlist,
+            "NoWaitlist" => NoWaitlist,
             "ConcurrentChange" => ConcurrentChange,
             "ChargeDeclined" => ChargeDeclined,
             "NothingIsOwed" => NothingIsOwed,
@@ -121,6 +128,7 @@ public static class ErrorSentences
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
+            "StaffMembershipKept" => StaffMembershipKept,
             _ => Generic,
         };
     }

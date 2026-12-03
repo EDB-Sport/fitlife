@@ -17,4 +17,7 @@ public enum ChangeCapacityResult
 
     /// <summary>The new capacity is under the number of reservations; no reservation is cancelled to make room.</summary>
     CapacityUnderReservations,
+
+    /// <summary>Personal training always has one seat (#1144).</summary>
+    PersonalTrainingShape,
 }

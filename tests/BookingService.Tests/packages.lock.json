@@ -583,7 +583,10 @@
         }
       },
       "fitlife.configuration": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "MongoDB.Driver": "[3.14.1, )"
+        }
       },
       "fitlife.contracts.testing": {
         "type": "Project",

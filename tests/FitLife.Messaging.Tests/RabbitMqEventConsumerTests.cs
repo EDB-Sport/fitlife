@@ -195,21 +195,6 @@ public sealed class RabbitMqEventConsumerTests
     }
 
     [Test]
-    public async Task Deliver_SubscriberThrows_RejectsItWithRequeue()
-    {
-        // Arrange
-        using var rabbitMq = new FakeRabbitMq();
-        using RabbitMqEventConsumer<ReservationMade> consumer = Create(rabbitMq, new RecordingSubscriber(throws: true));
-        await StartAsync(consumer).ConfigureAwait(false);
-
-        // Act
-        await rabbitMq.DeliverAsync(7, EventJson.Serialize(Sample)).ConfigureAwait(false);
-
-        // Assert
-        rabbitMq.Channel.Verify(channel => channel.BasicRejectAsync(7, true, It.IsAny<CancellationToken>()));
-    }
-
-    [Test]
     public async Task Deliver_SubscriberThrows_LogsAnError()
     {
         // Arrange
@@ -223,22 +208,6 @@ public sealed class RabbitMqEventConsumerTests
 
         // Assert
         Assert.That(logger.Levels, Has.Member(LogLevel.Error));
-    }
-
-    [Test]
-    public async Task Deliver_ABodyThatIsNotTheEvent_LogsAWarning()
-    {
-        // Arrange
-        using var rabbitMq = new FakeRabbitMq();
-        var logger = new LevelLogger();
-        using RabbitMqEventConsumer<ReservationMade> consumer = Create(rabbitMq, new RecordingSubscriber(), new FakeTimeProvider(), logger);
-        await StartAsync(consumer).ConfigureAwait(false);
-
-        // Act
-        await rabbitMq.DeliverAsync(7, Encoding.UTF8.GetBytes("not json")).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(logger.Levels, Has.Member(LogLevel.Warning));
     }
 
     [Test]

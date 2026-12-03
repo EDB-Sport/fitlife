@@ -107,7 +107,7 @@
             }
           },
           "400": {
-            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), or the instructor's name is missing (code InstructorNameMissing).",
+            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), the instructor's name is missing (code InstructorNameMissing), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -123,7 +123,8 @@
                             "StartNotInTheFuture",
                             "CapacityUnderOne",
                             "DurationUnderOneMinute",
-                            "InstructorNameMissing"
+                            "InstructorNameMissing",
+                            "PersonalTrainingShape"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -156,21 +157,27 @@
             }
           },
           "403": {
-            "description": "The token has neither the role Træner nor Admin.",
+            "description": "The token has neither the role Træner nor Admin, or a Træner chose another account to lead it (code NotYourClassSession).",
             "content": {
-              "text/plain": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NotYourClassSession"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -191,6 +198,32 @@
                           "enum": [
                             "CenterNotFound",
                             "ClassTypeNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The instructor leads another class session at that time (code InstructorBusy).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "InstructorBusy"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -253,21 +286,27 @@
             }
           },
           "403": {
-            "description": "The token has neither the role Træner nor Admin.",
+            "description": "The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).",
             "content": {
-              "text/plain": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NotYourClassSession"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -393,21 +432,27 @@
             }
           },
           "403": {
-            "description": "The token has neither the role Træner nor Admin.",
+            "description": "The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).",
             "content": {
-              "text/plain": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NotYourClassSession"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -439,7 +484,7 @@
             }
           },
           "409": {
-            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), or another request changed it at the same time (code ConcurrentChange).",
+            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), the instructor leads another class session at that time (code InstructorBusy), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -455,6 +500,7 @@
                             "ClassSessionCancelled",
                             "ClassSessionStarted",
                             "StartNotInTheFuture",
+                            "InstructorBusy",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -534,21 +580,27 @@
             }
           },
           "403": {
-            "description": "The token has neither the role Træner nor Admin.",
+            "description": "The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).",
             "content": {
-              "text/plain": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NotYourClassSession"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -580,7 +632,7 @@
             }
           },
           "409": {
-            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), or another request changed it at the same time (code ConcurrentChange).",
+            "description": "The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), it is personal training (code PersonalTrainingShape), or another request changed it at the same time (code ConcurrentChange).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -597,6 +649,7 @@
                             "ClassSessionStarted",
                             "CapacityUnderOne",
                             "CapacityUnderReservations",
+                            "PersonalTrainingShape",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -718,6 +771,91 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/class-sessions/mine": {
+      "get": {
+        "tags": [
+          "MyClassSessions"
+        ],
+        "summary": "Lists the upcoming class sessions the token's account leads, by start, with who is on them. A cancelled one is left out.",
+        "description": "Members by id only: Membership knows the names. Empty for an account that leads none.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyClassSessionResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyClassSessionResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyClassSessionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token has neither the role Træner nor Admin.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1157,6 +1295,151 @@
         ]
       }
     },
+    "/class-sessions/{id}/reservations/others": {
+      "get": {
+        "tags": [
+          "ClassSessions"
+        ],
+        "summary": "Who else has a reservation on a class session, for a member who has one themself (#1145). Ids only, without the waitlist:\nMembership knows the first names, and gives only those of the members who chose to show them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class session.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherMembersResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherMembersResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherMembersResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token has no role Medlem, or the member has no seat on the class session (code NoReservation).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoReservation"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such class session (code ClassSessionNotFound).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Membership didn't answer (code MembershipUnavailable).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/class-sessions/{id}/waitlist": {
       "post": {
         "tags": [
@@ -1269,7 +1552,7 @@
             }
           },
           "409": {
-            "description": "The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull or WaitlistClosed.",
+            "description": "The class session rejected the waitlist entry; code is the reason, e.g. ClassSessionNotFull, WaitlistClosed or NoWaitlist (personal training).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1286,6 +1569,7 @@
                             "ClassSessionNotFull",
                             "MemberAlreadyHasReservation",
                             "MemberAlreadyOnWaitlist",
+                            "NoWaitlist",
                             "WaitlistClosed",
                             "ConcurrentChange"
                           ],
@@ -1595,9 +1879,39 @@
           "isCancelled": {
             "type": "boolean",
             "description": "The class session will not take place (Hold aflyst)."
+          },
+          "instructorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account of the Træner who leads it, or null when it isn't known (#1143)."
+          },
+          "isPersonalTraining": {
+            "type": "boolean",
+            "description": "Whether it is personal training: 30 minutes, one seat and no waitlist (#1144).",
+            "default": false
           }
         },
         "description": "One class session in the class schedule."
+      },
+      "MyClassSessionResponse": {
+        "required": [
+          "classSession",
+          "participants"
+        ],
+        "type": "object",
+        "properties": {
+          "classSession": {
+            "description": "The class session as the class schedule shows it.",
+            "$ref": "#/components/schemas/ClassSessionResponse"
+          },
+          "participants": {
+            "description": "Who is on it.",
+            "$ref": "#/components/schemas/ParticipantsResponse"
+          }
+        },
+        "description": "One class session the calling Træner leads (#1143)."
       },
       "MyReservationResponse": {
         "required": [
@@ -1692,6 +2006,23 @@
           }
         },
         "description": "One of the member's upcoming waitlist entries (#265)."
+      },
+      "OtherMembersResponse": {
+        "required": [
+          "memberIds"
+        ],
+        "type": "object",
+        "properties": {
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The member ids, in the order the reservations were made."
+          }
+        },
+        "description": "The other members with a reservation on a class session (#1145). Ids only: Membership knows the first names."
       },
       "ParticipantReservationResponse": {
         "required": [
@@ -1860,6 +2191,13 @@
             ],
             "description": "How many members can have a reservation; 1 or more.",
             "format": "int32"
+          },
+          "instructorAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account of the Træner who leads it. An Admin may choose one; a Træner always leads it themselves (#1143)."
           }
         },
         "description": "The body of `POST /class-sessions` (#238)."
@@ -1895,6 +2233,9 @@
   "tags": [
     {
       "name": "ClassSchedule"
+    },
+    {
+      "name": "MyClassSessions"
     },
     {
       "name": "ClassSessions"

@@ -1,0 +1,6 @@
+@using MemberPortal.Web.Clients.Identity
+
+@foreach (AccountResponse account in Accounts)
+{
+    <option value="@account.Id">@account.Email</option>
+}

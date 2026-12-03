@@ -169,6 +169,7 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      DevTools__HealthUrls__Training: http://training-svc:8080/health # training-svc (#1109), which the page missed (#963)
       # The status page's two links that are not on the gateway's own address (#717). A browser on the host
       # reaches them on the ports .env gives them, which ports.sh shifts, like every other published port (#585).
       # The page's other links are relative to the gateway, so they follow its port without configuration.

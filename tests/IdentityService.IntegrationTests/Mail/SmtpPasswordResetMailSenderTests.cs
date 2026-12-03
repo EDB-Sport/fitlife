@@ -13,7 +13,7 @@ namespace IdentityService.IntegrationTests.Mail;
 /// </summary>
 public sealed class SmtpPasswordResetMailSenderTests
 {
-    private const string MailpitImage = "axllent/mailpit:v1.34.1";
+    private const string MailpitImage = "axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d";
     private const string LinkPage = "http://localhost:8080/nulstil-adgangskode";
     private const string From = "FitLife <no-reply@fitlife.example>";
 

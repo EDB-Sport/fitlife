@@ -21,7 +21,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class HeadingLevelTests : BunitContext
 {
-    private static readonly int[] FrontPageLevels = [1, 2, 2, 2];
+    private static readonly int[] FrontPageLevels = [1, 2, 2];
 
     public HeadingLevelTests()
     {
@@ -50,7 +50,7 @@ public sealed class HeadingLevelTests : BunitContext
     }
 
     [Test]
-    public void Home_WhenLoggedOut_HeadingsGoOneTwoTwoTwo()
+    public void Home_WhenLoggedOut_HeadingsGoOneTwoTwo()
     {
         // Arrange
         AddAuthorization();

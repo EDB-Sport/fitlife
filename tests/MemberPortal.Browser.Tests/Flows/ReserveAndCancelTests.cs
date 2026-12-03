@@ -33,7 +33,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
 
             // Act: log in at /log-ind as the member the test registered
-            await LogInAsync(member.Email, member.Password).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
 
             // Act: reserve the seat on the class session the test scheduled
             await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
@@ -79,16 +79,6 @@ public sealed class ReserveAndCancelTests : TracedPageTest
                 await seed.CancelClassSessionQuietlyAsync(classSession.Id).ConfigureAwait(false);
             }
         }
-    }
-
-    // The log-in: the members-only menu exists only once it worked
-    private async Task LogInAsync(string email, string password)
-    {
-        await Page.GotoAsync(new Uri(BrowserTestGate.BaseAddress, "/log-ind").ToString()).ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
     }
 
     // The row of the class session the test scheduled, by the test id the schedule gives each row (#941)

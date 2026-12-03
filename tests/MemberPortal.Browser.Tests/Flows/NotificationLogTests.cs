@@ -45,14 +45,14 @@ public sealed class NotificationLogTests : TracedPageTest
             SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
 
             // Act: the member books it in the browser
-            await LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
             await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
             ILocator row = Page.GetByRole(AriaRole.Row).Filter(new() { HasText = classSession.InstructorName });
             await row.GetByRole(AriaRole.Button, new() { Name = "Book" }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the Træner chooses the member in the notification log, and asks until the event has arrived
-            await LogInAsync(staff, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(staff, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
             await staff.GotoAsync($"{Origin}/personale/beskeder").ConfigureAwait(false);
             ILocator confirmation = staff.GetByRole(AriaRole.Cell).Filter(new() { HasText = ConfirmationStart });
             var waited = Stopwatch.StartNew();
@@ -80,15 +80,5 @@ public sealed class NotificationLogTests : TracedPageTest
                 await seed.CancelClassSessionQuietlyAsync(classSession.Id).ConfigureAwait(false);
             }
         }
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private static async Task LogInAsync(IPage page, string email, string password)
-    {
-        await page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

@@ -126,7 +126,7 @@ public sealed class ApiSeed : IDisposable
     {
         SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
         (string email, string password) = (account.Email, account.Password);
-        _memberToken = await LogInAsync(email, password, cancellationToken).ConfigureAwait(false);
+        _memberToken = await TokenForAsync(email, password, cancellationToken).ConfigureAwait(false);
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
         join.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);
@@ -204,13 +204,13 @@ public sealed class ApiSeed : IDisposable
     {
         if (_traenerToken is null)
         {
-            _traenerToken = await LogInAsync(TraenerEmail, _traenerPassword, cancellationToken).ConfigureAwait(false);
+            _traenerToken = await TokenForAsync(TraenerEmail, _traenerPassword, cancellationToken).ConfigureAwait(false);
         }
 
         return _traenerToken;
     }
 
-    private async Task<string> LogInAsync(string email, string password, CancellationToken cancellationToken)
+    private async Task<string> TokenForAsync(string email, string password, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, TokensPath) { Content = JsonContent.Create(new LogInRequest(email, password)) };
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);

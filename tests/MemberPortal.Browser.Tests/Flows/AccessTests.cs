@@ -1,3 +1,4 @@
+using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
 
 namespace MemberPortal.Browser.Tests.Flows;
@@ -30,7 +31,7 @@ public sealed class AccessTests : TracedPageTest
     public async Task LogIn_WithTheRightPassword_LandsOnTheFrontPageOnTheGatewaysPort()
     {
         // Act
-        await LogInAsync(MedlemEmail, MedlemPassword).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
 
         // Assert
         await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
@@ -44,7 +45,7 @@ public sealed class AccessTests : TracedPageTest
     public async Task LogIn_WithAWrongPassword_ShowsASentenceAndEmptiesThePassword()
     {
         // Act
-        await LogInAsync(MedlemEmail, "not-the-password").ConfigureAwait(false);
+        await BrowserLogIn.SendLogInFormAsync(Page, MedlemEmail, "not-the-password").ConfigureAwait(false);
 
         // Assert
         await Expect(Page.GetByText(WrongLogInSentence)).ToBeVisibleAsync().ConfigureAwait(false);
@@ -72,7 +73,7 @@ public sealed class AccessTests : TracedPageTest
     public async Task LogUd_AfterALogIn_RemovesMineBookinger()
     {
         // Arrange
-        await LogInAsync(MedlemEmail, MedlemPassword).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
         await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
 
         // Act
@@ -82,15 +83,6 @@ public sealed class AccessTests : TracedPageTest
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Log ind", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
         await Expect(NavLink("Mine bookinger")).ToHaveCountAsync(0).ConfigureAwait(false);
         Assert.That(await NavLink("Mine bookinger").CountAsync().ConfigureAwait(false), Is.Zero, "the member's links are gone after Log ud");
-    }
-
-    // Fills in /log-ind and posts it; the caller checks where it landed
-    private async Task LogInAsync(string email, string password)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
     }
 
     // A link in the main menu, by its name: the role locator the portal rewrite keeps

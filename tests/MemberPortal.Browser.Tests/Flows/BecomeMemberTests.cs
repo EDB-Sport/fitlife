@@ -28,7 +28,7 @@ public sealed class BecomeMemberTests : TracedPageTest
         // Arrange: an account with a unique e-mail, logged in, not a member yet
         using var seed = new ApiSeed(BrowserTestGate.BaseAddress);
         SeededMember account = await seed.RegisterAccountAsync().ConfigureAwait(false);
-        await LogInAsync(account).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, account.Email, account.Password).ConfigureAwait(false);
         await Page.GotoAsync($"{Origin}/mit-medlemskab").ConfigureAwait(false);
         await Expect(Page.GetByText(NotAMemberSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
@@ -45,15 +45,5 @@ public sealed class BecomeMemberTests : TracedPageTest
         await Page.GotoAsync($"{Origin}/mit-medlemskab").ConfigureAwait(false);
         await Expect(Page.GetByText(AktivStatus, new() { Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
         await Expect(Page.GetByText(NotAMemberSentence)).ToHaveCountAsync(0).ConfigureAwait(false);
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private async Task LogInAsync(SeededMember member)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(member.Email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(member.Password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

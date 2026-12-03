@@ -1,5 +1,6 @@
-using System.Globalization;
+using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
+using System.Globalization;
 
 namespace MemberPortal.Browser.Tests.Flows;
 
@@ -42,7 +43,7 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
         try
         {
             // Act: the Træner schedules it
-            await LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
             await traener.GetByLabel("Center", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
             await traener.GetByLabel("Holdtype", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Index = 1 }).ConfigureAwait(false);
@@ -54,7 +55,7 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             await Expect(traener.GetByText(ScheduledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Assert: the Medlem sees it at /hold, bookable
-            await LogInAsync(medlem, MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(medlem, MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
             await medlem.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
             await Expect(Row(medlem, instructor).GetByRole(AriaRole.Button, new() { Name = "Book" })).ToBeVisibleAsync().ConfigureAwait(false);
 
@@ -90,15 +91,5 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
     private static ILocator Row(IPage page, string instructor)
     {
         return page.GetByRole(AriaRole.Row).Filter(new() { HasText = instructor });
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private static async Task LogInAsync(IPage page, string email, string password)
-    {
-        await page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

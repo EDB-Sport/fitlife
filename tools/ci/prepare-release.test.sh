@@ -50,9 +50,10 @@ fresh() {
   git -C "$repo" clean -qfd
 }
 
-# run <args>: runs the script in the repo; the PR body (stdout) in $out, the rest in $err
+# run <args>: runs the script in the repo; the PR body (stdout) in $out, the rest in $err, and the path of the file
+# that held the rest in $err_file (a fresh file per run, so two copies of this test can run at once, #1197)
 run() {
-  local err_file="$repo/../prepare-release.err"
+  err_file=$(mktemp)
   out=$(cd "$repo" && tools/ci/prepare-release.sh "$@" 2>"$err_file")
   status=$?
   err=$(cat "$err_file")
@@ -96,7 +97,7 @@ for tag in bookingservice/v1.0.0 membershipservice/v1.0.0 memberportal/v1.0.0 v1
 done
 
 # 0. The err file is unique per run, never a fixed path that two copies of this test would share (#1197): a second
-# run gets a file of its own. $run 1.1 is invalid input, so the script stops before it reads the repo.
+# run gets a file of its own. `run 1.1` is invalid input, so the script stops before it reads the repo.
 run 1.1
 first_err_file=${err_file:-}
 run 1.1

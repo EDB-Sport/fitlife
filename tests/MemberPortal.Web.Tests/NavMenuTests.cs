@@ -152,6 +152,32 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_WhenLoggedIn_LinksSkiftAdgangskodeByTheEmail()
+    {
+        // Arrange (#1195): any role, so a Medlem with no other role too
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find(".account a[href=skift-adgangskode]").TextContent.Trim(), Is.EqualTo("Skift adgangskode"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoSkiftAdgangskode()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=skift-adgangskode]"), Is.Empty);
+    }
+
+    [Test]
     public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineBookinger()
     {
         // Arrange

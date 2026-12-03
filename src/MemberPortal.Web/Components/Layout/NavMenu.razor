@@ -61,6 +61,8 @@
             </nav>
             <div class="account">
                 <span class="logged-in-email">@context.User.Identity?.Name</span>
+                @* Any role (#1195), so by the e-mail address rather than among the pages *@
+                <a class="account-link" href="skift-adgangskode">Skift adgangskode</a>
                 <form action="log-ud" method="post">
                     <AntiforgeryToken />
                     <button type="submit" class="btn btn-link">Log ud</button>

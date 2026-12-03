@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace MemberPortal.Web.IntegrationTests;
 
 /// <summary>
-/// "Book" on <c>/hold</c> posts its own form through the real pipeline (#207): with one form per class session, the posted
+/// "Tilmeld" on <c>/hold</c> posts its own form through the real pipeline (#207, #1104): with one form per class session, the posted
 /// form name decides which class session is reserved, and the antiforgery token is checked.
 /// </summary>
 [TestFixture]
@@ -46,7 +46,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
 
-        // Act: what the browser sends for the second class session's "Book": that form's name and the antiforgery token
+        // Act: what the browser sends for the second class session's "Tilmeld": that form's name and the antiforgery token
         fields["_handler"] = FormNames(page).Single(name => name.Contains(Second.Id.ToString(), StringComparison.Ordinal) && name.StartsWith("book", StringComparison.Ordinal));
         using var form = new FormUrlEncodedContent(fields);
         using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
@@ -84,7 +84,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
     [Test]
     public async Task ClassSchedule_Book_WhenTheClassSessionIsFullByThen_ShowsBookingsSentence()
     {
-        // Arrange: the page shows "Book", then the last seats go before the POST arrives
+        // Arrange: the page shows "Tilmeld", then the last seats go before the POST arrives
         using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
         string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);

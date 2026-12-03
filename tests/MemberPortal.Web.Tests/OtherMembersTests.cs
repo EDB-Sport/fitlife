@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;
 
-/// <summary>Who else is on a class session, as a member sees it on <c>/mine-bookinger</c> (#1145).</summary>
+/// <summary>Who else is on a class session, as a member sees it on <c>/mine-hold</c> (#1145).</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class OtherMembersTests : BunitContext
 {

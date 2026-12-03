@@ -40,7 +40,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(cut.Find(".reservations h3").TextContent, Is.EqualTo("Bookinger"));
+            Assert.That(cut.Find(".reservations h3").TextContent, Is.EqualTo("Tilmeldinger"));
             Assert.That(cut.Find(".reservations .chip").TextContent, Is.EqualTo("2"));
             Assert.That(Rows(cut, ".reservations li"), Is.EqualTo<string[]>(["Anna Holm", "Medlem uden navn"]));
             Assert.That(_booking.ParticipantsAskedFor, Is.EqualTo(new[] { SessionId }));
@@ -81,7 +81,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
         IRenderedComponent<ClassSessionParticipants> cut = RenderParticipants();
 
         // Assert
-        Assert.That(cut.Find(".reservations p.text-muted").TextContent, Is.EqualTo("Ingen har booket endnu."));
+        Assert.That(cut.Find(".reservations p.text-muted").TextContent, Is.EqualTo("Ingen er tilmeldt endnu."));
     }
 
     [Test]
@@ -94,7 +94,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
         IRenderedComponent<ClassSessionParticipants> cut = RenderParticipants();
 
         // Assert
-        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt."));
+        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Vi kan ikke hente tilmeldingerne lige nu. Prøv igen om lidt."));
     }
 
     [Test]
@@ -107,7 +107,7 @@ public sealed class ClassSessionParticipantsTests : BunitContext
         IRenderedComponent<ClassSessionParticipants> cut = RenderParticipants();
 
         // Assert
-        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt."));
+        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo("Vi kan ikke hente tilmeldingerne lige nu. Prøv igen om lidt."));
     }
 
     private IRenderedComponent<ClassSessionParticipants> RenderParticipants()

@@ -262,7 +262,7 @@ public sealed class StaffClassSessionsTests : BunitContext
         });
     }
 
-    [TestCase("CapacityUnderReservations", "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.")]
+    [TestCase("CapacityUnderReservations", "Der er flere tilmeldinger end pladser. Vælg mindst lige så mange pladser, som der er tilmeldinger.")]
     [TestCase("CapacityUnderOne", "Pladser skal være mindst 1.")]
     [TestCase("ClassSessionCancelled", "Holdet er allerede aflyst.")]
     [TestCase("ClassSessionStarted", "Holdet er gået i gang og kan ikke ændres.")]

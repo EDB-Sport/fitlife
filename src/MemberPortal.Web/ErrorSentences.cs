@@ -25,7 +25,7 @@ public static class ErrorSentences
     public const string AlreadyAMember = "Du er allerede medlem.";
 
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
-    public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt.";
+    public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt.";
 
     /// <summary>Booking's <c>ClassSessionFull</c> (#207).</summary>
     public const string ClassSessionFull = "Holdet er fuldt. Du kan skrive dig på ventelisten.";
@@ -46,7 +46,7 @@ public static class ErrorSentences
     public const string ClassSessionStarted = "Holdet er startet.";
 
     /// <summary>Booking's <c>TooFarAhead</c>: a reservation opens 4 weeks before the start (#540).</summary>
-    public const string TooFarAhead = "Du kan tidligst booke 4 uger før holdet starter.";
+    public const string TooFarAhead = "Du kan tidligst tilmelde dig 4 uger før holdet starter.";
 
     /// <summary>Booking's <c>ClassSessionCancelled</c> (#540).</summary>
     public const string ClassSessionCancelled = "Holdet er aflyst.";
@@ -55,7 +55,7 @@ public static class ErrorSentences
     public const string WaitlistClosed = "Ventelisten lukker 2 timer før start.";
 
     /// <summary>Booking's <c>ClassSessionNotFull</c>: there is a free seat, so there is no waitlist to join (#540).</summary>
-    public const string ClassSessionNotFull = "Der er en ledig plads. Book den i stedet.";
+    public const string ClassSessionNotFull = "Der er en ledig plads. Tilmeld dig den i stedet.";
 
     /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
     public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";

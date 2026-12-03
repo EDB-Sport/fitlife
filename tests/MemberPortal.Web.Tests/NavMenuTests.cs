@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine bookinger", "Mit medlemskab"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mit medlemskab"];
 
     public NavMenuTests()
     {
@@ -152,7 +152,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineBookinger()
+    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineHold()
     {
         // Arrange
         AddAuthorization();
@@ -163,7 +163,7 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("a[href=log-ind]").TextContent.Trim(), Is.EqualTo("Log ind"));
         Assert.That(cut.Find("a[href=bliv-medlem]").TextContent.Trim(), Is.EqualTo("Bliv medlem"));
-        Assert.That(cut.FindAll("a[href=mine-bookinger]"), Is.Empty);
+        Assert.That(cut.FindAll("a[href=mine-hold]"), Is.Empty);
     }
 
     [Test]
@@ -181,7 +181,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedIn_ShowsMineBookinger()
+    public void NavMenu_WhenLoggedIn_ShowsMineHold()
     {
         // Arrange: the link is hidden by log-in state only, never by role (decision O14)
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -190,7 +190,7 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+        Assert.That(cut.Find("a[href=mine-hold]").TextContent.Trim(), Is.EqualTo("Mine hold"));
     }
 
     [Test]

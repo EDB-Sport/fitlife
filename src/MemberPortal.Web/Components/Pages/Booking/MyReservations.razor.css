@@ -1,4 +1,4 @@
-/* Mine bookinger (#972): one group per day, the time first in the mono font, then what, the chip and the button */
+/* Mine hold (#972, #1104): one group per day, the time first in the mono font, then what, the chip and the button */
 .reservation-day h3 {
     margin: var(--space-3) 0 var(--space-1);
     font-size: var(--text-label);

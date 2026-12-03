@@ -28,4 +28,10 @@ public static class PortalRoutes
     /// Where the cookie sends a logged-in person who lacks the page's role, such as a Medlem on a staff page (#896).
     /// </summary>
     public const string AccessDenied = "/ingen-adgang";
+
+    /// <summary>The member's own page: their reservations and waitlist entries (#1104).</summary>
+    public const string MyHold = "/mine-hold";
+
+    /// <summary>The member's own page's address before #1104; it redirects to <see cref="MyHold"/>, so old links work.</summary>
+    public const string MyHoldBefore = "/mine-bookinger";
 }

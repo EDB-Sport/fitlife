@@ -40,7 +40,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
 
     private string? ErrorSentence { get; set; }
 
-    // Booking's answer to Book or Skriv på venteliste: the schedule stays on the page
+    // Booking's answer to Tilmeld or Skriv på venteliste: the schedule stays on the page
     private string? BookingSentence { get; set; }
 
     private string? ConfirmationSentence { get; set; }
@@ -101,7 +101,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         }
     }
 
-    // The member's seats, from the same call as /mine-bookinger. Without an answer (a staff-only account, or no answer) the
+    // The member's seats, from the same call as /mine-hold. Without an answer (a staff-only account, or no answer) the
     // rows keep their buttons: Booking still decides when one is pressed
     private async Task<IReadOnlySet<Guid>> HeldClassSessionsAsync()
     {
@@ -144,7 +144,7 @@ public partial class ClassSchedule(IBookingClient bookingClient)
         return string.Create(CultureInfo.InvariantCulture, $"Du står på ventelisten som nummer {position}.");
     }
 
-    // "Book": the seat, then today's schedule again; or the code's sentence
+    // "Tilmeld": the seat, then today's schedule again; or the code's sentence
     private async Task BookAsync(Guid classSessionId)
     {
         ClientResult<int?>? answer = await AnswerOfAsync(client => client.ReserveAsync(classSessionId, CancellationToken.None)).ConfigureAwait(false);

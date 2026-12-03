@@ -49,6 +49,10 @@ public partial class ClassSchedule(IBookingClient bookingClient, TimeProvider cl
     [SupplyParameterFromQuery(Name = "from")]
     private string? FromQuery { get; set; }
 
+    // The class session whose row is open: the "Vis holdoplysninger" link's query (#1105)
+    [SupplyParameterFromQuery(Name = "vis")]
+    private Guid? ShownClassSessionId { get; set; }
+
     /// <summary>The period's first day: today, or the day <c>from</c> names when it is later.</summary>
     private DateOnly PeriodFrom { get; set; }
 
@@ -187,6 +191,44 @@ public partial class ClassSchedule(IBookingClient bookingClient, TimeProvider cl
         }
 
         return $"hold?{string.Join("&", query)}";
+    }
+
+    // "Vis holdoplysninger": a page request, so the row opens without a script (#1105). The link keeps the filter's
+    // choices, the period (#1205) and returns to the row; following it again closes the row.
+    private string DetailsHref(Guid classSessionId)
+    {
+        List<string> query = [];
+        if (HasPreviousPeriod)
+        {
+            query.Add($"from={PeriodFromValue}");
+        }
+
+        if (CenterId is not null)
+        {
+            query.Add($"centerId={CenterId}");
+        }
+
+        if (ClassTypeId is not null)
+        {
+            query.Add($"classTypeId={ClassTypeId}");
+        }
+
+        if (classSessionId != ShownClassSessionId)
+        {
+            query.Add($"vis={classSessionId}");
+        }
+
+        string page;
+        if (query.Count == 0)
+        {
+            page = "/hold";
+        }
+        else
+        {
+            page = $"/hold?{string.Join("&", query)}";
+        }
+
+        return $"{page}#hold-{classSessionId}";
     }
 
     // "Center 10" without its number, "Center ". Not a culture's numeric ordering: the container runs without ICU

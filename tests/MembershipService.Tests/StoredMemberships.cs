@@ -1,3 +1,4 @@
+using MembershipService.Application;
 using MembershipService.Domain;
 
 namespace MembershipService.Tests;

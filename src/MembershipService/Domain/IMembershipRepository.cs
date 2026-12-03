@@ -1,3 +1,5 @@
+using MembershipService.Application;
+
 namespace MembershipService.Domain;
 
 /// <summary>Stores memberships.</summary>

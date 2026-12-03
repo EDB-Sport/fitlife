@@ -88,11 +88,11 @@ public sealed class RabbitMqOutageApiTests
 
         // Assert
         using IServiceScope scope = app.Services.CreateScope();
-        IReadOnlyList<Domain.PendingEvent> pending = await scope.ServiceProvider.GetRequiredService<IPendingEventRepository>()
+        IReadOnlyList<PendingEvent> pending = await scope.ServiceProvider.GetRequiredService<IPendingEventRepository>()
             .ListAsync(CancellationToken.None).ConfigureAwait(false);
         Assert.Multiple(() =>
         {
-            Assert.That(events.Published.OfType<MembershipPaused>().Count(paused => paused.MemberId == memberId.ToString()), Is.EqualTo(1));
+            Assert.That(events.Published.OfType<MembershipPaused>().Count(paused => string.Equals(paused.MemberId, memberId.ToString(), StringComparison.Ordinal)), Is.EqualTo(1));
             Assert.That(pending, Is.Empty);
         });
     }

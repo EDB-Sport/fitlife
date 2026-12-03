@@ -1,5 +1,7 @@
+using MembershipService.Application;
 using MembershipService.Domain;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 
@@ -9,6 +11,10 @@ namespace MembershipService.Repositories;
 /// <param name="database">The service's database.</param>
 public sealed class MongoMembershipRepository(IMongoDatabase database) : IMembershipRepository
 {
+    /// <summary>The element of <see cref="MembershipDocument.PendingEvents"/>, which a save appends to and never sets.</summary>
+    private static readonly string PendingEventsElement =
+        BsonClassMap.LookupClassMap(typeof(MembershipDocument)).GetMemberMap(nameof(MembershipDocument.PendingEvents)).ElementName;
+
     private readonly IMongoCollection<MembershipDocument> _memberships = database.GetCollection<MembershipDocument>("memberships");
 
     /// <inheritdoc />
@@ -26,12 +32,19 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(Membership membership, CancellationToken cancellationToken)
+    public Task SaveAsync(Membership membership, CancellationToken cancellationToken)
+    {
+        return SaveAsync(membership, [], cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        ArgumentNullException.ThrowIfNull(pendingEvents);
         int version = membership.Version;
 
-        // Only the document this copy was read from is replaced (#945). One stored before #945 has no Version: it reads as 0
+        // Only the document this copy was read from is changed (#945). One stored before #945 has no Version: it reads as 0
         FilterDefinitionBuilder<MembershipDocument> filter = Builders<MembershipDocument>.Filter;
         FilterDefinition<MembershipDocument> sameVersion = filter.Eq(stored => stored.Version, version);
         if (version == 0)
@@ -39,9 +52,17 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             sameVersion = filter.Or(sameVersion, filter.Exists(stored => stored.Version, exists: false));
         }
 
-        ReplaceOneResult result = await _memberships.ReplaceOneAsync(
+        // Every field is set, as a replace would, except the pending events (#1032): they are appended, so an event the job
+        // hasn't removed yet stays, and one it has removed since this copy was read doesn't come back
+        var fields = MembershipDocument.From(membership, version + 1).ToBsonDocument();
+        fields.Remove("_id");
+        fields.Remove(PendingEventsElement);
+        UpdateDefinition<MembershipDocument> update = Builders<MembershipDocument>.Update.Combine(
+            new BsonDocumentUpdateDefinition<MembershipDocument>(new BsonDocument("$set", fields)),
+            Builders<MembershipDocument>.Update.PushEach(stored => stored.PendingEvents, pendingEvents.Select(PendingEventDocument.From)));
+        UpdateResult result = await _memberships.UpdateOneAsync(
                 filter.And(filter.Eq(stored => stored.Id, membership.Id), sameVersion),
-                MembershipDocument.From(membership, version + 1),
+                update,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         if (result.MatchedCount == 0)
@@ -107,6 +128,12 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
 
         /// <summary>Raised by each save (#945); missing in a document stored before, which reads as 0.</summary>
         public int Version { get; init; }
+
+        /// <summary>
+        /// The integration events not yet published (#1032). A save appends to it and <see cref="MongoPendingEventRepository"/>
+        /// removes from it, so neither overwrites the other; missing in a document stored before #1032.
+        /// </summary>
+        public List<PendingEventDocument> PendingEvents { get; init; } = [];
 
         public static MembershipDocument From(Membership membership, int version)
         {

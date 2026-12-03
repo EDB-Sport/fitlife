@@ -5,14 +5,13 @@ namespace MembershipService.Application;
 
 /// <summary>
 /// Betalingsfrist overskredet (#863, #754 option 1): every membership that has been Betaling mangler for
-/// <see cref="Membership.PaymentDeadlineDays"/> days on today's UTC date is saved as announced, then
-/// <see cref="PaymentDeadlinePassed"/> is published, once per missing payment. <see cref="Membership.CheckPaymentDeadline"/>
+/// <see cref="Membership.PaymentDeadlineDays"/> days on today's UTC date is saved as announced, with
+/// <see cref="PaymentDeadlinePassed"/> in the same save (#1032), once per missing payment. <see cref="Membership.CheckPaymentDeadline"/>
 /// decides; the membership itself is kept.
 /// </summary>
 /// <param name="memberships">The memberships.</param>
 /// <param name="clock">Today's date in UTC, and when the deadline was found passed.</param>
-/// <param name="events">Publishes the integration event once the membership is stored.</param>
-public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository memberships, TimeProvider clock, MembershipEventPublisher events)
+public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository memberships, TimeProvider clock)
 {
     /// <summary>Announces every passed payment deadline not announced yet.</summary>
     /// <param name="cancellationToken">Stops the run between two members.</param>
@@ -50,11 +49,13 @@ public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository member
             return;
         }
 
-        // Saved before the publish, so a run that stops here never announces twice
-        await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
+        // The event is saved with the announcement, so it is published once RabbitMQ takes it, and never twice (#1032)
+        List<PendingEvent> pendingEvents = [];
         if (check == PaymentDeadlineCheck.Passed && membership.PaymentMissingSince is { } since)
         {
-            await events.PublishAsync(new PaymentDeadlinePassed(memberId.ToString(), since, clock.GetUtcNow())).ConfigureAwait(false);
+            pendingEvents.Add(MembershipEvents.Pending(new PaymentDeadlinePassed(memberId.ToString(), since, clock.GetUtcNow())));
         }
+
+        await memberships.SaveAsync(membership, pendingEvents, CancellationToken.None).ConfigureAwait(false);
     }
 }

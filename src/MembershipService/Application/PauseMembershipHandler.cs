@@ -10,12 +10,10 @@ namespace MembershipService.Application;
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
 /// <param name="clock">Today's date, in UTC.</param>
-/// <param name="events">Publishes the integration event once the pause is saved.</param>
 public sealed class PauseMembershipHandler(
     IMemberRepository members,
     IMembershipRepository memberships,
-    TimeProvider clock,
-    MembershipEventPublisher events)
+    TimeProvider clock)
 {
     /// <summary>Pauses the membership, unless the root rejects it.</summary>
     /// <param name="command">The account and the pause period.</param>
@@ -33,8 +31,9 @@ public sealed class PauseMembershipHandler(
         PauseResult result = membership.Pause(command.From, command.To, MembershipLookup.Today(clock));
         if (result == PauseResult.Paused)
         {
-            await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);
-            await events.PublishAsync(new MembershipPaused(membership.MemberId.ToString(), command.From, command.To)).ConfigureAwait(false);
+            // The event is saved with the pause, and Jobs/PendingEventsJob publishes it (#1032)
+            PendingEvent paused = MembershipEvents.Pending(new MembershipPaused(membership.MemberId.ToString(), command.From, command.To));
+            await memberships.SaveAsync(membership, [paused], cancellationToken).ConfigureAwait(false);
         }
 
         return MembershipCommandResult.Answered(membership, result);

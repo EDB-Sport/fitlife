@@ -11,12 +11,10 @@ namespace MembershipService.Application;
 /// <param name="memberships">The memberships.</param>
 /// <param name="fee">The monthly fee and the payment provider that charges it.</param>
 /// <param name="clock">Today's date in UTC, and when a charge failed.</param>
-/// <param name="events">Publishes the integration event once the membership is stored.</param>
 public sealed class ChargeMonthlyFeeHandler(
     IMembershipRepository memberships,
     MembershipFee fee,
-    TimeProvider clock,
-    MembershipEventPublisher events)
+    TimeProvider clock)
 {
     /// <summary>Charges what is due today; on any other day than a charge day nothing is read or charged.</summary>
     /// <param name="cancellationToken">Stops the run between two members.</param>
@@ -63,13 +61,9 @@ public sealed class ChargeMonthlyFeeHandler(
         }
 
         // Read again: the charge takes up to 10 seconds, and saving the old copy would undo a pause made meanwhile. A save
-        // refused because the member saved it meanwhile is made again on a fresh copy, as the provider has declined (#945)
-        membership = await ChargeResultSave.SaveAsync(memberships, memberId, copy => copy.RegisterDeclinedCharge(today)).ConfigureAwait(false);
-        if (membership is null)
-        {
-            return;
-        }
-
-        await events.PublishAsync(new PaymentFailed(memberId.ToString(), clock.GetUtcNow())).ConfigureAwait(false);
+        // refused because the member saved it meanwhile is made again on a fresh copy, as the provider has declined (#945).
+        // PaymentFailed is saved with it, and Jobs/PendingEventsJob publishes it (#1032)
+        PendingEvent failed = MembershipEvents.Pending(new PaymentFailed(memberId.ToString(), clock.GetUtcNow()));
+        await ChargeResultSave.SaveAsync(memberships, memberId, copy => copy.RegisterDeclinedCharge(today), [failed]).ConfigureAwait(false);
     }
 }

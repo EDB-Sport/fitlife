@@ -82,9 +82,10 @@ public sealed class PendingEventRepositoryTests
         using IServiceScope scope = _factory.Services.CreateScope();
         IMembershipRepository memberships = scope.ServiceProvider.GetRequiredService<IMembershipRepository>();
         Membership membership = await AddPaidAsync(memberships).ConfigureAwait(false);
-        Membership? staleCopy = await memberships.FindByMemberIdAsync(membership.MemberId, CancellationToken.None).ConfigureAwait(false);
+        Membership staleCopy = await memberships.FindByMemberIdAsync(membership.MemberId, CancellationToken.None).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The membership was just added.");
         await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
-        staleCopy!.Pause(Today.AddDays(7), Today.AddDays(37), Today);
+        staleCopy.Pause(Today.AddDays(7), Today.AddDays(37), Today);
         PendingEvent pendingEvent = NewPendingEvent();
 
         // Act
@@ -117,7 +118,7 @@ public sealed class PendingEventRepositoryTests
             Assert.That(pending, Does.Not.Contain(published));
             Assert.That(pending, Does.Contain(waiting));
         });
-        Assert.That(() => memberships.SaveAsync(membership, CancellationToken.None), Throws.Nothing);
+        await Assert.ThatAsync(() => memberships.SaveAsync(membership, CancellationToken.None), Throws.Nothing).ConfigureAwait(false);
     }
 
     private static async Task<Membership> AddPaidAsync(IMembershipRepository memberships)

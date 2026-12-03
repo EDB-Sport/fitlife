@@ -1,4 +1,4 @@
-namespace MembershipService.Domain;
+namespace MembershipService.Application;
 
 /// <summary>
 /// An integration event saved with its membership, in the same save as the change, until RabbitMQ has taken it (#1032, the

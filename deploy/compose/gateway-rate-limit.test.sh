@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Acceptance check for #366: the gateway limits log-ins (POST /api/identity/tokens) per client address.
+# Acceptance check for #366: the gateway limits log-ins (POST /api/identity/tokens) per client address, and, with the
+# same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess the current password.
 #
 # Run it from anywhere in the repo:  deploy/compose/gateway-rate-limit.test.sh
 # It only reads files. `nginx -t` on the rendered template is deploy-check's step 3 (tools/ci/deploy-check.sh),
@@ -7,11 +8,12 @@
 #
 # Checks:
 #   1. the template has a limit_req_zone keyed on $binary_remote_addr, with ${LOGIN_RATE_LIMIT} as its rate
-#   2. a location = /api/identity/tokens with limit_req (burst ${LOGIN_RATE_BURST}), routed as /api/identity/ is,
-#      and limit_req_status 429. No proxy_set_header in it: that would drop the server-level ones
+#   2. a location = /api/identity/tokens and a location = /api/identity/accounts/me/password, each with limit_req
+#      (burst ${LOGIN_RATE_BURST}), routed as /api/identity/ is, and limit_req_status 429. No proxy_set_header in
+#      them: that would drop the server-level ones
 #   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (Caddy in Azure)
 #   4. LOGIN_RATE_LIMIT and LOGIN_RATE_BURST are set for the gateway in services.yml, .env.example and containers.bicep
-#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited and that it answers 429
+#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (both paths) and that it answers 429
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -35,12 +37,14 @@ has() {
 # The template without comments, so a commented-out line doesn't count.
 config=$(sed -e 's/#.*$//' "$TEMPLATE")
 
-# The body of `location = /api/identity/tokens { ... }`, up to its closing brace.
-tokens_location=$(awk '
-  /location[[:space:]]+=[[:space:]]+\/api\/identity\/tokens[[:space:]]*\{/ { inside = 1; next }
-  inside && /^[[:space:]]*\}/ { exit }
-  inside { print }
-' <<<"$config")
+# The body of `location = <path> { ... }`, up to its closing brace. $1 is the path, a regex without special characters.
+location_body() {
+  awk -v path="$1" '
+    $0 ~ "location[[:space:]]+=[[:space:]]+" path "[[:space:]]*[{]" { inside = 1; next }
+    inside && /^[[:space:]]*[}]/ { exit }
+    inside { print }
+  ' <<<"$config"
+}
 
 # 1. The zone.
 if grep -qE 'limit_req_zone[[:space:]]+\$binary_remote_addr[[:space:]]+zone=login:[0-9]+m[[:space:]]+rate=\$\{LOGIN_RATE_LIMIT\};' <<<"$config"; then
@@ -49,29 +53,32 @@ else
   fail 'the template has no "limit_req_zone $binary_remote_addr zone=login:<n>m rate=${LOGIN_RATE_LIMIT};"'
 fi
 
-# 2. The location.
-if [[ -z $tokens_location ]]; then
-  fail "the template has no 'location = /api/identity/tokens'"
-else
-  ok "the template has 'location = /api/identity/tokens'"
-  if grep -qE 'limit_req[[:space:]]+zone=login[[:space:]]+burst=\$\{LOGIN_RATE_BURST\}' <<<"$tokens_location"; then
-    ok 'it has limit_req zone=login burst=${LOGIN_RATE_BURST}'
-  else
-    fail 'it has no "limit_req zone=login burst=${LOGIN_RATE_BURST}"'
+# 2. The locations: log-in (#366) and the password change (#1195).
+for path in /api/identity/tokens /api/identity/accounts/me/password; do
+  body=$(location_body "$path")
+  if [[ -z $body ]]; then
+    fail "the template has no 'location = $path'"
+    continue
   fi
-  if grep -qE 'proxy_pass[[:space:]]+\$identity_upstream;' <<<"$tokens_location" \
-    && grep -qE 'set[[:space:]]+\$identity_upstream[[:space:]]+\$\{IDENTITY_URL\};' <<<"$tokens_location" \
-    && grep -qE 'rewrite[[:space:]]+\^/api/identity/\(\.\*\)\$[[:space:]]+/\$1[[:space:]]+break;' <<<"$tokens_location"; then
-    ok "it routes to Identity as /api/identity/ does"
+  ok "the template has 'location = $path'"
+  if grep -qE 'limit_req[[:space:]]+zone=login[[:space:]]+burst=\$\{LOGIN_RATE_BURST\}' <<<"$body"; then
+    ok "$path has limit_req zone=login burst=\${LOGIN_RATE_BURST}"
   else
-    fail "it doesn't route to Identity as /api/identity/ does (set \$identity_upstream, rewrite, proxy_pass)"
+    fail "$path has no \"limit_req zone=login burst=\${LOGIN_RATE_BURST}\""
   fi
-  if grep -qE 'proxy_set_header' <<<"$tokens_location"; then
-    fail "it has a proxy_set_header, which drops the server-level ones there"
+  if grep -qE 'proxy_pass[[:space:]]+\$identity_upstream;' <<<"$body" \
+    && grep -qE 'set[[:space:]]+\$identity_upstream[[:space:]]+\$\{IDENTITY_URL\};' <<<"$body" \
+    && grep -qE 'rewrite[[:space:]]+\^/api/identity/\(\.\*\)\$[[:space:]]+/\$1[[:space:]]+break;' <<<"$body"; then
+    ok "$path routes to Identity as /api/identity/ does"
   else
-    ok "it has no proxy_set_header"
+    fail "$path doesn't route to Identity as /api/identity/ does (set \$identity_upstream, rewrite, proxy_pass)"
   fi
-fi
+  if grep -qE 'proxy_set_header' <<<"$body"; then
+    fail "$path has a proxy_set_header, which drops the server-level ones there"
+  else
+    ok "$path has no proxy_set_header"
+  fi
+done
 if grep -qE 'limit_req_status[[:space:]]+429;' <<<"$config"; then
   ok "limit_req_status 429"
 else
@@ -97,8 +104,10 @@ for var in LOGIN_RATE_LIMIT LOGIN_RATE_BURST; do
 done
 
 # 5. The READMEs.
-has "deploy/compose/README.md says log-in is limited and answers 429" "$ROOT/deploy/compose/README.md" '/api/identity/tokens.*429|429.*/api/identity/tokens'
-has "deploy/azure/README.md says log-in is limited and answers 429" "$ROOT/deploy/azure/README.md" '/api/identity/tokens.*429|429.*/api/identity/tokens'
+for readme in deploy/compose/README.md deploy/azure/README.md; do
+  has "$readme says log-in is limited and answers 429" "$ROOT/$readme" '/api/identity/tokens.*429|429.*/api/identity/tokens'
+  has "$readme says the password change is limited too" "$ROOT/$readme" '/api/identity/tokens.*/api/identity/accounts/me/password'
+done
 
 if ((failures > 0)); then
   printf '\n%d check(s) failed.\n' "$failures" >&2

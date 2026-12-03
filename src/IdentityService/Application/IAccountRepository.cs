@@ -33,4 +33,10 @@ public interface IAccountRepository
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns><see langword="true"/> when the account is stored; <see langword="false"/> when no account has its id.</returns>
     Task<bool> SaveRolesAsync(Account account, CancellationToken cancellationToken);
+
+    /// <summary>Stores the account's password hash, and nothing else about it (#1195).</summary>
+    /// <param name="account">The account with its new hash.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns><see langword="true"/> when the account is stored; <see langword="false"/> when no account has its id.</returns>
+    Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken);
 }

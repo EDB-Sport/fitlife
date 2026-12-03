@@ -5,8 +5,9 @@ namespace BookingService.Jobs;
 
 /// <summary>
 /// Frees the seats of the cancelled memberships that have ended, once an hour (#913): <see cref="EndCancelledMembershipsHandler"/>
-/// in a scope of its own per run. It runs when <c>MembershipEnd:Enabled</c> is true. A run that fails is logged, and the next run
-/// tries again: what failed is still stored (<see cref="PeriodicJob"/>).
+/// in a scope of its own per run. It runs when <c>MembershipEnd:Enabled</c> is true. A run that fails is logged, MongoDB not ready
+/// as a warning (#1181) and any other failure as an error, and the next run tries again: what failed is still stored
+/// (<see cref="PeriodicJob"/>).
 /// </summary>
 /// <param name="scopes">Gives each run its own repositories.</param>
 /// <param name="clock">Paces the runs.</param>
@@ -16,9 +17,6 @@ public sealed partial class MembershipEndJob(IServiceScopeFactory scopes, TimePr
 {
     /// <summary>How often the job runs. A membership ends at the turn of a day, so an hour is soon enough.</summary>
     internal static readonly TimeSpan Interval = TimeSpan.FromHours(1);
-
-    /// <inheritdoc />
-    protected override bool LogsTimeoutAsMongoDbNotReady => false; // as before #1074: a timeout is a failed run
 
     /// <summary>One run: frees the seats of every cancelled membership that has ended.</summary>
     /// <param name="cancellationToken">Stops the run.</param>

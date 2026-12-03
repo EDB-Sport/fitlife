@@ -196,6 +196,37 @@ public sealed class MongoAccountRepositoryTests
     }
 
     [Test]
+    public async Task SavePasswordHashAsync_StoresTheNewHashAndKeepsTheRest()
+    {
+        // Arrange (#1195)
+        IAccountRepository repository = await RepositoryAsync().ConfigureAwait(false);
+        var account = Account.Create("anna@fitlife.example", PasswordHash, Role.Traener);
+        await repository.AddAsync(account, CancellationToken.None).ConfigureAwait(false);
+        account.SetPasswordHash("AQAAAAIAAYagAAAAEnew");
+
+        // Act
+        bool saved = await repository.SavePasswordHashAsync(account, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Account? found = await repository.FindByIdAsync(account.Id, CancellationToken.None).ConfigureAwait(false);
+        Assert.That((saved, found?.PasswordHash, found?.Email), Is.EqualTo((true, "AQAAAAIAAYagAAAAEnew", "anna@fitlife.example")));
+        Assert.That(found?.Roles, Is.EqualTo(new[] { Role.Traener, Role.Medlem }));
+    }
+
+    [Test]
+    public async Task SavePasswordHashAsync_ForAnUnknownAccount_ReturnsFalse()
+    {
+        // Arrange
+        IAccountRepository repository = await RepositoryAsync().ConfigureAwait(false);
+
+        // Act
+        bool saved = await repository.SavePasswordHashAsync(Account.Create("bo@fitlife.example", PasswordHash), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(saved, Is.False);
+    }
+
+    [Test]
     public async Task FindByIdAsync_ForAStaffAccountStoredWithoutMedlem_HoldsMedlem()
     {
         // Arrange: an account stored before #1140, with Træner alone

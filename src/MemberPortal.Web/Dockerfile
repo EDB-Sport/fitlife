@@ -32,9 +32,10 @@ RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish -c Release -o
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime
 WORKDIR /app
-# CVE-2026-124709 (#1013): the base image has openssl 3.5.9-r0 (libcrypto3, libssl3); the fix is 3.5.9-r2. Remove this line
-# when the image-scan is green without it, i.e. when the pinned aspnet tag above ships openssl 3.5.9-r2 or later.
-RUN apk upgrade --no-cache libcrypto3 libssl3
+# CVE-2026-124709 (#1013) and CVE-2026-140044 (#1242): the base image has openssl 3.5.9-r0 (libcrypto3, libssl3) and
+# busybox 1.37.0-r31; the fixes are 3.5.9-r2 and 1.37.0-r32. Remove this line when the image-scan is green without it,
+# i.e. when the pinned aspnet tag above ships both fixes or later.
+RUN apk upgrade --no-cache busybox libcrypto3 libssl3
 COPY --from=build /app/publish .
 
 ENV ASPNETCORE_HTTP_PORTS=8080

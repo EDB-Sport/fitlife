@@ -68,11 +68,16 @@ jobs:
             echo "::error title=Prepare release::The release commit may change only .csproj files, not: $others"
             exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The author is the App's bot user, which pushes the commit (#1017). create-github-app-token gives its slug but
+          # not its user id, so the id comes from the API; a failed lookup stops the step before anything is committed.
+          bot_id=$(gh api "users/${BOT_SLUG}[bot]" --jq .id)
+          git config user.name "${BOT_SLUG}[bot]"
+          git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
           git commit -m "Raise the versions for release $RELEASE (#342)"
           git push origin "release/$RELEASE"
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_SLUG: ${{ steps.app-token.outputs.app-slug }}
           RELEASE: ${{ inputs.release }}
           BUMP: ${{ inputs.bump }}
           BUMPS: ${{ inputs.bumps }}

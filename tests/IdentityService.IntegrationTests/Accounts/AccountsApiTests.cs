@@ -187,5 +187,10 @@ public sealed class AccountsApiTests
         {
             throw new InvalidOperationException(Message);
         }
+
+        public Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException(Message);
+        }
     }
 }

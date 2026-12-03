@@ -5,30 +5,38 @@ using MongoDB.Driver;
 
 namespace MembershipService.Repositories;
 
-/// <summary>Memberships in the collection <c>memberships</c>.</summary>
+/// <summary>Memberships in the collection <c>memberships</c>, with an index on the member id (#1192).</summary>
 /// <param name="database">The service's database.</param>
 public sealed class MongoMembershipRepository(IMongoDatabase database) : IMembershipRepository
 {
+    /// <summary>The index on the member id: not unique, as a member can join again and have two memberships (#1041).</summary>
+    private const string MemberIdIndexName = "memberId";
+
     private readonly IMongoCollection<MembershipDocument> _memberships = database.GetCollection<MembershipDocument>("memberships");
+    private readonly Lock _indexLock = new();
+    private Task? _index;
 
     /// <inheritdoc />
     public async Task AddAsync(Membership membership, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        await MemberIdIndexAsync().ConfigureAwait(false);
         await _memberships.InsertOneAsync(MembershipDocument.From(membership, version: 1), options: null, cancellationToken).ConfigureAwait(false);
         membership.Version = 1;
     }
 
     /// <inheritdoc />
-    public Task RemoveAsync(Guid membershipId, CancellationToken cancellationToken)
+    public async Task RemoveAsync(Guid membershipId, CancellationToken cancellationToken)
     {
-        return _memberships.DeleteOneAsync(membership => membership.Id == membershipId, cancellationToken);
+        await MemberIdIndexAsync().ConfigureAwait(false);
+        await _memberships.DeleteOneAsync(membership => membership.Id == membershipId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task SaveAsync(Membership membership, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(membership);
+        await MemberIdIndexAsync().ConfigureAwait(false);
         int version = membership.Version;
 
         // Only the document this copy was read from is replaced (#945). One stored before #945 has no Version: it reads as 0
@@ -55,6 +63,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
     {
+        await MemberIdIndexAsync().ConfigureAwait(false);
         return await _memberships.Find(FilterDefinition<MembershipDocument>.Empty)
             .Project(membership => membership.MemberId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -63,9 +72,30 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     /// <inheritdoc />
     public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
     {
+        await MemberIdIndexAsync().ConfigureAwait(false);
         MembershipDocument? document = await _memberships.Find(membership => membership.MemberId == memberId)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return document?.ToMembership();
+    }
+
+    /// <summary>
+    /// Creates the member-id index once per process, as the unique account-id index on <c>members</c> (#170). A creation
+    /// that failed (MongoDB not answering yet) is tried again on the next use, instead of failing until the service
+    /// restarts, and a database that already has the index keeps it.
+    /// </summary>
+    private Task MemberIdIndexAsync()
+    {
+        lock (_indexLock)
+        {
+            if (_index is null || _index.IsFaulted || _index.IsCanceled)
+            {
+                _index = _memberships.Indexes.CreateOneAsync(new CreateIndexModel<MembershipDocument>(
+                    Builders<MembershipDocument>.IndexKeys.Ascending(membership => membership.MemberId),
+                    new CreateIndexOptions { Name = MemberIdIndexName }));
+            }
+
+            return _index;
+        }
     }
 
     /// <summary>A membership as stored. The enums are stored by name, so a stored value doesn't change meaning when one is added.</summary>

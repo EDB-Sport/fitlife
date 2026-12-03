@@ -45,7 +45,7 @@ services:
       MCP_SERVER_URL: ${MCP_SERVER_URL:-http://mcp-server:8080} # the MCP server (#213), on /mcp
       MEMBER_PORTAL_URL: ${MEMBER_PORTAL_URL:-http://member-portal:8080} # the Blazor UI (#8), on every path that isn't /api/ or /health
       GRAFANA_URL: http://grafana:3000 # monitoring.yml
-      # Log-ins per client address on POST /api/identity/tokens (#366); above them the gateway answers 429
+      # Log-ins per client address on POST /api/identity/tokens (#366) and PUT /api/identity/accounts/me/password (#1195); above them the gateway answers 429
       LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10r/m}
       LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-10}
     volumes:
@@ -165,6 +165,7 @@ services:
       DevTools__HealthUrls__MemberPortal: http://member-portal:8080/health
       DevTools__HealthUrls__Membership: http://membership-svc:8080/health
       DevTools__HealthUrls__Notification: http://notification-svc:8080/health
+      DevTools__HealthUrls__Training: http://training-svc:8080/health # training-svc (#1109), which the page missed (#963)
       # The status page's two links that are not on the gateway's own address (#717). A browser on the host
       # reaches them on the ports .env gives them, which ports.sh shifts, like every other published port (#585).
       # The page's other links are relative to the gateway, so they follow its port without configuration.
@@ -208,8 +209,8 @@ services:
       <<: *healthcheck
 
   notification-svc:
-    # NotificationService (#191): consumes ReservationMade from RabbitMQ and logs the notification. No HTTP route
-    # in the gateway, nothing calls it.
+    # NotificationService (#191): consumes the events from RabbitMQ, logs the notification, and answers the delivery log
+    # for staff and a member's own notifications (#1028) through the gateway.
     <<: *service-memory
     build:
       context: ../..
@@ -219,6 +220,7 @@ services:
       <<: [*dotnet-env, *vault-env, *mongodb-env, *rabbitmq-env] # the GC cap, Vault, MongoDB and RabbitMQ blocks above (#1076)
       ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is notification-svc in appsettings.json
+      Membership__BaseUrl: http://membership-svc:8080 # who the member behind an account is, for GET /notifications/mine (#1028)
       # Secrets from Vault (#259): secret/notification-svc (Vault:Path in appsettings.json) holds MongoDb:Password,
       # RabbitMq:Username and RabbitMq:Password. The service waits for Vault and the seed job itself (Vault:WaitSeconds).
     # No depends_on, so this group still starts on its own: the consumer keeps trying until RabbitMQ answers.

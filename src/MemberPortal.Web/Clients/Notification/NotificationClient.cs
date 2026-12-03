@@ -5,18 +5,33 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Notification;
 
 /// <summary>
-/// Notification's <c>GET notifications?memberId={id}</c>, reached through the gateway's route <c>api/notification</c>,
-/// over a typed client. Every failure becomes a <see cref="NotificationUnavailableException"/>.
+/// Notification's <c>GET notifications?memberId={id}</c> and <c>GET notifications/mine</c> (#1028), reached through the
+/// gateway's route <c>api/notification</c>, over a typed client. Every failure becomes a
+/// <see cref="NotificationUnavailableException"/>.
 /// </summary>
 /// <param name="http">A client with the gateway's base address and the <see cref="BearerTokenHandler"/>, from <c>IHttpClientFactory</c>.</param>
 public sealed class NotificationClient(HttpClient http) : INotificationClient
 {
     private const string NotificationsPath = "api/notification/notifications";
 
+    private const string MyNotificationsPath = NotificationsPath + "/mine";
+
     /// <inheritdoc />
-    public async Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<NotificationResponse>> GetForMemberAsync(string memberId, string? accessToken, CancellationToken cancellationToken)
     {
         string path = $"{NotificationsPath}?memberId={Uri.EscapeDataString(memberId)}";
+        return GetAsync(path, accessToken, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken)
+    {
+        // The cookie's token goes through the BearerTokenHandler, so the route's account decides whose list it is
+        return GetAsync(MyNotificationsPath, accessToken: null, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<NotificationResponse>> GetAsync(string path, string? accessToken, CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
         if (accessToken is not null)
         {

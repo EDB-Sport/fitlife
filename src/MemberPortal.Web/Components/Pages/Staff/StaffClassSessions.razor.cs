@@ -17,10 +17,18 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 /// no endpoint lists them.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
+/// <param name="clock">Tells the time now, for the latest start the inputs allow (#1206).</param>
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
-public partial class StaffClassSessions(IBookingClient bookingClient)
+public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvider clock)
 {
     private const string ScheduleFormName = "planlaeg-hold";
+
+    // The same limits as Booking's domain (#1206). The portal doesn't reference the service, so the page keeps them for its inputs;
+    // Booking refuses a value over them anyway
+    private const int MaxCapacity = 200;
+    private const int MaxDurationMinutes = 240;
+    private const int MaxInstructorNameLength = 100;
+    private static readonly TimeSpan HowFarAheadAClassSessionCanStart = TimeSpan.FromDays(365);
 
     // Set from the posted schedule form, whose inputs are named after Fields (#892); null otherwise, and then Fields makes an empty one
     [SupplyParameterFromForm(FormName = ScheduleFormName, Name = nameof(Fields))]
@@ -55,6 +63,9 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
     private string? ConfirmationSentence { get; set; }
 
     private string? ErrorSentence { get; set; }
+
+    // The latest start the "Starttid" and "Flyt" inputs allow: a year from now (#1206)
+    private string MaxStart => StaffTime.ForInput(clock.GetUtcNow().Add(HowFarAheadAClassSessionCanStart));
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -209,6 +220,7 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         public Guid? ClassTypeId { get; set; }
 
         [Required(ErrorMessage = "Skriv instruktørens navn.", AllowEmptyStrings = false)]
+        [StringLength(MaxInstructorNameLength, ErrorMessage = "Instruktørens navn kan højst være 100 tegn.")]
         public string InstructorName { get; set; } = string.Empty;
 
         public Guid? InstructorAccountId { get; set; }
@@ -216,10 +228,10 @@ public partial class StaffClassSessions(IBookingClient bookingClient)
         [Required(ErrorMessage = "Vælg en starttid.")]
         public DateTime? StartsAt { get; set; }
 
-        [Range(1, int.MaxValue, ErrorMessage = "Varigheden skal være mindst 1 minut.")]
+        [Range(1, MaxDurationMinutes, ErrorMessage = "Varigheden skal være mellem 1 og 240 minutter.")]
         public int DurationMinutes { get; set; } = 60;
 
-        [Range(1, int.MaxValue, ErrorMessage = "Pladser skal være mindst 1.")]
+        [Range(1, MaxCapacity, ErrorMessage = "Pladser skal være mellem 1 og 200.")]
         public int Capacity { get; set; } = 20;
     }
 }

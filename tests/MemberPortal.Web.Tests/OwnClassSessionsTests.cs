@@ -31,6 +31,7 @@ public sealed class OwnClassSessionsTests : BunitContext
     {
         Services.AddSingleton<IBookingClient>(_booking);
         Services.AddSingleton<IIdentityClient>(_identity);
+        Services.AddSingleton(TimeProvider.System);
         _identity.Accounts.Add(new AccountResponse(Louise, "louise@fitlife.test", [FitLifeRoles.Traener]));
         _identity.Accounts.Add(new AccountResponse(Guid.NewGuid(), "medlem@fitlife.test", [FitLifeRoles.Medlem]));
         _authorization = AddAuthorization();

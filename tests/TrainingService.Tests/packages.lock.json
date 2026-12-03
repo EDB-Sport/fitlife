@@ -319,6 +319,13 @@
       "fitlife.health": {
         "type": "Project"
       },
+      "fitlife.logging.testing": {
+        "type": "Project",
+        "dependencies": {
+          "NLog.Targets.Loki": "[2.7.1, )",
+          "NUnit": "[4.6.1, )"
+        }
+      },
       "trainingservice": {
         "type": "Project",
         "dependencies": {

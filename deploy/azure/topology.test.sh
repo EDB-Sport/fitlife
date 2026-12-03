@@ -38,9 +38,9 @@
 #  16. the member portal reaches the gateway (#599): member-portal has the gateway address under the key
 #      src/MemberPortal.Web reads, on the group's localhost and Nginx's port, and compose's member-portal sets the same key
 #  17. the HTTP probes (#697): readiness is /health. Liveness, which restarts the container, is /health/live for a
-#      service that reads from RabbitMQ, so a RabbitMQ outage doesn't restart it, and /health for the other
-#      services, Nginx and the member portal. Which service reads from RabbitMQ comes from its code in src/: it
-#      registers an event consumer, and then it must map /health/live
+#      service that maps it, so a RabbitMQ outage doesn't restart it, and /health for the other services, Nginx and
+#      the member portal. Which service maps /health/live comes from its code in src/; one that reads from RabbitMQ
+#      (registers an event consumer) must map it, and Membership maps it for its pending events job (#1032)
 #  18. the MCP server (#555) is one more entry of the services in main.bicepparam, as mcp-server, at the version
 #      MCP_IMAGE_TAG gives, and gets Loki__Url on the group's localhost
 #  19. Loki and Grafana (#277): a loki and a grafana container, each on its own port with HTTP probes (Loki's /ready,
@@ -716,9 +716,10 @@ probed += [(name, scope.variable("servicePorts")[context], folder) for context, 
 for name, port, folder in probed:
     container = containers.get(name) or {}
     consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
-    liveness = "/health/live" if consumes else "/health"
+    maps_live = folder is not None and code_contains(folder, 'MapHealthChecks("/health/live"')
+    liveness = "/health/live" if consumes or maps_live else "/health"
     problems = []
-    if consumes and not code_contains(folder, 'MapHealthChecks("/health/live"'):
+    if consumes and not maps_live:
         problems.append(f"src/{folder} reads from RabbitMQ but maps no /health/live")
     for probe, path in [("livenessProbe", liveness), ("readinessProbe", "/health")]:
         http_get = (container.get(probe) or {}).get("httpGet", {})

@@ -28,12 +28,12 @@ Every container has `restartPolicy: Always` and a liveness and a readiness probe
 
 | Containers | Liveness | Readiness |
 |---|---|---|
-| A service that reads from RabbitMQ: `notification-svc` | `/health/live` | `/health` |
-| Nginx, the member portal and the other services (`booking-svc`, `membership-svc`, `identity-svc`, `mcp-server`) | `/health` | `/health` |
+| A service that maps `/health/live`: `booking-svc`, `membership-svc`, `notification-svc` | `/health/live` | `/health` |
+| Nginx, the member portal and the other services (`identity-svc`, `mcp-server`) | `/health` | `/health` |
 | Loki, Grafana | `/ready`, `/grafana/api/health` | the same |
 | Caddy, MongoDB, RabbitMQ and Vault | a command | a command (Caddy's admin API, `mongosh` ping, `rabbitmq-diagnostics`, `vault status`) |
 
-`/health` runs every check, and for a service that reads from RabbitMQ it is unhealthy while RabbitMQ is away. `/health/live` runs no dependency check, so a RabbitMQ outage doesn't restart the container (#303, #697). A service that starts reading from RabbitMQ maps `/health/live` and moves its liveness probe there; `topology.test.sh` fails until it does.
+`/health` runs every check, and for a service that reads from RabbitMQ it is unhealthy while RabbitMQ is away. `/health/live` runs no dependency check, so a RabbitMQ outage doesn't restart the container (#303, #697); Membership maps it too, as its job publishes the events it saved during an outage once RabbitMQ is back (#1032). A service that starts reading from RabbitMQ maps `/health/live` and moves its liveness probe there; `topology.test.sh` fails until it does, and also while a service that maps it has its liveness on `/health`.
 
 ### Demo data
 

@@ -85,5 +85,6 @@ Two rules of TO-BE-kontekst section 8 are not built: the model has five states a
 
 - Every endpoint needs a valid token. The password never passes through Membership.
 - MongoDB types only in `MembershipService.Repositories` (TEAM001). The domain is stored through document classes there, so `*.Domain` has no MongoDB attributes and no public setters.
+- MongoDB creates an index itself, once per process, and tries again on the next use after a failed creation: the unique index on `members.AccountId` (on the first join, #170) and `memberId` on `memberships.MemberId` (on the repository's first use, ascending and not unique, because a member can join again; #1041, #1192).
 - Database `membership`, user `membership-svc`. The password is `MongoDb:Password` from Vault.
 - `/health` stays mapped. The OpenAPI document and Scalar are mapped in Development only (course rule #7).

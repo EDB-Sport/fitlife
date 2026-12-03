@@ -72,7 +72,7 @@ public sealed class JoinMembershipHandler(
         {
             // The membership is stored with Betaling mangler already (above). PaymentFailed is saved with it for
             // Jobs/PendingEventsJob (#1032), on a fresh copy if the member has saved it during the charge (#945)
-            PendingEvent failed = MembershipEvents.Pending(new PaymentFailed(member.Id.ToString(), clock.GetUtcNow()));
+            PendingEvent failed = MembershipEvents.PaymentFailed(member.Id, clock.GetUtcNow());
             await ChargeResultSave.SaveAsync(memberships, member.Id, static _ => { }, [failed]).ConfigureAwait(false);
         }
 

@@ -53,7 +53,7 @@ public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository member
         List<PendingEvent> pendingEvents = [];
         if (check == PaymentDeadlineCheck.Passed && membership.PaymentMissingSince is { } since)
         {
-            pendingEvents.Add(MembershipEvents.Pending(new PaymentDeadlinePassed(memberId.ToString(), since, clock.GetUtcNow())));
+            pendingEvents.Add(MembershipEvents.PaymentDeadlinePassed(memberId, since, clock.GetUtcNow()));
         }
 
         await memberships.SaveAsync(membership, pendingEvents, CancellationToken.None).ConfigureAwait(false);

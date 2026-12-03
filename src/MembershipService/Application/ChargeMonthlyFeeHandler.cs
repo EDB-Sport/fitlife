@@ -63,7 +63,7 @@ public sealed class ChargeMonthlyFeeHandler(
         // Read again: the charge takes up to 10 seconds, and saving the old copy would undo a pause made meanwhile. A save
         // refused because the member saved it meanwhile is made again on a fresh copy, as the provider has declined (#945).
         // PaymentFailed is saved with it, and Jobs/PendingEventsJob publishes it (#1032)
-        PendingEvent failed = MembershipEvents.Pending(new PaymentFailed(memberId.ToString(), clock.GetUtcNow()));
+        PendingEvent failed = MembershipEvents.PaymentFailed(memberId, clock.GetUtcNow());
         await ChargeResultSave.SaveAsync(memberships, memberId, copy => copy.RegisterDeclinedCharge(today), [failed]).ConfigureAwait(false);
     }
 }

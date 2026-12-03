@@ -32,7 +32,7 @@ public sealed class PauseMembershipHandler(
         if (result == PauseResult.Paused)
         {
             // The event is saved with the pause, and Jobs/PendingEventsJob publishes it (#1032)
-            PendingEvent paused = MembershipEvents.Pending(new MembershipPaused(membership.MemberId.ToString(), command.From, command.To));
+            PendingEvent paused = MembershipEvents.MembershipPaused(membership.MemberId, command.From, command.To);
             await memberships.SaveAsync(membership, [paused], cancellationToken).ConfigureAwait(false);
         }
 

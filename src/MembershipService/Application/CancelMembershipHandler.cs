@@ -35,7 +35,7 @@ public sealed class CancelMembershipHandler(
                 ?? throw new InvalidOperationException("A cancelled membership has a last training day.");
 
             // The event is saved with the cancellation, and Jobs/PendingEventsJob publishes it (#1032)
-            PendingEvent cancelled = MembershipEvents.Pending(new MembershipCancelled(membership.MemberId.ToString(), lastTrainingDay));
+            PendingEvent cancelled = MembershipEvents.MembershipCancelled(membership.MemberId, lastTrainingDay);
             await memberships.SaveAsync(membership, [cancelled], cancellationToken).ConfigureAwait(false);
         }
 

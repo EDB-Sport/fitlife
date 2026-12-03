@@ -12,7 +12,9 @@ namespace MemberPortal.Web.Tests;
 public sealed class ClassSchedulePeriodTests : BunitContext
 {
     private static readonly DateOnly Today = new(2026, 12, 1);
+    private static readonly Guid Aarhus = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e01");
     private static readonly Guid Odense = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e02");
+    private static readonly Guid Spinning = new("7b1d4a5f-2c3e-4d6f-9a01-2b3c4d5e6f01");
     private static readonly Guid Yoga = new("7b1d4a5f-2c3e-4d6f-9a01-2b3c4d5e6f02");
 
     private readonly FakeBookingClient _booking = new();
@@ -124,6 +126,30 @@ public sealed class ClassSchedulePeriodTests : BunitContext
 
         // Assert
         Assert.That(cut.Find("form input[name=from]").GetAttribute("value"), Is.EqualTo("2026-12-08"));
+    }
+
+    [Test]
+    public void ClassSchedule_TheDetailsLink_KeepsThePeriod()
+    {
+        // Arrange (#1105): a later period; opening a row must not jump back to today
+        ClassSessionResponse session = Session();
+        _booking.ClassSessions = [session];
+        Services.GetRequiredService<NavigationManager>().NavigateTo("hold?from=2026-12-08");
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert
+        Assert.That(
+            cut.Find("a.show-details").GetAttribute("href"),
+            Is.EqualTo($"/hold?from=2026-12-08&vis={session.Id}#hold-{session.Id}"));
+    }
+
+    private static ClassSessionResponse Session()
+    {
+        return new ClassSessionResponse(
+            Guid.NewGuid(), Aarhus, "FitLife Aarhus", Spinning, "Spinning", "Louise",
+            new DateTimeOffset(2026, 12, 8, 17, 30, 0, TimeSpan.Zero), 60, 20, 5, IsCancelled: false);
     }
 
     private static string Text(IElement element)

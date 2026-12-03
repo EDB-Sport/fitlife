@@ -1,0 +1,33 @@
+@page "/mine-beskeder"
+@using MemberPortal.Web.Clients.Notification
+
+<PageTitle>Mine beskeder - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@NotificationTexts.Heading" />
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+    else if (Entries is not null)
+    {
+        @if (Entries.Count == 0)
+        {
+            <EmptyState Text="@NotificationTexts.NoNotifications" />
+        }
+        else
+        {
+            @* Notification sends the newest first, and the page keeps that order (#1028) *@
+            <ul class="notifications list-unstyled">
+                @foreach (NotificationResponse entry in Entries)
+                {
+                    <li class="list-group-item">
+                        <time><DanishDateTime Value="@entry.OccurredAt.DateTime" /></time>
+                        <span class="notification-text">@entry.Text</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</div>

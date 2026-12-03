@@ -39,6 +39,8 @@ service() {
 }
 version_is() { [ "$(version_of "$1")" = "$2" ]; } # version_is <Name> <version>: a function, so $? after it is a command (SC2319)
 version_of() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/$1/$1.csproj"; }
+# err_file_is_new <first> <second>: the second run wrote stderr to a file of its own (#1197); a function, so $? after it is a command (SC2319)
+err_file_is_new() { [ -n "$2" ] && [ "$1" != "$2" ]; }
 contract() {
   printf '{"openapi":"3.1.1","info":{"title":"t","version":"1.0.0"},"paths":%s}\n' "$2" >"$repo/contracts/openapi/$1.json"
 }
@@ -50,9 +52,10 @@ fresh() {
   git -C "$repo" clean -qfd
 }
 
-# run <args>: runs the script in the repo; the PR body (stdout) in $out, the rest in $err
+# run <args>: runs the script in the repo; the PR body (stdout) in $out, the rest in $err, and the path of the file
+# that held the rest in $err_file (a fresh file per run, so two copies of this test can run at once, #1197)
 run() {
-  local err_file="$repo/../prepare-release.err"
+  err_file=$(mktemp)
   out=$(cd "$repo" && tools/ci/prepare-release.sh "$@" 2>"$err_file")
   status=$?
   err=$(cat "$err_file")
@@ -94,6 +97,14 @@ commit "release 1.0.0"
 for tag in bookingservice/v1.0.0 membershipservice/v1.0.0 memberportal/v1.0.0 v1.0.0; do
   git -C "$repo" tag "$tag"
 done
+
+# 0. The err file is unique per run, never a fixed path that two copies of this test would share (#1197): a second
+# run gets a file of its own. `run 1.1` is invalid input, so the script stops before it reads the repo.
+run 1.1
+first_err_file=${err_file:-}
+run 1.1
+pass_or_fail "the err file is unique per run: a second run gets its own file" \
+  "$(err_file_is_new "$first_err_file" "${err_file:-}"; echo $?)"
 
 # 1. One changed service: only its version is raised, by the default bump
 fresh develop-1

@@ -97,6 +97,15 @@ server {
         proxy_pass $identity_upstream;
     }
 
+    # A password change (PUT /accounts/me/password, #1195) checks the current password, so it is limited as log-in is, in
+    # the same zone: one budget of guesses per client address for both. Otherwise routed as /api/identity/ is.
+    location = /api/identity/accounts/me/password {
+        limit_req zone=login burst=${LOGIN_RATE_BURST} nodelay;
+        set $identity_upstream ${IDENTITY_URL};
+        rewrite ^/api/identity/(.*)$ /$1 break;
+        proxy_pass $identity_upstream;
+    }
+
     location /api/identity/ {
         set $identity_upstream ${IDENTITY_URL};
         rewrite ^/api/identity/(.*)$ /$1 break;

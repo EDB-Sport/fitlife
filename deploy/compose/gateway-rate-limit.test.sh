@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Acceptance check for #366 and #1261: the gateway limits log-ins (POST /api/identity/tokens, with or without a
-# trailing slash, in any letter case) per client address.
+# Acceptance check for #366, #1195 and #1261: the gateway limits log-ins (POST /api/identity/tokens) per client address,
+# and, with the same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess the
+# current password. Both with or without a trailing slash, in any letter case (#1261).
 #
 # Run it from anywhere in the repo:  deploy/compose/gateway-rate-limit.test.sh
 # It only reads files. `nginx -t` on the rendered template is deploy-check's step 3 (tools/ci/deploy-check.sh),
@@ -8,13 +9,12 @@
 #
 # Checks:
 #   1. the template has a limit_req_zone keyed on $binary_remote_addr, with ${LOGIN_RATE_LIMIT} as its rate
-#   2. the location that /api/identity/tokens, /api/identity/tokens/, /api/identity/Tokens and
-#      /api/identity/TOKENS/ end up in (#1261: Identity's routing accepts a trailing slash and any letter case)
-#      has limit_req (burst ${LOGIN_RATE_BURST}), is routed as /api/identity/ is, and limit_req_status is 429.
+#   2. the location that each spelling of /api/identity/tokens and /api/identity/accounts/me/password ends up in
+#      (#1261: Identity's routing accepts a trailing slash and any letter case) has limit_req (burst ${LOGIN_RATE_BURST}), is routed as /api/identity/ is, and limit_req_status is 429.
 #      No proxy_set_header in it: that would drop the server-level ones
 #   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (Caddy in Azure)
 #   4. LOGIN_RATE_LIMIT and LOGIN_RATE_BURST are set for the gateway in services.yml, .env.example and containers.bicep
-#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited and that it answers 429
+#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (both paths) and that it answers 429
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -82,8 +82,9 @@ else
   fail 'the template has no "limit_req_zone $binary_remote_addr zone=login:<n>m rate=${LOGIN_RATE_LIMIT};"'
 fi
 
-# 2. The location of every spelling of the log-in path.
-for path in /api/identity/tokens /api/identity/tokens/ /api/identity/Tokens /api/identity/TOKENS/; do
+# 2. The location of every spelling of the log-in path (#366) and the password change path (#1195).
+for path in /api/identity/tokens /api/identity/tokens/ /api/identity/Tokens /api/identity/TOKENS/ \
+  /api/identity/accounts/me/password; do
   picked=$(location_for "$path")
   body=$(location_body "$picked")
   if [[ -z $body ]]; then
@@ -131,8 +132,10 @@ for var in LOGIN_RATE_LIMIT LOGIN_RATE_BURST; do
 done
 
 # 5. The READMEs.
-has "deploy/compose/README.md says log-in is limited and answers 429" "$ROOT/deploy/compose/README.md" '/api/identity/tokens.*429|429.*/api/identity/tokens'
-has "deploy/azure/README.md says log-in is limited and answers 429" "$ROOT/deploy/azure/README.md" '/api/identity/tokens.*429|429.*/api/identity/tokens'
+for readme in deploy/compose/README.md deploy/azure/README.md; do
+  has "$readme says log-in is limited and answers 429" "$ROOT/$readme" '/api/identity/tokens.*429|429.*/api/identity/tokens'
+  has "$readme says the password change is limited too" "$ROOT/$readme" '/api/identity/tokens.*/api/identity/accounts/me/password'
+done
 
 if ((failures > 0)); then
   printf '\n%d check(s) failed.\n' "$failures" >&2

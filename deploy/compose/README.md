@@ -20,8 +20,8 @@ to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
@@ -59,7 +59,7 @@ With the stack up, run the smoke collection against it from `deploy/compose/` (t
 docker compose run --rm newman
 ```
 
-The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. The status page serves it without a log-in, so the run leaves every request's and response's headers and bodies out of it (`--reporter-htmlextra-skipSensitiveData`, #952): the log-in's password, its token and the bearer header aren't in it. It is still for a local stack with the made-up passwords of `.env.example` only. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
 
@@ -266,7 +266,7 @@ mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=boo
 - `/mcp` reaches the MCP server (the `mcp-server` container, #213) with the path unchanged.
 - Every other path goes to the member portal (Blazor UI, the `member-portal` container) unchanged, with WebSocket upgrade for Blazor's SignalR connection. Open the member portal at http://localhost:8080/. Running it with `dotnet run` instead, it reaches the stack's APIs through `Gateway:BaseUrl` (`http://localhost:8080` in `appsettings.Development.json`).
 - A route whose service isn't running answers 502; the gateway itself still starts.
-- Log-in (`POST /api/identity/tokens`, also with a trailing slash or in any letter case, #1261) is limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
+- Log-in (`POST /api/identity/tokens`, also with a trailing slash or in any letter case, #1261) and the password change (`PUT /api/identity/accounts/me/password`, #1195, the same zone) are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
 - The gateway passes on the caller's `X-Correlation-ID`, or sets a new one, and returns it in the response (section 7).
 - `/grafana/` reaches Grafana (`GRAFANA_URL`) with the path unchanged, since Grafana serves itself under `/grafana/`. WebSocket upgrades are passed on (Grafana Live).
 

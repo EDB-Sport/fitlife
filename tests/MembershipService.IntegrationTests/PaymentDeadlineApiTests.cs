@@ -75,6 +75,26 @@ public sealed class PaymentDeadlineApiTests
         Assert.That(mine.GetProperty("paymentDeadline").ValueKind, Is.EqualTo(JsonValueKind.Null));
     }
 
+    [Test]
+    public async Task GetMine_WithPaymentMissingCancelled_AnswersThePaymentDeadline()
+    {
+        // Arrange (#1174): the first charge is declined, then the member cancels before the deadline
+        _payments.Paid = false;
+        using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId()));
+        using HttpResponseMessage join = await Join(client).ConfigureAwait(false);
+        using HttpResponseMessage cancel = await client.PostAsync(new Uri("/members/me/cancellation", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Act
+        using JsonDocument body = await Mine(client).ConfigureAwait(false);
+
+        // Assert: /mit-medlemskab keeps telling the member (#1023)
+        JsonElement mine = body.RootElement;
+        var startDate = DateOnly.Parse(mine.GetProperty("startDate").GetString() ?? string.Empty, CultureInfo.InvariantCulture);
+        Assert.That(
+            (mine.GetProperty("membershipStatus").GetString(), mine.GetProperty("paymentDeadline").GetString()),
+            Is.EqualTo(("Cancelled", startDate.AddDays(7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))));
+    }
+
     private HttpClient ClientFor(string token)
     {
         HttpClient client = _app.CreateClient();

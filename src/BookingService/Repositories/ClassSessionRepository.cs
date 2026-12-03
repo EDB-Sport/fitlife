@@ -25,17 +25,21 @@ public sealed class ClassSessionRepository : IClassSessionRepository
         BsonClassMap.LookupClassMap(typeof(ClassSessionDocument)).GetMemberMap(nameof(ClassSessionDocument.PendingEvents)).ElementName;
 
     private readonly IMongoCollection<ClassSessionDocument> _collection;
+    private readonly ClassSessionIndexes _indexes;
 
     /// <summary>Creates the repository on the service's own database.</summary>
     /// <param name="database">The Booking database.</param>
-    public ClassSessionRepository(IMongoDatabase database)
+    /// <param name="indexes">Creates the member-lookup indexes once per process (#1192).</param>
+    public ClassSessionRepository(IMongoDatabase database, ClassSessionIndexes indexes)
     {
         _collection = database.GetCollection<ClassSessionDocument>("classSessions");
+        _indexes = indexes;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> ListAsync(Guid? centerId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         FilterDefinition<ClassSessionDocument> filter = Builders<ClassSessionDocument>.Filter.Gt(document => document.StartTime, startsAfter.UtcDateTime);
         if (centerId is { } id)
         {
@@ -52,6 +56,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;
         FilterDefinition<ClassSessionDocument> filter = filters.Gt(document => document.StartTime, now.UtcDateTime)
             & (filters.ElemMatch(document => document.Reservations, reservation => reservation.MemberId == memberId)
@@ -66,6 +71,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         DateTime after = startsAfter.UtcDateTime;
         List<ClassSessionDocument> documents = await _collection.Find(document => document.InstructorAccountId == instructorAccountId && document.StartTime > after)
             .SortBy(document => document.StartTime)
@@ -77,6 +83,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     /// <inheritdoc />
     public async Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         ClassSessionDocument? document = await _collection.Find(candidate => candidate.Id == id)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -92,6 +99,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     public async Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(classSession);
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         await _collection.InsertOneAsync(Write(classSession, version: 1), cancellationToken: cancellationToken).ConfigureAwait(false);
         classSession.Version = 1;
     }
@@ -107,6 +115,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     {
         ArgumentNullException.ThrowIfNull(classSession);
         ArgumentNullException.ThrowIfNull(pendingEvents);
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         int version = classSession.Version;
 
         // Every field is set, as a replace would, except the pending events: they are appended, so an event the job hasn't

@@ -1,4 +1,5 @@
-/* A row on Holdplan (#972): the time first in the mono font, the class type big, the button in the row */
+/* A row on Holdplan (#972): the time first in the mono font, the class type big, the row's link and button in the row.
+   The "Vis holdoplysninger" link (#1105) sits after the seats and opens the details row beneath the row. */
 td.time {
     font-family: var(--font-mono);
     font-size: var(--text-heading);
@@ -18,62 +19,144 @@ td.instructor {
     color: var(--fitlife-muted);
 }
 
+td.details-toggle {
+    white-space: nowrap;
+}
+
+a.show-details {
+    font-size: var(--text-small);
+}
+
 td.actions {
     text-align: right;
 }
 
-/* Below 900 px: the time on the left, the class, center, instructor and seats under each other, the button on the right */
+/* The open row's Holdoplysninger (#1105): the Instruktør's picture as initials in a circle, the data beside it */
+tr.holdoplysninger > td {
+    padding: var(--space-3) var(--space-2);
+    background-color: var(--fitlife-quiet);
+}
+
+.holdoplysninger-card {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.instructor-picture {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: 50%;
+    background-color: var(--fitlife-text);
+    color: var(--fitlife-surface);
+    font-family: var(--font-heading);
+    font-size: var(--text-body);
+    font-weight: 700;
+}
+
+tr.holdoplysninger dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+}
+
+tr.holdoplysninger dt {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fitlife-muted);
+}
+
+tr.holdoplysninger dd {
+    margin: 0;
+}
+
+/* Below 900 px: the time on the left, the class, center, instructor and seats under each other, the details link and
+   the button on the right */
 @media (max-width: 899px) {
-    tr {
+    tr.class-session {
         display: grid;
         grid-template-columns: auto 1fr auto;
         grid-template-areas:
-            "time class actions"
-            "time center actions"
-            "time instructor actions"
-            "time seats actions";
+            "time class toggle"
+            "time center toggle"
+            "time instructor toggle"
+            "time seats toggle"
+            "actions actions actions";
         column-gap: var(--space-2);
         padding: var(--space-2) 0;
         border-bottom: 1px solid var(--fitlife-line);
     }
 
-    td {
+    tr.class-session td {
         padding: 0 !important;
         border: none !important;
     }
 
-    td.time {
+    tr.class-session td.time {
         grid-area: time;
         font-size: var(--text-body);
     }
 
-    td.class-type {
+    tr.class-session td.class-type {
         grid-area: class;
         font-size: var(--text-body);
     }
 
-    td.center {
+    tr.class-session td.center {
         grid-area: center;
         font-size: var(--text-small);
     }
 
-    td.instructor {
+    tr.class-session td.instructor {
         grid-area: instructor;
         font-size: var(--text-small);
     }
 
-    td.seats {
+    tr.class-session td.seats {
         grid-area: seats;
         font-size: var(--text-small);
         color: var(--fitlife-muted);
     }
 
-    td.seats:not(:has(.chip))::before {
+    tr.class-session td.seats:not(:has(.chip))::before {
         content: attr(data-label) ": ";
     }
 
-    td.actions {
+    tr.class-session td.details-toggle {
+        grid-area: toggle;
+        align-self: center;
+        text-align: right;
+    }
+
+    tr.class-session td.actions {
         grid-area: actions;
         align-self: center;
+        padding-top: var(--space-1) !important;
+    }
+
+    /* The open row's details take the block below the row, in one column */
+    tr.holdoplysninger {
+        display: block;
+        border-bottom: 1px solid var(--fitlife-line);
+    }
+
+    tr.holdoplysninger > td {
+        display: block;
+        padding: var(--space-2) 0 !important;
+        border: none !important;
+        background-color: transparent;
+    }
+
+    tr.holdoplysninger dl {
+        grid-template-columns: 1fr;
+        gap: var(--space-1);
     }
 }

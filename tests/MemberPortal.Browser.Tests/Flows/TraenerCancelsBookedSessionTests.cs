@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace MemberPortal.Browser.Tests.Flows;
 
 /// <summary>
-/// A Træner cancels a class session a Medlem booked, and the Medlem sees it at <c>/mine-bookinger</c> (#964). The
+/// A Træner cancels a class session a Medlem booked, and the Medlem sees it at <c>/mine-hold</c> (#964). The
 /// member and its booking are seeded through the API (#937): <see cref="ApiSeed"/> schedules a class session,
 /// registers a fresh member and reserves its seat, so the browser does only the two roles' steps. The demo Træner and
 /// the fresh member each get a browser context of their own. The instructor name is unique per run, so the flow finds
@@ -21,12 +21,12 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
 
     // StaffTexts.Cancelled and MyReservations.NoReservationsSentence
     private const string CancelledSentence = "Holdet er aflyst.";
-    private const string NoReservationsSentence = "Du har ingen bookinger.";
+    private const string NoReservationsSentence = "Du er ikke tilmeldt nogen hold.";
 
     private static string Origin => BrowserTestGate.BaseAddress.GetLeftPart(UriPartial.Authority);
 
     /// <summary>
-    /// The member books through the API and has the reservation at <c>/mine-bookinger</c>; the Træner cancels the class
+    /// The member books through the API and has the reservation at <c>/mine-hold</c>; the Træner cancels the class
     /// session at <c>/personale/hold</c>; after a reload the member sees the reservation gone.
     /// </summary>
     /// <returns>A task that completes when the member sees the reservation gone.</returns>
@@ -46,10 +46,10 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
             SeededMember account = await seed.RegisterMemberAsync().ConfigureAwait(false);
             await seed.ReserveSeatAsync(classSession.Id).ConfigureAwait(false);
 
-            // Act: the member logs in and sees the reservation at /mine-bookinger
+            // Act: the member logs in and sees the reservation at /mine-hold
             await LogInAsync(member, account.Email, account.Password).ConfigureAwait(false);
-            await member.GotoAsync($"{Origin}/mine-bookinger").ConfigureAwait(false);
-            Assert.That(member.Url, Is.EqualTo($"{Origin}/mine-bookinger"), "the page keeps the gateway's port");
+            await member.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
+            Assert.That(member.Url, Is.EqualTo($"{Origin}/mine-hold"), "the page keeps the gateway's port");
             ILocator reservation = Reservation(member, classSession);
             await Expect(reservation).ToHaveCountAsync(1).ConfigureAwait(false);
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(classSession.ClassTypeName).And.Contain(classSession.CenterName), "the reservation is the class session the test scheduled and booked");

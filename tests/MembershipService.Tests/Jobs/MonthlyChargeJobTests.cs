@@ -132,8 +132,7 @@ public sealed class MonthlyChargeJobTests
         services.AddScoped(_ => new ChargeMonthlyFeeHandler(
             _memberships,
             new MembershipFee(_payments.Object, Options.Create(new MembershipFeeSettings { MonthlyFeeDkk = 350m })),
-            _clock,
-            new MembershipEventPublisher(new RecordingEventPublisher(), Mock.Of<ILogger<MembershipEventPublisher>>())));
+            _clock));
         return services.BuildServiceProvider();
     }
 

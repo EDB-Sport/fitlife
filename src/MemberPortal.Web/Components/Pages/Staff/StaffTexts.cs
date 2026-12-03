@@ -33,7 +33,7 @@ public static class StaffTexts
     public const string CapacityUnderOne = "Pladser skal være mindst 1.";
 
     /// <summary>Booking's <c>CapacityUnderReservations</c>: fewer seats than reservations.</summary>
-    public const string CapacityUnderReservations = "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.";
+    public const string CapacityUnderReservations = "Der er flere tilmeldinger end pladser. Vælg mindst lige så mange pladser, som der er tilmeldinger.";
 
     /// <summary>Booking's 204 on cancelling.</summary>
     public const string Cancelled = "Holdet er aflyst.";
@@ -106,25 +106,25 @@ public static class StaffTexts
     }
 
     /// <summary>Opens the list of who is on a class session (#1024).</summary>
-    public const string ShowParticipants = "Vis bookinger";
+    public const string ShowParticipants = "Vis tilmeldinger";
 
     /// <summary>Closes the list of who is on a class session.</summary>
-    public const string HideParticipants = "Skjul bookinger";
+    public const string HideParticipants = "Skjul tilmeldinger";
 
     /// <summary>The heading over the members with a reservation.</summary>
-    public const string ReservationsHeading = "Bookinger";
+    public const string ReservationsHeading = "Tilmeldinger";
 
     /// <summary>The heading over the waitlist.</summary>
     public const string WaitlistHeading = "Venteliste";
 
     /// <summary>Shown when nobody has a reservation.</summary>
-    public const string NoReservations = "Ingen har booket endnu.";
+    public const string NoReservations = "Ingen er tilmeldt endnu.";
 
     /// <summary>Shown for a member who joined before names were kept.</summary>
     public const string MemberWithoutName = "Medlem uden navn";
 
     /// <summary>Shown when Booking or Membership can't be read for the list.</summary>
-    public const string ParticipantsUnavailable = "Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt.";
+    public const string ParticipantsUnavailable = "Vi kan ikke hente tilmeldingerne lige nu. Prøv igen om lidt.";
 
     /// <summary>The schedule form's list of Træner accounts, only for an Admin (#1143).</summary>
     public const string InstructorAccountLabel = "Trænerens konto";
@@ -163,7 +163,7 @@ public static class StaffTexts
     public const string FreeTime = "Ledig";
 
     /// <summary>The chip on a time a member has booked.</summary>
-    public const string BookedTime = "Booket";
+    public const string BookedTime = "Tilmeldt";
 
     /// <summary>The button that removes a free time.</summary>
     public const string RemoveTime = "Fjern";

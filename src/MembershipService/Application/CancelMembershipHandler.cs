@@ -10,12 +10,10 @@ namespace MembershipService.Application;
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
 /// <param name="clock">Today's date, in UTC.</param>
-/// <param name="events">Publishes the integration event once the cancellation is saved.</param>
 public sealed class CancelMembershipHandler(
     IMemberRepository members,
     IMembershipRepository memberships,
-    TimeProvider clock,
-    MembershipEventPublisher events)
+    TimeProvider clock)
 {
     /// <summary>Cancels the membership, unless it is already cancelled.</summary>
     /// <param name="command">The account.</param>
@@ -33,10 +31,12 @@ public sealed class CancelMembershipHandler(
         CancelResult result = membership.Cancel(MembershipLookup.Today(clock));
         if (result == CancelResult.Cancelled)
         {
-            await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);
             DateOnly lastTrainingDay = membership.LastTrainingDay
                 ?? throw new InvalidOperationException("A cancelled membership has a last training day.");
-            await events.PublishAsync(new MembershipCancelled(membership.MemberId.ToString(), lastTrainingDay)).ConfigureAwait(false);
+
+            // The event is saved with the cancellation, and Jobs/PendingEventsJob publishes it (#1032)
+            PendingEvent cancelled = MembershipEvents.MembershipCancelled(membership.MemberId, lastTrainingDay);
+            await memberships.SaveAsync(membership, [cancelled], cancellationToken).ConfigureAwait(false);
         }
 
         return MembershipCommandResult.Answered(membership, result);

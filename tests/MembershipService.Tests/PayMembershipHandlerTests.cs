@@ -322,6 +322,17 @@ public sealed class PayMembershipHandlerTests
             throw new NotSupportedException("Paying never removes a membership.");
         }
 
+        public Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
+            // Paying raises no integration event (#1032): a save with one is a mistake of the handler
+            if (pendingEvents.Count > 0)
+            {
+                throw new NotSupportedException("Paying saves no event.");
+            }
+
+            return SaveAsync(membership, cancellationToken);
+        }
+
         public Task SaveAsync(Membership membership, CancellationToken cancellationToken)
         {
             // As the MongoDB driver: a cancelled token stops the save

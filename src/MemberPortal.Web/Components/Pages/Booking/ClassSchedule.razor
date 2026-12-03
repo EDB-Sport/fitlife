@@ -52,7 +52,7 @@
 
         @if (!IsLoggedIn)
         {
-            <p><a class="log-in-to-book" href="/log-ind">Log ind for at booke</a></p>
+            <p><a class="log-in-to-book" href="/log-ind">Log ind for at tilmelde dig</a></p>
         }
 
         @if (Days.Count == 0)
@@ -72,6 +72,7 @@
                             <th>Center</th>
                             <th>Instruktør</th>
                             <th>Ledige pladser</th>
+                            <th><span class="visually-hidden">Holdoplysninger</span></th>
                             @if (IsLoggedIn)
                             {
                                 <th><span class="visually-hidden">Handling</span></th>
@@ -81,7 +82,7 @@
                     <tbody>
                         @foreach (ClassSessionResponse session in day.ClassSessions)
                         {
-                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" HoldsSeat="HeldClassSessions.Contains(session.Id)" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" />
+                            <ClassSessionRow Session="session" IsLoggedIn="IsLoggedIn" HoldsSeat="HeldClassSessions.Contains(session.Id)" OnBook="BookAsync" OnJoinWaitlist="JoinWaitlistAsync" IsExpanded="session.Id == ShownClassSessionId" DetailsHref="@DetailsHref(session.Id)" />
                         }
                     </tbody>
                 </table>

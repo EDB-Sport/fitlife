@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Deque.AxeCore.Playwright" />
     <PackageReference Include="Microsoft.Playwright.NUnit" />
     <!-- FakeTimeProvider, so an ApiSeed test knows the start the helper schedules on (#937) -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />

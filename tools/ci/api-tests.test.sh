@@ -234,13 +234,14 @@ check "API_TESTS_BUILD=0 doesn't build" has_call '^docker compose --profile full
 
 # 6. Every collection logs in, and the gateway's log-in burst (.env.example: 10) must cover all of them
 #    in one run, or the collection after the limit gets 429 (#556). 11 log-ins here, one more than .env.example allows.
+#    A password change (PUT .../accounts/me/password, #1195) is in the same zone, so it counts as a log-in.
 repo=$(fixture)
 printf 'LOGIN_RATE_BURST=10\n' >> "$repo/deploy/compose/.env.example"
 logins=$(for _ in $(seq 11); do printf '{"request":{"method":"POST","url":{"raw":"{{baseUrl}}/api/identity/tokens"}}},'; done)
 echo "{\"item\":[${logins%,}]}" > "$repo/tests/postman/services/logins.postman_collection.json"
 run "$repo"
 burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
-logins_in_run=$(grep -ho 'identity/tokens' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
+logins_in_run=$(grep -hoE 'identity/(tokens|accounts/me/password)' "$repo"/tests/postman/*/*.postman_collection.json | wc -l)
 check "the CI stack's log-in burst covers every log-in of one run" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$logins_in_run"
 check "the run with 11 log-ins still passes" [ "$status" -eq 0 ]
 
@@ -252,7 +253,7 @@ for collection in "$here"/../../tests/postman/*/*.postman_collection.json; do
 done
 run "$repo"
 burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$repo/deploy/compose/.env")
-repo_logins=$(grep -ho 'identity/tokens' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
+repo_logins=$(grep -hoE 'identity/(tokens|accounts/me/password)' "$here"/../../tests/postman/*/*.postman_collection.json | wc -l)
 check "the CI burst covers the log-ins of this repo's collections in one run ($repo_logins)" bash -c '[ -n "$1" ] && [ "$1" -ge "$2" ]' _ "$burst" "$repo_logins"
 check "this repo's collections pass with the CI burst" [ "$status" -eq 0 ]
 

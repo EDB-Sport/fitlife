@@ -73,7 +73,7 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">Where, what, with whom, when, how long and how many seats.</param>
     /// <param name="scheduleClassSession">Checks the request and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    /// <response code="400">The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), the instructor's name is missing (code InstructorNameMissing), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).</response>
+    /// <response code="400">The start is not after now or over a year ahead (code StartNotInTheFuture or StartTooFarAhead), the capacity or the duration is under 1 or over the limit (code CapacityUnderOne, CapacityOverLimit, DurationUnderOneMinute or DurationOverLimit), the instructor's name is missing or too long (code InstructorNameMissing or InstructorNameTooLong), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).</response>
     /// <response code="403">The token has neither the role Træner nor Admin, or a Træner chose another account to lead it (code NotYourClassSession).</response>
     /// <response code="404">No such center (code CenterNotFound) or class type (code ClassTypeNotFound).</response>
     /// <response code="409">The instructor leads another class session at that time (code InstructorBusy).</response>
@@ -84,9 +84,13 @@ public sealed class ClassScheduleController : ControllerBase
     [ProblemCodes(
         StatusCodes.Status400BadRequest,
         nameof(ScheduleClassSessionOutcome.StartNotInTheFuture),
+        nameof(ScheduleClassSessionOutcome.StartTooFarAhead),
         nameof(ScheduleClassSessionOutcome.CapacityUnderOne),
+        nameof(ScheduleClassSessionOutcome.CapacityOverLimit),
         nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute),
+        nameof(ScheduleClassSessionOutcome.DurationOverLimit),
         nameof(ScheduleClassSessionOutcome.InstructorNameMissing),
+        nameof(ScheduleClassSessionOutcome.InstructorNameTooLong),
         nameof(ScheduleClassSessionOutcome.PersonalTrainingShape))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ScheduleClassSessionOutcome.CenterNotFound), nameof(ScheduleClassSessionOutcome.ClassTypeNotFound))]
     [ProblemCodes(StatusCodes.Status409Conflict, nameof(ScheduleClassSessionOutcome.InstructorBusy))]
@@ -113,31 +117,46 @@ public sealed class ClassScheduleController : ControllerBase
             StaffAccountOfToken(),
             request.InstructorAccountId);
         ScheduleClassSessionResult result = await scheduleClassSession.Handle(command, cancellationToken).ConfigureAwait(false);
-        switch (result.Outcome)
+        if (result is { Outcome: ScheduleClassSessionOutcome.Scheduled, ClassSession: { } classSession })
         {
-            case ScheduleClassSessionOutcome.Scheduled when result.ClassSession is { } classSession:
-                return StatusCode(StatusCodes.Status201Created, ClassSessionResponse.Of(classSession));
-            case ScheduleClassSessionOutcome.StartNotInTheFuture:
-                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The start time must be after now.", nameof(ScheduleClassSessionOutcome.StartNotInTheFuture));
-            case ScheduleClassSessionOutcome.CapacityUnderOne:
-                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The capacity must be at least 1.", nameof(ScheduleClassSessionOutcome.CapacityUnderOne));
-            case ScheduleClassSessionOutcome.DurationUnderOneMinute:
-                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The duration must be at least 1 minute.", nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute));
-            case ScheduleClassSessionOutcome.InstructorNameMissing:
-                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The instructor's name is missing.", nameof(ScheduleClassSessionOutcome.InstructorNameMissing));
-            case ScheduleClassSessionOutcome.PersonalTrainingShape:
-                return ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "Personal training lasts 30 minutes and has one seat.", nameof(ScheduleClassSessionOutcome.PersonalTrainingShape));
-            case ScheduleClassSessionOutcome.CenterNotFound:
-                return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such center.", nameof(ScheduleClassSessionOutcome.CenterNotFound));
-            case ScheduleClassSessionOutcome.ClassTypeNotFound:
-                return ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class type.", nameof(ScheduleClassSessionOutcome.ClassTypeNotFound));
-            case ScheduleClassSessionOutcome.NotYourClassSession:
-                return ReservationProblems.Create(this, StatusCodes.Status403Forbidden, "A Træner schedules only their own class sessions.", nameof(ScheduleClassSessionOutcome.NotYourClassSession));
-            case ScheduleClassSessionOutcome.InstructorBusy:
-                return ReservationProblems.Create(this, StatusCodes.Status409Conflict, "The instructor leads another class session at that time.", nameof(ScheduleClassSessionOutcome.InstructorBusy));
-            default:
-                throw new UnreachableException($"ScheduleClassSessionOutcome.{result.Outcome} has no status code.");
+            return StatusCode(StatusCodes.Status201Created, ClassSessionResponse.Of(classSession));
         }
+
+        return ScheduleProblem(result.Outcome);
+    }
+
+    private ObjectResult ScheduleProblem(ScheduleClassSessionOutcome outcome)
+    {
+        return outcome switch
+        {
+            ScheduleClassSessionOutcome.StartNotInTheFuture =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The start time must be after now.", nameof(ScheduleClassSessionOutcome.StartNotInTheFuture)),
+            ScheduleClassSessionOutcome.StartTooFarAhead =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The start time must be at most a year ahead.", nameof(ScheduleClassSessionOutcome.StartTooFarAhead)),
+            ScheduleClassSessionOutcome.CapacityUnderOne =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The capacity must be at least 1.", nameof(ScheduleClassSessionOutcome.CapacityUnderOne)),
+            ScheduleClassSessionOutcome.CapacityOverLimit =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, $"The capacity must be at most {Capacity.Max}.", nameof(ScheduleClassSessionOutcome.CapacityOverLimit)),
+            ScheduleClassSessionOutcome.DurationUnderOneMinute =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The duration must be at least 1 minute.", nameof(ScheduleClassSessionOutcome.DurationUnderOneMinute)),
+            ScheduleClassSessionOutcome.DurationOverLimit =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, $"The duration must be at most {ClassSessionDetails.MaxDuration.TotalMinutes} minutes.", nameof(ScheduleClassSessionOutcome.DurationOverLimit)),
+            ScheduleClassSessionOutcome.InstructorNameMissing =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "The instructor's name is missing.", nameof(ScheduleClassSessionOutcome.InstructorNameMissing)),
+            ScheduleClassSessionOutcome.InstructorNameTooLong =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, $"The instructor's name must be at most {Instructor.MaxNameLength} characters.", nameof(ScheduleClassSessionOutcome.InstructorNameTooLong)),
+            ScheduleClassSessionOutcome.PersonalTrainingShape =>
+                ReservationProblems.Create(this, StatusCodes.Status400BadRequest, "Personal training lasts 30 minutes and has one seat.", nameof(ScheduleClassSessionOutcome.PersonalTrainingShape)),
+            ScheduleClassSessionOutcome.CenterNotFound =>
+                ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such center.", nameof(ScheduleClassSessionOutcome.CenterNotFound)),
+            ScheduleClassSessionOutcome.ClassTypeNotFound =>
+                ReservationProblems.Create(this, StatusCodes.Status404NotFound, "No such class type.", nameof(ScheduleClassSessionOutcome.ClassTypeNotFound)),
+            ScheduleClassSessionOutcome.NotYourClassSession =>
+                ReservationProblems.Create(this, StatusCodes.Status403Forbidden, "A Træner schedules only their own class sessions.", nameof(ScheduleClassSessionOutcome.NotYourClassSession)),
+            ScheduleClassSessionOutcome.InstructorBusy =>
+                ReservationProblems.Create(this, StatusCodes.Status409Conflict, "The instructor leads another class session at that time.", nameof(ScheduleClassSessionOutcome.InstructorBusy)),
+            _ => throw new UnreachableException($"ScheduleClassSessionOutcome.{outcome} has no status code."),
+        };
     }
 
     /// <summary>
@@ -193,11 +212,13 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="request">The new start time.</param>
     /// <param name="changeStart">Moves and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="400">The new start is over a year ahead (code StartTooFarAhead).</response>
     /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new start is not after now (code StartNotInTheFuture), the instructor leads another class session at that time (code InstructorBusy), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/start")]
     [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ChangeClassSessionStartOutcome.NotYourClassSession))]
+    [ProblemCodes(StatusCodes.Status400BadRequest, nameof(ChangeClassSessionStartOutcome.StartTooFarAhead))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionStartOutcome.ClassSessionNotFound))]
     [ProblemCodes(
         StatusCodes.Status409Conflict,
@@ -210,6 +231,7 @@ public sealed class ClassScheduleController : ControllerBase
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -236,6 +258,8 @@ public sealed class ClassScheduleController : ControllerBase
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
             case ChangeClassSessionStartOutcome.StartNotInTheFuture:
                 return CodedProblem(StatusCodes.Status409Conflict, "The new start time must be after now.", outcome.ToString());
+            case ChangeClassSessionStartOutcome.StartTooFarAhead:
+                return CodedProblem(StatusCodes.Status400BadRequest, "The new start time must be at most a year ahead.", outcome.ToString());
             case ChangeClassSessionStartOutcome.InstructorBusy:
                 return CodedProblem(StatusCodes.Status409Conflict, "The instructor leads another class session at that time.", outcome.ToString());
             default:
@@ -252,10 +276,12 @@ public sealed class ClassScheduleController : ControllerBase
     /// <param name="changeCapacity">Changes and saves the class session.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="403">The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).</response>
+    /// <response code="400">The new capacity is over 200 seats (code CapacityOverLimit).</response>
     /// <response code="404">No such class session (code ClassSessionNotFound).</response>
     /// <response code="409">The class session is cancelled (code ClassSessionCancelled), has started (code ClassSessionStarted), the new capacity is under 1 (code CapacityUnderOne) or under the reservations (code CapacityUnderReservations), it is personal training (code PersonalTrainingShape), or another request changed it at the same time (code ConcurrentChange).</response>
     [HttpPut("{id:guid}/capacity")]
     [ProblemCodes(StatusCodes.Status403Forbidden, nameof(ChangeClassSessionCapacityOutcome.NotYourClassSession))]
+    [ProblemCodes(StatusCodes.Status400BadRequest, nameof(ChangeClassSessionCapacityOutcome.CapacityOverLimit))]
     [ProblemCodes(StatusCodes.Status404NotFound, nameof(ChangeClassSessionCapacityOutcome.ClassSessionNotFound))]
     [ProblemCodes(
         StatusCodes.Status409Conflict,
@@ -269,6 +295,7 @@ public sealed class ClassScheduleController : ControllerBase
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -295,6 +322,8 @@ public sealed class ClassScheduleController : ControllerBase
                 return CodedProblem(StatusCodes.Status409Conflict, "The class session has started.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.CapacityUnderOne:
                 return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least 1.", outcome.ToString());
+            case ChangeClassSessionCapacityOutcome.CapacityOverLimit:
+                return CodedProblem(StatusCodes.Status400BadRequest, $"The capacity must be at most {Capacity.Max}.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.CapacityUnderReservations:
                 return CodedProblem(StatusCodes.Status409Conflict, "The capacity must be at least the number of reservations.", outcome.ToString());
             case ChangeClassSessionCapacityOutcome.PersonalTrainingShape:

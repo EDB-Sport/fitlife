@@ -21,6 +21,9 @@ public static class PortalRoutes
     /// </summary>
     public const string Dashboard = "/overblik";
 
+    /// <summary>A logged-in person changes their own password (#1195). Any role.</summary>
+    public const string ChangeSecret = "/skift-adgangskode";
+
     /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
     public const string AdminAccounts = "/admin/konti";
 

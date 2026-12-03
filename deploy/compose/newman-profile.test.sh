@@ -13,6 +13,7 @@
 #      to newman-reports/, which api-tests.sh writes (a folder compose creates is root's on Linux)
 #   5. its image is pinned, and Newman and htmlextra are the versions CI installs (.github/workflows/api-tests.yml)
 #   6. member-portal mounts status/ read-only and is told the report's path
+#   7. the report leaves out headers and bodies, so no password or token is in it (#952)
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -81,6 +82,10 @@ done
 portal=$(service "$COMPOSE_DIR/services.yml" member-portal)
 has "member-portal mounts status/ read-only" "$portal" "../../status:/app/status:ro"
 has "member-portal is told the report's path" "$portal" "DevTools__NewmanReportPath: /app/status/newman/smoke-thin-slice.html"
+
+# 7. The status page serves the report without a log-in, so it leaves out what holds the run's secrets (#952): the
+# log-in's password is a request body, its token a response body, and the bearer token an Authorization header
+has "the report leaves out request and response headers and bodies" "$newman" "--reporter-htmlextra-skipSensitiveData"
 
 if (( failures > 0 )); then
   printf '%d check(s) failed\n' "$failures" >&2

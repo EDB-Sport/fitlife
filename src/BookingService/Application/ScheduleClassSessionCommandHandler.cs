@@ -70,9 +70,24 @@ public sealed class ScheduleClassSessionCommandHandler
             return ScheduleClassSessionOutcome.NotYourClassSession;
         }
 
+        if (WhyTheTimeAndSeatsAreRefused(command) is { } refused)
+        {
+            return refused;
+        }
+
+        return WhyTheDurationNameOrShapeIsRefused(command);
+    }
+
+    private ScheduleClassSessionOutcome? WhyTheTimeAndSeatsAreRefused(ScheduleClassSessionCommand command)
+    {
         if (command.StartsAt <= _clock.GetUtcNow())
         {
             return ScheduleClassSessionOutcome.StartNotInTheFuture;
+        }
+
+        if (ClassSession.IsTooFarAhead(command.StartsAt, _clock))
+        {
+            return ScheduleClassSessionOutcome.StartTooFarAhead;
         }
 
         if (command.Capacity < 1)
@@ -80,14 +95,34 @@ public sealed class ScheduleClassSessionCommandHandler
             return ScheduleClassSessionOutcome.CapacityUnderOne;
         }
 
+        if (command.Capacity > Capacity.Max)
+        {
+            return ScheduleClassSessionOutcome.CapacityOverLimit;
+        }
+
+        return null;
+    }
+
+    private static ScheduleClassSessionOutcome? WhyTheDurationNameOrShapeIsRefused(ScheduleClassSessionCommand command)
+    {
         if (command.DurationMinutes < 1)
         {
             return ScheduleClassSessionOutcome.DurationUnderOneMinute;
         }
 
+        if (command.DurationMinutes > ClassSessionDetails.MaxDuration.TotalMinutes)
+        {
+            return ScheduleClassSessionOutcome.DurationOverLimit;
+        }
+
         if (string.IsNullOrWhiteSpace(command.InstructorName))
         {
             return ScheduleClassSessionOutcome.InstructorNameMissing;
+        }
+
+        if (command.InstructorName.Length > Instructor.MaxNameLength)
+        {
+            return ScheduleClassSessionOutcome.InstructorNameTooLong;
         }
 
         if (command.ClassTypeId == PersonalTraining.ClassTypeId && !PersonalTraining.HasItsShape(command.DurationMinutes, command.Capacity))

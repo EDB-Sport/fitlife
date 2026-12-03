@@ -20,6 +20,32 @@ public sealed class InstructorTests
     }
 
     [Test]
+    public void Instructor_WithANameOfTheLongestLength_IsCreated()
+    {
+        // Arrange (#1206): a name is at most 100 characters
+        string name = new('a', 100);
+
+        // Act
+        var instructor = new Instructor(name);
+
+        // Assert
+        Assert.That(instructor.Name, Is.EqualTo(name));
+    }
+
+    [Test]
+    public void Instructor_WithANameOneCharacterOverTheLongest_IsRejected()
+    {
+        // Arrange: one character past the limit
+        string name = new('a', 101);
+
+        // Act
+        Action create = () => _ = new Instructor(name);
+
+        // Assert
+        Assert.That(create, Throws.InstanceOf<ArgumentOutOfRangeException>());
+    }
+
+    [Test]
     public void Instructor_WithAName_KeepsIt()
     {
         // Arrange

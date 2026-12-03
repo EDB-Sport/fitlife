@@ -89,6 +89,8 @@ public sealed class BecomeMemberTests : IDisposable
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(page, Does.Contain("Din konto er oprettet, men vi kunne ikke melde dig ind. Prøv igen."));
+        Assert.That(page, Does.Contain("<a href=\"/log-ind\""), "The page has no next step for the account it just made (#1099).");
+        Assert.That(page, Does.Not.Contain("<form"), "The page still asks for the account it just made.");
         Assert.That(page, Does.Not.Contain("id=\"password\""), "The page still asks for the account it just made.");
     }
 
@@ -107,6 +109,7 @@ public sealed class BecomeMemberTests : IDisposable
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(page, Does.Contain("<a href=\"/mit-medlemskab\""), "The page has no way to pay the missing fee (#1099).");
         Assert.That(page, Does.Not.Contain("<form"));
     }
 

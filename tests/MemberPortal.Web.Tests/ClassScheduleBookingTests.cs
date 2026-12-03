@@ -61,6 +61,21 @@ public sealed class ClassScheduleBookingTests : BunitContext
     }
 
     [Test]
+    public void ClassSchedule_WhenLoggedIn_TheActionColumnsHeader_HasText()
+    {
+        // Arrange: axe's empty-table-header rule wants every header cell to have text (#965)
+        LoggedIn();
+        _booking.ClassSessions = [Session(freeSeats: 3)];
+
+        // Act
+        IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
+
+        // Assert: the header over the buttons has a word, visually hidden
+        IReadOnlyList<IElement> headers = cut.FindAll("thead th");
+        Assert.That(headers[^1].TextContent.Trim(), Is.EqualTo("Handling"));
+    }
+
+    [Test]
     public void ClassSchedule_WhenLoggedInOnAFullClassSession_ShowsSkrivPaaVentelisteAndNoBook()
     {
         // Arrange

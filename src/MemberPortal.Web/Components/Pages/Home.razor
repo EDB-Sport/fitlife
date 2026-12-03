@@ -11,47 +11,40 @@
 else
 {
     <div class="container py-4">
-        <div class="row align-items-center mb-5">
-            <div class="col-lg-8">
-                <span class="badge-quiet mb-2">Lokal &amp; venlig</span>
-                <h1 class="display-5 fw-bold mb-3">Velkommen til FitLife Digital</h1>
-                <p class="lead text-muted">
-                    Et imødekommende fitnessfællesskab lige om hjørnet. Her er plads til alle – uanset om du er begynder, senior, en travl familie eller bare vil i gang igen.
-                </p>
-            </div>
-        </div>
+        <p class="badge-quiet mb-2">Lokal &amp; venlig</p>
+        <PageHeading Text="Velkommen til FitLife Digital" />
+        <p class="lead text-muted">
+            Et imødekommende fitnessfællesskab lige om hjørnet. Her er plads til alle – uanset om du er begynder, senior, en travl familie eller bare vil i gang igen.
+        </p>
 
-        <div class="row g-4">
-            <div class="col-md-4">
-                <div class="card h-100 border-0 shadow-sm p-3">
-                    <div class="card-body">
-                        <h2 class="card-title h5 fw-semibold">Fællesskab &amp; nærvær</h2>
-                        <p class="card-text text-muted">
-                            Motion uden præstationspres. Vi lægger vægt på godt humør, gensidig støtte og en hyggelig kaffestund efter træning.
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card h-100 border-0 shadow-sm p-3">
-                    <div class="card-body">
-                        <h2 class="card-title h5 fw-semibold">Hold for enhver</h2>
-                        <p class="card-text text-muted">
-                            Fra blid yoga og styrketræning til udeliv og seniorhold. Vores instruktører møder dig der, hvor du er.
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card h-100 border-0 shadow-sm p-3">
-                    <div class="card-body">
-                        <h2 class="card-title h5 fw-semibold">Nem reservation</h2>
-                        <p class="card-text text-muted">
-                            Find dine foretrukne hold og reserver plads med ét klik direkte i medlemsportalen.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
+        @* The two ways in (#1096): Bliv medlem is the page's one main action, Log ind the second choice *@
+        <p class="d-flex flex-wrap gap-2 mb-4">
+            <a class="btn btn-primary" href="/bliv-medlem">Bliv medlem</a>
+            <a class="btn btn-secondary" href="/log-ind">Log ind</a>
+        </p>
+
+        <section>
+            <h2>Seks centre</h2>
+            <p>FitLife har seks centre. Træn i den, der passer dig bedst.</p>
+            <ul class="centre-list list-unstyled">
+                <li class="list-group-item">FitLife Center 1</li>
+                <li class="list-group-item">FitLife Center 2</li>
+                <li class="list-group-item">FitLife Center 3</li>
+                <li class="list-group-item">FitLife Center 4</li>
+                <li class="list-group-item">FitLife Center 5</li>
+                <li class="list-group-item">FitLife Center 6</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Hold for enhver</h2>
+            <p>Vælg mellem fire holdtyper:</p>
+            <ul class="holdtype-list list-unstyled">
+                <li class="list-group-item">Spinning</li>
+                <li class="list-group-item">Yoga</li>
+                <li class="list-group-item">Crossfit</li>
+                <li class="list-group-item">Personlig træning</li>
+            </ul>
+        </section>
     </div>
 }

@@ -45,6 +45,7 @@ try
     builder.Services.AddScoped<CreateAccountHandler>();
     builder.Services.AddScoped<GetAccountsHandler>();
     builder.Services.AddScoped<ChangeRoleHandler>(); // an Admin gives or takes the role Træner (#365)
+    builder.Services.AddScoped<ChangePasswordHandler>(); // a logged-in person changes their own password (#1195)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<TokenWriter>(); // reads Jwt:SigningKey when it writes a token, so the app starts without one
     builder.Services.AddScoped<LogInHandler>();

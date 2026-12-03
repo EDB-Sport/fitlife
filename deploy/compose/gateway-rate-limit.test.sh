@@ -84,7 +84,8 @@ fi
 
 # 2. The location of every spelling of the log-in path (#366) and the password change path (#1195).
 for path in /api/identity/tokens /api/identity/tokens/ /api/identity/Tokens /api/identity/TOKENS/ \
-  /api/identity/accounts/me/password; do
+  /api/identity/accounts/me/password /api/identity/accounts/me/password/ \
+  /api/identity/Accounts/Me/Password /api/identity/ACCOUNTS/ME/PASSWORD/; do
   picked=$(location_for "$path")
   body=$(location_body "$picked")
   if [[ -z $body ]]; then

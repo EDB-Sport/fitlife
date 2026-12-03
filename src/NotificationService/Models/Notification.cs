@@ -14,6 +14,13 @@ namespace NotificationService.Models;
 /// <param name="OccurredAt">When it was sent.</param>
 public sealed record Notification(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt)
 {
+    /// <summary>Whether it is about one of Booking's events: all that a Træner reads of a member's Notifikationslog (#1278).</summary>
+    /// <returns>True for a reservation, a cancelled reservation, and a cancelled or changed class session.</returns>
+    public bool IsFromBooking()
+    {
+        return Kind is nameof(ReservationMade) or nameof(ReservationCancelled) or nameof(ClassSessionCancelled) or nameof(ClassSessionChanged);
+    }
+
     /// <summary>The confirmation of a reservation.</summary>
     /// <param name="reservationMade">The event from Booking.</param>
     /// <param name="occurredAt">When it is sent.</param>

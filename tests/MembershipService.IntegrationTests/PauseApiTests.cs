@@ -16,7 +16,7 @@ namespace MembershipService.IntegrationTests;
 /// The clock stands still at the moment the tests start, so "today" can't change during a test; it is the real time,
 /// so the test tokens stay valid.
 /// </summary>
-public sealed class PauseApiTests
+public sealed partial class PauseApiTests
 {
     private static readonly Uri PauseUri = new("/members/me/pause", UriKind.Relative);
 
@@ -240,52 +240,6 @@ public sealed class PauseApiTests
             Assert.That(body.RootElement.GetProperty("pausedFrom").ValueKind, Is.EqualTo(JsonValueKind.Null));
             Assert.That(body.RootElement.GetProperty("pausedTo").ValueKind, Is.EqualTo(JsonValueKind.Null));
         });
-    }
-
-    [Test]
-    public async Task Pause_StartingBeforeToday_Returns409WithItsCode()
-    {
-        // Arrange
-        using HttpClient client = await JoinedClient().ConfigureAwait(false);
-
-        // Act
-        using HttpResponseMessage response = await Pause(client, Iso(Today.AddDays(-1)), Iso(Today.AddDays(30))).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
-        using JsonDocument body = await Body(response).ConfigureAwait(false);
-        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("PauseStartsInThePast"));
-    }
-
-    [Test]
-    public async Task Pause_StartingThisMonth_Returns409WithItsCode()
-    {
-        // Arrange
-        using HttpClient client = await JoinedClient().ConfigureAwait(false);
-
-        // Act
-        using HttpResponseMessage response = await Pause(client, Iso(Today), Iso(LastDayOf(NextMonth))).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        using JsonDocument body = await Body(response).ConfigureAwait(false);
-        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("PauseStartsThisMonth"));
-    }
-
-    [Test]
-    public async Task Pause_EndingOnItsStart_Returns409WithItsCode()
-    {
-        // Arrange
-        using HttpClient client = await JoinedClient().ConfigureAwait(false);
-
-        // Act
-        using HttpResponseMessage response = await Pause(client, Iso(NextMonth), Iso(NextMonth)).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        using JsonDocument body = await Body(response).ConfigureAwait(false);
-        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("PauseEndsBeforeItStarts"));
     }
 
     [TestCase("not-a-date")]

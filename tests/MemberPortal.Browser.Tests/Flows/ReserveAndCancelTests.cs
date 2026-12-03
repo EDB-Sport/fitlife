@@ -91,10 +91,10 @@ public sealed class ReserveAndCancelTests : TracedPageTest
         await Expect(NavLink("Mine hold")).ToBeVisibleAsync().ConfigureAwait(false);
     }
 
-    // The row of the class session the test scheduled: the instructor name is unique per run (#937)
+    // The row of the class session the test scheduled, by the test id the schedule gives each row (#941)
     private ILocator RowOf(SeededClassSession classSession)
     {
-        return Page.Locator("tbody tr").Filter(new() { HasText = classSession.InstructorName });
+        return Page.GetByTestId($"class-session-{classSession.Id}");
     }
 
     // The nav's link, not the dashboard's link with the same text (#735)

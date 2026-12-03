@@ -96,6 +96,27 @@ public sealed class ChangeClassSessionStartApiTests
     }
 
     [Test]
+    public async Task PutStart_OverOneYearAhead_ReturnsBadRequestAndSavesNothing()
+    {
+        // Arrange (#1206): a class session starts at most a year ahead
+        using BookingApiFactory factory = Factory();
+        ClassSession classSession = await StoredAsync(factory).ConfigureAwait(false);
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
+
+        // Act
+        using HttpResponseMessage response = await client.PutAsJsonAsync(StartOf(classSession.Id), new ChangeStartRequest(Now.AddDays(366))).ConfigureAwait(false);
+
+        // Assert
+        (HttpStatusCode Status, string? Code) problem = await StatusAndCodeAsync(response).ConfigureAwait(false);
+        ClassSession? stored = await ReadAsync(factory, classSession.Id).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(problem, Is.EqualTo((HttpStatusCode.BadRequest, "StartTooFarAhead")));
+            Assert.That(stored?.StartTime, Is.EqualTo(classSession.StartTime));
+        });
+    }
+
+    [Test]
     public async Task PutStart_AfterTheClassSessionHasStarted_ReturnsConflict()
     {
         // Arrange: started five minutes ago (#538)

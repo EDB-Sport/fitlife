@@ -1,6 +1,7 @@
 @using MemberPortal.Web.Clients.Booking
 
-<tr>
+@* Browser tests tell repeated rows apart by this id (#941); buttons and fields are found by their name instead *@
+<tr data-testid="class-session-@Session.Id">
     <td class="time">@Time</td>
     <td class="class-type">@Session.ClassTypeName</td>
     <td class="center">@Session.CenterName</td>

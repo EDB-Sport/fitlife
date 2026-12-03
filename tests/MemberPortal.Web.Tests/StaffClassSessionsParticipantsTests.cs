@@ -24,6 +24,7 @@ public sealed class StaffClassSessionsParticipantsTests : BunitContext
     {
         Services.AddSingleton<IBookingClient>(new FakeBookingClient { ClassSessions = [Spinning, Yoga] });
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Test]

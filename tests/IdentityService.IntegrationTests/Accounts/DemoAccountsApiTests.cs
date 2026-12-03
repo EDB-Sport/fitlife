@@ -105,5 +105,10 @@ public sealed class DemoAccountsApiTests
         {
             return _accounts.SaveRolesAsync(account, cancellationToken);
         }
+
+        public Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken)
+        {
+            return _accounts.SavePasswordHashAsync(account, cancellationToken);
+        }
     }
 }

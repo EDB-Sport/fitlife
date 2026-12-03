@@ -74,6 +74,10 @@ public static class StaffTexts
         {
             "InstructorBusy" => InstructorBusy,
             "PersonalTrainingShape" => PersonalTrainingShape,
+            "CapacityOverLimit" => ErrorSentences.CapacityOverLimit,
+            "DurationOverLimit" => ErrorSentences.DurationOverLimit,
+            "StartTooFarAhead" => ErrorSentences.StartTooFarAhead,
+            "InstructorNameTooLong" => ErrorSentences.InstructorNameTooLong,
             _ => ScheduleRejected,
         };
     }
@@ -91,6 +95,8 @@ public static class StaffTexts
             "StartNotInTheFuture" => StartNotInTheFuture,
             "CapacityUnderOne" => CapacityUnderOne,
             "CapacityUnderReservations" => CapacityUnderReservations,
+            "CapacityOverLimit" => ErrorSentences.CapacityOverLimit,
+            "StartTooFarAhead" => ErrorSentences.StartTooFarAhead,
             "ConcurrentChange" => ConcurrentChange,
             "InstructorBusy" => InstructorBusy,
             "NotYourClassSession" => NotYourClassSession,

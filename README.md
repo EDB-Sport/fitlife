@@ -47,7 +47,7 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 **3. The main flow: a waitlist seat.** Member A waits for a seat on a full class session, member B cancels, and A gets the seat by itself.
 
 1. Open `/hold` without logging in. You see the class schedule by day, with the free seats of each class session, and "Log ind for at tilmelde dig".
-2. Sign up member A at `/bliv-medlem` with a name, an e-mail address and a password of at least 8 characters. You are logged in as a member with an active membership and land on the status page.
+2. Sign up member A at `/bliv-medlem` with a name, an e-mail address and a password of at least 8 characters. You are logged in as a member with an active membership and land on Mit overblik (`/overblik`).
 3. On `/hold`, press "Tilmeld" on a class session. You see "Du har en plads på holdet."
 4. Open `/mine-hold`. The reservation is listed with its class type, centre and start. Press "Afmeld": you see "Din tilmelding er afmeldt." and the list is empty.
 5. A waitlist needs a full class session. Log out ("Log ud"), log in as the Træner, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up member B at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".

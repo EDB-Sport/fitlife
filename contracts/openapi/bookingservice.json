@@ -107,7 +107,7 @@
             }
           },
           "400": {
-            "description": "The start is not after now (code StartNotInTheFuture), the capacity or the duration is under 1 (code CapacityUnderOne or DurationUnderOneMinute), the instructor's name is missing (code InstructorNameMissing), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).",
+            "description": "The start is not after now or over a year ahead (code StartNotInTheFuture or StartTooFarAhead), the capacity or the duration is under 1 or over the limit (code CapacityUnderOne, CapacityOverLimit, DurationUnderOneMinute or DurationOverLimit), the instructor's name is missing or too long (code InstructorNameMissing or InstructorNameTooLong), or it is personal training of another length than 30 minutes or with more than one seat (code PersonalTrainingShape).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -121,9 +121,13 @@
                         "code": {
                           "enum": [
                             "StartNotInTheFuture",
+                            "StartTooFarAhead",
                             "CapacityUnderOne",
+                            "CapacityOverLimit",
                             "DurationUnderOneMinute",
+                            "DurationOverLimit",
                             "InstructorNameMissing",
+                            "InstructorNameTooLong",
                             "PersonalTrainingShape"
                           ],
                           "type": "string",
@@ -431,6 +435,32 @@
               }
             }
           },
+          "400": {
+            "description": "The new start is over a year ahead (code StartTooFarAhead).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "StartTooFarAhead"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "403": {
             "description": "The token has neither the role Træner nor Admin, or the class session is another Træner's (code NotYourClassSession).",
             "content": {
@@ -575,6 +605,32 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The new capacity is over 200 seats (code CapacityOverLimit).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "CapacityOverLimit"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

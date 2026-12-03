@@ -1,7 +1,7 @@
 namespace MemberPortal.Web.Components.Pages.Account;
 
 /// <summary>
-/// The Danish sentences of the account pages <c>/log-ind</c> and <c>/bliv-medlem</c> (Konto, #732). The sentences that more
+/// The Danish sentences of the account pages <c>/log-ind</c>, <c>/bliv-medlem</c> (Konto, #732) and <c>/skift-adgangskode</c> (#1195). The sentences that more
 /// pages share, such as a service's rejection codes, are in <see cref="ErrorSentences"/>.
 /// </summary>
 public static class AccountTexts
@@ -23,6 +23,24 @@ public static class AccountTexts
 
     /// <summary>The form "Bliv medlem" with a name over 100 characters.</summary>
     public const string NameTooLong = "Navnet må højst være på 100 tegn.";
+
+    /// <summary>"Skift adgangskode" (#1195): Identity changed the password.</summary>
+    public const string SecretChanged = "Din adgangskode er skiftet. Brug den nye, næste gang du logger ind.";
+
+    /// <summary>"Skift adgangskode": Identity's 409 <c>WrongPassword</c>.</summary>
+    public const string WrongCurrentSecret = "Den nuværende adgangskode er forkert. Din adgangskode er ikke skiftet.";
+
+    /// <summary>"Skift adgangskode": Identity's 400, the rule of a new account's password.</summary>
+    public const string NewSecretTooShort = "Den nye adgangskode skal være på mindst 8 tegn. Din adgangskode er ikke skiftet.";
+
+    /// <summary>"Skift adgangskode" without the current password.</summary>
+    public const string CurrentSecretRequired = "Skriv din nuværende adgangskode.";
+
+    /// <summary>"Skift adgangskode" without a new password.</summary>
+    public const string NewSecretRequired = "Skriv en ny adgangskode.";
+
+    /// <summary>"Skift adgangskode" with two different new passwords.</summary>
+    public const string NewSecretsDiffer = "De to nye adgangskoder er ikke ens.";
 
     /// <summary>The local stack's choice on "Bliv medlem" (#901): the payment mock declines the first fee.</summary>
     public const string DeclineFirstPayment = "Lokal test: afvis den første betaling";

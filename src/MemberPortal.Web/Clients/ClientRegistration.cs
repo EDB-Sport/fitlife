@@ -13,7 +13,8 @@ public static class ClientRegistration
     /// <summary>
     /// Adds <see cref="IdentityClient"/> as the <see cref="IIdentityClient"/>: a typed client with the gateway's address from
     /// <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>,
-    /// which the Admin's calls need (#741). Logging in needs no token, and a request without the cookie gets no header.
+    /// which the Admin's calls need (#741). Logging in needs no token, and a request without the cookie gets no header. Also
+    /// <see cref="AccountPasswordClient"/> as the <see cref="IAccountPasswordClient"/> (#1195), the same way.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The service collection.</returns>
@@ -23,6 +24,9 @@ public static class ClientRegistration
         services.AddTransient<CorrelationIdHandler>();
         services.AddTransient<BearerTokenHandler>();
         services.AddHttpClient<IIdentityClient, IdentityClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
+        services.AddHttpClient<IAccountPasswordClient, AccountPasswordClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
 

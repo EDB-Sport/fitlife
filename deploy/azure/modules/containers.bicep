@@ -251,6 +251,10 @@ var serviceSettings = {
       name: 'RabbitMq__Port'
       value: string(rabbitmqPort)
     }
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
   ]
   mcp: [
     {
@@ -431,7 +435,7 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${grafanaPort}'
         }
         {
-          // Log-ins per client address on POST /api/identity/tokens (#366), as in compose. Above them: 429.
+          // Log-ins per client address on POST /api/identity/tokens (#366) and PUT /api/identity/accounts/me/password (#1195), as in compose. Above them: 429.
           name: 'LOGIN_RATE_LIMIT'
           value: '10r/m'
         }

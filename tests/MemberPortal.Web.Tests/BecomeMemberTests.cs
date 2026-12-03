@@ -172,10 +172,30 @@ public sealed class BecomeMemberTests : BunitContext
         // Act
         SubmitName(cut);
 
-        // Assert: it stays on the page, with the sentence and no form
+        // Assert: it stays on the page, with the sentence, a link to pay and no form (#1099)
         Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(cut.Find("a[href='/mit-medlemskab']").TextContent.Trim(), Is.EqualTo("Betal nu"));
         Assert.That(cut.FindAll("form"), Is.Empty);
         Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri + "bliv-medlem"), "It left the page.");
+    }
+
+    [Test]
+    public void BecomeMember_WhenJoiningFailsAfterTheAccountIsMade_ShowsTheSentenceAndLinksToLogIn()
+    {
+        // Arrange: a new person whose account is made, but Membership can't be asked
+        AddAuthorization();
+        _membership.Failure = new MembershipUnavailableException("Membership is not reachable.");
+        var cookie = new FakeCookie();
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>(parameters => parameters.AddCascadingValue(cookie.Request()));
+
+        // Act
+        SubmitAll(cut);
+
+        // Assert: the account exists, and the next step is a log-in (#1099)
+        Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.AccountMadeButNotJoined));
+        Assert.That(cut.Find("a[href='/log-ind']").TextContent.Trim(), Is.EqualTo("Log ind"));
+        Assert.That(cut.FindAll("form"), Is.Empty, "The page still asks for the account it just made.");
+        Assert.That(cookie.Ticket, Is.Not.Null, "The person wasn't logged in after the account was made.");
     }
 
     [Test]

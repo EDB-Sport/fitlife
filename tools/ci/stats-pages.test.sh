@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Tests for tools/ci/stats-pages.sh (issue #1185): the stats page of the GitHub Pages site, on made-up API answers
+# (tools/ci/stats-pages.fixtures/, two pages each, as gh --paginate prints them) and on the recorded ones of
+# delivery-metrics.fixtures and flow-metrics.fixtures, which the real delivery-metrics.sh and flow-metrics.sh read.
+# A stub `gh` serves them all, so nothing reaches GitHub.
+# Usage: tools/ci/stats-pages.test.sh   (exit code 0 = every case passes)
+. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+script="$here/stats-pages.sh"
+failures=0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# A stub gh that answers `gh api ...` from $FIXTURES; with STUB_FAIL set every call fails. Calls go to $FIXTURES/gh.log.
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "gh $*" >> "$FIXTURES/gh.log"
+[ -z "${STUB_FAIL:-}" ] || { echo "stub gh: API rate limit exceeded" >&2; exit 1; }
+[ "$1" = api ] || { echo "stub gh: not an api read: $*" >&2; exit 1; }
+case $* in
+  *mutation*) echo "stub gh: a mutation" >&2; exit 1 ;;
+  *'history('*) cat "$FIXTURES/counts.json"; exit ;;
+  *'pullRequests('*) cat "$FIXTURES/pull-requests.json"; exit ;;
+  *'issues('*) cat "$FIXTURES/issues.json"; exit ;;
+esac
+for arg in "$@"; do case $arg in repos/*) path=${arg%%\?*} ;; esac; done
+case ${path:-} in
+  */actions/workflows/*/runs) cat "$FIXTURES/$(basename "$(dirname "$path")")-runs.json" ;;
+  */actions/runs/*/jobs) id=$(basename "$(dirname "$path")"); cat "$FIXTURES/run-$id-jobs.json" 2>/dev/null || echo '{"jobs":[]}' ;;
+  *) echo "stub gh: no fixture for $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "$tmp/bin/gh"
+
+# The fixtures of this script and of the two it calls, in one folder
+fixtures=$tmp/fixtures && mkdir -p "$fixtures"
+cp "$here"/stats-pages.fixtures/*.json "$here"/delivery-metrics.fixtures/*.json "$here"/flow-metrics.fixtures/*.json "$fixtures/"
+
+site=$tmp/site
+page=$site/stats/index.html
+data=$site/stats/data.json
+run() { # run [env...]: runs the script on $fixtures into $site; sets out and status
+  rm -rf "$site" "$fixtures/gh.log"
+  out=$(cd "$tmp" && env -u GH -u MUTATION_SCORE FIXTURES="$fixtures" PATH="$tmp/bin:$PATH" REPO=o/r SITE="$site" \
+    NOW=2026-12-03T12:00:00Z "$@" "$script" 2>&1)
+  status=$?
+}
+test_report_captured() { test_report_tail out "${out-}"; }
+json() { jq -e "$1" "$data" >/dev/null 2>&1; }          # json <filter>: data.json makes the filter true
+html() { grep -qF -- "$1" "$page" 2>/dev/null; }      # html <text>: the page contains the text
+
+# 1. The fixed fixture (NOW is Thursday 3 December 2026; its week starts Monday 30 November)
+run
+expect "fixture: the script succeeds" [ "$status" -eq 0 ]
+expect "fixture: it writes stats/index.html" test -s "$page"
+expect "fixture: it writes stats/data.json" test -s "$data"
+expect "PRs: 12 weeks, the newest the week of 30 November" json '.pull_requests_merged_per_week | length == 12 and (last.week == "2026-11-30")'
+expect "PRs: each week's count is the search's issueCount (2 in the week of 30 November, 1 in that of 16 November)" \
+  json '[.pull_requests_merged_per_week[] | select(.merged > 0) | [.week, .merged]] == [["2026-11-16", 1], ["2026-11-30", 2]]'
+expect "PRs: a week counts the merged pull requests from Monday 00:00 to Sunday 23:59:59 UTC" \
+  grep -qF 'w20261130: search(query: "repo:o/r is:pr is:merged merged:2026-11-30T00:00:00Z..2026-12-06T23:59:59Z", type: ISSUE, first: 0) { issueCount }' "$fixtures/gh.log"
+expect "PRs: the oldest week is that of 14 September" grep -qF 'merged:2026-09-14T00:00:00Z..2026-09-20T23:59:59Z' "$fixtures/gh.log"
+expect "an empty week: the week of 23 November has 0 merged" \
+  json '.pull_requests_merged_per_week[] | select(.week == "2026-11-23") | .merged == 0'
+expect "an empty week: its bar is drawn, with the value 0" html '<title>Week of 2026-11-23: 0</title>'
+expect "commits: 28 days, the newest today" json '.commits_per_day | length == 28 and (last.day == "2026-12-03")'
+expect "commits: each day's count is the history's totalCount (4 on 10 November, 1, 0 and 3 from 1 December)" \
+  json '[.commits_per_day[] | select(.day >= "2026-12-01" or .commits > 0) | .commits] == [4, 1, 0, 3]'
+expect "commits: a day counts the commits on develop from 00:00 to 23:59:59 UTC" \
+  grep -qF 'd20261203: history(since: "2026-12-03T00:00:00Z", until: "2026-12-03T23:59:59Z") { totalCount }' "$fixtures/gh.log"
+expect "commits: the history is that of develop" grep -qF 'ref(qualifiedName: "refs/heads/develop")' "$fixtures/gh.log"
+expect "CI: 3 of 4 ended runs passed (cancelled doesn't count, October is before the 28 days)" \
+  json '.ci_on_develop | .runs == 4 and .passed == 3 and .pass_rate_percent == 75'
+expect "CI: the median wall time of the passed runs is 20 min (10, 20, 30)" json '.ci_on_develop.median_wall_time_seconds == 1200'
+expect "CI: the page shows the pass rate and wall time" html '75% (3 of 4 runs)'
+expect "CI: it asks for completed push runs of ci.yml on develop" \
+  grep -qE 'repos/o/r/actions/workflows/ci.yml/runs\?.*branch=develop.*event=push.*status=completed' "$fixtures/gh.log"
+expect "DORA: the table comes from delivery-metrics.sh" \
+  html '<tr><td>Deployment frequency</td><td>1 deployment in 1 week (1.0 per week)</td></tr>'
+expect "flow: the table comes from flow-metrics.sh" \
+  html '<tr><td>v0.1.0 Foundation</td><td>3</td><td>3.0 (3 in 1 week)</td><td>19 h 49 min (2 issues)</td><td>21 h 44 min</td><td>22 h 37 min</td></tr>'
+expect "flow: the line under the table is on the page" html 'Work in progress (open pull requests now): 5'
+expect "mutation score: no score file, so 'not run (#385)'" html 'not run (#385)'
+expect "mutation score: data.json has none" json '.mutation_score_percent == null'
+expect "the charts are inline SVG" html '<svg'
+expect "no external requests: every http URL on the page is a link to the repository" \
+  bash -c '! grep -oE "https?://[^\"<> ]*" "$1" | grep -vE "^https://github\.com/o/r([/\"]|$)"' _ "$page"
+expect "no script and no stylesheet from elsewhere" bash -c '! grep -qiE "<script|<link " "$1"' _ "$page"
+expect "the page links back to the reports" html 'href="../index.html"'
+expect "the page has one h1" bash -c '[ "$(grep -o "<h1" "$1" | wc -l)" -eq 1 ]' _ "$page"
+expect "no per-person data: no login in data.json" bash -c '! grep -qiE "login|author|user" "$1"' _ "$data"
+
+# 2. A mutation score file (written by a later mutation run, #385)
+echo "71.4" >"$tmp/score"
+run MUTATION_SCORE="$tmp/score"
+expect "mutation score: the file's score is shown" html '71.4%'
+expect "mutation score: data.json has it" json '.mutation_score_percent == 71.4'
+
+# 3. The GitHub API fails: exit non-zero, and no half-written page is left
+run STUB_FAIL=1
+expect "API failing: the script fails" [ "$status" -ne 0 ]
+expect "API failing: no stats folder is left" bash -c '! test -e "$1"' _ "$site/stats"
+
+# 4. Without a repository it stops with the usage
+run REPO=
+expect "no REPO: exit code 2" [ "$status" -eq 2 ]
+
+exit "$failures"

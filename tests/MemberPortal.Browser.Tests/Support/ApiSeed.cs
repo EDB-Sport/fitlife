@@ -8,10 +8,11 @@ namespace MemberPortal.Browser.Tests.Support;
 /// <summary>
 /// The set-up the browser flows do over HTTP before the browser starts (#937), and their clean-up after it: through the
 /// gateway it logs the Træner demo account in, schedules a class session, registers a fresh member with a unique e-mail
-/// and makes that account a member, reserves the member's seat on a class session (#964), and cancels what it created.
-/// The routes and request shapes are the Postman e2e collections' (tests/postman/e2e/*), and the demo centre and class
-/// type come from Booking's class schedule, since no endpoint lists them. The browser then does only the step under
-/// test, and the flow no longer depends on the seeded schedule's first free seat or on the Medlem demo account.
+/// and makes that account a member, or a member whose first fee the payment mock declines (#966), reserves the member's
+/// seat on a class session (#964), and cancels what it created. The routes and request shapes are the Postman e2e
+/// collections' (tests/postman/e2e/*), and the demo centre and class type come from Booking's class schedule, since no
+/// endpoint lists them. The browser then does only the step under test, and the flow no longer depends on the seeded
+/// schedule's first free seat or on the Medlem demo account.
 /// </summary>
 public sealed class ApiSeed : IDisposable
 {
@@ -25,6 +26,13 @@ public sealed class ApiSeed : IDisposable
     private const string TokensPath = "api/identity/tokens";
     private const string MembersPath = "api/membership/members";
     private const string ClassSessionsPath = "api/booking/class-sessions";
+
+    // The payment mock's declined example and the header Membership forwards to it, compose only (#901, #966)
+    private const string MockResponseNameHeader = "x-mock-response-name";
+    private const string DeclinedChargeExample = "charge-declined";
+
+    // MembershipStatus.PaymentMissing in contracts/openapi/membershipservice.json
+    private const string PaymentMissing = "PaymentMissing";
 
     // A week ahead, at an hour the demo seed never uses (it schedules 17:00 and 18:00), so the class session the flow
     // booked is unmistakable in the class schedule; a week is inside the 4 weeks a member may reserve ahead (#159)
@@ -137,6 +145,43 @@ public sealed class ApiSeed : IDisposable
         }
 
         return new SeededMember(email, password);
+    }
+
+    /// <summary>
+    /// Registers a fresh member whose first fee the payment mock declines (#966): a new account with a unique e-mail,
+    /// logged in, and joined with the mock's declined example, so the membership starts in Betaling mangler and
+    /// "Betal nu" has a fee to pay. The join's answer must say PaymentMissing, or the stack's mock isn't declining and
+    /// the flow would wait for a button the page never shows.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The account the flow logs in with.</returns>
+    public async Task<SeededMember> RegisterMemberWithUnpaidFeeAsync(CancellationToken cancellationToken = default)
+    {
+        SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
+        _memberToken = await LogInAsync(account.Email, account.Password, cancellationToken).ConfigureAwait(false);
+
+        using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
+        join.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);
+        join.Headers.Add(MockResponseNameHeader, DeclinedChargeExample);
+        using HttpResponseMessage joined = await _http.SendAsync(join, cancellationToken).ConfigureAwait(false);
+        if (joined.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidOperationException($"Membership answered {(int)joined.StatusCode} when ApiSeed made the member's account a member with a declined fee.");
+        }
+
+        JsonElement member = await joined.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
+        string? status = null;
+        if (member.TryGetProperty("membershipStatus", out JsonElement statusElement))
+        {
+            status = statusElement.GetString();
+        }
+
+        if (!string.Equals(status, PaymentMissing, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Membership answered membershipStatus {status ?? "(none)"} when ApiSeed joined with the declined example, expected {PaymentMissing}: the payment mock did not decline the first fee.");
+        }
+
+        return account;
     }
 
     /// <summary>

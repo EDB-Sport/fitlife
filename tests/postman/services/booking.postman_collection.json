@@ -690,8 +690,8 @@
               "    const from = Date.parse(pm.collectionVariables.get(\"windowFrom\") + \"T00:00:00Z\");",
               "    const until = Date.parse(pm.collectionVariables.get(\"windowTo\") + \"T00:00:00Z\") + 24 * 60 * 60 * 1000;",
               "    schedule.forEach((classSession) => {",
-              "        const startsAt = Date.parse(classSession.startsAt);",
-              "        pm.expect(startsAt >= from && startsAt < until, classSession.startsAt + \" in the window\").to.be.true;",
+              "        const startsAt = Date.parse(classSession.startTime);",
+              "        pm.expect(startsAt >= from && startsAt < until, classSession.startTime + \" in the window\").to.be.true;",
               "    });",
               "});"
             ]

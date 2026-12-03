@@ -39,6 +39,8 @@ service() {
 }
 version_is() { [ "$(version_of "$1")" = "$2" ]; } # version_is <Name> <version>: a function, so $? after it is a command (SC2319)
 version_of() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/$1/$1.csproj"; }
+# err_file_is_new <first> <second>: the second run wrote stderr to a file of its own (#1197); a function, so $? after it is a command (SC2319)
+err_file_is_new() { [ -n "$2" ] && [ "$1" != "$2" ]; }
 contract() {
   printf '{"openapi":"3.1.1","info":{"title":"t","version":"1.0.0"},"paths":%s}\n' "$2" >"$repo/contracts/openapi/$1.json"
 }
@@ -102,7 +104,7 @@ run 1.1
 first_err_file=${err_file:-}
 run 1.1
 pass_or_fail "the err file is unique per run: a second run gets its own file" \
-  "$([ -n "${err_file:-}" ] && [ "${err_file:-}" != "$first_err_file" ]; echo $?)"
+  "$(err_file_is_new "$first_err_file" "${err_file:-}"; echo $?)"
 
 # 1. One changed service: only its version is raised, by the default bump
 fresh develop-1

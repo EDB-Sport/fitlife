@@ -43,6 +43,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     // Joined, but the first fee isn't paid: the page says so instead of the form (#546)
     private bool PaymentIsMissing { get; set; }
 
+    // The account is made, but joining failed: the page says so and leads on to a log-in, not the form (#1099)
+    private bool AccountMadeButNotJoined { get; set; }
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
@@ -145,7 +148,7 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
             }
             else
             {
-                ErrorSentence = ErrorSentences.AccountMadeButNotJoined;
+                AccountMadeButNotJoined = true;
             }
 
             return false;

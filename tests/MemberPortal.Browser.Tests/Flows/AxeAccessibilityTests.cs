@@ -1,5 +1,6 @@
 using Deque.AxeCore.Commons;
 using Deque.AxeCore.Playwright;
+using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
 
 namespace MemberPortal.Browser.Tests.Flows;
@@ -42,7 +43,7 @@ public sealed class AxeAccessibilityTests : TracedPageTest
     public async Task Hold_AsTheMedlem_HasNoAxeViolation()
     {
         // Arrange
-        await LogInAsync().ConfigureAwait(false);
+        await LogInAsMedlemAsync().ConfigureAwait(false);
 
         // Act
         await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
@@ -58,7 +59,7 @@ public sealed class AxeAccessibilityTests : TracedPageTest
     public async Task MineBookinger_AsTheMedlem_HasNoAxeViolation()
     {
         // Arrange
-        await LogInAsync().ConfigureAwait(false);
+        await LogInAsMedlemAsync().ConfigureAwait(false);
 
         // Act
         await Page.GotoAsync($"{Origin}/mine-bookinger").ConfigureAwait(false);
@@ -69,12 +70,9 @@ public sealed class AxeAccessibilityTests : TracedPageTest
     }
 
     // Fills in /log-ind and posts it; the log-in lands on the front page on the gateway's port (#893)
-    private async Task LogInAsync()
+    private async Task LogInAsMedlemAsync()
     {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(MedlemEmail).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(MedlemPassword).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
         await Expect(Page).ToHaveURLAsync($"{Origin}/").ConfigureAwait(false);
         Assert.That(Page.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
     }

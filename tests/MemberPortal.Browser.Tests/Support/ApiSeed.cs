@@ -158,7 +158,7 @@ public sealed class ApiSeed : IDisposable
     public async Task<SeededMember> RegisterMemberWithUnpaidFeeAsync(CancellationToken cancellationToken = default)
     {
         SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
-        _memberToken = await LogInAsync(account.Email, account.Password, cancellationToken).ConfigureAwait(false);
+        _memberToken = await TokenForAsync(account.Email, account.Password, cancellationToken).ConfigureAwait(false);
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
         join.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);

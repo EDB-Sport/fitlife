@@ -95,6 +95,14 @@ for tag in bookingservice/v1.0.0 membershipservice/v1.0.0 memberportal/v1.0.0 v1
   git -C "$repo" tag "$tag"
 done
 
+# 0. The err file is unique per run, never a fixed path that two copies of this test would share (#1197): a second
+# run gets a file of its own. $run 1.1 is invalid input, so the script stops before it reads the repo.
+run 1.1
+first_err_file=${err_file:-}
+run 1.1
+pass_or_fail "the err file is unique per run: a second run gets its own file" \
+  "$([ -n "${err_file:-}" ] && [ "${err_file:-}" != "$first_err_file" ]; echo $?)"
+
 # 1. One changed service: only its version is raised, by the default bump
 fresh develop-1
 echo "// change" >"$repo/src/BookingService/Reservations.cs"; commit "booking change"

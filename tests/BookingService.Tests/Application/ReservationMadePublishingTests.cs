@@ -137,7 +137,7 @@ public sealed class ReservationMadePublishingTests
         Reservation fromWaitlist = classSession.Reservations.Single();
         Assert.That(
             pendingEvents.Select(BookingEvents.Read),
-            Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime) }));
+            Is.EqualTo(new object[] { new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime, IsFromWaitlist: true) }));
     }
 
     [Test]

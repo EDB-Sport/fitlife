@@ -31,6 +31,8 @@ public sealed class ReserveSeatToolTests
             Assert.That(wouldDo.RootElement.GetProperty("classSessionId").GetGuid(), Is.EqualTo(ClassSessionId));
             Assert.That(wouldDo.RootElement.GetProperty("confirmed").GetBoolean(), Is.False);
         });
+        // It reads the class session to name it (#1293), and sends nothing that changes it
+        booking.Verify(client => client.GetClassSessionAsync(ClassSessionId, It.IsAny<CancellationToken>()), Times.Once);
         booking.VerifyNoOtherCalls();
     }
 

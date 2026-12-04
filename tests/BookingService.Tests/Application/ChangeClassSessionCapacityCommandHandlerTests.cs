@@ -129,7 +129,7 @@ public sealed class ChangeClassSessionCapacityCommandHandlerTests
     private static ReservationMadeEvent MadeFor(ClassSession classSession, Guid memberId)
     {
         Reservation reservation = classSession.Reservations.Single(seat => seat.MemberId == memberId);
-        return new ReservationMadeEvent(reservation.Id.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime);
+        return new ReservationMadeEvent(reservation.Id.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, IsFromWaitlist: true);
     }
 
     private ClassSession Stored(int capacity)

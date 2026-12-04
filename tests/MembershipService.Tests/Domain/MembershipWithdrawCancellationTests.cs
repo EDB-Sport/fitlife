@@ -115,6 +115,68 @@ public sealed class MembershipWithdrawCancellationTests
     }
 
     [Test]
+    public void WithdrawCancellation_WithTwoOwedFees_IsPaymentMissingAndStillOwesBoth()
+    {
+        // Arrange: cancelled with Betaling mangler (one fee), then the monthly charge while Opsagt is declined too (#920)
+        var membership = Membership.Start(Guid.NewGuid(), Joined);
+        membership.Cancel(CancelledOn);
+        membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
+
+        // Act
+        WithdrawCancellationResult result = membership.WithdrawCancellation(new DateOnly(2026, 12, 2));
+
+        // Assert: the missing fee is Betaling mangler's own, the second one is still owed on top
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(WithdrawCancellationResult.CancellationWithdrawn));
+            Assert.That(membership.Status, Is.EqualTo(MembershipStatus.PaymentMissing));
+            Assert.That(membership.OwedFees, Is.EqualTo(1));
+            Assert.That(membership.PaymentMissingSince, Is.EqualTo(Joined));
+        });
+    }
+
+    [Test]
+    public void WithdrawCancellation_WithTwoOwedFees_IsActiveOnlyAfterTwoPayments()
+    {
+        // Arrange
+        var membership = Membership.Start(Guid.NewGuid(), Joined);
+        membership.Cancel(CancelledOn);
+        membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
+        membership.WithdrawCancellation(new DateOnly(2026, 12, 2));
+
+        // Act
+        PaymentResult first = membership.RegisterPayment();
+        MembershipStatus afterOne = membership.Status;
+        PaymentResult second = membership.RegisterPayment();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That((first, second), Is.EqualTo((PaymentResult.Paid, PaymentResult.Paid)));
+            Assert.That(afterOne, Is.EqualTo(MembershipStatus.PaymentMissing));
+            Assert.That(membership.Status, Is.EqualTo(MembershipStatus.Active));
+            Assert.That(membership.OwesFee, Is.False);
+            Assert.That(membership.RegisterPayment(), Is.EqualTo(PaymentResult.NothingIsOwed));
+        });
+    }
+
+    [Test]
+    public void Cancel_AgainAfterTakingBackWithTwoOwedFees_StillOwesBoth()
+    {
+        // Arrange
+        var membership = Membership.Start(Guid.NewGuid(), Joined);
+        membership.Cancel(CancelledOn);
+        membership.RegisterDeclinedCharge(new DateOnly(2026, 12, 1));
+        membership.WithdrawCancellation(new DateOnly(2026, 12, 2));
+
+        // Act
+        membership.Cancel(new DateOnly(2026, 12, 3));
+
+        // Assert
+        Assert.That(membership.OwedFees, Is.EqualTo(2));
+    }
+
+    [Test]
     public void WithdrawCancellation_AfterTheStaffMembershipEnded_IsRejected()
     {
         // Arrange: an ended Personalemedlemskab is Afsluttet from that day (#1162)

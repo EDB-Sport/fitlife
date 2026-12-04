@@ -23,11 +23,11 @@ public sealed class ConfirmationGateTests
         Mock<IBookingClient> booking = BookingWith(Spinning(new DateTimeOffset(2026, 12, 3, 17, 0, 0, TimeSpan.Zero)));
 
         // Act
-        CallToolResult result = await ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: false, booking.Object, () =>
+        CallToolResult result = await ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: false, Find(booking.Object), () =>
         {
             calls++;
             return Task.FromResult(new CallToolResult());
-        }, CancellationToken.None).ConfigureAwait(false);
+        }).ConfigureAwait(false);
 
         // Assert
         using var answer = JsonDocument.Parse(Text(result));
@@ -124,11 +124,11 @@ public sealed class ConfirmationGateTests
         var booking = new Mock<IBookingClient>();
 
         // Act
-        CallToolResult result = await ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: true, booking.Object, () =>
+        CallToolResult result = await ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: true, Find(booking.Object), () =>
         {
             calls++;
             return Task.FromResult(fromTheAction);
-        }, CancellationToken.None).ConfigureAwait(false);
+        }).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -141,7 +141,12 @@ public sealed class ConfirmationGateTests
 
     private static Task<CallToolResult> WouldDo(IBookingClient booking)
     {
-        return ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: false, booking, () => Task.FromResult(new CallToolResult()), CancellationToken.None);
+        return ConfirmationGate.RunAsync("reserve_seat", ClassSessionId, confirm: false, Find(booking), () => Task.FromResult(new CallToolResult()));
+    }
+
+    private static Func<Task<ClassSession?>> Find(IBookingClient booking)
+    {
+        return () => booking.GetClassSessionAsync(ClassSessionId, CancellationToken.None);
     }
 
     private static ClassSession Spinning(DateTimeOffset startTime)

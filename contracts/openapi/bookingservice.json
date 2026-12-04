@@ -884,6 +884,74 @@
         ]
       }
     },
+    "/class-sessions/{id}": {
+      "get": {
+        "tags": [
+          "ClassSession"
+        ],
+        "summary": "One class session by its id, with names and free seats, as a row of the class schedule. No login needed. Any class session,\nwherever its start: a member may hold a reservation on one outside the class schedule's window.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class session.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassSessionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassSessionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassSessionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such class session (code ClassSessionNotFound).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ClassSessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/class-sessions/mine": {
       "get": {
         "tags": [
@@ -2334,6 +2402,9 @@
   "tags": [
     {
       "name": "ClassSchedule"
+    },
+    {
+      "name": "ClassSession"
     },
     {
       "name": "MyClassSessions"

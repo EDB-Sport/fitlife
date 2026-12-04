@@ -31,7 +31,7 @@ public sealed class JoinMembershipHandler(
         }
 
         var member = Member.Join(command.AccountId, command.Name);
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly today = MembershipLookup.Today(clock);
         Membership membership;
         if (command.IsStaff)
         {

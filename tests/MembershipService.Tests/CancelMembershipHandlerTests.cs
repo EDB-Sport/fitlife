@@ -101,7 +101,7 @@ public sealed class CancelMembershipHandlerTests
         await handler.HandleAsync(new CancelMembershipCommand(AccountId), CancellationToken.None);
 
         // Assert
-        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2026, 12, 31)) }));
+        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2027, 1, 31)) }));
     }
 
     [Test]

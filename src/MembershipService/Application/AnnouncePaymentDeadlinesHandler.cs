@@ -10,7 +10,7 @@ namespace MembershipService.Application;
 /// decides; the membership itself is kept.
 /// </summary>
 /// <param name="memberships">The memberships.</param>
-/// <param name="clock">Today's date in UTC, and when the deadline was found passed.</param>
+/// <param name="clock">Today's date in Denmark, and when the deadline was found passed.</param>
 public sealed class AnnouncePaymentDeadlinesHandler(IMembershipRepository memberships, TimeProvider clock)
 {
     /// <summary>Announces every passed payment deadline not announced yet.</summary>

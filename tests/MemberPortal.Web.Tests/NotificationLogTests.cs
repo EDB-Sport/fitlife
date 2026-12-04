@@ -81,6 +81,22 @@ public sealed class NotificationLogTests : BunitContext
     }
 
     [Test]
+    public void NotificationLog_AsATraenerWithNothingToShow_DoesNotClaimTheMemberGotNone()
+    {
+        // Arrange: a Træner gets only the Booking notifications (#1278), so an empty answer doesn't mean the member got none
+        AddAuthorization().SetAuthorized("traener@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin).SetRoles(FitLifeRoles.Traener);
+        _notifications.Entries = [];
+        IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
+
+        // Act
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
+        cut.Find("form.notification-log-form").Submit();
+
+        // Assert
+        Assert.That(cut.Find("p.text-muted").TextContent, Is.EqualTo("Der er ingen notifikationer at vise for medlemmet."));
+    }
+
+    [Test]
     public void NotificationLog_WithNoEntries_ShowsTheEmptySentence()
     {
         // Arrange

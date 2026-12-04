@@ -3,11 +3,13 @@ namespace MemberPortal.Web.Clients.Booking;
 /// <summary>Booking, reached through the gateway.</summary>
 public interface IBookingClient
 {
-    /// <summary>The upcoming class sessions of every centre, by start, with <c>GET api/booking/class-sessions</c>. No log-in needed.</summary>
+    /// <summary>The upcoming class sessions of a window of days, by start, with <c>GET api/booking/class-sessions</c>. No log-in needed.</summary>
+    /// <param name="from">The window's first day; <see langword="null"/> leaves it to Booking, which answers today.</param>
+    /// <param name="until">The window's last day; <see langword="null"/> leaves it to Booking, which answers 27 days after the first.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>The class sessions, in Booking's order.</returns>
     /// <exception cref="BookingUnavailableException">Booking answered an error, a body that isn't a list, or nothing.</exception>
-    Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken);
 
     /// <summary>Reserves a seat for the logged-in member with <c>POST api/booking/class-sessions/{id}/reservations</c> (#207).</summary>
     /// <param name="classSessionId">The class session.</param>

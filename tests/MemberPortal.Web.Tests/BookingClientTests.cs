@@ -54,6 +54,21 @@ public sealed class BookingClientTests
     }
 
     [Test]
+    public async Task BookingClient_GetClassSessions_WithAPeriod_AsksForTheWindow()
+    {
+        // Arrange (#1205)
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(
+            new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 6), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions?from=2026-12-04&to=2026-12-06")));
+    }
+
+    [Test]
     public async Task BookingClient_GetClassSessions_SendsTheCorrelationId()
     {
         // Arrange
@@ -130,7 +145,7 @@ public sealed class BookingClientTests
 
     private static Task<IReadOnlyList<ClassSessionResponse>> GetClassSessions(ServiceProvider services)
     {
-        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(CancellationToken.None);
+        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(from: null, until: null, CancellationToken.None);
     }
 
     private static ServiceProvider Services(StubGateway gateway)

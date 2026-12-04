@@ -14,14 +14,18 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 /// The staff page <c>/personale/hold</c> (#739): a Træner or Admin schedules a class session (#238), moves its start (#241), changes
 /// its capacity (#1029) and cancels it (#239). Static, with one form per button and the antiforgery token (ADR 003). Booking checks the role again on
 /// each call (ADR 009); the page shows its answer, and the buttons only where the person may change the class session (#1143). The centres and class types to choose from come from the class schedule:
-/// no endpoint lists them.
+/// no endpoint lists them. The schedule is shown a period at a time, 62 days, the longest window Booking answers, so staff reach
+/// the class sessions scheduled up to a year ahead (#1205, #1206).
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway, with the cookie's token.</param>
-/// <param name="clock">Tells the time now, for the latest start the inputs allow (#1206).</param>
+/// <param name="clock">Tells the time now: today, the first day of the period the page shows (#1205), and the latest start the inputs allow (#1206).</param>
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
 public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvider clock)
 {
     private const string ScheduleFormName = "planlaeg-hold";
+
+    // The staff page shows what is scheduled further ahead than a member can reserve: the longest window Booking answers (#1205)
+    private const int DaysInThePeriod = 62;
 
     // The same limits as Booking's domain (#1206). The portal doesn't reference the service, so the page keeps them for its inputs;
     // Booking refuses a value over them anyway
@@ -46,6 +50,10 @@ public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvid
     [SupplyParameterFromQuery(Name = "vis")]
     private Guid? ShownClassSessionId { get; set; }
 
+    // The period's first day as yyyy-MM-dd; a value that isn't a day, or is before today, starts the period at today (#1205)
+    [SupplyParameterFromQuery(Name = "from")]
+    private string? FromQuery { get; set; }
+
     // Null in a test without a log-in; the page's policy stops everyone else without one
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -64,12 +72,53 @@ public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvid
 
     private string? ErrorSentence { get; set; }
 
+    /// <summary>The period's first day: today, or the day <c>from</c> names when it is later.</summary>
+    private DateOnly PeriodFrom { get; set; }
+
+    /// <summary>The period's last day: 61 days after <see cref="PeriodFrom"/>, or the last day a class session may start on.</summary>
+    private DateOnly PeriodTo { get; set; }
+
+    /// <summary>Today, which the period starts at, and which it can't move back past.</summary>
+    private DateOnly Today { get; set; }
+
+    /// <summary>The last day a class session may start on: a year from today (#1206).</summary>
+    private DateOnly LastDay => Today.AddDays((int)HowFarAheadAClassSessionCanStart.TotalDays);
+
+    /// <summary>The period as a link or a form sends it: <c>yyyy-MM-dd</c>.</summary>
+    private string PeriodFromValue => PeriodFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>The period's days as the page shows them, <c>dd-MM-yyyy</c>.</summary>
+    private string PeriodLabel => string.Create(CultureInfo.InvariantCulture, $"{PeriodFrom:dd-MM-yyyy} – {PeriodTo:dd-MM-yyyy}");
+
+    /// <summary>Whether the period has moved past today, so there is a period to go back to.</summary>
+    private bool HasPreviousPeriod => PeriodFrom > Today;
+
+    /// <summary>Whether a class session may start after the period, so there is a period to go on to.</summary>
+    private bool HasNextPeriod => PeriodTo < LastDay;
+
     // The latest start the "Starttid" and "Flyt" inputs allow: a year from now (#1206)
     private string MaxStart => StaffTime.ForInput(clock.GetUtcNow().Add(HowFarAheadAClassSessionCanStart));
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        Today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        PeriodFrom = Today;
+        if (DateOnly.TryParse(FromQuery, CultureInfo.InvariantCulture, out DateOnly askedFrom) && askedFrom > Today)
+        {
+            PeriodFrom = askedFrom;
+            if (PeriodFrom > LastDay)
+            {
+                PeriodFrom = LastDay;
+            }
+        }
+
+        PeriodTo = PeriodFrom.AddDays(DaysInThePeriod - 1);
+        if (PeriodTo > LastDay)
+        {
+            PeriodTo = LastDay;
+        }
+
         if (AuthenticationState is not null)
         {
             Staff = StaffAccount.Of((await AuthenticationState.ConfigureAwait(false)).User);
@@ -100,15 +149,50 @@ public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvid
         return $"{session.FreeSeats.ToString(CultureInfo.InvariantCulture)} af {session.Capacity.ToString(CultureInfo.InvariantCulture)}";
     }
 
-    // Opens the class session's list, or closes it when it is open; both stay at its row
+    // Opens the class session's list, or closes it when it is open; both stay at its row, in the period the page shows
     private string ParticipantsLink(Guid classSessionId)
     {
-        if (classSessionId == ShownClassSessionId)
+        List<string> query = [];
+        if (HasPreviousPeriod)
+        {
+            query.Add($"from={PeriodFromValue}");
+        }
+
+        if (classSessionId != ShownClassSessionId)
+        {
+            query.Add($"vis={classSessionId}");
+        }
+
+        if (query.Count == 0)
         {
             return $"/personale/hold#hold-{classSessionId}";
         }
 
-        return $"/personale/hold?vis={classSessionId}#hold-{classSessionId}";
+        return $"/personale/hold?{string.Join("&", query)}#hold-{classSessionId}";
+    }
+
+    // The next period: a link, not a button, because the page is static (ADR 003)
+    private string NextPeriodLink()
+    {
+        return PeriodLink(PeriodFrom.AddDays(DaysInThePeriod));
+    }
+
+    // The previous period, but not before today: nothing before it is scheduled
+    private string PreviousPeriodLink()
+    {
+        DateOnly earlier = PeriodFrom.AddDays(-DaysInThePeriod);
+        if (earlier < Today)
+        {
+            earlier = Today;
+        }
+
+        return PeriodLink(earlier);
+    }
+
+    // The page's address for a period that starts on a day
+    private static string PeriodLink(DateOnly from)
+    {
+        return $"/personale/hold?from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
     }
 
     private string ParticipantsLinkText(Guid classSessionId)
@@ -125,7 +209,7 @@ public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvid
     {
         try
         {
-            ClassSessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            ClassSessions = await bookingClient.GetClassSessionsAsync(PeriodFrom, PeriodTo, CancellationToken.None).ConfigureAwait(false);
         }
         catch (BookingUnavailableException)
         {

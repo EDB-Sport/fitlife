@@ -15,6 +15,12 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public int Calls { get; private set; }
 
+    /// <summary>The window the page asked for, or null for Booking's own (#1205).</summary>
+    public DateOnly? AskedFrom { get; private set; }
+
+    /// <summary>The window's last day the page asked for, or null for Booking's own (#1205).</summary>
+    public DateOnly? AskedTo { get; private set; }
+
     public ClientResult<int?> ReserveAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public ClientResult<int?> JoinAnswer { get; set; } = ClientResult.Ok<int?>(1);
@@ -42,9 +48,11 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public List<Guid> Left { get; } = [];
 
-    public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
         Calls++;
+        AskedFrom = from;
+        AskedTo = until;
         if (Failure is not null)
         {
             return Task.FromException<IReadOnlyList<ClassSessionResponse>>(Failure);

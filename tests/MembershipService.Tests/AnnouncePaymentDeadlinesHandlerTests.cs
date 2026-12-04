@@ -1,17 +1,14 @@
-using System.Text;
 using FitLife.Contracts.Testing;
-using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using MembershipService.Application;
 using MembershipService.Domain;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace MembershipService.Tests;
 
 /// <summary>
-/// Betalingsfrist overskredet (#863): every membership that has been Betaling mangler for 7 days is saved as announced, then
-/// <see cref="PaymentDeadlinePassed"/> is published, once.
+/// Betalingsfrist overskredet (#863): every membership that has been Betaling mangler for 7 days is saved as announced, with
+/// <see cref="PaymentDeadlinePassed"/> in the same save (#1032), once.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh memberships and events for every test
 public sealed class AnnouncePaymentDeadlinesHandlerTests
@@ -20,24 +17,21 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
 
     private readonly StoredMemberships _memberships = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 0, 30, 0, TimeSpan.Zero)); // day 7
-    private readonly RecordingEventPublisher _events = new();
 
     [Test]
-    public async Task HandleAsync_OnDaySeven_SavesThenPublishesPaymentDeadlinePassed()
+    public async Task HandleAsync_OnDaySeven_SavesPaymentDeadlinePassedWithTheAnnouncement()
     {
         // Arrange
         Guid memberId = GivenDeclinedOn(Declined);
-        bool? announcedWhenPublished = null;
-        _events.OnPublish = () => announcedWhenPublished = _memberships.Get(memberId).PaymentDeadlineAnnounced;
 
         // Act
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
 
-        // Assert
+        // Assert: one save stores both, so the announcement is never kept without its event (#1032)
         Assert.Multiple(() =>
         {
-            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentDeadlinePassed(memberId.ToString(), Declined, _clock.GetUtcNow()) }));
-            Assert.That(announcedWhenPublished, Is.True, "saved before it is published");
+            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new PaymentDeadlinePassed(memberId.ToString(), Declined, _clock.GetUtcNow()) }));
+            Assert.That(_memberships.Get(memberId).PaymentDeadlineAnnounced, Is.True);
         });
     }
 
@@ -55,13 +49,13 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
         // Assert: nothing announced for it now; the next run reads it again
         Assert.Multiple(() =>
         {
-            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentDeadlinePassed(next.ToString(), Declined, _clock.GetUtcNow()) }));
+            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new PaymentDeadlinePassed(next.ToString(), Declined, _clock.GetUtcNow()) }));
             Assert.That(_memberships.Get(changed).PaymentDeadlineAnnounced, Is.False);
         });
     }
 
     [Test]
-    public async Task HandleAsync_TwiceOnTheSameDay_PublishesOnce()
+    public async Task HandleAsync_TwiceOnTheSameDay_SavesTheEventOnce()
     {
         // Arrange
         GivenDeclinedOn(Declined);
@@ -71,11 +65,11 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published, Has.Count.EqualTo(1));
+        Assert.That(_memberships.Saved.Events, Has.Count.EqualTo(1));
     }
 
     [Test]
-    public async Task HandleAsync_OnDaySix_PublishesNothing()
+    public async Task HandleAsync_OnDaySix_SavesNoEvent()
     {
         // Arrange
         GivenDeclinedOn(Declined.AddDays(1));
@@ -84,11 +78,11 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published, Is.Empty);
+        Assert.That(_memberships.Saved.Events, Is.Empty);
     }
 
     [Test]
-    public async Task HandleAsync_AMembershipStoredWithoutTheDay_SavesTodayAndPublishesNothing()
+    public async Task HandleAsync_AMembershipStoredWithoutTheDay_SavesTodayAndNoEvent()
     {
         // Arrange: Betaling mangler stored before #863
         var membership = Membership.Restore(Guid.NewGuid(), Guid.NewGuid(), MembershipType.Standard, MembershipStatus.PaymentMissing, new DateOnly(2026, 10, 1));
@@ -101,23 +95,27 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_memberships.Get(membership.MemberId).PaymentMissingSince, Is.EqualTo(new DateOnly(2026, 12, 8)));
-            Assert.That(_events.Published, Is.Empty);
+            Assert.That(_memberships.Saved.Events, Is.Empty);
         });
     }
 
     [Test]
-    public async Task HandleAsync_OnDaySeven_PublishesAnEventThatMatchesTheSchema()
+    public async Task HandleAsync_OnDaySeven_SavesAnEventThatMatchesTheSchema()
     {
         // Arrange
         GivenDeclinedOn(Declined);
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
-        var published = (PaymentDeadlinePassed)_events.Published.Single();
+        PendingEvent saved = _memberships.Saved.Pending.Single();
 
         // Act
-        IReadOnlyList<string> errors = EventSchemas.Validate(PaymentDeadlinePassed.RoutingKey, Encoding.UTF8.GetString(EventJson.Serialize(published)));
+        IReadOnlyList<string> errors = EventSchemas.Validate(saved.RoutingKey, saved.Body);
 
         // Assert
-        Assert.That(errors, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.RoutingKey, Is.EqualTo(PaymentDeadlinePassed.RoutingKey));
+            Assert.That(errors, Is.Empty);
+        });
     }
 
     private Guid GivenDeclinedOn(DateOnly day)
@@ -131,6 +129,6 @@ public sealed class AnnouncePaymentDeadlinesHandlerTests
 
     private AnnouncePaymentDeadlinesHandler Handler()
     {
-        return new AnnouncePaymentDeadlinesHandler(_memberships, _clock, new MembershipEventPublisher(_events, NullLogger<MembershipEventPublisher>.Instance));
+        return new AnnouncePaymentDeadlinesHandler(_memberships, _clock);
     }
 }

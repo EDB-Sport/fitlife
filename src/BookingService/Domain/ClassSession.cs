@@ -13,7 +13,8 @@ public sealed class ClassSession
     /// <summary>How far ahead a class session may start (#1206): a year.</summary>
     public static readonly TimeSpan HowFarAheadAClassSessionCanStart = TimeSpan.FromDays(365);
 
-    private static readonly TimeSpan HowFarAheadMembersCanReserve = TimeSpan.FromDays(28);
+    /// <summary>How far ahead a member can reserve a seat: 4 weeks (invariant 5). The class schedule's default window is these days (#1205).</summary>
+    public static readonly TimeSpan HowFarAheadMembersCanReserve = TimeSpan.FromDays(28);
     private static readonly TimeSpan WhenTheWaitlistClosesBeforeStart = TimeSpan.FromHours(2);
     private static readonly TimeSpan WhenACancellationIsLateBeforeStart = TimeSpan.FromHours(2);
 

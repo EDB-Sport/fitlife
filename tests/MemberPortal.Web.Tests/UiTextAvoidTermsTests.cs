@@ -16,8 +16,8 @@ public sealed class UiTextAvoidTermsTests
         // Act
         IReadOnlyList<string> terms = AvoidTermCheck.AvoidTerms(glossary);
 
-        // Assert: Medlem's "Kunde" and "Customer", Booking's "Tilmelding"; Booking's own name is not one
-        Assert.That(terms, Does.Contain("Kunde").And.Contain("Customer").And.Contain("Tilmelding"));
+        // Assert: Medlem's "Kunde" and "Customer", Booking's "Signup"; Booking's own name is not one (#1104)
+        Assert.That(terms, Does.Contain("Kunde").And.Contain("Customer").And.Contain("Signup"));
         Assert.That(terms, Does.Not.Contain("Booking"));
     }
 

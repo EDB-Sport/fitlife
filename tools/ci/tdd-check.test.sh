@@ -60,6 +60,12 @@ public class CalculatorTests
 }
 EOF
   echo 'public static class Clock { public static int Ticks() => 1; }' > "$repo/libs/Clock.cs"
+  # A LIST_CMD that records each call, so a case can tell whether check 3 listed the tests (#1223).
+  cat > "$repo/list-marked.sh" <<'EOF'
+#!/usr/bin/env bash
+[ -z "${LIST_MARKER:-}" ] || echo listed >> "$LIST_MARKER"
+exec bash run-tests.sh --list-tests "$@"
+EOF
   commit "$repo" "base"
   echo "$repo"
 }
@@ -463,11 +469,18 @@ expect_tdd "a // comment added under libs/ passes without a test" pass "$(libs_c
 # `--list-tests` alone lists them all the way a solution run does in CI: projects in parallel, so the
 # "Test run for <path>/<Project>.dll" lines are not next to their cases (the PR side prints every header first,
 # the base every case first; seen on #928). <drop> is a shell condition: when it holds, CalculatorTests lists no
-# case. Every list run is counted in $lists (<repo>.lists); the PR side is listed first, then the base.
-# project_pr <drop> [PR change]: the base gets the runner and a second project (ClockTests), the PR adds
-# pr.marker and runs <PR change> (default: a README line).
+# case. <hide header> is one too: when it holds, the whole list run leaves out CalculatorTests' "Test run for"
+# line but still lists its cases, the way one project's header went missing in #1207. <fail listing> is one
+# too: when it holds, listing CalculatorTests on its own fails, the way a lost list run can produce no list.
+# A full list run also creates tests/bin/<Project>.dll for each test file present, the way the build does, so
+# a project the PR added or removed has no DLL on that side. Every list run is counted in $lists
+# (<repo>.lists); the PR side is listed first, then the base.
+# project_pr <drop> [PR change] [hide header] [fail listing]: the base gets the runner and a second project
+# (ClockTests), the PR adds pr.marker and runs <PR change> (default: tests_note).
+# tests_note changes tests/ClockTests.cs, so the PR touches TEST_DIR and check 3 lists the tests (#1223).
+tests_note='echo "// a note" >> "$repo/tests/ClockTests.cs"'
 project_pr() {
-  local repo runner; repo=$(fixture)
+  local repo runner hide=${3:-false} fail_listing=${4:-false}; repo=$(fixture)
   runner=$(tail -n +2 "$repo/run-tests.sh")
   { echo '#!/usr/bin/env bash'
     cat <<RUNNER
@@ -487,18 +500,23 @@ if [ "\${1:-}" = --list-tests ]; then
   dll=\$(printf '%s\\n' "\$@" | grep '\\.dll\$')
   if [ -n "\$dll" ]; then
     project=\$(basename "\$dll" .dll)
+    if [ "\$project" = CalculatorTests ] && { $fail_listing; }; then
+      echo "error: the tests of \$project could not be listed" >&2; exit 1
+    fi
     header "\$project"; echo 'The following Tests are available:'; cases_of "\$project"
     exit 0
   fi
+  mkdir -p tests/bin
+  for file in tests/*.cs; do : > "tests/bin/\$(basename "\$file" .cs).dll"; done
   projects=\$(for file in tests/*.cs; do basename "\$file" .cs; done)
   if [ -f pr.marker ]; then
-    for p in \$projects; do header "\$p"; done
+    for p in \$projects; do if [ "\$p" = CalculatorTests ] && { $hide; }; then continue; fi; header "\$p"; done
     echo 'The following Tests are available:'
     for p in \$projects; do cases_of "\$p"; done
   else
     echo 'The following Tests are available:'
     for p in \$projects; do cases_of "\$p"; done
-    for p in \$projects; do header "\$p"; done
+    for p in \$projects; do if [ "\$p" = CalculatorTests ] && { $hide; }; then continue; fi; header "\$p"; done
   fi
   exit 0
 fi
@@ -508,7 +526,7 @@ RUNNER
   printf 'public class ClockTests\n{\n    [Test]\n    public void Ticks_IsOne() { }\n}\n' > "$repo/tests/ClockTests.cs"
   commit "$repo" "runner with projects"
   touch "$repo/pr.marker"
-  eval "${2:-echo docs >> \"\$repo/README.md\"}"
+  eval "${2:-$tests_note}"
   commit "$repo" "pr"
   echo "$repo"
 }
@@ -529,6 +547,31 @@ expect_tdd "a case deleted from a project that still lists cases removes tests" 
 expect_tdd "a deleted test project removes tests" \
   fail "$(project_pr false 'git -C "$repo" rm --quiet tests/ClockTests.cs')" "the PR removes tests (4 on base, 3 in the PR)"
 
+# 3c. A list run that loses a project's "Test run for" line (#1207): the full list still counts the project's
+# cases, but project_dlls never names it, so it used to be missing from that side's per-project sum and looked
+# like removed tests. Each side now also lists the projects the other side's list names, so its cases are
+# counted where its header was lost.
+expect_tdd "a project whose header the PR's list run lost is not a removed test (#1207)" \
+  pass "$(project_pr false "$tests_note" '[ -f pr.marker ]')"
+expect_tdd "a project whose header the base's list run lost is not a removed test (#1207)" \
+  pass "$(project_pr false "$tests_note" '[ ! -f pr.marker ]')"
+# When the per-project sums differ, both sides' counts are printed, so the log shows which project is missing.
+repo=$(project_pr false 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')
+expect_tdd "differing per-project sums print the base's counts (#1207)" fail "$repo" "  CalculatorTests 3"
+expect_tdd "differing per-project sums print the PR's counts (#1207)" fail "$repo" "  CalculatorTests 2"
+# A project that neither list names is caught by the per-project sum against each side's own full list.
+expect_tdd "a project both list runs lost their header for is an incomplete list (#1207)" \
+  fail "$(project_pr false "$tests_note" 'true')" "the test list is incomplete"
+# A project that only the other side's list names is skipped only when its DLL is missing on this side, which
+# means the PR added or removed the project. When the DLL exists, a listing error fails the count, and a
+# project that lists no case is recorded as 0 so it fails as an incomplete list rather than vanishing (#1207).
+expect_tdd "a project that only the other side names and cannot be listed is not skipped (#1207)" \
+  fail "$(project_pr '[ ! -f pr.marker ]' "$tests_note" '[ ! -f pr.marker ]' '[ ! -f pr.marker ]')" \
+  "could not be listed on its own"
+expect_tdd "a project that only the other side names and lists no case is an incomplete list (#1207)" \
+  fail "$(project_pr '[ ! -f pr.marker ]' "$tests_note" '[ ! -f pr.marker ]')" \
+  "CalculatorTests listed 0 cases on base and 3 in the PR"
+
 # 4d. The red-on-base worktree is removed on exit and on interrupt (#479).
 # interrupted_pr <repo>: the runner stops the check itself (SIGTERM) once it runs in the base copy (no src/Subtractor.cs).
 worktrees_left() { git -C "$1" worktree list | wc -l; }
@@ -541,6 +584,69 @@ if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  an interrupted check 
 repo=$(feature_pr)
 expect_tdd "a finished check leaves no worktree" pass "$repo"
 if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  a finished check leaves no worktree (list)"; else echo "FAIL  a finished check leaves no worktree (list)"; git -C "$repo" worktree list | sed 's/^/      /'; failures=$((failures + 1)); fi
+
+# 4f. Check 3 (no test removed) lists the tests only when the PR changes a file under TEST_DIR (#1223): a test
+# case can only be removed through a file under TEST_DIR, so every other PR skips both list runs.
+# expect_tdd_listing <description> <pass|fail> <repo> <ran|not-ran> [text the output must contain]:
+# like expect_tdd, with a LIST_CMD that records each call in <repo>.list-ran.
+expect_tdd_listing() {
+  local out status marker="$3.list-ran" listed=not-ran
+  rm -f "$marker"
+  out=$(cd "$3" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" LIST_CMD="bash list-marked.sh" \
+    LIST_MARKER="$marker" "$check" 2>&1)
+  status=$?
+  [ ! -f "$marker" ] || listed=ran
+  if { [ "$2" = pass ] && [ "$status" -eq 0 ]; } || { [ "$2" = fail ] && [ "$status" -ne 0 ] && grep -qF -- "${5:-}" <<<"$out"; }; then
+    if [ "$listed" = "$4" ]; then
+      pass "$1"
+    else
+      fail "$1: expected the listing to be $4, but it was $listed"
+    fi
+  else
+    fail "$1: expected $2${5:+ with '$5'}, got exit $status"
+    echo "$out" | sed 's/^/      /'
+  fi
+}
+
+repo=$(fixture)
+echo 'more docs' >> "$repo/README.md"
+commit "$repo" "docs only"
+expect_tdd_listing "a docs-only PR passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(comment_pr '// Stryker disable once Boolean')
+expect_tdd_listing "a comment-only production change passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(fixture)
+echo 'public static class Subtractor { public static int Subtract(int a, int b) => a - b; }' > "$repo/src/Subtractor.cs"
+commit "$repo" "production code without a test"
+expect_tdd_listing "production code without a test fails check 1 and never lists the tests (#1223)" \
+  fail "$repo" not-ran "no test under tests/ was added or changed"
+
+repo=$(fixture)
+cat > "$repo/tests/MoreTests.cs" <<'EOF'
+public class MoreTests
+{
+    [Test]
+    public void More() { }
+}
+EOF
+commit "$repo" "add a test file"
+expect_tdd_listing "an added test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+echo '// a note' >> "$repo/tests/CalculatorTests.cs"
+commit "$repo" "modify a test file"
+expect_tdd_listing "a modified test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+git -C "$repo" rm --quiet tests/CalculatorTests.cs
+commit "$repo" "delete the test file"
+expect_tdd_listing "a deleted test file still lists the tests and fails check 3 (#1223)" fail "$repo" ran "removes tests"
+
+repo=$(fixture)
+git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
+commit "$repo" "move the test file"
+expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
 
 # 5. The workflow (finding 1 and 3)
 wf() { grep -qE "$2" "$workflow" && echo "PASS  $1" || { echo "FAIL  $1: '$2' not in $workflow"; failures=$((failures + 1)); }; }

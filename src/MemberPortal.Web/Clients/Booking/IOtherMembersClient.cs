@@ -1,6 +1,6 @@
 namespace MemberPortal.Web.Clients.Booking;
 
-/// <summary>Who else is on a class session (#1145). Apart from <see cref="IBookingClient"/>, because only <c>/mine-bookinger</c> reads it.</summary>
+/// <summary>Who else is on a class session (#1145). Apart from <see cref="IBookingClient"/>, because only <c>/mine-hold</c> reads it.</summary>
 public interface IOtherMembersClient
 {
     /// <summary>The other members with a reservation, with <c>GET api/booking/class-sessions/{id}/reservations/others</c>.</summary>

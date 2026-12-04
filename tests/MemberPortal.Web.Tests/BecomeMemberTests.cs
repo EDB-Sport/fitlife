@@ -173,7 +173,7 @@ public sealed class BecomeMemberTests : BunitContext
         SubmitName(cut);
 
         // Assert: it stays on the page, with the sentence, a link to pay and no form (#1099)
-        Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt."));
         Assert.That(cut.Find("a[href='/mit-medlemskab']").TextContent.Trim(), Is.EqualTo("Betal nu"));
         Assert.That(cut.FindAll("form"), Is.Empty);
         Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri + "bliv-medlem"), "It left the page.");

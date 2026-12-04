@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
 /// The page <c>/personale/beskeder</c> (#740): staff choose a member by e-mail address (#894) and see the member's
-/// Notification delivery log. Identity lists the accounts, Membership maps the chosen account to its member id, and every
+/// Notification delivery log: an Admin all of it, a Træner the Booking notifications (#1278). Identity lists the accounts, Membership maps the chosen account to its member id, and every
 /// rule behind the log is Notification's. It renders statically, because the clients send the request's cookie token.
 /// </summary>
 /// <param name="identityClient">Identity, for the accounts with the role Medlem.</param>
@@ -19,8 +19,8 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 [Authorize(Policy = FitLifePolicies.TraenerOrAdmin)]
 public partial class NotificationLog(IIdentityClient identityClient, IMembershipClient membershipClient, INotificationClient notificationClient)
 {
-    /// <summary>Shown when the member has got no notifications.</summary>
-    public const string NoEntriesSentence = "Medlemmet har ikke fået nogen notifikationer.";
+    /// <summary>Shown when there is nothing to list. A Træner gets only the Booking notifications (#1278), so it doesn't say the member got none.</summary>
+    public const string NoEntriesSentence = "Der er ingen notifikationer at vise for medlemmet.";
 
     // Set from the posted form, whose inputs are named after SearchFields (#892); null on a GET, and then SearchFields makes an empty one
     [SupplyParameterFromForm(FormName = "vis-notifikationer", Name = nameof(SearchFields))]

@@ -5,20 +5,18 @@ namespace MembershipService.Application;
 
 /// <summary>
 /// Joins an account to FitLife: one member per account, and a membership that becomes active once the first fee is paid.
-/// A fee that isn't paid leaves the membership with Betaling mangler and publishes <see cref="PaymentFailed"/> (#251). A member
-/// whose membership is Afsluttet joins again with a new membership, as the same member (#1041).
+/// A fee that isn't paid leaves the membership with Betaling mangler and saves <see cref="PaymentFailed"/> with it (#251, #1032).
+/// A member whose membership is Afsluttet joins again with a new membership, as the same member (#1041).
 /// </summary>
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
 /// <param name="fee">The monthly fee and the payment provider that charges it.</param>
 /// <param name="clock">Today's date, and when a charge failed.</param>
-/// <param name="events">Publishes the integration event once the membership is stored.</param>
 public sealed class JoinMembershipHandler(
     IMemberRepository members,
     IMembershipRepository memberships,
     MembershipFee fee,
-    TimeProvider clock,
-    MembershipEventPublisher events)
+    TimeProvider clock)
 {
     /// <summary>Joins the account, unless it is already a member whose membership hasn't ended.</summary>
     /// <param name="command">The account that joins.</param>
@@ -93,8 +91,10 @@ public sealed class JoinMembershipHandler(
         }
         else
         {
-            // The membership is stored with Betaling mangler already (above)
-            await events.PublishAsync(new PaymentFailed(member.Id.ToString(), clock.GetUtcNow())).ConfigureAwait(false);
+            // The membership is stored with Betaling mangler already (above). PaymentFailed is saved with it for
+            // Jobs/PendingEventsJob (#1032), on a fresh copy if the member has saved it during the charge (#945)
+            PendingEvent failed = MembershipEvents.PaymentFailed(member.Id, clock.GetUtcNow());
+            await ChargeResultSave.SaveAsync(memberships, member.Id, static _ => { }, [failed]).ConfigureAwait(false);
         }
 
         return JoinResult.Success(member, membership);
@@ -104,7 +104,8 @@ public sealed class JoinMembershipHandler(
     // their Standard membership becomes the Personalemedlemskab, also when it owed a fee or had ended
     private async Task<JoinResult> AlreadyAMemberAsync(Membership? membership, bool isStaff, CancellationToken cancellationToken)
     {
-        if (isStaff && membership is not null && membership.Type != MembershipType.Staff)
+        // Also a Personalemedlemskab that ended when the role was taken, and the role was given back (#1162)
+        if (isStaff && membership is not null && (membership.Type != MembershipType.Staff || membership.LastTrainingDay is not null))
         {
             membership.BecomeStaff();
             await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);

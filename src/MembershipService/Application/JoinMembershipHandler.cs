@@ -73,6 +73,18 @@ public sealed class JoinMembershipHandler(
 
         var membership = Membership.Start(member.Id, today);
         await memberships.AddAsync(membership, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // The ended membership is saved at the version it was read at, so of two rejoins that both read it as Afsluttet
+            // (a double submit) only one gets past here, as the unique account index guards a first join (review on #1239)
+            await memberships.SaveAsync(current, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            await memberships.RemoveAsync(membership.Id, CancellationToken.None).ConfigureAwait(false);
+            return JoinResult.AlreadyAMember();
+        }
+
         return await ChargeFirstFeeAsync(member, membership, cancellationToken).ConfigureAwait(false);
     }
 

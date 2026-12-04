@@ -27,7 +27,7 @@ Words from other contexts that we do **not** use here:
 
 ### `TrainerCalendar` (aggregate root)
 
-- **Children:** `AvailableTime` (start, duration, `CenterId`), picked or not
+- **Children:** `AvailableTime` (start, duration, `CenterId`), picked or not. The Træner's calendar is `TrainerCalendar` in the glossary, one per `PersonalTrainer`
 - **Referenced by Id only:** the trainer's account id (Identity), `CenterId` and `MemberId` of the member who picked a time
 
 ### `TrainingProgram` (aggregate root)
@@ -39,10 +39,14 @@ Words from other contexts that we do **not** use here:
 
 - **Referenced by Id only:** `MemberId`, the trainer's account id. Given and withdrawn by the member; the trainer reads helbredsdata only while it is given
 
-**Invariants.** None yet: each feature issue adds its row, with the method that guards it and the unit test.
+**Invariants.** Each feature issue adds its rows, with the method that guards it and the unit test.
 
 | # | Invariant | Guarded by method | Unit test |
 |---|---|---|---|
+| 1 | A ledig tid starts after now (#1110) | `TrainerCalendar.Add` | `TrainerCalendarTests.Add_AStartNotAfterNow_IsRejected` |
+| 2 | A ledig tid lasts from one minute to four hours (#1110) | `TrainerCalendar.Add` | `TrainerCalendarTests.Add_ALengthOutsideOneMinuteToFourHours_IsRejected` |
+| 3 | No two ledige tider of one personlig træner overlap, at any centre; times that only touch are fine (#1110) | `TrainerCalendar.Add` | `TrainerCalendarTests.Add_ATimeThatOverlapsAnother_IsRejected` |
+| 4 | A ledig tid a member has picked is not removed (#1110) | `TrainerCalendar.Remove` | `TrainerCalendarTests.Remove_ATimeAMemberHasPicked_IsRejectedAndStays` |
 
 ## Commands, queries and events
 

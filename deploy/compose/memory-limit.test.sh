@@ -31,12 +31,43 @@ services() {
        in_services && /^  [A-Za-z0-9_-]+:/ { sub(/:.*/, ""); print $1 }' "$1"
 }
 
-# service <file> <name>: the service's block, from its "  <name>:" line to the next service or top-level key
+# service <file> <name>: the service's block, from its "  <name>:" line to the next service or top-level key, with
+# the entries of each top-level anchor it merges in (<<: *anchor, #1076) written where its merge key is, so the value
+# checks below see the service as compose does. A commented-out entry still does not count: the anchor pass skips
+# commented lines, and `settings` filters the comments out of the block.
 service() {
-  awk -v name="  $2:" '$0 == name { inside = 1; print; next }
-                       inside && /^  [a-z][a-z0-9-]*:$/ { exit }
-                       inside && /^[a-z]/ { exit }
-                       inside { print }' "$1"
+  awk -v name="  $2:" '
+    # pass 1: the top-level extension mappings `x-<name>: &<anchor>` and their "  key: value" entries
+    FNR == NR {
+      if ($0 ~ /^x-[A-Za-z0-9_-]+: &[A-Za-z0-9_-]+/) {
+        anchor = $0; sub(/^.*&/, "", anchor); sub(/[^A-Za-z0-9_-].*$/, "", anchor)
+      } else if ($0 ~ /^[^[:space:]#]/) {
+        anchor = ""
+      } else if (anchor != "" && $0 ~ /^  [^[:space:]#]/) {
+        entry[anchor, ++count[anchor]] = $0
+      }
+      next
+    }
+    # pass 2: the named service, each merge key replaced by its anchors entries at the merge keys indentation
+    $0 == name { inside = 1; print; next }
+    inside && /^  [a-z][a-z0-9-]*:$/ { exit }
+    inside && /^[a-z]/ { exit }
+    inside && /^    <<:[[:space:]]/ { merge("    "); next }
+    inside && /^      <<:[[:space:]]/ { merge("      "); next }
+    inside { print }
+    function merge(prefix,   list, anchor, i, line) {
+      list = $0
+      sub(/^[^:]*:[[:space:]]*/, "", list)
+      while (match(list, /\*[A-Za-z0-9_-]+/)) {
+        anchor = substr(list, RSTART + 1, RLENGTH - 1)
+        list = substr(list, RSTART + RLENGTH)
+        for (i = 1; i <= count[anchor]; i++) {
+          line = entry[anchor, i]
+          sub(/^  /, prefix, line)
+          print line
+        }
+      }
+    }' "$1" "$1"
 }
 
 # settings <block>: the block's lines that configure it; a commented-out setting must not pass

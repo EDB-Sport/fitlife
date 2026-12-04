@@ -60,6 +60,21 @@ public sealed class ReservationMadeSchemaTests
         Assert.That(errors, Is.Not.Empty);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Validate_WithIsFromWaitlist_IsValid(bool isFromWaitlist)
+    {
+        // Arrange (#1297): whether the seat came from the waitlist; optional, so a message without it stays valid
+        JsonObject sample = ParseSample();
+        sample["isFromWaitlist"] = isFromWaitlist;
+
+        // Act
+        IReadOnlyList<string> errors = EventSchemas.Validate(EventName, sample.ToJsonString());
+
+        // Assert
+        Assert.That(errors, Is.Empty);
+    }
+
     [Test]
     public void Validate_WithAFieldTheSchemaDoesNotName_IsInvalid()
     {

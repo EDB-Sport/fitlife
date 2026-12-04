@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text;
 
 namespace IdentityService.Api;
 
@@ -10,10 +9,11 @@ public sealed record CreateAccountRequest(
     [Required, EmailAddress] string Email,
     [Required, MinLength(8)] string Password)
 {
-    /// <summary>Prints the e-mail address only. MVC logs an action's arguments with ToString(), and the password is never logged.</summary>
-    private bool PrintMembers(StringBuilder builder)
+    /// <summary>Prints no member. MVC logs an action's arguments with ToString(), and neither the e-mail address (personal
+    /// data, #1283) nor the password is ever logged.</summary>
+    /// <returns>The type's name only.</returns>
+    public override string ToString()
     {
-        builder.Append("Email = ").Append(Email);
-        return true;
+        return $"{nameof(CreateAccountRequest)} {{ }}";
     }
 }

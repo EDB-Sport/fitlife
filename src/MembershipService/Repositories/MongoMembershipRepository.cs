@@ -85,16 +85,19 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     public async Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
     {
         await MemberIdIndexAsync().ConfigureAwait(false);
-        return await _memberships.Find(FilterDefinition<MembershipDocument>.Empty)
-            .Project(membership => membership.MemberId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // A member who joined again has an ended and a new membership (#1041): listed once
+        using IAsyncCursor<Guid> memberIds = await _memberships.DistinctAsync(
+            membership => membership.MemberId, FilterDefinition<MembershipDocument>.Empty, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await memberIds.ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
     {
+        // The newest membership is the current one, after Afsluttet and joining again (#1041)
         await MemberIdIndexAsync().ConfigureAwait(false);
         MembershipDocument? document = await _memberships.Find(membership => membership.MemberId == memberId)
+            .SortByDescending(membership => membership.StartDate)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return document?.ToMembership();
     }

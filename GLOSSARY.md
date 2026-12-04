@@ -56,7 +56,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Adgangsbrik | The key fob a member uses to get into a centre. Today the 2012 system handles the key fobs [PB p. 4] (NEXT) | `KeyFob` | – | Access | Entity | Key card, Tag, Badge |
 | Check-in | One registered entry of a member into a centre (NEXT) | `CheckIn` | CheckInAction | Access | Entity | Visit, Entry, Scan |
 | Notifikation | One message to one member about something that happened, with its delivery log | `Notification` | – | Notification | Aggregate root | Message, Alert, Push |
-| Notifikationslog | The delivery log: the Notifikationer a member has got, newest first, read by a Træner or Admin in the portal's Notifikationslog | `NotificationEndpoints` | – | Notification | Term | Message log, Notification history |
+| Notifikationslog | The delivery log: the Notifikationer a member has got, newest first, read in the portal's Notifikationslog: all of them by an Admin, only those from Booking by a Træner | `NotificationEndpoints` | – | Notification | Term | Message log, Notification history |
 | Booking oprettet | A member got a seat on a class session, directly or from the waitlist | `ReservationMade` | – | Booking | Domain event | BookingCreated, ReservationAdded |
 | Booking afmeldt | A member gave up their seat | `ReservationCancelled` | – | Booking | Domain event | BookingDeleted, ReservationRemoved |
 | Ventelisteplads udløbet | The waitlist closed 2 hours before start, and a member's waitlist entry was removed without a seat | `WaitlistEntryExpired` | – | Booking | Domain event | WaitlistEntryRemoved, WaitlistEntryDeleted, QueueExpired |

@@ -4,8 +4,11 @@ using FitLife.Authentication;
 using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
+using FitLife.OpenApi;
 using NLog;
 using NLog.Web;
+using TrainingService.Api;
+using Microsoft.AspNetCore.OpenApi;
 using Scalar.AspNetCore;
 using TrainingService.Repositories;
 
@@ -21,7 +24,17 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi();
+    builder.Services.AddControllers();
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<ConcurrentChangeExceptionHandler>(); // a refused save is 409
+
+    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize], and the
+    // problem details' code and its values
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddFitLifeBearerSecurity();
+        options.AddOperationTransformer<ProblemCodesTransformer>();
+    });
     builder.Services.AddHealthChecks();
 
     // The token from Identity, checked the same way in every service (#183), and closed by default (#368)
@@ -44,11 +57,13 @@ try
         app.MapScalarApiReference().AllowAnonymous();
     }
 
+    app.UseExceptionHandler(); // an unexpected error is a problem-details 500, without the exception's text
     app.UseAuthentication();
     app.UseAuthorization();
 
     // The readiness probe, with the service's version (#716)
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+    app.MapControllers();
 
     // A path with no endpoint answers 404, not 401 (#440)
     app.MapFitLifeNotFoundFallback();

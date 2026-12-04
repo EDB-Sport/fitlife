@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Personal training between a member and their personlige træner: the trainer's ledige tider, the PT-forløb with its træningspas, and the member's Samtykke to share health data. Core subdomain, with consent for health data as its supporting part (`docs/domain/CONTEXT-MAP.md`). Since #1109 the service runs with `/health` only; the model below is what #1110 to #1118 build, one invariant and test at a time.
+Personal training between a member and their personlige træner: the trainer's ledige tider, the PT-forløb with its træningspas, and the member's Samtykke to share health data. Core subdomain, with consent for health data as its supporting part (`docs/domain/CONTEXT-MAP.md`). Since #1109 the service runs, and since #1110 it holds the Træner's calendar; the model below is what #1110 to #1118 build, one invariant and test at a time.
 
 ## Language in this context
 
@@ -50,7 +50,13 @@ Words from other contexts that we do **not** use here:
 
 ## Commands, queries and events
 
-None yet. Events go into `docs/domain/CONTEXT-MAP.md` section 5 when they are built (#1116 publishes the first).
+| Command or query | Endpoint | Who | Guards |
+|---|---|---|---|
+| Add a ledig tid (#1110) | `POST /available-times` | Træner, Admin: the token's own calendar | Invariants 1 to 3 |
+| List own ledige tider (#1110) | `GET /available-times/mine` | Træner, Admin | Upcoming ones only: a time that has ended is left out |
+| Remove a ledig tid (#1110) | `DELETE /available-times/{id}` | Træner, Admin: the token's own calendar | Invariant 4 |
+
+No events yet. Events go into `docs/domain/CONTEXT-MAP.md` section 5 when they are built (#1116 publishes the first).
 
 ## Talks to
 

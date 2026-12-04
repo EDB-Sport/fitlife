@@ -35,7 +35,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_ByATraener_Returns201AndTheTimeIsListed()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
 
         // Act
@@ -47,7 +47,7 @@ public sealed class AvailableTimesApiTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(created, Is.Not.Null.And.EqualTo(listed.Single()));
+            Assert.That(created, Is.EqualTo(listed.Single()));
             Assert.That((listed.Single().StartTime, listed.Single().DurationMinutes, listed.Single().CenterId, listed.Single().IsPicked), Is.EqualTo((Tomorrow, 45, Aarhus, false)));
         });
     }
@@ -56,7 +56,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_ByAnAdmin_Returns201()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid(), FitLifeRoles.Admin);
 
         // Act
@@ -70,7 +70,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_ATimeInThePast_Returns400StartNotInTheFuture()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
 
         // Act
@@ -85,7 +85,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_ALengthOutsideTheLimits_Returns400(int minutes, string code)
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
 
         // Act
@@ -99,7 +99,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_ATimeThatOverlapsAnother_Returns409OverlapsAnotherTime()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
         using HttpResponseMessage first = await client.PostAsJsonAsync(Times, Request(Tomorrow, 60)).ConfigureAwait(false);
 
@@ -107,11 +107,13 @@ public sealed class AvailableTimesApiTests
         using HttpResponseMessage response = await client.PostAsJsonAsync(Times, Request(Tomorrow.AddMinutes(30))).ConfigureAwait(false);
 
         // Assert
-        await Assert.MultipleAsync(async () =>
+        (HttpStatusCode, string?) problem = await StatusAndCodeAsync(response).ConfigureAwait(false);
+        AvailableTimeResponse[] listed = await ListAsync(client).ConfigureAwait(false);
+        Assert.Multiple(() =>
         {
             Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(await StatusAndCodeAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "OverlapsAnotherTime")));
-            Assert.That(await ListAsync(client).ConfigureAwait(false), Has.Length.EqualTo(1));
+            Assert.That(problem, Is.EqualTo((HttpStatusCode.Conflict, "OverlapsAnotherTime")));
+            Assert.That(listed, Has.Length.EqualTo(1));
         });
     }
 
@@ -119,7 +121,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_TheSameTimeForAnotherTraener_Returns201()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient louise = factory.ClientOf(Guid.NewGuid());
         using HttpClient mette = factory.ClientOf(Guid.NewGuid());
         using HttpResponseMessage first = await louise.PostAsJsonAsync(Times, Request(Tomorrow)).ConfigureAwait(false);
@@ -135,7 +137,7 @@ public sealed class AvailableTimesApiTests
     public async Task GetMine_GivesOnlyTheTraenersOwnUpcomingTimesByStart()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         var louise = Guid.NewGuid();
         var mette = Guid.NewGuid();
         await factory.SaveAsync(new TrainerCalendar(louise.ToString(),
@@ -158,37 +160,37 @@ public sealed class AvailableTimesApiTests
     public async Task GetMine_WithoutAnyTime_ReturnsAnEmptyList()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
 
         // Act
         using HttpResponseMessage response = await client.GetAsync(Mine).ConfigureAwait(false);
 
         // Assert
-        await Assert.MultipleAsync(async () =>
-        {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(await response.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo("[]"));
-        });
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        Assert.That((response.StatusCode, body), Is.EqualTo((HttpStatusCode.OK, "[]")));
     }
 
     [Test]
     public async Task Delete_ATimeNobodyHasPicked_Returns204AndItIsGone()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid());
         using HttpResponseMessage added = await client.PostAsJsonAsync(Times, Request(Tomorrow)).ConfigureAwait(false);
-        AvailableTimeResponse created = (await added.Content.ReadFromJsonAsync<AvailableTimeResponse>().ConfigureAwait(false))!;
+        AvailableTimeResponse[] listedBefore = await ListAsync(client).ConfigureAwait(false);
+        AvailableTimeResponse created = listedBefore.Single();
 
         // Act
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/available-times/{created.Id}", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
-        await Assert.MultipleAsync(async () =>
+        AvailableTimeResponse[] listed = await ListAsync(client).ConfigureAwait(false);
+        Assert.Multiple(() =>
         {
+            Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-            Assert.That(await ListAsync(client).ConfigureAwait(false), Is.Empty);
+            Assert.That(listed, Is.Empty);
         });
     }
 
@@ -196,7 +198,7 @@ public sealed class AvailableTimesApiTests
     public async Task Delete_ATimeAMemberHasPicked_Returns409TimePickedAndItStays()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         var louise = Guid.NewGuid();
         var picked = new AvailableTime(Guid.NewGuid(), Tomorrow, TimeSpan.FromMinutes(30), Aarhus, pickedBy: Guid.NewGuid());
         await factory.SaveAsync(new TrainerCalendar(louise.ToString(), [picked])).ConfigureAwait(false);
@@ -206,10 +208,12 @@ public sealed class AvailableTimesApiTests
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/available-times/{picked.Id}", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
-        await Assert.MultipleAsync(async () =>
+        (HttpStatusCode, string?) problem = await StatusAndCodeAsync(response).ConfigureAwait(false);
+        AvailableTimeResponse[] listed = await ListAsync(client).ConfigureAwait(false);
+        Assert.Multiple(() =>
         {
-            Assert.That(await StatusAndCodeAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "TimePicked")));
-            Assert.That((await ListAsync(client).ConfigureAwait(false)).Single().IsPicked, Is.True);
+            Assert.That(problem, Is.EqualTo((HttpStatusCode.Conflict, "TimePicked")));
+            Assert.That(listed.Single().IsPicked, Is.True);
         });
     }
 
@@ -217,7 +221,7 @@ public sealed class AvailableTimesApiTests
     public async Task Delete_ATimeInAnotherTraenersCalendar_Returns404TimeNotFound()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         var mette = Guid.NewGuid();
         var theirs = new AvailableTime(Guid.NewGuid(), Tomorrow, TimeSpan.FromMinutes(30), Aarhus);
         await factory.SaveAsync(new TrainerCalendar(mette.ToString(), [theirs])).ConfigureAwait(false);
@@ -227,10 +231,12 @@ public sealed class AvailableTimesApiTests
         using HttpResponseMessage response = await client.DeleteAsync(new Uri($"/available-times/{theirs.Id}", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
-        await Assert.MultipleAsync(async () =>
+        (HttpStatusCode, string?) problem = await StatusAndCodeAsync(response).ConfigureAwait(false);
+        TrainerCalendar? theirCalendar = await factory.FindAsync(mette).ConfigureAwait(false);
+        Assert.Multiple(() =>
         {
-            Assert.That(await StatusAndCodeAsync(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.NotFound, "TimeNotFound")));
-            Assert.That((await factory.FindAsync(mette).ConfigureAwait(false))!.Times, Has.Count.EqualTo(1));
+            Assert.That(problem, Is.EqualTo((HttpStatusCode.NotFound, "TimeNotFound")));
+            Assert.That(theirCalendar?.Times, Has.Count.EqualTo(1));
         });
     }
 
@@ -238,7 +244,7 @@ public sealed class AvailableTimesApiTests
     public async Task Post_WhenAnotherRequestSavedFirst_Returns409ConcurrentChange()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         var louise = Guid.NewGuid();
         using HttpClient client = factory.ClientOf(louise);
         using HttpResponseMessage first = await client.PostAsJsonAsync(Times, Request(Tomorrow)).ConfigureAwait(false);
@@ -256,7 +262,7 @@ public sealed class AvailableTimesApiTests
     public async Task EveryEndpoint_ForAMedlem_Returns403()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.ClientOf(Guid.NewGuid(), FitLifeRoles.Medlem);
 
         // Act
@@ -275,7 +281,7 @@ public sealed class AvailableTimesApiTests
     public async Task EveryEndpoint_WithoutAToken_Returns401()
     {
         // Arrange
-        using TrainingApiFactory factory = TrainingApiFactory.New();
+        using var factory = TrainingApiFactory.New();
         using HttpClient client = factory.CreateClient();
 
         // Act

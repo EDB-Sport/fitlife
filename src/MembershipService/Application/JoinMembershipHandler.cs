@@ -62,7 +62,7 @@ public sealed class JoinMembershipHandler(
         // Once the charge starts, a cancelled request stops neither it nor the save of its result (#544): the provider's own
         // time-out still applies
         cancellationToken.ThrowIfCancellationRequested();
-        bool paid = await fee.ChargeAsync(member.Id, CancellationToken.None).ConfigureAwait(false);
+        bool paid = await fee.ChargeFirstFeeAsync(member.Id, today, CancellationToken.None).ConfigureAwait(false);
         if (paid)
         {
             membership.MarkPaid();

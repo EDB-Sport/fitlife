@@ -45,6 +45,37 @@ public sealed class BecomeMemberTests : BunitContext
     }
 
     [Test]
+    public void BecomeMember_SaysWhatTheFirstFeeCostsToday()
+    {
+        // Arrange: Membership's answer for a day with 7 of 30 days left (#1294)
+        AddAuthorization();
+        _membership.FirstFee = new FirstFeeResponse(81.67m, 350m);
+
+        // Act
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Assert
+        Assert.That(
+            cut.Find("#first-fee").TextContent,
+            Is.EqualTo("Melder du dig ind i dag, betaler du 81,67 kr. for resten af måneden. Derefter betaler du 350,00 kr. den 1. i hver måned."));
+    }
+
+    [Test]
+    public void BecomeMember_WhenMembershipDoesNotAnswerTheFirstFee_LeavesTheSentenceOut()
+    {
+        // Arrange
+        AddAuthorization();
+        _membership.FirstFee = null;
+
+        // Act
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Assert: the form still works
+        Assert.That(cut.FindAll("#first-fee"), Is.Empty);
+        Assert.That(cut.Find("button[type=submit]").TextContent, Is.EqualTo("Bliv medlem"));
+    }
+
+    [Test]
     public void BecomeMember_WhenTheEmailIsTaken_ShowsTheSentence()
     {
         // Arrange

@@ -46,9 +46,14 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     // The account is made, but joining failed: the page says so and leads on to a log-in, not the form (#1099)
     private bool AccountMadeButNotJoined { get; set; }
 
+    // What joining costs today (#1294); null when Membership didn't answer, and the page goes on without it
+    private FirstFeeResponse? FirstFee { get; set; }
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        FirstFee = await membershipClient.GetFirstFeeAsync(CancellationToken.None).ConfigureAwait(false);
+
         if (AuthenticationState is not null)
         {
             AuthenticationState state = await AuthenticationState.ConfigureAwait(false);

@@ -159,6 +159,44 @@ run "booking-svc:Seed__Enabled #386"
 check "a local-only entry that matches no compose key fails, so the list can't go stale" test "$status" != 0
 check "the stale entry is named" has "FAIL local-only entry booking-svc:Seed__Enabled matches no compose key"
 
+# A service can merge a shared block from a top-level anchor with a YAML merge key (#1076). The block's keys are the
+# service's keys: compared like a literal one, and counted. `<<: [*a, *b]` merges several, the sequence form.
+cat >"$work/anchored.yml" <<'YAML'
+x-vault-env: &vault-env
+  Vault__Address: http://vault:8200
+  Vault__Token: ${VAULT_DEV_ROOT_TOKEN:?set it in deploy/compose/.env}
+
+x-booking-env: &booking-env
+  Membership__BaseUrl: http://membership-svc:8080
+
+services:
+  booking-svc:
+    environment:
+      <<: [*vault-env, *booking-env]
+      Seed__Enabled: "true"
+  membership-svc:
+    environment:
+      <<: *vault-env
+YAML
+out=$(COMPOSE_AZURE_LOCAL_ONLY="booking-svc:Seed__Enabled #255" "$script" "$work/anchored.yml" "$work/containers.bicep" "$work/main.bicepparam" 2>&1)
+status=$?
+check "an environment merged from an anchor passes, key by key" test "$status" = 0
+check "a merge of several anchors is counted (literal keys too)" has "booking-svc (Azure: booking-svc): 4 compose keys"
+check "a single merge key is counted" has "membership-svc (Azure: membership-svc): 2 compose keys"
+cat >"$work/anchored-missing.yml" <<'YAML'
+x-mongodb-env: &mongodb-env
+  MongoDb__Host: mongodb
+
+services:
+  booking-svc:
+    environment:
+      <<: *mongodb-env
+YAML
+out=$(COMPOSE_AZURE_LOCAL_ONLY="" "$script" "$work/anchored-missing.yml" "$work/containers.bicep" "$work/main.bicepparam" 2>&1)
+status=$?
+check "a key that only an anchor gives is compared like a literal one" test "$status" != 0
+check "the anchored key is named when Azure lacks it" has "FAIL booking-svc: MongoDb__Host is in compose but not in Azure's booking-svc container"
+
 out=$("$script" "$work/nothing.yml" "$work/containers.bicep" "$work/main.bicepparam" 2>&1)
 status=$?
 check "a missing file fails" test "$status" != 0

@@ -49,6 +49,9 @@ while IFS='|' read -r uses cache path; do
     test "$(matches "$path")" = "$locks"
 done <<<"$steps"
 
+# A PR that changes no code restores nothing, and setup-dotnet's cache post step fails on a missing folder (#1302).
+expect "the workflow creates the NuGet folder" grep -qE '^[[:space:]]+(- )?run:[[:space:]]+mkdir -p "\$HOME/\.nuget/packages"$' <<<"$code"
+
 expect "the job is still named tdd-check" grep -qE '^  tdd-check:' <<<"$code"
 
 exit $((failures > 0))

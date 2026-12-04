@@ -286,7 +286,7 @@ public sealed class MyReservationsTests : IDisposable
             return Task.FromResult(LeaveAnswer);
         }
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Only /mine-hold is under test.");
         }

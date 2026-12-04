@@ -79,6 +79,28 @@ public sealed class NotificationsEndpointTests
         });
     }
 
+    [TestCase("Træner", new[] { "ReservationMade" })]
+    [TestCase("Admin", new[] { "PaymentFailed", "ReservationMade" })]
+    public async Task GetNotifications_AMemberWithAPaymentNotification_ShowsItToAnAdminOnly(string role, string[] expectedKinds)
+    {
+        // Arrange: a booking notification, and a newer one about a failed payment (#1278)
+        string memberId = "member-" + Guid.NewGuid().ToString("N");
+        var booking = new Notification("booking-" + memberId, memberId, "ReservationMade", "Your seat is reserved.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
+        var payment = new Notification("payment-" + memberId, memberId, "PaymentFailed", "Your payment failed.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
+        using HttpClient client = ClientWith(role);
+        INotificationRepository notifications = _factory.Services.GetRequiredService<INotificationRepository>();
+        await notifications.TryAddAsync(booking, CancellationToken.None).ConfigureAwait(false);
+        await notifications.TryAddAsync(payment, CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await client.GetAsync(new Uri($"/notifications?memberId={memberId}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        Assert.That(body.RootElement.EnumerateArray().Select(item => item.GetProperty("kind").GetString()), Is.EqualTo(expectedKinds));
+    }
+
     [Test]
     public async Task GetNotifications_AMemberWithNone_ReturnsAnEmptyList()
     {

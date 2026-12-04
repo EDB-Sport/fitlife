@@ -23,6 +23,7 @@ public sealed class ClassScheduleDetailsTests : BunitContext
     public ClassScheduleDetailsTests()
     {
         Services.AddSingleton<IBookingClient>(_booking);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Test]

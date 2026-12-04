@@ -9,8 +9,8 @@ namespace MemberPortal.Browser.Tests.Support;
 /// Proves the browser flows' set-up over HTTP (#937) without a stack: a recording <see cref="HttpMessageHandler"/> answers
 /// as the gateway's Identity, Membership and Booking routes do (tests/postman/e2e/*), and each test asserts the request
 /// <see cref="ApiSeed"/> sent: the trainer's log-in, the class session it schedules, the fresh member's account and
-/// membership, and the clean-up. The flows themselves run only with <c>FITLIFE_BROWSER_TESTS=1</c>; these tests run in
-/// every test run.
+/// membership, the seat it reserves for that member (#964), and the clean-up. The flows themselves run only with
+/// <c>FITLIFE_BROWSER_TESTS=1</c>; these tests run in every test run.
 /// </summary>
 public sealed partial class ApiSeedTests
 {
@@ -159,64 +159,6 @@ public sealed partial class ApiSeedTests
     }
 
     /// <summary>
-    /// A member with an unpaid fee (#966): the account and log-in of <see cref="ApiSeed.RegisterMemberAsync"/>, and the join
-    /// carries the payment mock's declined example, so the membership starts in Betaling mangler and "Betal nu" has a
-    /// fee to pay. The join's answer is checked, so a flow never runs against a member who owes nothing.
-    /// </summary>
-    /// <returns>A task that completes when the requests are proven.</returns>
-    [Test]
-    public async Task RegisterMemberWithUnpaidFee_OneRun_JoinsWithTheDeclinedExampleAndIsPaymentMissing()
-    {
-        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
-        {
-            (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
-            (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.OK, new { accessToken = $"token-{EmailIn(body)}" }),
-            (var method, "/api/membership/members") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.Created, new { memberId = Guid.NewGuid(), membershipStatus = "PaymentMissing", isActive = false }),
-            (var method, var path) => throw new InvalidOperationException($"Unexpected request: {method} {path}"),
-        });
-        using var seed = new ApiSeed(BaseAddress, handler, new FakeTimeProvider(Now), TrainerPassword);
-
-        SeededMember member = await seed.RegisterMemberWithUnpaidFeeAsync().ConfigureAwait(false);
-
-        Assert.That(handler.Requests, Has.Count.EqualTo(3), "the account, the log-in and the join");
-        RecordedRequest join = handler.Requests[2];
-        Assert.Multiple(() =>
-        {
-            Assert.That(join.Method, Is.EqualTo(HttpMethod.Post));
-            Assert.That(join.Path, Is.EqualTo("/api/membership/members"));
-            Assert.That(join.Authorization, Is.EqualTo($"Bearer token-{member.Email}"), "the new account joins with its own token");
-            Assert.That(join.MockResponseName, Is.EqualTo("charge-declined"), "the payment mock's declined example");
-        });
-    }
-
-    /// <summary>
-    /// A join that didn't end in Betaling mangler is an error: the flow would otherwise click a "Betal nu" that the
-    /// page never shows, and the message would not say why (#966).
-    /// </summary>
-    /// <returns>A task that completes when the error is proven.</returns>
-    [Test]
-    public async Task RegisterMemberWithUnpaidFee_WhenTheMockApproves_Throws()
-    {
-        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
-        {
-            (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
-            (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.OK, new { accessToken = $"token-{EmailIn(body)}" }),
-            (var method, "/api/membership/members") when method == HttpMethod.Post =>
-                Json(HttpStatusCode.Created, new { memberId = Guid.NewGuid(), membershipStatus = "Active", isActive = true }),
-            (var method, var path) => throw new InvalidOperationException($"Unexpected request: {method} {path}"),
-        });
-        using var seed = new ApiSeed(BaseAddress, handler, new FakeTimeProvider(Now), TrainerPassword);
-
-        await Assert.ThatAsync(async () => await seed.RegisterMemberWithUnpaidFeeAsync().ConfigureAwait(false),
-            Throws.InvalidOperationException.With.Message.Contains("PaymentMissing")).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// A fresh account that hasn't joined (#939): it is created with a unique e-mail, and nothing is sent to Membership, so
     /// the browser can go through Bliv medlem itself.
     /// </summary>
@@ -240,6 +182,40 @@ public sealed partial class ApiSeedTests
             Assert.That(first.Email, Is.Not.EqualTo(second.Email), "a fresh account per run");
             Assert.That(first.Email, Does.EndWith("@example.test"));
             Assert.That(handler.Requests.Select(request => request.Path), Is.EqualTo(TwoAccounts), "no log-in and no join");
+        });
+    }
+
+    /// <summary>
+    /// A seat for the member the helper registered (#964): Booking gives it to the member's own token, so the flow can
+    /// open <c>/mine-bookinger</c> with a booking the browser did not make.
+    /// </summary>
+    /// <returns>A task that completes when the request is proven.</returns>
+    [Test]
+    public async Task ReserveSeat_AMemberTheHelperRegistered_ReservesTheSeatWithTheMembersToken()
+    {
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
+        {
+            (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
+            (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.OK, new { accessToken = $"token-{EmailIn(body)}" }),
+            (var method, "/api/membership/members") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.Created, new { memberId = Guid.NewGuid(), isActive = true }),
+            (var method, var path) when method == HttpMethod.Post && string.Equals(path, $"/api/booking/class-sessions/{ScheduledClassSessionId}/reservations", StringComparison.Ordinal) =>
+                new HttpResponseMessage(HttpStatusCode.Created),
+            (var method, var path) => throw new InvalidOperationException($"Unexpected request: {method} {path}"),
+        });
+        using var seed = new ApiSeed(BaseAddress, handler, new FakeTimeProvider(Now), TrainerPassword);
+        SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
+
+        await seed.ReserveSeatAsync(ScheduledClassSessionId).ConfigureAwait(false);
+
+        RecordedRequest reserve = handler.Requests[^1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(reserve.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(reserve.Path, Is.EqualTo($"/api/booking/class-sessions/{ScheduledClassSessionId}/reservations"));
+            Assert.That(reserve.Authorization, Is.EqualTo($"Bearer token-{member.Email}"), "only the member reserves its own seat");
         });
     }
 

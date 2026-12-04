@@ -63,6 +63,17 @@
     </section>
 
     <h2 class="h4">Kommende hold</h2>
+    <nav class="d-flex flex-wrap align-items-center gap-3 mb-4" aria-label="Vælg periode">
+        @if (HasPreviousPeriod)
+        {
+            <a class="btn btn-outline-secondary staff-previous" href="@PreviousPeriodLink()" rel="prev">Forrige periode</a>
+        }
+        <p class="staff-period mono mb-0">@PeriodLabel</p>
+        @if (HasNextPeriod)
+        {
+            <a class="btn btn-outline-secondary staff-next" href="@NextPeriodLink()" rel="next">Næste periode</a>
+        }
+    </nav>
     @if (ClassSessions.Count == 0 && ErrorSentence is null)
     {
         <EmptyState Text="@StaffTexts.NoClassSessions" />

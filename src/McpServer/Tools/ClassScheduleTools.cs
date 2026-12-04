@@ -16,24 +16,28 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public sealed class ClassScheduleTools(IBookingClient booking, ILogger<ClassScheduleTools> logger)
 {
-    /// <summary>Lists the upcoming class sessions of a centre and a class type, or of all of them, as Booking answers them.</summary>
+    /// <summary>Lists the upcoming class sessions of a window of days, of a centre and a class type, or of all of them, as Booking answers them.</summary>
     /// <param name="centerId">The centre; leave it out for every centre.</param>
     /// <param name="classTypeId">The class type; leave it out for every class type.</param>
+    /// <param name="from">The window's first day; leave it out for today.</param>
+    /// <param name="to">The window's last day; leave it out for 27 days after <paramref name="from"/>.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>
     /// The class sessions as a JSON array, with the fields of Booking's contract. When Booking answers an error or doesn't answer, a tool
     /// error with one sentence: never an exception's text or stack trace.
     /// </returns>
     [McpServerTool(Name = "list_class_sessions")]
-    [Description("Lists the upcoming class sessions of a centre and a class type, or of all of them, with names and free seats. A cancelled class session has no free seats. Needs no login.")]
+    [Description("Lists the upcoming class sessions of a window of days, of a centre and a class type, or of all of them, with names and free seats. Without from and to it answers today and the next 27 days. A cancelled class session has no free seats. Needs no login.")]
     public async Task<CallToolResult> ListClassSessions(
         [Description("The centre's id; leave it out for every centre.")] Guid? centerId = null,
         [Description("The class type's id; leave it out for every class type.")] Guid? classTypeId = null,
+        [Description("The window's first day as yyyy-MM-dd; leave it out for today.")] DateOnly? from = null,
+        [Description("The window's last day as yyyy-MM-dd, at most 62 days after from; leave it out for 27 days after from.")] DateOnly? to = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            IReadOnlyList<ClassSession> sessions = await booking.GetClassSessionsAsync(centerId, classTypeId, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<ClassSession> sessions = await booking.GetClassSessionsAsync(centerId, classTypeId, from, to, cancellationToken).ConfigureAwait(false);
             return new CallToolResult { Content = [new TextContentBlock { Text = JsonSerializer.Serialize(sessions, JsonSerializerOptions.Web) }] };
         }
         catch (BookingUnavailableException exception)

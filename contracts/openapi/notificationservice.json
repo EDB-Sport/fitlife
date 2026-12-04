@@ -10,7 +10,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "The notifications a member has got, newest first. For staff: Træner and Admin",
+        "summary": "The notifications a member has got, newest first. For staff: an Admin reads all, a Træner only those from Booking",
         "operationId": "ListNotifications",
         "parameters": [
           {

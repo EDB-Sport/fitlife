@@ -8,8 +8,8 @@ namespace MemberPortal.Browser.Tests.Support;
 /// <summary>
 /// The set-up the browser flows do over HTTP before the browser starts (#937), and their clean-up after it: through the
 /// gateway it logs the Træner demo account in, schedules a class session, registers a fresh member with a unique e-mail
-/// and makes that account a member, or a member whose first fee the payment mock declines (#966), and reserves a seat
-/// for a registered member (#938), and cancels what it created. The routes and request shapes are the Postman e2e
+/// and makes that account a member, or a member whose first fee the payment mock declines (#966), reserves a seat for
+/// the member registered last (#964) or for a given member (#938), and cancels what it created. The routes and request shapes are the Postman e2e
 /// collections' (tests/postman/e2e/*), and the demo centre and class type come from Booking's class schedule, since no
 /// endpoint lists them. The browser then does only the step under test, and the flow no longer depends on the seeded
 /// schedule's first free seat or on the Medlem demo account.
@@ -212,6 +212,23 @@ public sealed class ApiSeed : IDisposable
     }
 
     /// <summary>
+    /// Reserves the class session's seat for the member the helper registered (#964): Booking gives it to that member's
+    /// own token, so a flow can open <c>/mine-bookinger</c> with a booking the browser did not make.
+    /// </summary>
+    /// <param name="classSessionId">The class session to reserve.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>A task that completes when Booking gave the member the seat.</returns>
+    public async Task ReserveSeatAsync(Guid classSessionId, CancellationToken cancellationToken = default)
+    {
+        if (_memberToken is null)
+        {
+            throw new InvalidOperationException("ApiSeed has no member to reserve a seat for: call RegisterMemberAsync first.");
+        }
+
+        await ReserveSeatWithTokenAsync(_memberToken, classSessionId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Reserves the class session's seat for a member the helper registered (#938): the waitlist flow fills its one-seat
     /// class session with member B's reservation, over the API, so the browser does only member A's waitlist step.
     /// </summary>
@@ -222,7 +239,11 @@ public sealed class ApiSeed : IDisposable
     public async Task ReserveSeatAsync(SeededMember member, Guid classSessionId, CancellationToken cancellationToken = default)
     {
         string token = await MemberTokenAsync(member, cancellationToken).ConfigureAwait(false);
+        await ReserveSeatWithTokenAsync(token, classSessionId, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async Task ReserveSeatWithTokenAsync(string token, Guid classSessionId, CancellationToken cancellationToken)
+    {
         using var message = new HttpRequestMessage(HttpMethod.Post, $"{ClassSessionsPath}/{classSessionId}/reservations");
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);

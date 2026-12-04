@@ -62,7 +62,7 @@ public sealed class HealthDataEndpointTests
         using HttpResponseMessage read = await trainer.GetAsync(HealthDataUri(memberId)).ConfigureAwait(false);
 
         // Assert
-        await ConsentEndpointTests.AssertProblem(read, HttpStatusCode.Forbidden, "ConsentNotGiven").ConfigureAwait(false);
+        Assert.That(await ConsentEndpointTests.Problem(read).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Forbidden, "application/problem+json", "ConsentNotGiven")));
         Assert.That(await _factory.Reads.ListForMemberAsync(memberId, CancellationToken.None).ConfigureAwait(false), Is.Empty);
     }
 
@@ -82,7 +82,7 @@ public sealed class HealthDataEndpointTests
         using HttpResponseMessage read = await trainer.GetAsync(HealthDataUri(memberId)).ConfigureAwait(false);
 
         // Assert
-        await ConsentEndpointTests.AssertProblem(read, HttpStatusCode.Forbidden, "ConsentNotGiven").ConfigureAwait(false);
+        Assert.That(await ConsentEndpointTests.Problem(read).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Forbidden, "application/problem+json", "ConsentNotGiven")));
     }
 
     [Test]

@@ -25,12 +25,11 @@ public sealed class MongoConsentRepositoryTests
         IReadOnlyList<Consent> given = await consents.ListGivenAsync(memberId, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(found, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(found!.TrainerId, Is.EqualTo(trainerId));
-            Assert.That(found.GivenAt, Is.EqualTo(Now));
-            Assert.That(found.WithdrawnAt, Is.EqualTo(Now.AddDays(1)));
+            Assert.That(found?.TrainerId, Is.EqualTo(trainerId));
+            Assert.That(found?.GivenAt, Is.EqualTo(Now));
+            Assert.That(found?.WithdrawnAt, Is.EqualTo(Now.AddDays(1)));
             Assert.That(given, Is.Empty);
         });
     }

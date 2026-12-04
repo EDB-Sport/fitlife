@@ -84,7 +84,7 @@ public sealed class ConsentEndpointTests
         using HttpResponseMessage response = await client.DeleteAsync(ConsentUri(Guid.NewGuid())).ConfigureAwait(false);
 
         // Assert
-        await AssertProblem(response, HttpStatusCode.NotFound, "ConsentNotGiven").ConfigureAwait(false);
+        Assert.That(await Problem(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.NotFound, "application/problem+json", "ConsentNotGiven")));
     }
 
     [Test]
@@ -97,7 +97,7 @@ public sealed class ConsentEndpointTests
         using HttpResponseMessage response = await client.PutAsync(ConsentUri(Guid.NewGuid()), content: null).ConfigureAwait(false);
 
         // Assert
-        await AssertProblem(response, HttpStatusCode.NotFound, "NotAMember").ConfigureAwait(false);
+        Assert.That(await Problem(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.NotFound, "application/problem+json", "NotAMember")));
     }
 
     [Test]
@@ -112,7 +112,7 @@ public sealed class ConsentEndpointTests
         using HttpResponseMessage response = await client.PutAsync(ConsentUri(Guid.NewGuid()), content: null).ConfigureAwait(false);
 
         // Assert
-        await AssertProblem(response, HttpStatusCode.ServiceUnavailable, "MembershipUnavailable").ConfigureAwait(false);
+        Assert.That(await Problem(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.ServiceUnavailable, "application/problem+json", "MembershipUnavailable")));
     }
 
     [Test]
@@ -142,12 +142,17 @@ public sealed class ConsentEndpointTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
-    internal static async Task AssertProblem(HttpResponseMessage response, HttpStatusCode status, string code)
+    // The status, the media type and the code of a problem answer
+    internal static async Task<(HttpStatusCode Status, string? MediaType, string? Code)> Problem(HttpResponseMessage response)
     {
-        Assert.That(response.StatusCode, Is.EqualTo(status));
-        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo(code));
+        string? code = null;
+        if (body.RootElement.ValueKind == JsonValueKind.Object && body.RootElement.TryGetProperty("code", out JsonElement found))
+        {
+            code = found.GetString();
+        }
+
+        return (response.StatusCode, response.Content.Headers.ContentType?.MediaType, code);
     }
 
     private static Uri ConsentUri(Guid trainerId)

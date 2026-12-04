@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BookingService.Api;
 
 /// <summary>
-/// Reservations over HTTP (#171): reserving a seat (#260) and cancelling your own (#262). The rules live in
+/// Reservations over HTTP (#171): reserving a seat (#260), cancelling your own (#262) and who else has one (#1145). The rules live in
 /// <see cref="ClassSession"/>; this class only calls the handlers and turns their answer into a status code. The class
 /// schedule is <see cref="ClassScheduleController"/> and the waitlist <see cref="WaitlistController"/>.
 /// </summary>
@@ -121,6 +121,51 @@ public sealed class ReservationsController : ControllerBase
                 return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", outcome.ToString());
             default:
                 throw new UnreachableException($"CancelReservationOutcome.{outcome} has no status code.");
+        }
+    }
+
+    /// <summary>
+    /// Who else has a reservation on a class session, for a member who has one themself (#1145). Ids only, without the waitlist:
+    /// Membership knows the first names, and gives only those of the members who chose to show them.
+    /// </summary>
+    /// <param name="id">The class session.</param>
+    /// <param name="getOtherMembers">Asks Membership, then reads the class session.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="403">The token has no role Medlem, or the member has no seat on the class session (code NoReservation).</response>
+    /// <response code="404">No such class session (code ClassSessionNotFound).</response>
+    /// <response code="503">Membership didn't answer (code MembershipUnavailable).</response>
+    [HttpGet("{id:guid}/reservations/others")]
+    [Authorize(Policy = FitLifePolicies.Medlem)]
+    [ProblemCodes(StatusCodes.Status403Forbidden, nameof(GetOtherMembersOutcome.NoReservation))]
+    [ProblemCodes(StatusCodes.Status404NotFound, nameof(GetOtherMembersOutcome.ClassSessionNotFound))]
+    [ProblemCodes(StatusCodes.Status503ServiceUnavailable, nameof(GetOtherMembersOutcome.MembershipUnavailable))]
+    [ProducesResponseType<OtherMembersResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<Results<Ok<OtherMembersResponse>, ProblemHttpResult>> GetOtherMembers(Guid id, [FromServices] GetOtherMembersQueryHandler getOtherMembers, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getOtherMembers);
+        if (!Guid.TryParse(User.GetAccountId(), out Guid accountId))
+        {
+            return CodedProblem(StatusCodes.Status403Forbidden, NoReservationTitle, nameof(GetOtherMembersOutcome.NoReservation));
+        }
+
+        string bearerToken = Request.Headers.Authorization.ToString()["Bearer ".Length..];
+        GetOtherMembersResult result = await getOtherMembers.Handle(new GetOtherMembersQuery(id, accountId, bearerToken), cancellationToken).ConfigureAwait(false);
+        switch (result.Outcome)
+        {
+            case GetOtherMembersOutcome.Found:
+                return TypedResults.Ok(new OtherMembersResponse(result.MemberIds));
+            case GetOtherMembersOutcome.NoReservation:
+                return CodedProblem(StatusCodes.Status403Forbidden, NoReservationTitle, result.Outcome.ToString());
+            case GetOtherMembersOutcome.ClassSessionNotFound:
+                return CodedProblem(StatusCodes.Status404NotFound, "No such class session.", result.Outcome.ToString());
+            case GetOtherMembersOutcome.MembershipUnavailable:
+                return CodedProblem(StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again.", result.Outcome.ToString());
+            default:
+                throw new UnreachableException($"GetOtherMembersOutcome.{result.Outcome} has no status code.");
         }
     }
 

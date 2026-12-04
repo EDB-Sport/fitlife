@@ -63,14 +63,14 @@ public partial class BookingFlow(IBookingClient booking)
 
     private async Task<string> RunAsync(string flow)
     {
-        IReadOnlyList<ClassSessionResponse> classSessions = await booking.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<ClassSessionResponse> classSessions = await booking.GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
         if (string.Equals(flow, "list", StringComparison.Ordinal))
         {
             // GetClassSessionsAsync returns only on Booking's 200
             return string.Create(CultureInfo.InvariantCulture, $"200{Separator}{classSessions.Count} hold");
         }
 
-        if (classSessions.FirstOrDefault(classSession => !classSession.IsCancelled) is not { } first)
+        if (classSessions.FirstOrDefault(classSession => !classSession.IsCancelled && !classSession.IsPersonalTraining) is not { } first)
         {
             return NoClassSession;
         }

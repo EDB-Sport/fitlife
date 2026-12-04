@@ -1,6 +1,7 @@
 @using MemberPortal.Web.Clients.Booking
 
-<tr>
+@* Browser tests tell repeated rows apart by data-testid (#941); the id is the details link's anchor (#1105) *@
+<tr class="class-session" id="@RowId" data-testid="class-session-@Session.Id">
     <td class="time">@Time</td>
     <td class="class-type">@Session.ClassTypeName</td>
     <td class="center">@Session.CenterName</td>
@@ -20,6 +21,12 @@
             @FreeSeats
         }
     </td>
+    @* The row opens without a script (#1105): the link is a page request, so it works with a mouse and with Enter *@
+    <td class="details-toggle">
+        <a class="show-details" href="@DetailsHref" aria-expanded="@(IsExpanded ? "true" : "false")" aria-controls="@(IsExpanded ? DetailsId : null)">
+            <RowLabel Text="@ToggleText" Row="@RowText" />
+        </a>
+    </td>
     @if (IsLoggedIn)
     {
         <td class="actions">
@@ -34,7 +41,7 @@
                 <AntiforgeryToken />
                 @if (CanBook)
                 {
-                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Book" Row="@RowText" /></button>
+                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Tilmeld" Row="@RowText" /></button>
                 }
             </form>
             <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
@@ -47,3 +54,40 @@
         </td>
     }
 </tr>
+@if (IsExpanded)
+{
+    @* The Holdoplysninger the open row shows (#1105), from the schedule's own answer *@
+    <tr class="holdoplysninger" id="@DetailsId">
+        <td colspan="@ColumnCount">
+            <div class="holdoplysninger-card">
+                <span class="instructor-picture" aria-hidden="true">@InstructorInitials</span>
+                <dl>
+                    <div>
+                        <dt>Center</dt>
+                        <dd>@Session.CenterName</dd>
+                    </div>
+                    <div>
+                        <dt>Holdtype</dt>
+                        <dd>@Session.ClassTypeName</dd>
+                    </div>
+                    <div>
+                        <dt>Instruktør</dt>
+                        <dd>@Session.InstructorName</dd>
+                    </div>
+                    <div>
+                        <dt>Starttid</dt>
+                        <dd><time>@StartTimeText</time></dd>
+                    </div>
+                    <div>
+                        <dt>Varighed</dt>
+                        <dd>@DurationText</dd>
+                    </div>
+                    <div>
+                        <dt>Ledige pladser</dt>
+                        <dd>@FreeSeats</dd>
+                    </div>
+                </dl>
+            </div>
+        </td>
+    </tr>
+}

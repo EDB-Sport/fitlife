@@ -12,6 +12,7 @@ using MembershipService.Application;
 using MembershipService.Jobs;
 using MembershipService.PaymentProvider;
 using MembershipService.Repositories;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using NLog;
 using NLog.Web;
 using Scalar.AspNetCore;
@@ -49,9 +50,11 @@ try
     // the first publish
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddEventPublisher();
-    builder.Services.AddScoped<MembershipEventPublisher>();
+    // Every event is saved with its membership and this job publishes it, so a RabbitMQ outage loses none (#1032)
+    builder.Services.AddPendingEvents(builder.Configuration);
     builder.Services.AddScoped<MembershipFee>();
     builder.Services.AddScoped<JoinMembershipHandler>();
+    builder.Services.AddScoped<EndStaffMembershipHandler>();
     builder.Services.AddScoped<PauseMembershipHandler>();
     builder.Services.AddScoped<EndPauseHandler>();
     builder.Services.AddScoped<CancelMembershipHandler>();
@@ -82,7 +85,11 @@ try
     app.UseAuthorization();
 
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+
+    // The liveness probe: no dependency checks, so a RabbitMQ outage never restarts the container (#303, #1032)
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
     app.MapMemberEndpoints();
+    app.MapMemberNameEndpoints();
 
     // A path with no endpoint answers 404, not 401: the fallback policy of AddFitLifeAuthorization() also covers
     // requests that match no endpoint, e.g. /openapi/v1.json outside Development (#440)

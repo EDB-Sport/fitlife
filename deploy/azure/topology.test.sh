@@ -26,8 +26,9 @@
 #  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
 #      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
 #  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
-#      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901, and
-#      ASPNETCORE_ENVIRONMENT, #717, are left out). Loki__Url is Loki in the group (#277), and PaymentProvider__BaseUrl
+#      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901,
+#      ASPNETCORE_ENVIRONMENT, #717, and DOTNET_GCHeapHardLimit, #1008, are left out). Loki__Url is Loki in the
+#      group (#277), and PaymentProvider__BaseUrl
 #      is the mock outside it (check 20). Only the group has PaymentProvider__MockResponseName (#762)
 #  13. the Nginx container has a value for every ${...} in the template
 #  14. the demo accounts' passwords reach Identity from their own secrets, and no password of .env.example is in
@@ -37,9 +38,9 @@
 #  16. the member portal reaches the gateway (#599): member-portal has the gateway address under the key
 #      src/MemberPortal.Web reads, on the group's localhost and Nginx's port, and compose's member-portal sets the same key
 #  17. the HTTP probes (#697): readiness is /health. Liveness, which restarts the container, is /health/live for a
-#      service that reads from RabbitMQ, so a RabbitMQ outage doesn't restart it, and /health for the other
-#      services, Nginx and the member portal. Which service reads from RabbitMQ comes from its code in src/: it
-#      registers an event consumer, and then it must map /health/live
+#      service that maps it, so a RabbitMQ outage doesn't restart it, and /health for the other services, Nginx and
+#      the member portal. Which service maps /health/live comes from its code in src/; one that reads from RabbitMQ
+#      (registers an event consumer) must map it, and Membership maps it for its pending events job (#1032)
 #  18. the MCP server (#555) is one more entry of the services in main.bicepparam, as mcp-server, at the version
 #      MCP_IMAGE_TAG gives, and gets Loki__Url on the group's localhost
 #  19. Loki and Grafana (#277): a loki and a grafana container, each on its own port with HTTP probes (Loki's /ready,
@@ -476,23 +477,43 @@ else:
     fail(f"main.bicepparam with UI_IMAGE_TAG=1.2.3 sets includeMemberPortal {with_ui.get('includeMemberPortal')} "
          f"and uiImageTag {with_ui.get('uiImageTag')}, expected true and 1.2.3")
 
+# The blocks a service merges in with a YAML merge key (<<: *anchor, #1076) are the top-level extension mappings
+# `x-<name>: &<anchor>`: anchor name -> its "  key: value" entries.
+def compose_anchors(lines):
+    anchors, anchor = {}, None
+    for line in lines:
+        if match := re.fullmatch(r"x-[\w-]+: &([\w-]+)", line):
+            anchor = match.group(1)
+            anchors[anchor] = {}
+        elif anchor is not None and (match := re.fullmatch(r"  (\w+): (.*)", line)):
+            anchors[anchor][match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
+        elif re.fullmatch(r"[^ ].*", line):
+            anchor = None
+    return anchors
+
 # The settings of a service's environment block in deploy/compose/services.yml (checks 9 and 12), or in another compose
-# file (check 19).
+# file (check 19), with the entries of each anchor the block merges in (#1076). A literal entry overrides a merged one.
 def compose_environment(service, compose_file="deploy/compose/services.yml"):
     in_service = in_environment = False
     settings = {}
     with open(os.path.join(root, compose_file), encoding="utf-8") as compose:
-        for line in compose.read().splitlines():
-            if re.fullmatch(r"  [\w-]+:", line):
-                in_service, in_environment = line.strip() == f"{service}:", False
-            elif in_service and re.fullmatch(r"    environment:", line):
-                in_environment = True
-            elif in_service and re.fullmatch(r"    \S.*", line):
-                in_environment = False
-            elif in_service and in_environment:
-                match = re.fullmatch(r"      (\w+): (.*)", line)
-                if match:
-                    settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
+        lines = compose.read().splitlines()
+    anchors = compose_anchors(lines)
+    for line in lines:
+        if re.fullmatch(r"  [\w-]+:", line):
+            in_service, in_environment = line.strip() == f"{service}:", False
+        elif in_service and re.fullmatch(r"    environment:", line):
+            in_environment = True
+        elif in_service and re.fullmatch(r"    \S.*", line):
+            in_environment = False
+        elif in_service and in_environment and (match := re.fullmatch(r"      <<: (.*)", line)):
+            for name in re.findall(r"\*([\w-]+)", match.group(1)):
+                for key, value in anchors.get(name, {}).items():
+                    settings.setdefault(key, value)
+        elif in_service and in_environment:
+            match = re.fullmatch(r"      (\w+): (.*)", line)
+            if match:
+                settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
     return settings
 
 # 9. NotificationService's Loki__Url and its database password.
@@ -576,9 +597,12 @@ for context, (name, nginx_variable, _) in SERVICES.items():
 #     ASPNETCORE_HTTP_PORTS.
 LEFT_OUT = {
     "PaymentProvider__ForwardMockResponseName": "asks the compose payment mock for a declined charge, which only the local stack does (#901)",
-    # #717: compose runs the services in Development so their Scalar pages answer; the group leaves the key unset, so
-    # ASP.NET Core's default, Production, applies (the owner's decision on #717)
-    "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development so their Scalar pages answer; unset in the group is Production (#717)",
+    # #717: compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; the group
+    # leaves the key unset, so ASP.NET Core's default, Production, applies (the owner's decision on #717)
+    "ASPNETCORE_ENVIRONMENT": "compose runs the services in Development, where MapOpenApi and MapScalarApiReference are called; unset in the group is Production (#717)",
+    # #1008: the GC heap cap is sized for the local mem_limit of 256m, so overlapping stacks can't grow into the
+    # host's RAM; the group sizes its own containers (dotnetContainer, 0.5 GB), so it doesn't deploy the local cap
+    "DOTNET_GCHeapHardLimit": "caps the GC heap under the local compose mem_limit (256m, #1008); the group sizes its own containers (dotnetContainer), so the local cap isn't deployed",
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}
@@ -712,9 +736,10 @@ probed += [(name, scope.variable("servicePorts")[context], folder) for context, 
 for name, port, folder in probed:
     container = containers.get(name) or {}
     consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
-    liveness = "/health/live" if consumes else "/health"
+    maps_live = folder is not None and code_contains(folder, 'MapHealthChecks("/health/live"')
+    liveness = "/health/live" if consumes or maps_live else "/health"
     problems = []
-    if consumes and not code_contains(folder, 'MapHealthChecks("/health/live"'):
+    if consumes and not maps_live:
         problems.append(f"src/{folder} reads from RabbitMQ but maps no /health/live")
     for probe, path in [("livenessProbe", liveness), ("readinessProbe", "/health")]:
         http_get = (container.get(probe) or {}).get("httpGet", {})

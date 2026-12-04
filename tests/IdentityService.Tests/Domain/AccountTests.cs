@@ -19,13 +19,13 @@ public sealed class AccountTests
     }
 
     [Test]
-    public void Create_WithARole_HasOnlyThatRole()
+    public void Create_WithMedlem_HasOnlyMedlem()
     {
-        // Arrange & Act
-        var account = Account.Create(Email, PasswordHash, Role.Traener);
+        // Arrange & Act: a staff role brings Medlem with it (#1140, StaffAreMembersTests), Medlem brings nothing
+        var account = Account.Create(Email, PasswordHash, Role.Medlem);
 
         // Assert
-        Assert.That(account.Roles, Is.EqualTo(new[] { Role.Traener }));
+        Assert.That(account.Roles, Is.EqualTo(new[] { Role.Medlem }));
     }
 
     [Test]

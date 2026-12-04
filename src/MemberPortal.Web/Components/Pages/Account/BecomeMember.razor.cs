@@ -43,6 +43,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     // Joined, but the first fee isn't paid: the page says so instead of the form (#546)
     private bool PaymentIsMissing { get; set; }
 
+    // The account is made, but joining failed: the page says so and leads on to a log-in, not the form (#1099)
+    private bool AccountMadeButNotJoined { get; set; }
+
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
@@ -130,11 +133,11 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
         {
             if (DevToolsEnabled && Fields.DeclineFirstPayment)
             {
-                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinWithDeclinedChargeAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
             else
             {
-                answer = await membershipClient.JoinAsync(accessToken, CancellationToken.None).ConfigureAwait(false);
+                answer = await membershipClient.JoinAsync(accessToken, Fields.Name, CancellationToken.None).ConfigureAwait(false);
             }
         }
         catch (MembershipUnavailableException)
@@ -145,7 +148,7 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
             }
             else
             {
-                ErrorSentence = ErrorSentences.AccountMadeButNotJoined;
+                AccountMadeButNotJoined = true;
             }
 
             return false;
@@ -169,8 +172,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     /// <summary>The fields of the form. A logged-in person fills in only the name.</summary>
     internal sealed class BecomeMemberForm
     {
-        // No contract takes the name yet (identityservice.json, membershipservice.json), so it isn't sent
+        // Membership keeps it, so staff see who is on a class session (#1024). 100 characters is Membership's limit
         [Required(ErrorMessage = AccountTexts.NameRequired)]
+        [StringLength(100, ErrorMessage = AccountTexts.NameTooLong)]
         public string Name { get; set; } = string.Empty;
 
         // Identity checks the e-mail address and the password (#234), not the portal

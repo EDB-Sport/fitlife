@@ -21,14 +21,18 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class HeadingLevelTests : BunitContext
 {
-    private static readonly int[] FrontPageLevels = [1, 2, 2, 2];
+    private static readonly int[] FrontPageLevels = [1, 2, 2];
 
     public HeadingLevelTests()
     {
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         Services.AddSingleton<IIdentityClient>(new FakeIdentityClient((TokenResponse?)null));
+        Services.AddSingleton<IAccountPasswordClient>(new FakeAccountPasswordClient());
         Services.AddSingleton<IBookingClient>(new FakeBookingClient());
+        Services.AddSingleton<IMyClassSessionsClient>(new FakeMyClassSessionsClient());
+        Services.AddSingleton<IOtherMembersClient>(new FakeOtherMembersClient());
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
         Services.AddSingleton<INotificationClient>(new FakeNotificationClient());
         Services.AddSingleton<IServiceStatusReader>(new FakeServiceStatusReader());
         Services.AddSingleton<IQueueStatusReader>(new FakeQueueStatusReader());
@@ -46,7 +50,7 @@ public sealed class HeadingLevelTests : BunitContext
     }
 
     [Test]
-    public void Home_WhenLoggedOut_HeadingsGoOneTwoTwoTwo()
+    public void Home_WhenLoggedOut_HeadingsGoOneTwoTwo()
     {
         // Arrange
         AddAuthorization();

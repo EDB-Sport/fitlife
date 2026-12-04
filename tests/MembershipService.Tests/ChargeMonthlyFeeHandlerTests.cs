@@ -1,11 +1,8 @@
 using System.Linq.Expressions;
-using System.Text;
 using FitLife.Contracts.Testing;
-using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using MembershipService.Application;
 using MembershipService.Domain;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -26,7 +23,6 @@ public sealed class ChargeMonthlyFeeHandlerTests
     private readonly StoredMemberships _memberships = new();
     private readonly Mock<IPaymentProvider> _payments = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 1, 0, 30, 0, TimeSpan.Zero));
-    private readonly RecordingEventPublisher _events = new();
 
     public ChargeMonthlyFeeHandlerTests()
     {
@@ -155,7 +151,7 @@ public sealed class ChargeMonthlyFeeHandlerTests
     }
 
     [Test]
-    public async Task ChargeMonthlyFee_WhenACancelledMembershipIsDeclined_StaysCancelledAndPublishesPaymentFailed()
+    public async Task ChargeMonthlyFee_WhenACancelledMembershipIsDeclined_StaysCancelledAndSavesPaymentFailed()
     {
         // Arrange
         Guid memberId = GivenACancelledMembership(new DateOnly(2026, 11, 28));
@@ -168,7 +164,7 @@ public sealed class ChargeMonthlyFeeHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_memberships.Get(memberId).Status, Is.EqualTo(MembershipStatus.Cancelled));
-            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
+            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
         });
     }
 
@@ -294,13 +290,11 @@ public sealed class ChargeMonthlyFeeHandlerTests
     }
 
     [Test]
-    public async Task ChargeMonthlyFee_WhenDeclined_PublishesPaymentFailedAfterTheSave()
+    public async Task ChargeMonthlyFee_WhenDeclined_SavesPaymentFailedWithTheDeclinedCharge()
     {
-        // Arrange
+        // Arrange: #1032, the event is stored in the save that stores Betaling mangler, and the job publishes it
         Guid memberId = GivenAnActiveMembership();
         GivenTheProviderAnswers(paid: false);
-        MembershipStatus? storedWhenPublished = null;
-        _events.OnPublish = () => storedWhenPublished = _memberships.Get(memberId).Status;
 
         // Act
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
@@ -308,29 +302,50 @@ public sealed class ChargeMonthlyFeeHandlerTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
-            Assert.That(storedWhenPublished, Is.EqualTo(MembershipStatus.PaymentMissing));
+            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
+            Assert.That(_memberships.Get(memberId).Status, Is.EqualTo(MembershipStatus.PaymentMissing));
         });
     }
 
     [Test]
-    public async Task ChargeMonthlyFee_WhenDeclined_PublishesAnEventThatMatchesTheSchema()
+    public async Task ChargeMonthlyFee_WhenTheDeclinedChargeSaveIsRefusedOnce_SavesPaymentFailedOnce()
+    {
+        // Arrange: the save after the charge is refused once and made again on a fresh copy (#945); the refused one kept nothing
+        Guid memberId = GivenAnActiveMembership();
+        GivenTheProviderAnswers(paid: false);
+        _payments.Setup(payments => payments.ChargeMembershipFeeAsync(memberId, 350m, CancellationToken.None))
+            .Callback(() => _memberships.RefuseSaves(memberId, 1))
+            .ReturnsAsync(false);
+
+        // Act
+        await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new PaymentFailed(memberId.ToString(), _clock.GetUtcNow()) }));
+    }
+
+    [Test]
+    public async Task ChargeMonthlyFee_WhenDeclined_SavesAnEventThatMatchesTheSchema()
     {
         // Arrange
         GivenAnActiveMembership();
         GivenTheProviderAnswers(paid: false);
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
-        var published = (PaymentFailed)_events.Published.Single();
+        PendingEvent saved = _memberships.Saved.Pending.Single();
 
         // Act
-        IReadOnlyList<string> errors = EventSchemas.Validate(PaymentFailed.RoutingKey, Encoding.UTF8.GetString(EventJson.Serialize(published)));
+        IReadOnlyList<string> errors = EventSchemas.Validate(saved.RoutingKey, saved.Body);
 
         // Assert
-        Assert.That(errors, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.RoutingKey, Is.EqualTo(PaymentFailed.RoutingKey));
+            Assert.That(errors, Is.Empty);
+        });
     }
 
     [Test]
-    public async Task ChargeMonthlyFee_WhenPaid_PublishesNothing()
+    public async Task ChargeMonthlyFee_WhenPaid_SavesNoEvent()
     {
         // Arrange
         GivenAnActiveMembership();
@@ -339,7 +354,7 @@ public sealed class ChargeMonthlyFeeHandlerTests
         await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(_events.Published, Is.Empty);
+        Assert.That(_memberships.Saved.Events, Is.Empty);
     }
 
     [Test]
@@ -359,7 +374,7 @@ public sealed class ChargeMonthlyFeeHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_memberships.Get(memberId).Status, Is.EqualTo(MembershipStatus.PaymentMissing));
-            Assert.That(_events.Published, Has.Count.EqualTo(1));
+            Assert.That(_memberships.Saved.Events, Has.Count.EqualTo(1));
         });
     }
 
@@ -388,8 +403,7 @@ public sealed class ChargeMonthlyFeeHandlerTests
         return new ChargeMonthlyFeeHandler(
             _memberships,
             new MembershipFee(_payments.Object, Options.Create(new MembershipFeeSettings { MonthlyFeeDkk = 350m })),
-            _clock,
-            new MembershipEventPublisher(_events, NullLogger<MembershipEventPublisher>.Instance));
+            _clock);
     }
 
     private static Membership ActiveMembership(DateOnly startDate)

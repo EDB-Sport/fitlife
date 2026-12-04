@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c2f4a1-9d3e-4c8a-a1f6-2e5d7c9b0a43",
     "name": "FitLife Booking",
-    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, my reservations, join and leave the waitlist, cancel my reservation and cancel the class session, with the error cases. Needs baseUrl, traenerEmail, traenerPassword, adminEmail and adminPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
+    "description": "API tests of the Booking service through the gateway: schedule a class session, the class schedule, reserve, my reservations, join and leave the waitlist, who is on the class session, cancel my reservation and cancel the class session, with the error cases. Needs baseUrl, traenerEmail, traenerPassword, adminEmail and adminPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses new e-mail addresses. The class session the run schedules is cancelled at the end.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -106,6 +106,24 @@
       "key": "unknownClassSessionId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "otherTraenerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "othersClassSessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "personalTrainingTypeId",
+      "value": "7a2b3c4d-0000-4000-8000-000000000004"
+    },
+    {
+      "key": "personalTrainingId",
+      "value": ""
     }
   ],
   "item": [
@@ -471,8 +489,9 @@
               "pm.test(\"The schedule has a class session, whose centre and class type are kept\", function () {",
               "    const schedule = pm.response.json();",
               "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
-              "    pm.collectionVariables.set(\"centerId\", schedule[0].centerId);",
-              "    pm.collectionVariables.set(\"classTypeId\", schedule[0].classTypeId);",
+              "    const first = schedule.find((classSession) => !classSession.isPersonalTraining);",
+              "    pm.collectionVariables.set(\"centerId\", first.centerId);",
+              "    pm.collectionVariables.set(\"classTypeId\", first.classTypeId);",
               "});"
             ]
           }
@@ -552,6 +571,207 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the capacity is over the limit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 CapacityOverLimit\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"CapacityOverLimit\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 201\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the duration is over the limit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 DurationOverLimit\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"DurationOverLimit\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 241,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the start is over a year ahead",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// One day past the year a class session may start ahead (#1206)",
+              "const startsAt = new Date(Date.now() + 366 * 24 * 60 * 60 * 1000).toISOString();",
+              "pm.collectionVariables.set(\"farAheadStartsAt\", startsAt);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 StartTooFarAhead\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"StartTooFarAhead\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{farAheadStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the instructor name is over the limit",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// One character past the 100 an instructor name may have (#1206)",
+              "pm.collectionVariables.set(\"longInstructorName\", \"a\".repeat(101));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 InstructorNameTooLong\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"InstructorNameTooLong\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"{{longInstructorName}}\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
         }
       }
     },
@@ -642,6 +862,308 @@
       }
     },
     {
+      "name": "Class schedule: a window of days",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The next 7 days, and a window one day over the longest, as UTC days (#1205).",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTo\", day(6));",
+              "pm.collectionVariables.set(\"windowTooLongTo\", day(62));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Every class session starts in the window\", function () {",
+              "    const schedule = pm.response.json();",
+              "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
+              "    const from = Date.parse(pm.collectionVariables.get(\"windowFrom\") + \"T00:00:00Z\");",
+              "    const until = Date.parse(pm.collectionVariables.get(\"windowTo\") + \"T00:00:00Z\") + 24 * 60 * 60 * 1000;",
+              "    schedule.forEach((classSession) => {",
+              "        const startsAt = Date.parse(classSession.startTime);",
+              "        pm.expect(startsAt >= from && startsAt < until, classSession.startTime + \" in the window\").to.be.true;",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowFrom}}&to={{windowTo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowFrom}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowTo}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Class schedule: to before from",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The next 7 days, as UTC days (#1205), so the request can be run on its own.",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTo\", day(6));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Code is WindowEndsBeforeStart\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"WindowEndsBeforeStart\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowTo}}&to={{windowFrom}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowTo}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowFrom}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Class schedule: a window over 62 days",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Today and 62 days after it, 63 days in all, as UTC days (#1205), so the request can be run on its own.",
+              "const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set(\"windowFrom\", day(0));",
+              "pm.collectionVariables.set(\"windowTooLongTo\", day(62));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Code is WindowTooLong\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"WindowTooLong\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions?from={{windowFrom}}&to={{windowTooLongTo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{windowFrom}}"
+            },
+            {
+              "key": "to",
+              "value": "{{windowTooLongTo}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the instructor is busy",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is InstructorBusy\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"InstructorBusy\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "My class sessions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The new class session is the Træner's own, with nobody on it\", function () {",
+              "    const led = pm.response.json().find((item) => item.classSession.id === pm.collectionVariables.get(\"classSessionId\"));",
+              "    pm.expect(led, \"new class session among the Træner's own\").to.be.an(\"object\");",
+              "    pm.expect(led.participants.reservations).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My class sessions: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
       "name": "Reserve: no token",
       "event": [
         {
@@ -659,82 +1181,6 @@
       "request": {
         "method": "POST",
         "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "reservations"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Reserve: as Træner",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{traenerToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "reservations"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Reserve: as Admin",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
           "host": [
@@ -885,158 +1331,6 @@
       }
     },
     {
-      "name": "Cancel my reservation: as Træner",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{traenerToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "reservations",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Cancel my reservation: as Admin",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "reservations",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
-      "name": "My reservations: as Træner",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{traenerToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/reservations/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "reservations",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
-      "name": "My reservations: as Admin",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/reservations/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "reservations",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
       "name": "Join the waitlist: no token",
       "event": [
         {
@@ -1054,82 +1348,6 @@
       "request": {
         "method": "POST",
         "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "waitlist"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Join the waitlist: as Træner",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{traenerToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "waitlist"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Join the waitlist: as Admin",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
           "host": [
@@ -1182,6 +1400,294 @@
             "class-sessions",
             "{{classSessionId}}",
             "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "participants"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants: unknown class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Code is ClassSessionNotFound\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionNotFound\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{unknownClassSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{unknownClassSessionId}}",
+            "participants"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Participants",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"M1 has the reservation, and M2 is first on the waitlist\", function () {",
+              "    const participants = pm.response.json();",
+              "    pm.expect(participants.reservations).to.eql([{ memberId: pm.collectionVariables.get(\"member1Id\") }]);",
+              "    pm.expect(participants.waitlistEntries).to.have.lengthOf(1);",
+              "    pm.expect(participants.waitlistEntries[0].position).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/participants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "participants"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Others on the class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"M1 is the only one with a reservation\", function () {",
+              "    pm.expect(pm.response.json().memberIds).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/others",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "others"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Others on the class session: on the waitlist",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "pm.test(\"Code is NoReservation\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoReservation\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member2Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/others",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "others"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Others on the class session: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/others",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "others"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Others on the class session: unknown class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Code is ClassSessionNotFound\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionNotFound\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{unknownClassSessionId}}/reservations/others",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{unknownClassSessionId}}",
+            "reservations",
+            "others"
           ]
         }
       }
@@ -1245,84 +1751,6 @@
       "request": {
         "method": "DELETE",
         "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "waitlist",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Leave the waitlist: as Træner",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{traenerToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "booking",
-            "class-sessions",
-            "{{classSessionId}}",
-            "waitlist",
-            "mine"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Leave the waitlist: as Admin",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status is 403\", function () {",
-              "    pm.response.to.have.status(403);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
         "url": {
           "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
           "host": [
@@ -1502,6 +1930,287 @@
       }
     },
     {
+      "name": "Reserve: as Træner, a member too",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Staff are always members, free of charge (#1140): the seat M1 gave up is the Træner's now",
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is a reservation on the class session\", function () {",
+              "    pm.expect(pm.response.json().classSessionId).to.eql(pm.collectionVariables.get(\"classSessionId\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reserve: as Admin, full",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is ClassSessionFull\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"ClassSessionFull\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist: as Admin, a member too",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Body is the Admin's position on the waitlist: the first\", function () {",
+              "    pm.expect(pm.response.json()).to.eql({ position: 1 });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My reservations: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The Træner's reservations have the class session\", function () {",
+              "    const classSessionIds = pm.response.json().reservations.map((item) => item.classSessionId);",
+              "    pm.expect(classSessionIds).to.include(pm.collectionVariables.get(\"classSessionId\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "My reservations: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Leave the waitlist: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/waitlist/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "waitlist",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cancel my reservation: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The class session is empty again for the steps below",
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
       "name": "My reservations: no token",
       "event": [
         {
@@ -1576,6 +2285,63 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"startsAt\": \"{{classSessionStartsAt}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Change the start of the class session: over a year ahead",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const startsAt = new Date(Date.now() + 366 * 24 * 60 * 60 * 1000).toISOString();",
+              "pm.collectionVariables.set(\"farAheadStartsAt\", startsAt);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 StartTooFarAhead\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"StartTooFarAhead\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/start",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "start"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"startsAt\": \"{{farAheadStartsAt}}\"\n}"
         }
       }
     },
@@ -1673,6 +2439,53 @@
       }
     },
     {
+      "name": "Change the capacity of the class session: over the limit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400 CapacityOverLimit\", function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"CapacityOverLimit\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/capacity",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "capacity"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"capacity\": 201\n}"
+        }
+      }
+    },
+    {
       "name": "Cancel the class session: as a member",
       "event": [
         {
@@ -1743,6 +2556,413 @@
             "booking",
             "class-sessions",
             "{{classSessionId}}",
+            "cancellation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule a class session: the Admin chooses who leads it",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"otherTraenerId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"The chosen account leads it\", function () {",
+              "    const classSession = pm.response.json();",
+              "    pm.expect(classSession.instructorAccountId).to.eql(pm.collectionVariables.get(\"otherTraenerId\"));",
+              "    pm.collectionVariables.set(\"othersClassSessionId\", classSession.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{classTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1,\n  \"instructorAccountId\": \"{{otherTraenerId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Change the capacity of another Træner's class session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "pm.test(\"Code is NotYourClassSession\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NotYourClassSession\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{othersClassSessionId}}/capacity",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{othersClassSessionId}}",
+            "capacity"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"capacity\": 5\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancel another Træner's class session: as Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{othersClassSessionId}}/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{othersClassSessionId}}",
+            "cancellation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule personal training: 60 minutes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Code is PersonalTrainingShape\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"PersonalTrainingShape\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{personalTrainingTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 60,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Schedule personal training",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"It is personal training, whose id is kept\", function () {",
+              "    const personalTraining = pm.response.json();",
+              "    pm.expect(personalTraining.isPersonalTraining).to.eql(true);",
+              "    pm.collectionVariables.set(\"personalTrainingId\", personalTraining.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"centerId\": \"{{centerId}}\",\n  \"classTypeId\": \"{{personalTrainingTypeId}}\",\n  \"instructorName\": \"Mette\",\n  \"startsAt\": \"{{classSessionStartsAt}}\",\n  \"durationMinutes\": 30,\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Reserve personal training",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member1Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{personalTrainingId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{personalTrainingId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join the waitlist: personal training",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is NoWaitlist\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoWaitlist\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{member2Token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{personalTrainingId}}/waitlist",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{personalTrainingId}}",
+            "waitlist"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Change the capacity: personal training",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is PersonalTrainingShape\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"PersonalTrainingShape\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{personalTrainingId}}/capacity",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{personalTrainingId}}",
+            "capacity"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"capacity\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancel personal training",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{personalTrainingId}}/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{personalTrainingId}}",
             "cancellation"
           ]
         }

@@ -74,7 +74,7 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
         switch (flow)
         {
             case "join":
-                return JoinLine(await membership.JoinAsync(accessToken: null, CancellationToken.None).ConfigureAwait(false));
+                return JoinLine(await membership.JoinAsync(accessToken: null, name: null, CancellationToken.None).ConfigureAwait(false));
             case "pay":
                 return Line(await membership.PayAsync(CancellationToken.None).ConfigureAwait(false), StatusSentence);
             case "pause":

@@ -29,6 +29,14 @@ public sealed class MongoMemberRepository : IMemberRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Member>> FindByIdsAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+    {
+        List<MemberDocument> documents = await _members.Find(Builders<MemberDocument>.Filter.In(member => member.Id, memberIds))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return documents.ConvertAll(document => document.ToMember());
+    }
+
+    /// <inheritdoc />
     public async Task<bool> TryAddAsync(Member member, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
@@ -42,6 +50,14 @@ public sealed class MongoMemberRepository : IMemberRepository
         {
             return false;
         }
+    }
+
+    /// <inheritdoc />
+    public Task SaveAsync(Member member, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return _members.ReplaceOneAsync(
+            stored => stored.Id == member.Id, MemberDocument.From(member), cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -72,14 +88,20 @@ public sealed class MongoMemberRepository : IMemberRepository
 
         public string AccountId { get; init; } = string.Empty;
 
+        // A member stored before #1024 has no name
+        public string? Name { get; init; }
+
+        // A member stored before #1145 has none, which reads as false: hidden
+        public bool ShowsFirstName { get; init; }
+
         public static MemberDocument From(Member member)
         {
-            return new MemberDocument { Id = member.Id, AccountId = member.AccountId };
+            return new MemberDocument { Id = member.Id, AccountId = member.AccountId, Name = member.Name, ShowsFirstName = member.ShowsFirstName };
         }
 
         public Member ToMember()
         {
-            return Member.Restore(Id, AccountId);
+            return Member.Restore(Id, AccountId, Name, ShowsFirstName);
         }
     }
 }

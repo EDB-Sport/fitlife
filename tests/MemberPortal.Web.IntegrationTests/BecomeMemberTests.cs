@@ -89,6 +89,8 @@ public sealed class BecomeMemberTests : IDisposable
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         Assert.That(page, Does.Contain("Din konto er oprettet, men vi kunne ikke melde dig ind. Prøv igen."));
+        Assert.That(page, Does.Contain("<a href=\"/log-ind\""), "The page has no next step for the account it just made (#1099).");
+        Assert.That(page, Does.Not.Contain("<form"), "The page still asks for the account it just made.");
         Assert.That(page, Does.Not.Contain("id=\"password\""), "The page still asks for the account it just made.");
     }
 
@@ -106,7 +108,8 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null);
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt."));
+        Assert.That(page, Does.Contain("<a href=\"/mit-medlemskab\""), "The page has no way to pay the missing fee (#1099).");
         Assert.That(page, Does.Not.Contain("<form"));
     }
 
@@ -163,9 +166,9 @@ public sealed class BecomeMemberTests : IDisposable
     {
         string page = await client.GetStringAsync(new Uri("/bliv-medlem", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Name"] = name;
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = Password;
+        fields[PortalForms.FieldName(page, "bliv-medlem", "name")] = name;
+        fields[PortalForms.FieldName(page, "bliv-medlem", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "bliv-medlem", "password")] = Password;
         using var form = new FormUrlEncodedContent(fields);
         return await client.PostAsync(new Uri("/bliv-medlem", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -220,7 +223,12 @@ public sealed class BecomeMemberTests : IDisposable
         // Set by a join that succeeded, as Membership would
         private MyMembershipResponse? Membership { get; set; }
 
-        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+        public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("This page shows no names.");
+        }
+
+        public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
         {
             calls.Add("POST api/membership/members");
             AccessToken = accessToken;
@@ -267,6 +275,11 @@ public sealed class BecomeMemberTests : IDisposable
     /// <summary>A member without reservations: the dashboard after joining.</summary>
     private sealed class FakeBooking : IBookingClient
     {
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse([], []));
@@ -282,7 +295,7 @@ public sealed class BecomeMemberTests : IDisposable
             throw new NotSupportedException("Becoming a member leaves no waitlist.");
         }
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member lists no class sessions.");
         }

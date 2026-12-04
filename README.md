@@ -35,25 +35,25 @@ The first `--build` takes a few minutes. Without `--build`, `up` reuses the `fit
 
 The portal is at http://localhost:8080 through the gateway. In the local stack, `/` is the status page, which shows every service up or down. A logged-in member's own overview is at `/overblik`.
 
-**2. The demo accounts.** Identity seeds one account per role: `medlem@fitlife.example` (Medlem), `traener@fitlife.example` (Træner) and `admin@fitlife.example` (Admin). Their passwords are `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `deploy/compose/.env`. In the local stack the status page at `/` also has "Log ind som demo-Træner" and "Log ind som demo-Admin", which log you in without typing the password. The demo accounts exist in Identity only and have no membership, and only an active membership may book. So the walk-through signs up new members, and uses the Træner and Admin accounts for the staff steps.
+**2. The demo accounts.** Identity seeds one account per role: `medlem@fitlife.example` (Medlem), `traener@fitlife.example` (Træner) and `admin@fitlife.example` (Admin). Their passwords are `DEMO_MEDLEM_PASSWORD`, `DEMO_TRAENER_PASSWORD` and `DEMO_ADMIN_PASSWORD` in `deploy/compose/.env`. In the local stack the status page at `/` also has "Log ind som demo-Træner" and "Log ind som demo-Admin", which log you in without typing the password. The demo Medlem exists in Identity only and has no membership until it joins, and only an active membership may book. Træner and Admin are members too, with a free Personalemedlemskab they get at their first visit, so they may book like any Medlem (#1140). The walk-through signs up new members, and uses the Træner and Admin accounts for the staff steps.
 
 | Demo role | In the portal | Through `/mcp` |
 |---|---|---|
-| Medlem | `/hold`, `/mine-bookinger`, `/mit-medlemskab`, `/overblik`: book, cancel, join and leave a waitlist; pause, end the pause, cancel the membership, "Betal nu" | `list_class_sessions` and the five member tools |
-| Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog) | `list_class_sessions` only |
-| Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` only |
+| Medlem | `/hold`, `/mine-hold`, `/mit-medlemskab`, `/overblik`: sign up for a hold, cancel, join and leave a waitlist; pause, end the pause, cancel the membership, "Betal nu" | `list_class_sessions` and the five member tools |
+| Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog), and as a member (#1140) the Medlem pages, without "Betal nu" or cancelling the free membership | `list_class_sessions` and the five member tools |
+| Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` and the five member tools |
 
 Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](docs/domain/ACCESS.md).
 
 **3. The main flow: a waitlist seat.** Member A waits for a seat on a full class session, member B cancels, and A gets the seat by itself.
 
-1. Open `/hold` without logging in. You see the class schedule by day, with the free seats of each class session, and "Log ind for at booke".
-2. Sign up member A at `/bliv-medlem` with a name, an e-mail address and a password of at least 8 characters. You are logged in as a member with an active membership and land on the status page.
-3. On `/hold`, press "Book" on a class session. You see "Du har en plads på holdet."
-4. Open `/mine-bookinger`. The reservation is listed with its class type, centre and start. Press "Afmeld": you see "Din booking er afmeldt." and the list is empty.
+1. Open `/hold` without logging in. You see the class schedule by day, with the free seats of each class session, and "Log ind for at tilmelde dig".
+2. Sign up member A at `/bliv-medlem` with a name, an e-mail address and a password of at least 8 characters. You are logged in as a member with an active membership and land on Mit overblik (`/overblik`).
+3. On `/hold`, press "Tilmeld" on a class session. You see "Du har en plads på holdet."
+4. Open `/mine-hold`. The reservation is listed with its class type, centre and start. Press "Afmeld": you see "Din tilmelding er afmeldt." and the list is empty.
 5. A waitlist needs a full class session. Log out ("Log ud"), log in as the Træner, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up member B at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".
-6. Log out, and log in again at `/log-ind` as member A. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1." `/mine-bookinger` shows the waitlist entry with its position.
-7. Log out, log in at `/log-ind` as member B, and press "Afmeld" on `/mine-bookinger`: "Din booking er afmeldt." Log out, log in as member A: `/mine-bookinger` now lists the reservation as "Booket", and the waitlist is empty.
+6. Log out, and log in again at `/log-ind` as member A. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1." `/mine-hold` shows the waitlist entry with its position.
+7. Log out, log in at `/log-ind` as member B, and press "Afmeld" on `/mine-hold`: "Din tilmelding er afmeldt." Log out, log in as member A: `/mine-hold` now lists the reservation as "Tilmeldt", and the waitlist is empty.
 8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Din booking på holdet den … er bekræftet." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
 
 **4. The membership flows.** Log in as a member you signed up (member B is done booking) and open `/mit-medlemskab` ("Mit medlemskab"). It shows the membership type, the start date and the status, "Aktiv".

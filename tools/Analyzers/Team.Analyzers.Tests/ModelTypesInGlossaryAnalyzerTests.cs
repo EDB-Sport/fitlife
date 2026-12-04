@@ -1,50 +1,18 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
+using static Team.Analyzers.Tests.ModelTypesInGlossaryVerifier;
 
 namespace Team.Analyzers.Tests;
 
 /// <summary>
-/// TEAM008: every public type in a <c>*.Models</c> namespace is in the "In code" column of <c>GLOSSARY.md</c>,
-/// which the build passes to the analyzer as an AdditionalFile.
+/// TEAM008: every public type in a <c>*.Models</c> or <c>*.Domain</c> namespace, or in
+/// <c>FitLife.Messaging.Events</c>, is in the "In code" column of <c>GLOSSARY.md</c>, which the build
+/// passes to the analyzer as an AdditionalFile. Test assemblies and the types that are not domain words are exempt.
 /// </summary>
 [TestFixture]
 public sealed class ModelTypesInGlossaryAnalyzerTests
 {
-    // The shape of GLOSSARY.md on develop: the Terms table, then a second table whose column is "Names in code"
-    private const string Glossary = """
-        # Glossary
-
-        ## Terms
-
-        | Term | Meaning | In code | schema.org | Context | Kind | Avoid |
-        |---|---|---|---|---|---|---|
-        | Class session | One scheduled run of a class | `ClassSession` | Event | Booking | Aggregate root | Session, Class |
-        | Reservation | A member's seat in one class session | `Reservation`, `ReservationStatus` | Reservation | Booking | Entity | Booking |
-
-        ## Words that mean different things in different contexts
-
-        | Word | Meaning in context A | Meaning in context B | Names in code |
-        |---|---|---|---|
-        | Member | A paying customer | A person in a class | `Customer` |
-        """;
-
-    private static Task VerifyAsync(string source, string? glossary = Glossary, params DiagnosticResult[] expected)
-    {
-        var test = new CSharpAnalyzerTest<ModelTypesInGlossaryAnalyzer, DefaultVerifier>
-        {
-            TestCode = source,
-            ReferenceAssemblies = ReferenceAssemblies.Net.Net100,
-        };
-        if (glossary is not null)
-        {
-            test.TestState.AdditionalFiles.Add(("/repo/GLOSSARY.md", glossary));
-        }
-
-        test.ExpectedDiagnostics.AddRange(expected);
-        return test.RunAsync();
-    }
-
     // --- raises TEAM008 ---
 
     [Test]
@@ -174,7 +142,8 @@ public sealed class ModelTypesInGlossaryAnalyzerTests
     [TestCase("BookingService.Controllers")]
     [TestCase("BookingService.Models.Internal")]
     [TestCase("BookingService.ViewModels")]
-    public Task PublicTypeOutsideModelsNamespace_ReportsNothing(string ns)
+    [TestCase("BookingService.Domain.Seed")]
+    public Task PublicTypeOutsideACheckedNamespace_ReportsNothing(string ns)
     {
         string source = $$"""
             namespace {{ns}}

@@ -35,6 +35,11 @@ public sealed class CancelClassSessionCommandHandler
             return CancelClassSessionOutcome.ClassSessionNotFound;
         }
 
+        if (!classSession.MayBeChangedBy(command.By))
+        {
+            return CancelClassSessionOutcome.NotYourClassSession;
+        }
+
         switch (classSession.Cancel(_clock))
         {
             case CancelResult.AlreadyCancelled:

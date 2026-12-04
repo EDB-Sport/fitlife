@@ -11,7 +11,7 @@ using NUnit.Framework;
 namespace MemberPortal.Web.IntegrationTests;
 
 /// <summary>
-/// <c>/mine-bookinger</c> needs a log-in, and "Afmeld" and "Forlad ventelisten" post through the real pipeline (#208).
+/// <c>/mine-hold</c> needs a log-in, and "Afmeld" and "Forlad ventelisten" post through the real pipeline (#208, #1104).
 /// The forms are always on the page, so a reservation or waitlist entry that is gone by the POST still gets its sentence.
 /// </summary>
 [TestFixture]
@@ -41,11 +41,25 @@ public sealed class MyReservationsTests : IDisposable
     public async Task MyReservations_WithoutLogIn_RedirectsToLogInd()
     {
         // Act
-        using HttpResponseMessage response = await _client.GetAsync(new Uri("/mine-bookinger", UriKind.Relative)).ConfigureAwait(false);
+        using HttpResponseMessage response = await _client.GetAsync(new Uri(PortalRoutes.MyHold, UriKind.Relative)).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo("/log-ind"));
+    }
+
+    [Test]
+    public async Task MyReservations_AtTheOldAddress_RedirectsToMineHoldWithItsQuery()
+    {
+        // Act: an old link that asked to show who else is on a class session (#1145)
+        using HttpResponseMessage response = await _client.GetAsync(new Uri($"{PortalRoutes.MyHoldBefore}?vis={Yoga}", UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert: the page moved (#1104), and the query string comes along, so the old link still works
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo($"{PortalRoutes.MyHold}?vis={Yoga}"));
+        });
     }
 
     [Test]
@@ -64,7 +78,7 @@ public sealed class MyReservationsTests : IDisposable
             {
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That(_factory.Booking.Cancelled, Is.EqualTo(new[] { Yoga }));
-                Assert.That(page, Does.Contain("Din booking er afmeldt."));
+                Assert.That(page, Does.Contain("Din tilmelding er afmeldt."));
             });
         }
     }
@@ -86,7 +100,7 @@ public sealed class MyReservationsTests : IDisposable
             Assert.Multiple(() =>
             {
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-                Assert.That(page, Does.Contain("Du har ingen booking på det hold."));
+                Assert.That(page, Does.Contain("Du er ikke tilmeldt det hold."));
             });
         }
     }
@@ -160,7 +174,7 @@ public sealed class MyReservationsTests : IDisposable
 
         // Act
         using var form = new FormUrlEncodedContent(fields);
-        using HttpResponseMessage response = await _client.PostAsync(new Uri("/mine-bookinger", UriKind.Relative), form).ConfigureAwait(false);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(PortalRoutes.MyHold, UriKind.Relative), form).ConfigureAwait(false);
 
         // Assert
         Assert.Multiple(() =>
@@ -173,12 +187,12 @@ public sealed class MyReservationsTests : IDisposable
     // What the browser sends for one button: the form's hidden fields from the page, its name, and the button's name and value
     private async Task<(HttpResponseMessage Response, string Page)> PostAsync(string formName, string button, Guid classSessionId)
     {
-        string page = await _client.GetStringAsync(new Uri("/mine-bookinger", UriKind.Relative)).ConfigureAwait(false);
+        string page = await _client.GetStringAsync(new Uri(PortalRoutes.MyHold, UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["_handler"] = formName;
         fields[button] = classSessionId.ToString();
         using var form = new FormUrlEncodedContent(fields);
-        HttpResponseMessage response = await _client.PostAsync(new Uri("/mine-bookinger", UriKind.Relative), form).ConfigureAwait(false);
+        HttpResponseMessage response = await _client.PostAsync(new Uri(PortalRoutes.MyHold, UriKind.Relative), form).ConfigureAwait(false);
         string answer = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
         return (response, answer);
     }
@@ -187,8 +201,8 @@ public sealed class MyReservationsTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = "hemmelig-adgangskode";
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         using HttpResponseMessage response = await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -250,6 +264,11 @@ public sealed class MyReservationsTests : IDisposable
 
         public List<Guid> Left { get; } = [];
 
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse(Reservations, WaitlistEntries));
@@ -267,19 +286,19 @@ public sealed class MyReservationsTests : IDisposable
             return Task.FromResult(LeaveAnswer);
         }
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Only /mine-bookinger is under test.");
+            throw new NotSupportedException("Only /mine-hold is under test.");
         }
 
         public Task<ClientResult<int?>> ReserveAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Only /mine-bookinger is under test.");
+            throw new NotSupportedException("Only /mine-hold is under test.");
         }
 
         public Task<ClientResult<int?>> JoinWaitlistAsync(Guid classSessionId, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException("Only /mine-bookinger is under test.");
+            throw new NotSupportedException("Only /mine-hold is under test.");
         }
 
         public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)

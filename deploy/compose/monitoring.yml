@@ -6,6 +6,7 @@
 services:
   loki:
     image: grafana/loki:3.6.22
+    mem_limit: 256m # #1008: the log store's own buffer and query memory stay under this
     profiles: [full] # #1009: only the full stack; startup and requests never need Loki, only its logs
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
@@ -21,6 +22,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.1
+    mem_limit: 512m # #1008: startup with provisioning and plugins went over 256m on CI and the kernel killed it (exit 137); 512m leaves room
     profiles: [full] # #1009: reached only through the gateway's /grafana/; a missing Grafana answers 502 there
     depends_on:
       - loki

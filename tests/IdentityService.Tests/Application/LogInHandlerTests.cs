@@ -129,7 +129,7 @@ public sealed class LogInHandlerTests
     }
 
     [Test]
-    public void LogInCommand_ToString_HasTheEmailButNotThePassword()
+    public void LogInCommand_ToString_HasNeitherTheEmailNorThePassword()
     {
         // Arrange
         var command = new LogInCommand(Email, Password);
@@ -138,6 +138,6 @@ public sealed class LogInHandlerTests
         string text = command.ToString();
 
         // Assert
-        Assert.That(text, Is.EqualTo("LogInCommand { Email = anna@fitlife.example }"));
+        Assert.That(text, Is.EqualTo("LogInCommand { }"));
     }
 }

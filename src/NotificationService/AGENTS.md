@@ -15,8 +15,8 @@ The Notification context (supporting subdomain): notifications to members about 
 
 ## Contracts and access
 
-- OpenAPI: [`contracts/openapi/notificationservice.json`](../../contracts/openapi/notificationservice.json) (it documents `GET /notifications`; `/health` is not in the document). `dotnet build -c Release` regenerates it; commit it (`tools/ci/check-contracts.sh`).
-- Who may call what: the `NotificationService` row in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md) (`GET /notifications?memberId={id}`).
+- OpenAPI: [`contracts/openapi/notificationservice.json`](../../contracts/openapi/notificationservice.json) (it documents `GET /notifications` and `GET /notifications/mine`; `/health` is not in the document). `dotnet build -c Release` regenerates it; commit it (`tools/ci/check-contracts.sh`).
+- Who may call what: the `NotificationService` rows in [`docs/domain/ACCESS.md`](../../docs/domain/ACCESS.md) (`GET /notifications?memberId={id}`, and `GET /notifications/mine` for Medlem).
 - Events: consumes Booking's `ReservationMade`, `ReservationCancelled`, `ClassSessionCancelled` and `ClassSessionChanged`, and Membership's `MembershipPaused`, `MembershipCancelled`, `PaymentFailed` and `PaymentDeadlinePassed`, subscribed in `Program.cs`; schemas in [`contracts/events/`](../../contracts/events/README.md). Publishes none.
 - Postman: [`tests/postman/services/notification.postman_collection.json`](../../tests/postman/services/notification.postman_collection.json).
 

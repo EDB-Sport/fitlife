@@ -15,6 +15,12 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public int Calls { get; private set; }
 
+    /// <summary>The window the page asked for, or null for Booking's own (#1205).</summary>
+    public DateOnly? AskedFrom { get; private set; }
+
+    /// <summary>The window's last day the page asked for, or null for Booking's own (#1205).</summary>
+    public DateOnly? AskedTo { get; private set; }
+
     public ClientResult<int?> ReserveAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public ClientResult<int?> JoinAnswer { get; set; } = ClientResult.Ok<int?>(1);
@@ -42,9 +48,11 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public List<Guid> Left { get; } = [];
 
-    public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
         Calls++;
+        AskedFrom = from;
+        AskedTo = until;
         if (Failure is not null)
         {
             return Task.FromException<IReadOnlyList<ClassSessionResponse>>(Failure);
@@ -65,9 +73,34 @@ internal sealed class FakeBookingClient : IBookingClient
         return Answer(JoinAnswer);
     }
 
+    /// <summary>Who is on every class session (#1024).</summary>
+    public ParticipantsResponse Participants { get; set; } = new([], []);
+
+    /// <summary>When set, reading who is on a class session fails with it.</summary>
+    public Exception? ParticipantsFailure { get; set; }
+
+    public List<Guid> ParticipantsAskedFor { get; } = [];
+
+    public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        ParticipantsAskedFor.Add(classSessionId);
+        if (ParticipantsFailure is not null)
+        {
+            return Task.FromException<ParticipantsResponse>(ParticipantsFailure);
+        }
+
+        return Task.FromResult(Participants);
+    }
+
     public ClientResult<int?> StaffAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
+
+    /// <summary>The answers to the next class sessions staff schedule, first to first; <see cref="StaffAnswer"/> when there are no more (#1144).</summary>
+    public Queue<ClientResult<int?>> ScheduleAnswers { get; } = new();
+
+    // Booking answers a schedule request when this is done, so a test can let the answer come later, as over HTTP
+    public Task ScheduleDelay { get; set; } = Task.CompletedTask;
 
     public List<(Guid ClassSessionId, DateTimeOffset StartsAt)> Moved { get; } = [];
 
@@ -75,10 +108,16 @@ internal sealed class FakeBookingClient : IBookingClient
 
     public List<(Guid ClassSessionId, int Capacity)> CapacityChanges { get; } = [];
 
-    public Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
+    public async Task<ClientResult<int?>> ScheduleClassSessionAsync(ScheduleClassSessionRequest request, CancellationToken cancellationToken)
     {
+        await ScheduleDelay.ConfigureAwait(false);
         Scheduled.Add(request);
-        return Answer(StaffAnswer);
+        if (ScheduleAnswers.TryDequeue(out ClientResult<int?>? next))
+        {
+            return await Answer(next).ConfigureAwait(false);
+        }
+
+        return await Answer(StaffAnswer).ConfigureAwait(false);
     }
 
     public Task<ClientResult<int?>> ChangeStartAsync(Guid classSessionId, DateTimeOffset startsAt, CancellationToken cancellationToken)

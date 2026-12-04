@@ -25,17 +25,21 @@ public sealed class ClassSessionRepository : IClassSessionRepository
         BsonClassMap.LookupClassMap(typeof(ClassSessionDocument)).GetMemberMap(nameof(ClassSessionDocument.PendingEvents)).ElementName;
 
     private readonly IMongoCollection<ClassSessionDocument> _collection;
+    private readonly ClassSessionIndexes _indexes;
 
     /// <summary>Creates the repository on the service's own database.</summary>
     /// <param name="database">The Booking database.</param>
-    public ClassSessionRepository(IMongoDatabase database)
+    /// <param name="indexes">Creates the member-lookup indexes once per process (#1192).</param>
+    public ClassSessionRepository(IMongoDatabase database, ClassSessionIndexes indexes)
     {
         _collection = database.GetCollection<ClassSessionDocument>("classSessions");
+        _indexes = indexes;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> ListAsync(Guid? centerId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         FilterDefinition<ClassSessionDocument> filter = Builders<ClassSessionDocument>.Filter.Gt(document => document.StartTime, startsAfter.UtcDateTime);
         if (centerId is { } id)
         {
@@ -50,8 +54,34 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+        Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
+        FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;
+        FilterDefinition<ClassSessionDocument> filter = filters.Gte(document => document.StartTime, from.UtcDateTime)
+            & filters.Lt(document => document.StartTime, until.UtcDateTime);
+        if (centerId is { } id)
+        {
+            filter &= filters.Eq(document => document.CenterId, id);
+        }
+
+        if (classTypeId is { } classType)
+        {
+            filter &= filters.Eq(document => document.ClassTypeId, classType);
+        }
+
+        List<ClassSessionDocument> documents = await _collection.Find(filter)
+            .SortBy(document => document.StartTime)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return documents.ConvertAll(Read);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         FilterDefinitionBuilder<ClassSessionDocument> filters = Builders<ClassSessionDocument>.Filter;
         FilterDefinition<ClassSessionDocument> filter = filters.Gt(document => document.StartTime, now.UtcDateTime)
             & (filters.ElemMatch(document => document.Reservations, reservation => reservation.MemberId == memberId)
@@ -64,8 +94,21 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
+    {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
+        DateTime after = startsAfter.UtcDateTime;
+        List<ClassSessionDocument> documents = await _collection.Find(document => document.InstructorAccountId == instructorAccountId && document.StartTime > after)
+            .SortBy(document => document.StartTime)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return documents.ConvertAll(Read);
+    }
+
+    /// <inheritdoc />
     public async Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         ClassSessionDocument? document = await _collection.Find(candidate => candidate.Id == id)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -81,6 +124,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     public async Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(classSession);
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         await _collection.InsertOneAsync(Write(classSession, version: 1), cancellationToken: cancellationToken).ConfigureAwait(false);
         classSession.Version = 1;
     }
@@ -96,6 +140,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
     {
         ArgumentNullException.ThrowIfNull(classSession);
         ArgumentNullException.ThrowIfNull(pendingEvents);
+        await _indexes.EnsureAsync().ConfigureAwait(false);
         int version = classSession.Version;
 
         // Every field is set, as a replace would, except the pending events: they are appended, so an event the job hasn't
@@ -138,7 +183,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
             document.Id,
             new Capacity(document.Capacity),
             new DateTimeOffset(DateTime.SpecifyKind(document.StartTime, DateTimeKind.Utc)),
-            new ClassSessionDetails(document.CenterId, document.ClassTypeId, new Instructor(instructorName), duration))
+            new ClassSessionDetails(document.CenterId, document.ClassTypeId, new Instructor(instructorName, document.InstructorAccountId), duration))
         {
             Version = document.Version,
         };
@@ -169,6 +214,7 @@ public sealed class ClassSessionRepository : IClassSessionRepository
             CenterId = classSession.CenterId,
             ClassTypeId = classSession.ClassTypeId,
             InstructorName = classSession.Details.Instructor.Name,
+            InstructorAccountId = classSession.Details.Instructor.AccountId,
             Duration = classSession.Details.Duration,
             Capacity = classSession.Capacity.Value,
             StartTime = classSession.StartTime.UtcDateTime,

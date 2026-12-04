@@ -16,6 +16,9 @@ public sealed class Account
         Email = email;
         PasswordHash = passwordHash;
         _roles = [.. roles];
+
+        // Staff are always members (#1140): also an account stored with Træner or Admin alone holds Medlem from its next log-in
+        AddMedlemForStaff();
     }
 
     /// <summary>The account's id. Other contexts keep this id, never the account.</summary>
@@ -25,10 +28,13 @@ public sealed class Account
     public string Email { get; }
 
     /// <summary>The hash of the password.</summary>
-    public string PasswordHash { get; }
+    public string PasswordHash { get; private set; }
 
     /// <summary>What the account may do.</summary>
     public IReadOnlyList<Role> Roles => _roles.AsReadOnly();
+
+    /// <summary>Whether the account holds Træner or Admin: Personale, who are always members too (#1140).</summary>
+    public bool IsStaff => _roles.Contains(Role.Traener) || _roles.Contains(Role.Admin);
 
     /// <summary>Gives the account a role it doesn't have yet (#365). Giving a role it has changes nothing.</summary>
     /// <param name="role">The role to give.</param>
@@ -42,6 +48,7 @@ public sealed class Account
         }
 
         _roles.Add(role);
+        AddMedlemForStaff();
         return RoleChange.Changed;
     }
 
@@ -56,6 +63,11 @@ public sealed class Account
             return RoleChange.NothingToChange;
         }
 
+        if (role == Role.Medlem && IsStaff)
+        {
+            return RoleChange.MedlemKeptForStaff;
+        }
+
         if (_roles.Count == 1)
         {
             return RoleChange.LastRoleKept;
@@ -63,6 +75,18 @@ public sealed class Account
 
         _roles.Remove(role);
         return RoleChange.Changed;
+    }
+
+    /// <summary>
+    /// Gives the account a new password, as its hash (#1195). The caller has checked that the person may: with the current
+    /// password when they change it themselves. A token issued before stays valid until it expires (ADR 009).
+    /// </summary>
+    /// <param name="passwordHash">The hash of the new password. The password itself never reaches the model.</param>
+    /// <exception cref="ArgumentException">The hash is missing; the old one stays.</exception>
+    public void SetPasswordHash(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        PasswordHash = passwordHash;
     }
 
     /// <summary>Creates a new account with the role <see cref="Role.Medlem"/>.</summary>
@@ -75,7 +99,10 @@ public sealed class Account
         return Create(email, passwordHash, Role.Medlem);
     }
 
-    /// <summary>Creates a new account with the one role <paramref name="role"/>, e.g. a demo account for Træner or Admin.</summary>
+    /// <summary>
+    /// Creates a new account with the role <paramref name="role"/>, e.g. a demo account for Træner or Admin. A staff role brings
+    /// Medlem with it (#1140).
+    /// </summary>
     /// <param name="email">The e-mail address the person logs in with.</param>
     /// <param name="passwordHash">The hash of the password. The password itself never reaches the model.</param>
     /// <param name="role">The account's role.</param>
@@ -86,5 +113,13 @@ public sealed class Account
     {
         ArgumentNullException.ThrowIfNull(role);
         return new Account(Guid.NewGuid(), email, passwordHash, [role]);
+    }
+
+    private void AddMedlemForStaff()
+    {
+        if (IsStaff && !_roles.Contains(Role.Medlem))
+        {
+            _roles.Add(Role.Medlem);
+        }
     }
 }

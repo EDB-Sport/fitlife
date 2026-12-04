@@ -16,6 +16,11 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string ByAccountPath = "api/membership/members/by-account/";
 
+    private const string NamesPath = "api/membership/members/names";
+
+    // 50 ids of 36 characters keep the address under 3,000 characters, far from any server's limit
+    private const int NamesPerCall = 50;
+
     private const string MyMembershipPath = "api/membership/members/me";
 
     // The payment mock's declined example (tests/postman/mocks/payment-provider.mock.postman_collection.json) and the header
@@ -36,20 +41,20 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     private const string PaymentMissing = "PaymentMissing";
 
     /// <inheritdoc />
-    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken)
+    public Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken)
     {
-        return JoinAsync(accessToken, mockResponseName: null, cancellationToken);
+        return JoinAsync(accessToken, name, mockResponseName: null, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    public Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, string? name, CancellationToken cancellationToken)
     {
-        return JoinAsync(accessToken, DeclinedChargeExample, cancellationToken);
+        return JoinAsync(accessToken, name, DeclinedChargeExample, cancellationToken);
     }
 
-    private async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? mockResponseName, CancellationToken cancellationToken)
+    private async Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, string? mockResponseName, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = JoinRequest(accessToken, mockResponseName);
+        using HttpRequestMessage request = JoinMessage(accessToken, name, mockResponseName);
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -89,9 +94,9 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     }
 
     // POST members with the fresh token, if any (else the bearer handler adds the cookie's), and the mock's example, if any
-    private static HttpRequestMessage JoinRequest(string? accessToken, string? mockResponseName)
+    private static HttpRequestMessage JoinMessage(string? accessToken, string? name, string? mockResponseName)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative));
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(MembersPath, UriKind.Relative)) { Content = JsonContent.Create(new JoinRequest(name)) };
         if (accessToken is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -124,6 +129,46 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         catch (JsonException exception)
         {
             throw new MembershipUnavailableException("Membership answered a body that isn't a membership.", exception);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new MembershipUnavailableException("Membership can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new MembershipUnavailableException("Membership didn't answer in time.", exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<Guid, string>();
+        foreach (Guid[] ids in memberIds.Distinct().Chunk(NamesPerCall))
+        {
+            foreach (MemberNameResponse member in await GetNamesOfAsync(ids, cancellationToken).ConfigureAwait(false))
+            {
+                names[member.MemberId] = member.Name;
+            }
+        }
+
+        return names;
+    }
+
+    private async Task<IReadOnlyList<MemberNameResponse>> GetNamesOfAsync(Guid[] memberIds, CancellationToken cancellationToken)
+    {
+        string query = string.Join('&', memberIds.Select(id => $"memberId={id}"));
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri($"{NamesPath}?{query}", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<MemberNameResponse>>(cancellationToken).ConfigureAwait(false)
+                ?? throw new MembershipUnavailableException("Membership answered no names.");
+        }
+        catch (JsonException exception)
+        {
+            throw new MembershipUnavailableException("Membership answered a body that isn't names.", exception);
         }
         catch (HttpRequestException exception)
         {

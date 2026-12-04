@@ -116,6 +116,23 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         ConfirmationSentence = MembershipTexts.PaymentReceived;
     }
 
+    // Membership's name for the Personalemedlemskab (#1140)
+    private static bool IsStaffMembership(MyMembershipResponse membership)
+    {
+        return string.Equals(membership.MembershipType, "Staff", StringComparison.Ordinal);
+    }
+
+    // Staff's free membership gets its Danish name (#1140); any other type is shown by Membership's name, as before
+    private static string TypeText(MyMembershipResponse membership)
+    {
+        if (IsStaffMembership(membership))
+        {
+            return MembershipTexts.StaffMembershipType;
+        }
+
+        return membership.MembershipType;
+    }
+
     private static bool CanPause(MyMembershipResponse membership)
     {
         return string.Equals(membership.MembershipStatus, Active, StringComparison.Ordinal);

@@ -15,12 +15,13 @@ The infrastructure for a laptop and for CI. Services, Newman and the Azure deplo
 `loki`, `grafana` and `mock-server` sit behind the compose profile `full` (#1009). `.env.example` sets
 `COMPOSE_PROFILES=full`, so the commands below start every container, as before. The light stack leaves those
 three out; it is what `tools/dev/preview.sh` starts by default, and `tools/dev/preview.sh <pr> --full` starts every
-container.
+container. An existing `.env` written before #1009 has no `COMPOSE_PROFILES` line: add `COMPOSE_PROFILES=full`
+to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 13: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the six services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (10 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
@@ -58,7 +59,7 @@ With the stack up, run the smoke collection against it from `deploy/compose/` (t
 docker compose run --rm newman
 ```
 
-The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
+The HTML report lands in `status/newman/smoke-thin-slice.html`, and the status page links it. The status page serves it without a log-in, so the run leaves every request's and response's headers and bodies out of it (`--reporter-htmlextra-skipSensitiveData`, #952): the log-in's password, its token and the bearer header aren't in it. It is still for a local stack with the made-up passwords of `.env.example` only. Stop that stack in the same shell with `docker compose -p fitlife-2 down`.
 
 ## Start and stop
 
@@ -265,13 +266,13 @@ mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=boo
 - `/mcp` reaches the MCP server (the `mcp-server` container, #213) with the path unchanged.
 - Every other path goes to the member portal (Blazor UI, the `member-portal` container) unchanged, with WebSocket upgrade for Blazor's SignalR connection. Open the member portal at http://localhost:8080/. Running it with `dotnet run` instead, it reaches the stack's APIs through `Gateway:BaseUrl` (`http://localhost:8080` in `appsettings.Development.json`).
 - A route whose service isn't running answers 502; the gateway itself still starts.
-- Log-in (`POST /api/identity/tokens`) is limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
+- Log-in (`POST /api/identity/tokens`) and the password change (`PUT /api/identity/accounts/me/password`, #1195, the same zone), each also with a trailing slash or in any letter case (#1261), are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
 - The gateway passes on the caller's `X-Correlation-ID`, or sets a new one, and returns it in the response (section 7).
 - `/grafana/` reaches Grafana (`GRAFANA_URL`) with the path unchanged, since Grafana serves itself under `/grafana/`. WebSocket upgrades are passed on (Grafana Live).
 
 ## Adding a service
 
-1. Add the service to `services.yml`: name it `<name>-svc`, listen on 8080, give it a `healthcheck` on `/health`, and pass its MongoDB and RabbitMQ hosts, the Vault address and `VAULT_DEV_ROOT_TOKEN` as environment variables. Its passwords come from Vault, at `secret/<name>-svc`.
+1. Add the service to `services.yml`: name it `<name>-svc`, listen on 8080, and merge the shared blocks it needs instead of repeating their values (#1076): `<<: *service-memory` under the service, the blocks it uses (`*dotnet-env`, `*vault-env`, `*mongodb-env`, `*rabbitmq-env`) in its `environment`, and `<<: *healthcheck` under `healthcheck`. Several merge as a sequence, `<<: [*a, *b]`; the blocks are defined at the top of the file. Its passwords come from Vault, at `secret/<name>-svc`.
 2. If it has a database: add its name to `SERVICE_DATABASES` in `infrastructure.yml`, add `<NAME>_DB_PASSWORD` there (under `x-service-secrets`) and to `.env.example`, then `docker compose down -v` so the init script runs again. Vault gets the new secret on its next start.
 3. If it has an HTTP API: add a `location /api/<context>/` block to the Nginx template and the `<NAME>_URL` variable to the gateway in `services.yml`.
 4. Logging: pass `LOKI_URL: http://loki:3100` to the service, log with the labels and fields below, and if `grafana/provisioning/alerting/error-rate.yml` has no rule for its name yet, add an error-rate rule for it there. Register `RequestLogMiddleware` after `CorrelationIdMiddleware` in its `Program.cs`, so it shows on the request panels (it needs a `TimeProvider` in the services).

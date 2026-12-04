@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,19 +25,20 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private static readonly HashSet<HttpStatusCode> RejectionStatuses =
         [HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict, HttpStatusCode.ServiceUnavailable];
 
-    // The statuses Booking refuses a move or a cancellation with, each with a code (#239, #241)
-    private static readonly HashSet<HttpStatusCode> StaffRejectionStatuses = [HttpStatusCode.NotFound, HttpStatusCode.Conflict];
+    // The statuses Booking refuses a move or a cancellation with, each with a code (#239, #241); 403 is another Træner's class session (#1143)
+    private static readonly HashSet<HttpStatusCode> StaffRejectionStatuses = [HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
-    // The statuses Booking refuses to schedule a class session with: a field it doesn't accept, or no such centre or class type (#238)
-    private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound];
+    // The statuses Booking refuses to schedule a class session with: a field it doesn't accept, no such centre or class type
+    // (#238), or an instructor with another class session at that time (#1143)
+    private static readonly HashSet<HttpStatusCode> ScheduleRejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
         ClassSessionResponse[]? sessions;
         try
         {
-            sessions = await http.GetFromJsonAsync<ClassSessionResponse[]>(new Uri(ClassSessionsPath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            sessions = await http.GetFromJsonAsync<ClassSessionResponse[]>(new Uri(PathOf(from, until), UriKind.Relative), cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException exception)
         {
@@ -59,6 +61,28 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         }
 
         return sessions;
+    }
+
+    // The class schedule's path with the window it is asked for; Booking applies its defaults for what is left out (#1205)
+    private static string PathOf(DateOnly? from, DateOnly? until)
+    {
+        var query = new List<string>(2);
+        if (from is DateOnly firstDay)
+        {
+            query.Add($"from={firstDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (until is DateOnly lastDay)
+        {
+            query.Add($"to={lastDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (query.Count == 0)
+        {
+            return ClassSessionsPath;
+        }
+
+        return $"{ClassSessionsPath}?{string.Join("&", query)}";
     }
 
     /// <inheritdoc />
@@ -109,7 +133,7 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     }
 
     // A staff change (#739): the accepted status is ok, a rejection status a problem with Booking's code. Anything else, a 403
-    // among them (a token without Træner or Admin, which the page's policy keeps out), is a BookingUnavailableException
+    // without a code among them (a token without Træner or Admin, which the page's policy keeps out), is a BookingUnavailableException
     private async Task<ClientResult<int?>> SendStaffAsync(HttpRequestMessage message, HttpStatusCode accepted, HashSet<HttpStatusCode> rejections, CancellationToken cancellationToken)
     {
         try
@@ -120,9 +144,11 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
                 return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
-            if (rejections.Contains(response.StatusCode))
+            string code = await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false);
+            bool isRoleMissing = response.StatusCode == HttpStatusCode.Forbidden && code.Length == 0;
+            if (rejections.Contains(response.StatusCode) && !isRoleMissing)
             {
-                return ClientResult.Problem<int?>(response.StatusCode, await RejectionCodeAsync(response, cancellationToken).ConfigureAwait(false));
+                return ClientResult.Problem<int?>(response.StatusCode, code);
             }
 
             throw new BookingUnavailableException($"Booking answered {(int)response.StatusCode}.");
@@ -135,6 +161,37 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         {
             // HttpClient's timeout. The caller's own cancellation passes on untouched
             throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var path = new Uri($"{ClassSessionsPath}/{classSessionId}/participants", UriKind.Relative);
+            using HttpResponseMessage response = await http.GetAsync(path, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            ParticipantsResponse? answer = await response.Content.ReadFromJsonAsync<ParticipantsResponse>(cancellationToken).ConfigureAwait(false);
+            if (answer?.Reservations is null || answer.WaitlistEntries is null)
+            {
+                throw new BookingUnavailableException("Booking's answer has no reservations and waitlist entries.");
+            }
+
+            return answer;
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new BookingUnavailableException("Booking's answer isn't who is on a class session.", exception);
         }
     }
 

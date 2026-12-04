@@ -12,6 +12,18 @@ public interface IClassSessionRepository
     Task<IReadOnlyList<ClassSession>> ListAsync(Guid? centerId, DateTimeOffset startsAfter, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The class sessions that start inside a window of time, by start time, of one centre and one class type or, without them,
+    /// of all of them (#1205). Both filters are the MongoDB query's: nothing is filtered after it.
+    /// </summary>
+    /// <param name="centerId">The centre, or null for every centre.</param>
+    /// <param name="classTypeId">The class type, or null for every class type.</param>
+    /// <param name="from">The window's first moment, included.</param>
+    /// <param name="until">The window's end, not included.</param>
+    /// <param name="cancellationToken">Stops the query.</param>
+    Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+        Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The class sessions that start after a moment where the member has a reservation or a waitlist entry (#265). Nothing
     /// else filters them: a member's own list, so no centre.
     /// </summary>
@@ -19,6 +31,12 @@ public interface IClassSessionRepository
     /// <param name="now">Only class sessions that start later than this.</param>
     /// <param name="cancellationToken">Stops the query.</param>
     Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>The class sessions an account leads that start after a moment, by start time; cancelled ones too (#1143).</summary>
+    /// <param name="instructorAccountId">The Træner's account.</param>
+    /// <param name="startsAfter">Only class sessions that start later than this.</param>
+    /// <param name="cancellationToken">Stops the query.</param>
+    Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken);
 
     /// <summary>One class session, or null when there is none with that id.</summary>
     /// <param name="id">The class session's id.</param>

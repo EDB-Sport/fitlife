@@ -8,13 +8,14 @@ public interface IMembershipClient
     /// The token to send. <see langword="null"/> sends the cookie's token through the <see cref="BearerTokenHandler"/>;
     /// right after logging in the request has no cookie yet, so the fresh token is passed in.
     /// </param>
+    /// <param name="name">The person's name, which staff see on a class session (#1024), or null.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>
     /// <see cref="JoinMembershipAnswer.Joined"/>, <see cref="JoinMembershipAnswer.PaymentMissing"/> when the first fee isn't paid,
     /// or <see cref="JoinMembershipAnswer.AlreadyAMember"/> on a 409.
     /// </returns>
     /// <exception cref="MembershipUnavailableException">Membership answered another error, a body that isn't a member, or nothing.</exception>
-    Task<JoinMembershipAnswer> JoinAsync(string? accessToken, CancellationToken cancellationToken);
+    Task<JoinMembershipAnswer> JoinAsync(string? accessToken, string? name, CancellationToken cancellationToken);
 
     /// <summary>The membership of the account in the cookie's token, with <c>GET api/membership/members/me</c>.</summary>
     /// <param name="cancellationToken">Stops the request.</param>
@@ -57,14 +58,22 @@ public interface IMembershipClient
     /// <exception cref="MembershipUnavailableException">Membership answered another error, an answer that can't be read, or nothing.</exception>
     Task<Guid?> GetMemberIdAsync(Guid accountId, CancellationToken cancellationToken);
 
+    /// <summary>The names of the members, with <c>GET api/membership/members/names</c> (#1024). Træner or Admin only.</summary>
+    /// <param name="memberIds">The members. None asks nothing.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>The name by member id; a member without a name isn't in it.</returns>
+    /// <exception cref="MembershipUnavailableException">Membership answered an error, a body that can't be read, or nothing.</exception>
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
+
     /// <summary>
     /// Joins as <see cref="JoinAsync"/> does, and asks the payment mock for its declined example (#901), so the membership
     /// starts in Betaling mangler. Only the local stack forwards the header to the mock.
     /// </summary>
     /// <param name="accessToken">The token to join with; null uses the cookie's.</param>
+    /// <param name="name">The person's name, or null.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <returns>The answer, as <see cref="JoinAsync"/>.</returns>
-    Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, CancellationToken cancellationToken)
+    Task<JoinMembershipAnswer> JoinWithDeclinedChargeAsync(string? accessToken, string? name, CancellationToken cancellationToken)
     {
         throw new NotSupportedException("This client joins only with the usual charge.");
     }

@@ -15,6 +15,7 @@ namespace MemberPortal.Web.Tests;
 public sealed class StatusPageSmokeRunTests : BunitContext
 {
     private const string Command = "cd deploy/compose && docker compose run --rm newman";
+    private const string Note = "Rapporten kan åbnes uden log-ind. Den udelader headere og bodies, så der står ingen adgangskoder eller tokens i den, men den er kun til et lokalt miljø med opdigtede adgangskoder.";
     private static readonly string[] ReportLink = ["Rapport fra smoke-samlingen | /status/newman-rapport"];
 
     private readonly string _reportPath = Path.Combine(Path.GetTempPath(), $"fitlife-newman-{Guid.NewGuid():N}.html");
@@ -33,6 +34,16 @@ public sealed class StatusPageSmokeRunTests : BunitContext
     public void DeleteTheReport()
     {
         File.Delete(_reportPath);
+    }
+
+    [Test]
+    public void StatusPage_SmokeRun_SaysWhoCanOpenTheReportAndWhatItLeavesOut()
+    {
+        // Act (#952): the report is served without a log-in
+        IRenderedComponent<SmokeRun> cut = Render<SmokeRun>();
+
+        // Assert
+        Assert.That(cut.Find("#smoke-run .smoke-run-note").TextContent.Trim(), Is.EqualTo(Note));
     }
 
     [Test]

@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace MemberPortal.Web.IntegrationTests;
 
 /// <summary>
-/// "Book" on <c>/hold</c> posts its own form through the real pipeline (#207): with one form per class session, the posted
+/// "Tilmeld" on <c>/hold</c> posts its own form through the real pipeline (#207, #1104): with one form per class session, the posted
 /// form name decides which class session is reserved, and the antiforgery token is checked.
 /// </summary>
 [TestFixture]
@@ -46,7 +46,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
 
-        // Act: what the browser sends for the second class session's "Book": that form's name and the antiforgery token
+        // Act: what the browser sends for the second class session's "Tilmeld": that form's name and the antiforgery token
         fields["_handler"] = FormNames(page).Single(name => name.Contains(Second.Id.ToString(), StringComparison.Ordinal) && name.StartsWith("book", StringComparison.Ordinal));
         using var form = new FormUrlEncodedContent(fields);
         using HttpResponseMessage response = await _client.PostAsync(new Uri("/hold", UriKind.Relative), form).ConfigureAwait(false);
@@ -84,7 +84,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
     [Test]
     public async Task ClassSchedule_Book_WhenTheClassSessionIsFullByThen_ShowsBookingsSentence()
     {
-        // Arrange: the page shows "Book", then the last seats go before the POST arrives
+        // Arrange: the page shows "Tilmeld", then the last seats go before the POST arrives
         using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
         string page = await _client.GetStringAsync(new Uri("/hold", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
@@ -134,8 +134,8 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
     {
         string page = await _client.GetStringAsync(new Uri("/log-ind", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
-        fields["Fields.Email"] = "medlem@fitlife.test";
-        fields["Fields.Password"] = "hemmelig-adgangskode";
+        fields[PortalForms.FieldName(page, "log-ind", "email")] = "medlem@fitlife.test";
+        fields[PortalForms.FieldName(page, "log-ind", "password")] = "hemmelig-adgangskode";
         using var form = new FormUrlEncodedContent(fields);
         return await _client.PostAsync(new Uri("/log-ind", UriKind.Relative), form).ConfigureAwait(false);
     }
@@ -209,7 +209,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         /// <summary>Every class session a reservation or a waitlist entry was asked for, accepted or not.</summary>
         public List<Guid> Asked { get; } = [];
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             return Task.FromResult(Sessions);
         }
@@ -258,6 +258,11 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         }
 
         // /hold asks which class sessions the member holds (#1049): none here
+        public Task<ParticipantsResponse> GetParticipantsAsync(Guid classSessionId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The list isn't opened here.");
+        }
+
         public Task<MyReservationsResponse> GetMyReservationsAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(new MyReservationsResponse([], []));

@@ -314,6 +314,12 @@ public sealed class WaitlistClosingJobTests
             return Task.FromResult<IReadOnlyList<ClassSession>>(stored.StartTime > startsAfter ? [stored] : []);
         }
 
+        public Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+            Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The job lists class sessions.");
+        }
+
         public Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The job lists class sessions.");
@@ -322,6 +328,11 @@ public sealed class WaitlistClosingJobTests
         public Task<IReadOnlyList<ClassSession>> GetUpcomingForMemberAsync(Guid memberId, DateTimeOffset now, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The job reads no member's list.");
+        }
+
+        public Task<IReadOnlyList<ClassSession>> ListByInstructorAsync(string instructorAccountId, DateTimeOffset startsAfter, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The job lists class sessions.");
         }
 
         public Task AddAsync(ClassSession classSession, CancellationToken cancellationToken)

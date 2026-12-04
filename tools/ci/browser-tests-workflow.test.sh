@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/browser-tests.yml and tools/ci/browser-tests.sh for the rules of issue #764: the browser tests
-# run in a workflow of their own that is not a required check, on the paths that can break the portal, nightly on
-# develop and by hand; one run at a time per PR, 15 minutes at most, one retry in CI only; the trace and a screenshot
-# uploaded on failure; Chromium cached on the Playwright package version; the compose stack always stopped.
+# Checks .github/workflows/browser-tests.yml and tools/ci/browser-tests.sh for the rules of issues #764 and #1209: the
+# browser tests run in a workflow of their own that is not a required check, on a pull request only when it has the
+# label run-browser-tests (#1209), nightly on develop and by hand, never on push; one run at a time per PR, 15 minutes
+# at most, one retry in CI only; the trace and a screenshot uploaded on failure; Chromium cached on the Playwright
+# package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the flows'
+# log-ins don't get 429 (#964).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -37,10 +39,10 @@ def check(ok, message):
 triggers = workflow.get(True, workflow.get("on", {}))  # YAML reads a bare `on` as True
 check(sorted(triggers) == ["pull_request", "schedule", "workflow_dispatch"],
       f"the triggers are pull_request, schedule and workflow_dispatch (found {sorted(triggers)})")
-paths = (triggers.get("pull_request") or {}).get("paths")
-check(paths == ["src/MemberPortal.Web/**", "src/IdentityService/**", "src/BookingService/**", "deploy/compose/**",
-                "tests/MemberPortal.Browser.Tests/**"],
-      f"pull_request runs only on the paths that can break the portal (found {paths})")
+pull_request = triggers.get("pull_request") or {}
+check(pull_request.get("types") == ["labeled", "synchronize"],
+      f"pull_request starts on labeled and synchronize only (found {pull_request.get('types')})")
+check("paths" not in pull_request, f"pull_request has no paths filter: the label decides (found {pull_request.get('paths')})")
 schedule = triggers.get("schedule") or []
 check(len(schedule) == 1 and re.fullmatch(r"\d+ \d+ \* \* \*", str(schedule[0].get("cron", ""))) is not None,
       f"schedule runs once a night, on the default branch develop (found {schedule})")
@@ -48,6 +50,61 @@ check(len(schedule) == 1 and re.fullmatch(r"\d+ \d+ \* \* \*", str(schedule[0].g
 concurrency = workflow.get("concurrency") or {}
 check("github.workflow" in str(concurrency.get("group", "")) and concurrency.get("cancel-in-progress") is True,
       f"a new run cancels the one in progress (found {concurrency})")
+
+# A small evaluator for the GitHub expressions the workflow uses (==, !=, &&, ||, !, contains, github.* lookups)
+def evaluate(expression, github):
+    def lookup(path):
+        value = github
+        for part in path.split(".")[1:]:
+            if part == "*":
+                continue
+            if isinstance(value, list):
+                value = [item.get(part) for item in value]
+            else:
+                value = (value or {}).get(part) if isinstance(value, dict) else None
+        return value
+    def contains(haystack, needle):
+        return needle in (haystack or [])
+    python = re.sub(r"github(\.[\w*-]+)+", lambda m: f"lookup({m.group(0)!r})", expression)
+    python = python.replace("&&", " and ").replace("||", " or ")
+    python = re.sub(r"!(?!=)", " not ", python)
+    return eval(python, {"__builtins__": {}}, {"lookup": lookup, "contains": contains, "true": True, "false": False})
+
+def interpolate(template, github):
+    return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(evaluate(m.group(1), github)), str(template))
+
+def event(name, action=None, label=None, labels=(), number=7):
+    github = {"workflow": "browser-tests", "event_name": name, "ref": "refs/heads/develop", "run_id": 900 + len(labels),
+              "event": {}}
+    if name == "pull_request":
+        github["ref"] = f"refs/pull/{number}/merge"
+        github["event"] = {"action": action, "pull_request": {"number": number, "labels": [{"name": n} for n in labels]}}
+        if label:
+            github["event"]["label"] = {"name": label}
+            github["run_id"] += 50
+    return github
+
+job_if = str(((workflow.get("jobs") or {}).get("browser-tests") or {}).get("if", "true")).replace("${{", "").replace("}}", "")
+runs_on = lambda github: bool(evaluate(job_if, github))
+check(runs_on(event("schedule")), "the nightly schedule runs the job")
+check(runs_on(event("workflow_dispatch")), "a run by hand (workflow_dispatch) runs the job")
+check(runs_on(event("pull_request", "labeled", "run-browser-tests", ["run-browser-tests"])),
+      "putting the label run-browser-tests on a PR runs the job")
+check(runs_on(event("pull_request", "synchronize", labels=["run-browser-tests"])),
+      "a push to a PR with the label run-browser-tests runs the job")
+check(not runs_on(event("pull_request", "synchronize", labels=["feature"])),
+      "a push to a PR without the label does not run the job")
+check(not runs_on(event("pull_request", "labeled", "feature", ["feature"])),
+      "another label on a PR without run-browser-tests does not run the job")
+check(not runs_on(event("pull_request", "labeled", "feature", ["feature", "run-browser-tests"])),
+      "another label on a PR that has run-browser-tests does not run the job again")
+
+group = concurrency.get("group", "")
+running = interpolate(group, event("pull_request", "labeled", "run-browser-tests", ["run-browser-tests"]))
+check(interpolate(group, event("pull_request", "synchronize", labels=["run-browser-tests"])) == running,
+      "a push to the labelled PR cancels its run in progress")
+check(interpolate(group, event("pull_request", "labeled", "feature", ["feature", "run-browser-tests"])) != running,
+      "another label on the PR does not cancel its run in progress")
 check(workflow.get("permissions") == {"contents": "read"}, "permissions are contents: read")
 
 jobs = workflow.get("jobs", {}) or {}
@@ -85,8 +142,6 @@ PY
 
 # 2. The script, with docker, dotnet and pwsh stubbed: each call is logged, and `dotnet test` fails the first
 # $FAIL_TESTS times.
-pass() { echo "PASS  $1"; }
-fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 if [ ! -x "$script" ]; then
   fail "$script exists and is executable"
 else
@@ -113,6 +168,21 @@ EOF
 
   run_script green 0
   [ "$status" -eq 0 ] && pass "a green run exits 0" || fail "a green run exits 0 (exit $status)"
+  # The .env the script creates raises the log-in burst (#964), as api-tests.sh does for its collections (#556): the
+  # flows log in more often than .env.example's burst of 10 covers before the minute refills, so the later log-ins
+  # would get 429 from the gateway.
+  example_burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$stub_root/compose/.env.example")
+  burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$stub_root/compose/.env" 2>/dev/null)
+  if [ -n "$burst" ] && [ "$burst" -gt "$example_burst" ] 2>/dev/null; then
+    pass "the .env the script creates raises LOGIN_RATE_BURST above .env.example's $example_burst (found $burst)"
+  else
+    fail "the .env the script creates raises LOGIN_RATE_BURST above .env.example's $example_burst (found '${burst:-}')"
+  fi
+  if diff -q <(grep -v -e '^LOGIN_RATE_BURST=' -e '^$' "$stub_root/compose/.env.example") <(grep -v -e '^LOGIN_RATE_BURST=' -e '^$' "$stub_root/compose/.env") >/dev/null 2>&1; then
+    pass "the rest of the .env the script creates is .env.example"
+  else
+    fail "the rest of the .env the script creates is .env.example"
+  fi
   grep -q '^docker compose up -d --wait' "$log" && pass "the script starts the compose stack" || fail "the script starts the compose stack"
   grep -q '^pwsh .*playwright.ps1 install --with-deps chromium' "$log" && pass "the script installs Chromium" || fail "the script installs Chromium"
   grep -q '^dotnet test tests/MemberPortal.Browser.Tests .*FITLIFE_BROWSER_TESTS=1$' "$log" && pass "the tests run with FITLIFE_BROWSER_TESTS=1" || fail "the tests run with FITLIFE_BROWSER_TESTS=1"

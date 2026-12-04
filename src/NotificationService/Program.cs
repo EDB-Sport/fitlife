@@ -6,10 +6,13 @@ using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.Messaging;
 using FitLife.Messaging.Events;
+using FitLife.OpenApi;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using NLog;
 using NLog.Web;
 using NotificationService.Api;
+using NotificationService.Application;
+using NotificationService.Clients;
 using NotificationService.Repositories;
 using NotificationService.Subscribers;
 using Scalar.AspNetCore;
@@ -26,7 +29,8 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi();
+    // The problem details' code and its values in the contract (#785)
+    builder.Services.AddOpenApi(options => options.AddOperationTransformer<ProblemCodesTransformer>());
     builder.Services.AddHealthChecks();
 
     // The token from Identity, checked the same way in every service (#183), and closed by default (#368)
@@ -34,8 +38,13 @@ try
     builder.Services.AddFitLifeAuthorization();
     builder.Services.AddSingleton(TimeProvider.System);
 
+    // The member behind the token's account (#1028), for GET /notifications/mine
+    builder.Services.AddMembershipClient();
+    builder.Services.AddScoped<GetDeliveryLogQueryHandler>();
+    builder.Services.AddScoped<GetMyNotificationsQueryHandler>();
+
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped
-    builder.Services.AddNotificationRepository(builder.Configuration);
+    builder.Services.AddNotificationRepository();
     builder.Services.AddRabbitMq(builder.Configuration);
     builder.Services.AddScoped<IEventSubscriber<ReservationMade>, ReservationMadeSubscriber>();
     builder.Services.AddEventConsumer<ReservationMade>("notification");

@@ -1,3 +1,5 @@
+using MembershipService.Application;
+
 namespace MembershipService.Domain;
 
 /// <summary>Stores memberships.</summary>
@@ -23,6 +25,17 @@ public interface IMembershipRepository
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task.</returns>
     Task SaveAsync(Membership membership, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores a changed membership and its integration events in one save (#1032), on the same version check as
+    /// <see cref="SaveAsync(Membership, CancellationToken)"/>: both are stored, or neither. The events are added to those still
+    /// waiting to be published; a save never removes one.
+    /// </summary>
+    /// <param name="membership">The membership.</param>
+    /// <param name="pendingEvents">The events the change raises, in order.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task.</returns>
+    Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken);
 
     /// <summary>Lists the member of every membership. The monthly charge reads each membership when it gets to it.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>

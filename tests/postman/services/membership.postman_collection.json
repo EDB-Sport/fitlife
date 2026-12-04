@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "8f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
     "name": "FitLife Membership",
-    "description": "API tests of the Membership service through the gateway: an account joins FitLife, looks up its member, pauses and ends the pause, cancels, and each wrong input gets the agreed answer. Needs baseUrl from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses a new e-mail address.",
+    "description": "API tests of the Membership service through the gateway: an account joins FitLife, looks up its member, a Træner reads its name, pauses and ends the pause, cancels, and each wrong input gets the agreed answer. Needs baseUrl, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account or a member, so every run uses a new e-mail address.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -73,6 +73,16 @@
     },
     {
       "key": "lastTrainingDay",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "traenerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tooLongName",
       "value": "",
       "type": "string"
     }
@@ -233,6 +243,10 @@
           {
             "key": "Authorization",
             "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           }
         ],
         "url": {
@@ -245,6 +259,10 @@
             "membership",
             "members"
           ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Anna Holm\"\n}"
         }
       }
     },
@@ -283,6 +301,455 @@
             "api",
             "membership",
             "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Join: the name is too long",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"tooLongName\", \"a\".repeat(101));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{tooLongName}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Names: as a member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Log in as the Træner demo account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The Træner's token is kept\", function () {",
+              "    pm.collectionVariables.set(\"traenerToken\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{traenerEmail}}\",\n  \"password\": \"{{traenerPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Names: as Træner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body is the member's name\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([{ memberId: pm.collectionVariables.get(\"memberId\"), name: \"Anna Holm\" }]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{traenerToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "First names: not chosen yet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"No name before the choice\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visible\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name: no choice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "Choose to show my first name: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/name-visibility",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "name-visibility"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visible\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "First names",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Only the first name\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([\"Anna\"]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "First names: no token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/first-names?memberId={{memberId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "first-names"
+          ],
+          "query": [
+            {
+              "key": "memberId",
+              "value": "{{memberId}}"
+            }
           ]
         }
       }

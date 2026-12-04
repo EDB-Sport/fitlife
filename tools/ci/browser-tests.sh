@@ -15,9 +15,13 @@ results=$PWD/TestResults
 stop_stack() { (cd "$compose_dir" && docker compose down -v); }
 
 # The made-up passwords in .env.example are what CI uses, and the flows' defaults (deploy/compose/README.md).
-# A local .env is kept.
+# A local .env is kept. The flows log in once or twice each, and a retry runs them again: a run makes more log-ins
+# than .env.example's burst (10) covers before the minute refills, so the later flows would get 429 (#964). The
+# .env CI creates gets a higher burst, as api-tests.sh gives its collections (#556); a person's .env is kept as it is.
+ci_login_burst=40
 if [ ! -f "$compose_dir/.env" ]; then
-  cp "$compose_dir/.env.example" "$compose_dir/.env"
+  grep -v '^LOGIN_RATE_BURST=' "$compose_dir/.env.example" > "$compose_dir/.env"
+  printf '\nLOGIN_RATE_BURST=%s\n' "$ci_login_burst" >> "$compose_dir/.env"
 fi
 
 trap stop_stack EXIT

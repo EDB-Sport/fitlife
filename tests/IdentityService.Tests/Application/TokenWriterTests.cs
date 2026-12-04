@@ -70,9 +70,10 @@ public sealed class TokenWriterTests
         Assert.That(ScopeClaims(result), Is.EqualTo(BothReservationScopes));
     }
 
+    // Staff are always members (#1140): a Træner or Admin account's token has Medlem and the reservation scopes
     [TestCase("Træner")]
     [TestCase("Admin")]
-    public void Write_ForAStaffOnlyAccount_HasNoScope(string role)
+    public void Write_ForAStaffAccount_HasMedlemAndTheScopes(string role)
     {
         // Arrange
         var account = Account.Create("staff@fitlife.example", "AQAAAAIAAYagAAAAEhash", Role.FromName(role));
@@ -81,7 +82,12 @@ public sealed class TokenWriterTests
         LogInResult result = Writer(SigningKey).Write(account);
 
         // Assert
-        Assert.That(ScopeClaims(result), Is.Empty);
+        var token = new JsonWebToken(result.AccessToken);
+        Assert.Multiple(() =>
+        {
+            Assert.That(token.Claims.Where(claim => string.Equals(claim.Type, "role", StringComparison.Ordinal)).Select(claim => claim.Value), Does.Contain("Medlem").And.Contain(role));
+            Assert.That(ScopeClaims(result), Is.EqualTo(BothReservationScopes));
+        });
     }
 
     private static IEnumerable<string> ScopeClaims(LogInResult result)

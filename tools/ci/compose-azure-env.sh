@@ -17,6 +17,7 @@ set -uo pipefail
 LOCAL_ONLY='
 membership-svc:PaymentProvider__ForwardMockResponseName #901: asks the WireMock stand-in for a declined charge; only the local stack has the mock
 *:DevTools__Enabled the status page at / is local only (#713); tools/ci/devtools-guard.sh keeps it out of Azure
+*:DOTNET_GCHeapHardLimit the GC heap cap is sized for the local 256m mem_limit (#1008); Azure sizes its own containers (dotnetContainer)
 *:ASPNETCORE_ENVIRONMENT the services run in Development in compose so their Scalar pages answer (#717); Azure leaves it unset, so they run Production there
 member-portal:DevTools__HealthUrls__* the addresses the local status page reads (#714); the page does not run in Azure
 member-portal:DevTools__Links__* the two host addresses the local status page links to (#717); the page does not run in Azure
@@ -45,9 +46,22 @@ import fnmatch, re, sys
 services_file, bicep_file, bicepparam_file, local_only_text = sys.argv[1:5]
 AZURE_NAME = {"gateway": "nginx"}
 
-# compose: service -> its keys under environment:
+# The top-level extension mappings `x-<name>: &<anchor>` hold the blocks the services merge in with `<<` (#1076).
+# anchor: name -> the keys of its mapping, one "  KEY: value" line each
+lines = open(services_file, encoding="utf-8").read().splitlines()
+anchors, anchor = {}, None
+for line in lines:
+    if m := re.match(r"^x-[A-Za-z0-9_-]+:\s*&([A-Za-z0-9_-]+)\s*$", line):
+        anchor = m.group(1)
+        anchors[anchor] = []
+    elif anchor and (m := re.match(r"^  ([A-Za-z0-9_]+):", line)):
+        anchors[anchor].append(m.group(1))
+    elif re.match(r"^[^ #]", line):
+        anchor = None
+
+# compose: service -> its keys under environment:, literal or merged in from an anchor with `<<: *a` or `<<: [*a, *b]`
 compose, service, in_env = {}, None, False
-for line in open(services_file, encoding="utf-8"):
+for line in lines:
     if m := re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line):
         service, in_env = m.group(1), False
         compose[service] = []
@@ -55,6 +69,9 @@ for line in open(services_file, encoding="utf-8"):
         in_env = True
     elif re.match(r"^    \S", line):
         in_env = False
+    elif in_env and service and (m := re.match(r"^      <<:\s*(.+)$", line)):
+        for name in re.findall(r"\*([A-Za-z0-9_-]+)", m.group(1)):
+            compose[service].extend(anchors.get(name, []))
     elif in_env and service and (m := re.match(r"^      ([A-Za-z0-9_]+):", line)):
         compose[service].append(m.group(1))
 

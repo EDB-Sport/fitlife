@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace IdentityService.Application;
 
 /// <summary>A person logs in with the e-mail address and the password of their account (Konto), and gets a token.</summary>
@@ -7,10 +5,11 @@ namespace IdentityService.Application;
 /// <param name="Password">The password. It is only checked against the stored hash, and never logged.</param>
 public sealed record LogInCommand(string Email, string Password)
 {
-    /// <summary>Prints the e-mail address only. MVC logs an action's arguments with ToString(), and the password is never logged.</summary>
-    private bool PrintMembers(StringBuilder builder)
+    /// <summary>Prints no member. MVC logs an action's arguments with ToString(), and neither the e-mail address (personal
+    /// data, #1283) nor the password is ever logged.</summary>
+    /// <returns>The type's name only.</returns>
+    public override string ToString()
     {
-        builder.Append("Email = ").Append(Email);
-        return true;
+        return $"{nameof(LogInCommand)} {{ }}";
     }
 }

@@ -15,7 +15,8 @@ public sealed class MembershipEventsTests
     private static IEnumerable<object> EveryEvent()
     {
         yield return new MembershipPaused("member-1", new DateOnly(2026, 12, 7), new DateOnly(2027, 1, 6));
-        yield return new MembershipCancelled("member-1", new DateOnly(2026, 12, 31));
+        yield return new MembershipCancelled("member-1", new DateOnly(2026, 12, 31), Now);
+        yield return new MembershipCancellationWithdrawn("member-1", new DateOnly(2026, 12, 31), Now);
         yield return new PaymentFailed("member-1", Now);
         yield return new PaymentDeadlinePassed("member-1", new DateOnly(2026, 12, 1), Now);
     }

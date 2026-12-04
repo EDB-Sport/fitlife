@@ -24,7 +24,7 @@ public sealed class MembershipCancelledSubscriberTests
     public async Task HandleAsync_ForACancelledMembership_KeepsTheLastTrainingDay()
     {
         // Act
-        await Subscriber().HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay), CancellationToken.None).ConfigureAwait(false);
+        await Subscriber().HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, new DateTimeOffset(2026, 11, 2, 10, 0, 0, TimeSpan.Zero)), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         _cancelledMemberships.Verify(repository => repository.SaveAsync(new CancelledMembership(_memberId, LastTrainingDay), It.IsAny<CancellationToken>()), Times.Once);

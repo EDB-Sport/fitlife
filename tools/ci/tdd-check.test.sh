@@ -671,7 +671,7 @@ wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, 
 wf "workflow takes BASE_SHA from the merge commit's first parent" 'BASE_SHA=\$\(git rev-parse HEAD\^1\)'
 wf "workflow passes the PR's labels" 'PR_LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, '"','"'\) \}\}'
 wf "workflow treats libs/ as production code (issue #379)" "SRC_DIR: 'src/ libs/'( #.*)?$"
-wf "workflow treats .razor under src/ and libs/ as production code (#1276)" "SRC_FILE_REGEX: '[\\][.][(]cs[|]razor[)][\$]'$"
+wf "workflow treats .razor under src/ and libs/ as production code (#1276)" "SRC_FILE_REGEX: '[\\][.][(]cs[|]razor[)][\$]'( #.*)?$"
 wf "workflow checks tools/Analyzers (issue #49): SRC_DIR" 'SRC_DIR: tools/Analyzers/Team\.Analyzers/$'
 wf "workflow checks tools/Analyzers (issue #49): TEST_DIR" 'TEST_DIR: tools/Analyzers/Team\.Analyzers\.Tests/$'
 wf "workflow passes the event and its label (issue #136)" 'EVENT_LABEL: \$\{\{ github\.event\.label\.name \}\}'

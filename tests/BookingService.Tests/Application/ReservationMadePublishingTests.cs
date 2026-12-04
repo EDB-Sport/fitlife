@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using BookingService.Application;
 using BookingService.Domain;
 using FitLife.Contracts.Testing;
@@ -140,6 +141,36 @@ public sealed class ReservationMadePublishingTests
     }
 
     [Test]
+    public async Task Handle_WhenTheSeatIsReserved_SavesThatTheSeatIsNotFromTheWaitlist()
+    {
+        // Arrange (#1297): the member reserved it now
+        ClassSession classSession = Stored(capacity: 1);
+
+        // Act
+        await Handler().Handle(Command(classSession.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(IsFromWaitlist(_events.Pending.Single()), Is.False);
+    }
+
+    [Test]
+    public void ReservationsMade_AfterAHandOverFromTheWaitlist_SavesThatTheSeatIsFromTheWaitlist()
+    {
+        // Arrange (#1297): the member got the seat from the waitlist, without booking now, so Notification can say so (#1298)
+        ClassSession classSession = Stored(capacity: 1);
+        var leavingMemberId = Guid.NewGuid();
+        classSession.Reserve(leavingMemberId, _clock);
+        classSession.JoinWaitlist(Guid.NewGuid(), _clock);
+        classSession.CancelReservation(leavingMemberId, _clock);
+
+        // Act
+        IReadOnlyList<PendingEvent> pendingEvents = BookingEvents.ReservationsMade(classSession);
+
+        // Assert
+        Assert.That(IsFromWaitlist(pendingEvents.Single()), Is.True);
+    }
+
+    [Test]
     public void For_TwoEvents_GivesEachItsOwnId()
     {
         // Arrange: the id is the message id Notification may see twice (at-least-once), so it is fixed when the event is saved
@@ -151,6 +182,12 @@ public sealed class ReservationMadePublishingTests
 
         // Assert
         Assert.That(first.Id, Is.Not.EqualTo(second.Id).And.Not.EqualTo(Guid.Empty));
+    }
+
+    // The field as the job sends it, in the message body
+    private static bool? IsFromWaitlist(PendingEvent pendingEvent)
+    {
+        return JsonNode.Parse(pendingEvent.Body)?["isFromWaitlist"]?.GetValue<bool>();
     }
 
     private ReserveSeatCommand Command(Guid classSessionId)

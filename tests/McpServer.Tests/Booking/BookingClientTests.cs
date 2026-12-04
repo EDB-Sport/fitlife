@@ -251,6 +251,56 @@ public sealed class BookingClientTests
         await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task GetClassSessionAsync_AsksBookingForTheOneClassSessionThroughTheGateway()
+    {
+        // Arrange: the confirmation step names it (#1293)
+        var classSessionId = Guid.Parse("6f1f6d0e-0b0e-4a6e-9a43-3c6a0d6f0010");
+        string one = Schedule.Trim().TrimStart('[').TrimEnd(']');
+        using var gateway = new StubGateway(HttpStatusCode.OK, one);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClassSession? classSession = await services.GetRequiredService<IBookingClient>().GetClassSessionAsync(classSessionId, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Get));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri($"https://gateway.test/api/booking/class-sessions/{classSessionId}")));
+            Assert.That(classSession?.ClassTypeName, Is.EqualTo("Spinning"));
+            Assert.That(classSession?.CenterName, Is.EqualTo("Aarhus"));
+            Assert.That(classSession?.StartTime, Is.EqualTo(new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.FromHours(1))));
+        });
+    }
+
+    [Test]
+    public async Task GetClassSessionAsync_WhenBookingHasNoSuchClassSession_ReturnsNull()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.NotFound, """{"title":"No such class session.","status":404,"code":"ClassSessionNotFound"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClassSession? classSession = await services.GetRequiredService<IBookingClient>().GetClassSessionAsync(Guid.NewGuid(), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(classSession, Is.Null);
+    }
+
+    [Test]
+    public async Task GetClassSessionAsync_WhenBookingAnswersAnError_ThrowsBookingUnavailable()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.ServiceUnavailable, string.Empty);
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(
+            () => services.GetRequiredService<IBookingClient>().GetClassSessionAsync(Guid.NewGuid(), CancellationToken.None),
+            Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
+    }
+
     private static Task<IReadOnlyList<ClassSession>> Get(ServiceProvider services, Guid? centerId, Guid? classTypeId, DateOnly? from = null, DateOnly? to = null)
     {
         return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId, classTypeId, from, to, CancellationToken.None);

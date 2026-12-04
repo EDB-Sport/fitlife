@@ -5,6 +5,27 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/members/first-fee": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "What the first fee at Indmeldelse costs today, pro rata for the days left of the month, and the monthly fee after it",
+        "operationId": "GetFirstFee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstFeeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/members/names": {
       "get": {
         "tags": [
@@ -515,6 +536,34 @@
   },
   "components": {
     "schemas": {
+      "FirstFeeResponse": {
+        "required": [
+          "firstFeeDkk",
+          "monthlyFeeDkk"
+        ],
+        "type": "object",
+        "properties": {
+          "firstFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The first fee for a member who joins today, pro rata for the days left of the month, in Danish kroner.",
+            "format": "double"
+          },
+          "monthlyFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The full monthly fee charged on the 1st of each month after it (Opkrævning), in Danish kroner.",
+            "format": "double"
+          }
+        },
+        "description": "What joining costs today (#1294): the first fee at Indmeldelse, and the monthly fee after it."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {

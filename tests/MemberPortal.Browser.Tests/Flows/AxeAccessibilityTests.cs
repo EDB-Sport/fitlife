@@ -7,7 +7,7 @@ namespace MemberPortal.Browser.Tests.Flows;
 
 /// <summary>
 /// The accessibility scan (#965): axe-core, with the rule set it ships, against the three main pages — <c>/log-ind</c>
-/// while logged out, and <c>/hold</c> and <c>/mine-bookinger</c> as the demo Medlem. One violation fails the scan, and the
+/// while logged out, and <c>/hold</c> and <c>/mine-hold</c> as the demo Medlem. One violation fails the scan, and the
 /// failure names each rule, its impact and the elements it found, so the page is fixed instead of the rule set weakened.
 /// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
@@ -53,20 +53,20 @@ public sealed class AxeAccessibilityTests : TracedPageTest
         await AssertNoAxeViolationsAsync("/hold").ConfigureAwait(false);
     }
 
-    /// <summary>Mine bookinger, as the demo Medlem sees it, has no axe violation.</summary>
+    /// <summary>Mine hold, as the demo Medlem sees it, has no axe violation.</summary>
     /// <returns>A task that completes when the page is scanned.</returns>
     [Test]
-    public async Task MineBookinger_AsTheMedlem_HasNoAxeViolation()
+    public async Task MineHold_AsTheMedlem_HasNoAxeViolation()
     {
         // Arrange
         await LogInAsMedlemAsync().ConfigureAwait(false);
 
         // Act
-        await Page.GotoAsync($"{Origin}/mine-bookinger").ConfigureAwait(false);
+        await Page.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
 
         // Assert
-        Assert.That(Page.Url, Is.EqualTo($"{Origin}/mine-bookinger"), "Mine bookinger shows on the gateway's port");
-        await AssertNoAxeViolationsAsync("/mine-bookinger").ConfigureAwait(false);
+        Assert.That(Page.Url, Is.EqualTo($"{Origin}/mine-hold"), "Mine hold shows on the gateway's port");
+        await AssertNoAxeViolationsAsync("/mine-hold").ConfigureAwait(false);
     }
 
     // Fills in /log-ind and posts it; the log-in lands on the front page on the gateway's port (#893)

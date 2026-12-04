@@ -37,13 +37,13 @@ public sealed class TypeNamesFollowKindAnalyzer : DiagnosticAnalyzer
     // The verbs the commands on develop start with (#661). A command with a new verb adds it here, in the same PR
     private static readonly ImmutableHashSet<string> ImperativeVerbs = ImmutableHashSet.Create(
         StringComparer.Ordinal,
-        "Cancel", "Change", "Create", "End", "Give", "Join", "Leave", "Log", "Pause", "Pay", "Reserve", "Schedule", "Take");
+        "Cancel", "Change", "Create", "End", "Give", "Join", "Leave", "Log", "Pause", "Pay", "Reserve", "Schedule", "Take", "Withdraw");
 
     // Past tense is a last word ending in "ed", or one of these irregular forms: the existing events' "Made", and the past
     // participles of the commands' irregular verbs
     private static readonly ImmutableHashSet<string> IrregularPastForms = ImmutableHashSet.Create(
         StringComparer.Ordinal,
-        "Made", "Paid", "Given", "Taken");
+        "Made", "Paid", "Given", "Taken", "Withdrawn");
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)

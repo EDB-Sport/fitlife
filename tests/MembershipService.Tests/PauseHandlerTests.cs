@@ -110,9 +110,23 @@ public sealed class PauseHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_TodayIsTheUtcDate_APauseFromTodayIsAccepted()
+    public async Task HandleAsync_TodayIsTheDanishDate_APauseFromTheDanishDateIsAccepted()
     {
-        // Arrange: 23:30 UTC on 24 Nov is already 25 Nov in Denmark, but "today" is the UTC date
+        // Arrange: 23:30 UTC on 24 Nov is 00:30 on 25 Nov in Denmark, and "today" is the Danish date (#1295)
+        var handler = new PauseMembershipHandler(_members.Object, _memberships.Object, _clock);
+
+        // Act
+        MembershipCommandResult<PauseResult> result = await handler.HandleAsync(
+            new PauseMembershipCommand(AccountId, new DateOnly(2026, 11, 25), new DateOnly(2026, 12, 31)), CancellationToken.None);
+
+        // Assert
+        Assert.That(result.Result, Is.EqualTo(PauseResult.Paused));
+    }
+
+    [Test]
+    public async Task HandleAsync_TodayIsTheDanishDate_APauseFromTheUtcDateStartsInThePast()
+    {
+        // Arrange: at 00:30 on 25 Nov in Denmark, 24 Nov, still the UTC date, is yesterday (#1295)
         var handler = new PauseMembershipHandler(_members.Object, _memberships.Object, _clock);
 
         // Act
@@ -120,7 +134,7 @@ public sealed class PauseHandlerTests
             new PauseMembershipCommand(AccountId, Today, new DateOnly(2026, 12, 31)), CancellationToken.None);
 
         // Assert
-        Assert.That(result.Result, Is.EqualTo(PauseResult.Paused));
+        Assert.That(result.Result, Is.EqualTo(PauseResult.PauseStartsInThePast));
     }
 
     [Test]

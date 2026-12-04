@@ -9,7 +9,7 @@ namespace MembershipService.Tests;
 
 /// <summary>
 /// Cancelling a membership (UC8, #249): the handler finds the membership through the token's account, calls the root with
-/// today's UTC date and saves only a change, with <see cref="MembershipCancelled"/> in the same save (#649, #1032).
+/// today's Danish date (#1295) and saves only a change, with <see cref="MembershipCancelled"/> in the same save (#649, #1032).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh mocks for every test
 public sealed class CancelMembershipHandlerTests
@@ -36,16 +36,30 @@ public sealed class CancelMembershipHandlerTests
     [Test]
     public async Task HandleAsync_WhenCancelled_SavesTheMembershipOnce()
     {
-        // Arrange: 23:30 UTC on 30 Nov is already 1 Dec in Denmark, but "today" is the UTC date
+        // Arrange: 23:30 UTC on 30 Nov is 00:30 on 1 Dec in Denmark, and "today" is the Danish date (#1295)
         var handler = new CancelMembershipHandler(_members.Object, _memberships.Object, _clock);
 
         // Act
         MembershipCommandResult<CancelResult> result = await handler.HandleAsync(new CancelMembershipCommand(AccountId), CancellationToken.None);
 
-        // Assert
+        // Assert: cancelled on 1 Dec, so the notice runs through January
         Assert.That(result.Result, Is.EqualTo(CancelResult.Cancelled));
-        Assert.That(result.Membership?.LastTrainingDay, Is.EqualTo(new DateOnly(2026, 12, 31)));
+        Assert.That(result.Membership?.LastTrainingDay, Is.EqualTo(new DateOnly(2027, 1, 31)));
         _memberships.Verify(memberships => memberships.SaveAsync(_membership, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task HandleAsync_JustBeforeDanishMidnight_CancelsOnThatDay()
+    {
+        // Arrange: 22:59 UTC on 30 Nov is 23:59 on 30 Nov in Denmark (#1295)
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 22, 59, 0, TimeSpan.Zero));
+        var handler = new CancelMembershipHandler(_members.Object, _memberships.Object, clock);
+
+        // Act
+        MembershipCommandResult<CancelResult> result = await handler.HandleAsync(new CancelMembershipCommand(AccountId), CancellationToken.None);
+
+        // Assert: cancelled on 30 Nov, so the notice runs through December
+        Assert.That(result.Membership?.LastTrainingDay, Is.EqualTo(new DateOnly(2026, 12, 31)));
     }
 
     [Test]
@@ -87,7 +101,7 @@ public sealed class CancelMembershipHandlerTests
         await handler.HandleAsync(new CancelMembershipCommand(AccountId), CancellationToken.None);
 
         // Assert
-        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2026, 12, 31)) }));
+        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2027, 1, 31)) }));
     }
 
     [Test]

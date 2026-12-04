@@ -21,18 +21,24 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
         return Kind is nameof(ReservationMade) or nameof(ReservationCancelled) or nameof(ClassSessionCancelled) or nameof(ClassSessionChanged);
     }
 
-    /// <summary>The confirmation of a reservation.</summary>
+    /// <summary>
+    /// The confirmation of a reservation. A Ventelisteplads gets its own text, so the member knows they got a seat without
+    /// booking now and can give it on (#1298, decided in #1066); the kind is the same.
+    /// </summary>
     /// <param name="reservationMade">The event from Booking.</param>
     /// <param name="occurredAt">When it is sent.</param>
     /// <returns>The notification to the member who got the seat.</returns>
     public static Notification For(ReservationMade reservationMade, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(reservationMade);
+        string start = StartText(reservationMade.StartTime);
         return new Notification(
             $"{ReservationMade.RoutingKey}:{reservationMade.ReservationId}",
             reservationMade.MemberId,
             nameof(ReservationMade),
-            $"Din booking på holdet den {StartText(reservationMade.StartTime)} er bekræftet.",
+            reservationMade.IsFromWaitlist
+                ? $"Du har fået en plads fra ventelisten på holdet den {start}. Kan du ikke komme, så afmeld dig, så pladsen går videre."
+                : $"Din booking på holdet den {start} er bekræftet.",
             occurredAt);
     }
 

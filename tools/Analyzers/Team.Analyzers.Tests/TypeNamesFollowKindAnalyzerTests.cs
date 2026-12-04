@@ -173,7 +173,7 @@ public sealed class TypeNamesFollowKindAnalyzerTests
         return VerifyAsync(source);
     }
 
-    // Every command on develop when TEAM013 was built (#661), and LeaveWaitlistCommand (#264)
+    // Every command on develop when TEAM013 was built (#661), LeaveWaitlistCommand (#264) and WithdrawCancellationCommand (#1289)
     [TestCase("CancelClassSessionCommand")]
     [TestCase("CancelMembershipCommand")]
     [TestCase("CancelReservationCommand")]
@@ -189,6 +189,7 @@ public sealed class TypeNamesFollowKindAnalyzerTests
     [TestCase("ReserveSeatCommand")]
     [TestCase("ScheduleClassSessionCommand")]
     [TestCase("TakeRoleCommand")]
+    [TestCase("WithdrawCancellationCommand")]
     public Task CommandStartingWithAnImperativeVerb_IsAllowed(string name)
     {
         string source = $$"""
@@ -210,6 +211,7 @@ public sealed class TypeNamesFollowKindAnalyzerTests
     [TestCase("MembershipPaid")]
     [TestCase("RoleGiven")]
     [TestCase("RoleTaken")]
+    [TestCase("MembershipCancellationWithdrawn")]
     public Task IntegrationEventInThePastTense_IsAllowed(string name)
     {
         string source = $$"""

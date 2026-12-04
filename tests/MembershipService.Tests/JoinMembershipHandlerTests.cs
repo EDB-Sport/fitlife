@@ -183,16 +183,16 @@ public sealed partial class JoinMembershipHandlerTests
     }
 
     [Test]
-    public async Task Join_NewAccount_ChargesTheMonthlyFeeForTheNewMember()
+    public async Task Join_NewAccount_ChargesThePartOfTheMonthlyFeeForTheDaysLeftOfTheMonth()
     {
-        // Arrange
+        // Arrange: 24 November, so 7 of November's 30 days are left, the joining day included (#1294)
         JoinMembershipHandler handler = Handler();
 
         // Act
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
 
-        // Assert
-        Assert.That(_payments.Charges, Is.EqualTo(new[] { (result.Member?.Id ?? Guid.Empty, 350m) }));
+        // Assert: 350 * 7 / 30 = 81.666..., rounded to whole øre
+        Assert.That(_payments.Charges, Is.EqualTo(new[] { (result.Member?.Id ?? Guid.Empty, 81.67m) }));
     }
 
     [Test]

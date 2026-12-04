@@ -18,6 +18,18 @@ public static class AccountTexts
     /// <summary>The log-in form without a password ("adgangskode").</summary>
     public const string SecretRequired = "Skriv din adgangskode.";
 
+    /// <summary>
+    /// "Bliv medlem" (#1294): what the first fee costs today, pro rata for the rest of the month, and the monthly fee after it.
+    /// Amounts in Danish form, 81,67 kr., whatever the machine's culture.
+    /// </summary>
+    /// <param name="firstFeeDkk">The first fee for a member who joins today.</param>
+    /// <param name="monthlyFeeDkk">The monthly fee.</param>
+    /// <returns>The sentence.</returns>
+    public static string FirstFee(decimal firstFeeDkk, decimal monthlyFeeDkk)
+    {
+        return $"Melder du dig ind i dag, betaler du {Kroner(firstFeeDkk)} kr. for resten af måneden. Derefter betaler du {Kroner(monthlyFeeDkk)} kr. den 1. i hver måned.";
+    }
+
     /// <summary>The form "Bliv medlem" without a name.</summary>
     public const string NameRequired = "Skriv dit navn.";
 
@@ -44,4 +56,10 @@ public static class AccountTexts
 
     /// <summary>The local stack's choice on "Bliv medlem" (#901): the payment mock declines the first fee.</summary>
     public const string DeclineFirstPayment = "Lokal test: afvis den første betaling";
+
+    // 1.234,50: the invariant 1,234.50 with the separators swapped, so no culture data is needed
+    private static string Kroner(decimal amount)
+    {
+        return amount.ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '_').Replace('.', ',').Replace('_', '.');
+    }
 }

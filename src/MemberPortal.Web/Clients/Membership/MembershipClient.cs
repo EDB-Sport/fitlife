@@ -23,6 +23,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string MyMembershipPath = "api/membership/members/me";
 
+    private const string FirstFeePath = "api/membership/members/first-fee";
+
     // The payment mock's declined example (tests/postman/mocks/payment-provider.mock.postman_collection.json) and the header
     // it is picked by; Membership forwards the header only in compose (#901)
     private const string MockResponseNameHeader = "x-mock-response-name";
@@ -108,6 +110,27 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
 
         return request;
+    }
+
+    /// <inheritdoc />
+    public async Task<FirstFeeResponse?> GetFirstFeeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri(FirstFeePath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return await response.Content.ReadFromJsonAsync<FirstFeeResponse>(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is JsonException or HttpRequestException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // Only a sentence on /bliv-medlem depends on it: the form works without
+            return null;
+        }
     }
 
     /// <inheritdoc />

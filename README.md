@@ -53,7 +53,7 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 5. A waitlist needs a full class session. Log out ("Log ud"), log in as the Træner, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up member B at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".
 6. Log out, and log in again at `/log-ind` as member A. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1." `/mine-hold` shows the waitlist entry with its position.
 7. Log out, log in at `/log-ind` as member B, and press "Afmeld" on `/mine-hold`: "Din tilmelding er afmeldt." Log out, log in as member A: `/mine-hold` now lists the reservation as "Tilmeldt", and the waitlist is empty.
-8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Din booking på holdet den … er bekræftet." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
+8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Du har fået en plads fra ventelisten på holdet den … Kan du ikke komme, så afmeld dig, så pladsen går videre." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
 
 **4. The membership flows.** Log in as a member you signed up (member B is done booking) and open `/mit-medlemskab` ("Mit medlemskab"). It shows the membership type, the start date and the status, "Aktiv".
 

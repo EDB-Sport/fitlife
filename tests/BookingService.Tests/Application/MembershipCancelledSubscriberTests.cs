@@ -16,6 +16,7 @@ namespace BookingService.Tests.Application;
 public sealed class MembershipCancelledSubscriberTests
 {
     private static readonly DateOnly LastTrainingDay = new(2026, 12, 7);
+    private static readonly DateTimeOffset CancelledAt = new(2026, 11, 2, 10, 0, 0, TimeSpan.Zero);
 
     private readonly Mock<ICancelledMembershipRepository> _cancelledMemberships = new();
     private readonly Guid _memberId = Guid.NewGuid();
@@ -24,10 +25,10 @@ public sealed class MembershipCancelledSubscriberTests
     public async Task HandleAsync_ForACancelledMembership_KeepsTheLastTrainingDay()
     {
         // Act
-        await Subscriber().HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, new DateTimeOffset(2026, 11, 2, 10, 0, 0, TimeSpan.Zero)), CancellationToken.None).ConfigureAwait(false);
+        await Subscriber().HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, CancelledAt), CancellationToken.None).ConfigureAwait(false);
 
-        // Assert
-        _cancelledMemberships.Verify(repository => repository.SaveAsync(new CancelledMembership(_memberId, LastTrainingDay), It.IsAny<CancellationToken>()), Times.Once);
+        // Assert: with when it was cancelled, so a withdrawal after it wins whichever arrives first (#1290)
+        _cancelledMemberships.Verify(repository => repository.SaveAsync(new CancelledMembership(_memberId, LastTrainingDay, CancelledAt), It.IsAny<CancellationToken>()), Times.Once);
         _cancelledMemberships.VerifyNoOtherCalls();
     }
 

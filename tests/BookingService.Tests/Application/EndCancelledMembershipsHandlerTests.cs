@@ -28,7 +28,7 @@ public sealed class EndCancelledMembershipsHandlerTests
     public void EverySaveSucceeds()
     {
         _events.Record(_classSessions);
-        _cancelledMemberships.Stored.Add(new CancelledMembership(_memberId, LastTrainingDay));
+        _cancelledMemberships.Stored.Add(new CancelledMembership(_memberId, LastTrainingDay, new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero)));
     }
 
     [Test]
@@ -158,29 +158,5 @@ public sealed class EndCancelledMembershipsHandlerTests
             _cancelledMemberships,
             _classSessions.Object,
             _clock);
-    }
-
-    /// <summary>The cancelled memberships, with the real rule of what has ended: a last training day before today.</summary>
-    private sealed class InMemoryCancelledMemberships : ICancelledMembershipRepository
-    {
-        public List<CancelledMembership> Stored { get; } = [];
-
-        public Task SaveAsync(CancelledMembership cancelledMembership, CancellationToken cancellationToken)
-        {
-            Stored.RemoveAll(stored => stored.MemberId == cancelledMembership.MemberId);
-            Stored.Add(cancelledMembership);
-            return Task.CompletedTask;
-        }
-
-        public Task<IReadOnlyList<CancelledMembership>> ListEndedAsync(DateOnly today, CancellationToken cancellationToken)
-        {
-            return Task.FromResult<IReadOnlyList<CancelledMembership>>([.. Stored.Where(stored => stored.LastTrainingDay < today)]);
-        }
-
-        public Task RemoveAsync(Guid memberId, CancellationToken cancellationToken)
-        {
-            Stored.RemoveAll(stored => stored.MemberId == memberId);
-            return Task.CompletedTask;
-        }
     }
 }

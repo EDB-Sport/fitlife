@@ -23,14 +23,49 @@ public sealed class MembershipCancellationWithdrawnSubscriberTests
     private readonly Guid _memberId = Guid.NewGuid();
 
     [Test]
-    public async Task HandleAsync_ForAWithdrawnCancellation_ForgetsTheCancelledMembership()
+    public async Task HandleAsync_ForAWithdrawnCancellation_WithdrawsItAtItsMoment()
     {
         // Act
         await Subscriber().HandleAsync(new MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, WithdrawnAt), CancellationToken.None).ConfigureAwait(false);
 
-        // Assert
-        _cancelledMemberships.Verify(repository => repository.RemoveAsync(_memberId, It.IsAny<CancellationToken>()), Times.Once);
+        // Assert: the repository forgets a cancellation from before it and remembers the moment (#1290)
+        _cancelledMemberships.Verify(repository => repository.WithdrawAsync(_memberId, WithdrawnAt, It.IsAny<CancellationToken>()), Times.Once);
         _cancelledMemberships.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task HandleAsync_TheWithdrawalBeforeTheCancellationArrives_KeepsNoCancellation()
+    {
+        // Arrange: the two events go to two queues, so the withdrawal can be handled first (#1290)
+        var stored = new InMemoryCancelledMemberships();
+        var cancelled = new MembershipCancelledSubscriber(stored, NullLogger<MembershipCancelledSubscriber>.Instance);
+        var withdrawn = new MembershipCancellationWithdrawnSubscriber(stored, NullLogger<MembershipCancellationWithdrawnSubscriber>.Instance);
+
+        // Act
+        await withdrawn.HandleAsync(new MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, WithdrawnAt), CancellationToken.None).ConfigureAwait(false);
+        await cancelled.HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, WithdrawnAt.AddMinutes(-1)), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(stored.Stored, Is.Empty);
+    }
+
+    [Test]
+    public async Task HandleAsync_AnOldWithdrawalAfterANewCancellation_KeepsTheNewCancellation()
+    {
+        // Arrange: cancelled, taken back, cancelled again; the withdrawal is then delivered again
+        var stored = new InMemoryCancelledMemberships();
+        var cancelled = new MembershipCancelledSubscriber(stored, NullLogger<MembershipCancelledSubscriber>.Instance);
+        var withdrawn = new MembershipCancellationWithdrawnSubscriber(stored, NullLogger<MembershipCancellationWithdrawnSubscriber>.Instance);
+        var withdrawal = new MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, WithdrawnAt);
+        await cancelled.HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, WithdrawnAt.AddMinutes(-1)), CancellationToken.None).ConfigureAwait(false);
+        await withdrawn.HandleAsync(withdrawal, CancellationToken.None).ConfigureAwait(false);
+        await cancelled.HandleAsync(new MembershipCancelled(_memberId.ToString(), LastTrainingDay, WithdrawnAt.AddMinutes(5)), CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        await withdrawn.HandleAsync(withdrawal, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(stored.Stored, Is.EqualTo(new[] { new CancelledMembership(_memberId, LastTrainingDay, WithdrawnAt.AddMinutes(5)) }));
     }
 
     [Test]
@@ -39,12 +74,12 @@ public sealed class MembershipCancellationWithdrawnSubscriberTests
         // Arrange
         var withdrawn = new MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, WithdrawnAt);
 
-        // Act: a redelivery; removing what is already gone changes nothing
+        // Act: a redelivery; withdrawing what is already gone changes nothing
         await Subscriber().HandleAsync(withdrawn, CancellationToken.None).ConfigureAwait(false);
         await Subscriber().HandleAsync(withdrawn, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        _cancelledMemberships.Verify(repository => repository.RemoveAsync(_memberId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _cancelledMemberships.Verify(repository => repository.WithdrawAsync(_memberId, WithdrawnAt, It.IsAny<CancellationToken>()), Times.Exactly(2));
         _cancelledMemberships.VerifyNoOtherCalls();
     }
 

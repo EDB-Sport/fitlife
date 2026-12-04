@@ -193,6 +193,7 @@ run
 expect "a stack that doesn't answer: exit 0" test "$status" = 0
 expect "starts the stack with up -d --wait in deploy/compose, gateway port 8080" has_call "docker compose up -d --wait (in compose) GATEWAY_PORT=8080"
 expect "creates deploy/compose/.env from .env.example" test -f "$fx/repo/deploy/compose/.env"
+expect "the created .env raises LOGIN_RATE_BURST above .env.example's, so a fast suite's later log-ins aren't 429 (#964)" grep -qx 'LOGIN_RATE_BURST=40' "$fx/repo/deploy/compose/.env"
 expect "asks health again after the stack starts" call_count "curl -f --silent --show-error http://localhost:8080/health" 2
 expect "builds only after the stack is up" before "docker compose up" "dotnet build"
 

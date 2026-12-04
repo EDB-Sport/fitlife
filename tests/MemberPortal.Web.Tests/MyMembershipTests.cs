@@ -12,7 +12,7 @@ namespace MemberPortal.Web.Tests;
 /// the real pipeline reads <c>[Authorize]</c>.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class MyMembershipTests : BunitContext
+public sealed partial class MyMembershipTests : BunitContext
 {
     private readonly FakeMembershipClient _membership = new();
 
@@ -108,33 +108,6 @@ public sealed class MyMembershipTests : BunitContext
         Assert.That(Text(cut, "p.text-muted"), Is.EqualTo(MembershipTexts.NotAMember));
         Assert.That(cut.Find("a[href='/bliv-medlem']").TextContent, Is.EqualTo("Bliv medlem"));
         Assert.That(cut.FindAll("dl"), Is.Empty);
-    }
-
-    [Test]
-    public void MyMembership_WhenEnded_ShowsTheLinkToBlivMedlem()
-    {
-        // Arrange (#1041): an account whose membership is Afsluttet joins again on /bliv-medlem
-        _membership.MyMembership = Membership("Ended");
-
-        // Act
-        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
-
-        // Assert
-        Assert.That(cut.Find("a[href='/bliv-medlem']").TextContent, Is.EqualTo(MembershipTexts.JoinAgain));
-    }
-
-    [TestCase("Active")]
-    [TestCase("Cancelled")]
-    public void MyMembership_WhenNotEnded_ShowsNoLinkToBlivMedlem(string status)
-    {
-        // Arrange
-        _membership.MyMembership = Membership(status);
-
-        // Act
-        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
-
-        // Assert
-        Assert.That(cut.FindAll("a[href='/bliv-medlem']"), Is.Empty);
     }
 
     [Test]

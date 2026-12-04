@@ -5,11 +5,11 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.OpenApi;
+using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
-using TrainingService.Api;
-using Microsoft.AspNetCore.OpenApi;
 using Scalar.AspNetCore;
+using TrainingService.Api;
 using TrainingService.Repositories;
 
 try

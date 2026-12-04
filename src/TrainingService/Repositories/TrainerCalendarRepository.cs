@@ -1,5 +1,5 @@
-using TrainingService.Domain;
 using MongoDB.Driver;
+using TrainingService.Domain;
 
 namespace TrainingService.Repositories;
 

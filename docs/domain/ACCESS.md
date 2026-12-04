@@ -31,6 +31,7 @@ This table is a reference, not a second spec. When an issue and the table disagr
 | `DELETE /class-sessions/{id}/reservations/mine` | BookingService | – | yes | – | – | [#262](https://github.com/EDB-Sport/fitlife/issues/262) |
 | `DELETE /class-sessions/{id}/waitlist/mine` | BookingService | – | yes | – | – | [#264](https://github.com/EDB-Sport/fitlife/issues/264) |
 | `GET /reservations/mine` | BookingService | – | yes | – | – | [#265](https://github.com/EDB-Sport/fitlife/issues/265) |
+| `GET /class-sessions/{id}` | BookingService | yes | yes | yes | yes | [#1293](https://github.com/EDB-Sport/fitlife/issues/1293): one class session, open as `GET /class-sessions`; the MCP server's confirmation step names it |
 | `POST /class-sessions` | BookingService | – | – | yes | yes | [#238](https://github.com/EDB-Sport/fitlife/issues/238); a Træner leads it themselves, an Admin chooses a Træner or none ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
 | `POST /class-sessions/{id}/cancellation` | BookingService | – | – | yes | yes | [#239](https://github.com/EDB-Sport/fitlife/issues/239); a Træner only their own or one with no account ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |
 | `PUT /class-sessions/{id}/start` | BookingService | – | – | yes | yes | [#241](https://github.com/EDB-Sport/fitlife/issues/241); a Træner only their own or one with no account ([#1143](https://github.com/EDB-Sport/fitlife/issues/1143)) |

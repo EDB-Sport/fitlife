@@ -27,7 +27,7 @@ public sealed class CancelReservationTool(IBookingClient booking, IHttpContextAc
     /// <returns>That it is done, what it would do, or a tool error with Booking's <c>code</c> and one sentence.</returns>
     [McpServerTool(Name = Name)]
     [McpMeta("scope", Scope)]
-    [Description("Cancels the logged-in member's reservation on a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.")]
+    [Description("Cancels the logged-in member's reservation on a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do and names the class session (class type, centre, start in Danish time), so the member can confirm it. Needs the member's login; only a member can use it.")]
     public Task<CallToolResult> CancelReservation(
         [Description("The class session's id, from list_class_sessions.")] Guid classSessionId,
         [Description("true to cancel the reservation; leave it out to see what it would do.")] bool confirm = false,
@@ -39,7 +39,7 @@ public sealed class CancelReservationTool(IBookingClient booking, IHttpContextAc
             return Task.FromResult(refusal);
         }
 
-        return ConfirmationGate.RunAsync(Name, classSessionId, confirm, () =>
+        return ConfirmationGate.RunAsync(Name, classSessionId, confirm, () => booking.GetClassSessionAsync(classSessionId, cancellationToken), () =>
             MemberToolCall.RunAsync(Name, () => booking.CancelReservationAsync(classSessionId, authorization, cancellationToken), logger));
     }
 }

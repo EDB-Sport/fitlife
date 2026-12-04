@@ -272,18 +272,25 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     public async Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(PausePath, UriKind.Relative)) { Content = JsonContent.Create(request) };
-        return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(PausePath, UriKind.Relative));
-        return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
-    // Both pause calls answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
-    private async Task<ClientResult<MyMembershipResponse>> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(CancellationPath, UriKind.Relative));
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The pause calls and taking a cancellation back answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
+    private async Task<ClientResult<MyMembershipResponse>> SendMembershipChangeAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try
         {

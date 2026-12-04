@@ -270,6 +270,11 @@ public sealed class BecomeMemberTests : IDisposable
         {
             throw new NotSupportedException("Becoming a member cancels nothing.");
         }
+
+        public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member takes no cancellation back.");
+        }
     }
 
     /// <summary>A member without reservations: the dashboard after joining.</summary>

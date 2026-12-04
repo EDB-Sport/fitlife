@@ -143,6 +143,8 @@ If a merge-in (section 2.1) is still needed after the approval and it is clean (
 ### TDD
 Red → green → refactor: write a failing test, make it pass with the simplest code, then clean up while the tests stay green.
 
+Production code is every `.cs` and `.razor` file under `src/` and `libs/`: a change to Blazor markup needs a test too, usually a small bUnit case that is red on the base branch. `tdd-check` holds every PR to it (#1276).
+
 ### Arrange–Act–Assert
 Every test has three parts, in this order:
 - **Arrange:** set up the objects, data and fakes the test needs.

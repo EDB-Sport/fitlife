@@ -3,6 +3,7 @@ using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
+using MemberPortal.Web.Clients.Training;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MemberPortal.Web.Clients;
@@ -78,6 +79,25 @@ public static class ClientRegistration
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
         services.AddHttpClient<IOtherMembersClient, OtherMembersClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
+            .AddHttpMessageHandler<CorrelationIdHandler>()
+            .AddHttpMessageHandler<BearerTokenHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="TrainingClient"/> as the <see cref="ITrainingClient"/> (#1110): a typed client with the gateway's address from
+    /// <see cref="IdentityClient.BaseUrlConfigurationKey"/>, the correlation ID handler and the <see cref="BearerTokenHandler"/>.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The service collection.</returns>
+    public static IServiceCollection AddTrainingClient(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddTransient<CorrelationIdHandler>();
+        services.AddHttpContextAccessor();
+        services.AddTransient<BearerTokenHandler>();
+        services.AddHttpClient<ITrainingClient, TrainingClient>((provider, http) => http.BaseAddress = GatewayAddress(provider))
             .AddHttpMessageHandler<CorrelationIdHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
 

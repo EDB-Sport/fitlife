@@ -5,8 +5,9 @@ namespace BookingService.Application;
 
 /// <summary>
 /// Opsigelse trukket tilbage (#1290): the member took back the cancellation, so the membership doesn't end. Booking forgets the
-/// member's <see cref="CancelledMembership"/>, and <see cref="EndCancelledMembershipsHandler"/> frees nothing after the old last
-/// training day. Idempotent on the member: a redelivery removes what is already gone.
+/// member's <see cref="CancelledMembership"/> from before <c>withdrawnAt</c> and remembers that moment, so a cancellation from
+/// before it that arrives later isn't kept either; <see cref="EndCancelledMembershipsHandler"/> frees nothing after the old last
+/// training day. Idempotent: a redelivery forgets nothing more, and keeps a cancellation made after it.
 /// </summary>
 /// <param name="cancelledMemberships">Where Booking keeps the cancelled memberships.</param>
 /// <param name="logger">Logs an event whose member id isn't one of Membership's.</param>
@@ -25,7 +26,7 @@ public sealed partial class MembershipCancellationWithdrawnSubscriber(
             return Task.CompletedTask;
         }
 
-        return cancelledMemberships.RemoveAsync(memberId, cancellationToken);
+        return cancelledMemberships.WithdrawAsync(memberId, integrationEvent.WithdrawnAt, cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "MembershipCancellationWithdrawn for member id {MemberId}, which is not a Guid: nothing to forget")]

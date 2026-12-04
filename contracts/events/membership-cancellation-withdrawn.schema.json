@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "MembershipCancellationWithdrawn",
-  "description": "Opsigelse trukket tilbage: a member took back the cancellation of the membership up to and including the last training day, so the membership doesn't end. Published by Membership, consumed by Booking and Notification: Booking forgets the cancellation and keeps the member's seats after that day, and Notification tells the member (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "description": "Opsigelse trukket tilbage: a member took back the cancellation of the membership up to and including the last training day, so the membership doesn't end. Published by Membership, consumed by Booking: Booking forgets the cancellation and keeps the member's seats after that day. Notification is to tell the member once #1291 is built (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
   "type": "object",
   "properties": {
     "memberId": {

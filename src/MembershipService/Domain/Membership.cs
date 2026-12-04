@@ -55,8 +55,9 @@ public sealed class Membership
     public DateOnly? LastTrainingDay { get; private set; }
 
     /// <summary>
-    /// The monthly fees a cancelled membership still owes, one for each declined charge (#920); 0 unless the stored status is
-    /// <see cref="MembershipStatus.Cancelled"/>, as Betaling mangler says itself that a fee is owed.
+    /// The monthly fees a cancelled membership still owes, one for each declined charge (#920). Betaling mangler says itself that
+    /// one fee is owed, so for <see cref="MembershipStatus.PaymentMissing"/> these are the fees owed on top of it, kept when a
+    /// cancellation is taken back (#1289); 0 for Aktiv.
     /// </summary>
     public int OwedFees { get; private set; }
 
@@ -383,7 +384,8 @@ public sealed class Membership
         LastTrainingDay = new DateOnly(today.Year, today.Month, 1).AddMonths(2).AddDays(-1);
         if (Status == MembershipStatus.PaymentMissing)
         {
-            OwedFees = 1;
+            // Betaling mangler's own fee joins any owed on top of it (#1289)
+            OwedFees++;
         }
 
         Status = MembershipStatus.Cancelled;
@@ -394,7 +396,8 @@ public sealed class Membership
     /// The member takes back the cancellation (Opsigelse trukket tilbage, #1289, Lucas's decision in #1228, option 1): up to
     /// and including the last training day, Opsagt is Aktiv again with no last training day. A membership that owes a fee
     /// (<see cref="OwedFees"/>, as after cancelling Betaling mangler) is Betaling mangler again, with the day payment went
-    /// missing and so its payment deadline kept; one that started owing while Opsagt has had payment missing since today.
+    /// missing and so its payment deadline kept, and still owes the fees beyond the missing one; one that started owing while
+    /// Opsagt has had payment missing since today.
     /// A pause period is kept.
     /// </summary>
     /// <param name="today">Today.</param>
@@ -417,8 +420,8 @@ public sealed class Membership
         LastTrainingDay = null;
         if (OwedFees > 0)
         {
-            // Betaling mangler owes the missing fee by itself, so OwedFees is 0 outside Opsagt
-            OwedFees = 0;
+            // Betaling mangler owes one fee by itself; the others stay owed on top of it
+            OwedFees--;
             PaymentMissingSince ??= today;
             Status = MembershipStatus.PaymentMissing;
         }
@@ -461,7 +464,7 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
+    /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18) once it owes no fee on top (#1289), and a cancelled membership owes
     /// one fee less, with nothing else changed, also after its last training day (#920); once it owes none, its payment deadline
     /// stops (#1174). When no fee is owed
     /// (<see cref="OwesFee"/>), nothing changes.
@@ -474,7 +477,12 @@ public sealed class Membership
             return PaymentResult.NothingIsOwed;
         }
 
-        if (Status == MembershipStatus.PaymentMissing)
+        if (Status == MembershipStatus.PaymentMissing && OwedFees > 0)
+        {
+            // A fee owed on top of the missing one (#1289): still Betaling mangler until the last is paid
+            OwedFees--;
+        }
+        else if (Status == MembershipStatus.PaymentMissing)
         {
             MarkPaid();
         }

@@ -27,7 +27,7 @@ The rows are in `GLOSSARY.md`; this is the part Booking uses.
 | Holdoplysninger | A class session's centre, class type, instructor and duration | `ClassSessionDetails` |
 | Booking oprettet | A member got a seat, directly or from the waitlist | `ReservationMade` |
 | Booking afmeldt | A member gave up their seat | `ReservationCancelled` |
-| Sen afmelding | A cancellation under 2 hours before start, statistics only. A seat from the waitlist is never late | `ReservationCancelled.IsLateCancellation` |
+| Sen afmelding | A cancellation under 2 hours before start, with no consequence. `IsLateCancellation` is published on `ReservationCancelled` for a later consumer; the PoC keeps no statistics ([#1126](https://github.com/EDB-Sport/fitlife/issues/1126)). A seat from the waitlist is never late | `ReservationCancelled.IsLateCancellation` |
 | Ventelisteplads udløbet | The waitlist closed and a member's waitlist entry was removed without a seat | `WaitlistEntryExpired` |
 | Hold aflyst | A class session will not take place | `ClassSessionCancelled` |
 | Hold ændret | A class session got a new start time. Its reservations and waitlist entries are kept | `ClassSessionChanged` |
@@ -75,6 +75,7 @@ The rows are in `GLOSSARY.md`; this is the part Booking uses.
 Decided by Lucas on 2026-12-03. The PoC trusts its members: there is little reason for them to hold a seat they won't use.
 
 - **No limit** on how many reservations and waitlist entries a member holds at once ([#1230](https://github.com/EDB-Sport/fitlife/issues/1230)).
+- **A freed seat isn't checked against the right to book** (decided 2026-12-04, [#1177](https://github.com/EDB-Sport/fitlife/issues/1177)): the first waitlist entry stays first in line and gets the seat (invariant 4), even if the member can't book that day. The 7-day payment deadline ([#864](https://github.com/EDB-Sport/fitlife/issues/864)) or the end of the membership ([#913](https://github.com/EDB-Sport/fitlife/issues/913)) frees it.
 - **Overlapping reservations are allowed:** a member may hold reservations on class sessions that overlap in time, for example in two centres ([#1127](https://github.com/EDB-Sport/fitlife/issues/1127)).
 
 ## Commands, queries and events

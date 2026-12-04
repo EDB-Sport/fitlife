@@ -4,6 +4,7 @@
 # to a commit SHA, with contents: read and nothing more, and a bounded run time.
 # Usage: tools/ci/dependency-review-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2

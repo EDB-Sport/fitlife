@@ -6,6 +6,7 @@
 # to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2

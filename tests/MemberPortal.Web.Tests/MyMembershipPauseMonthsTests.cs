@@ -68,6 +68,38 @@ public sealed class MyMembershipPauseMonthsTests : BunitContext
         Assert.That(cut.Find(".validation-message").TextContent.Trim(), Is.EqualTo("Pausen skal vare mindst én måned."));
     }
 
+    [TestCase("13")]
+    [TestCase("99999")]
+    public void PauseForm_ForMoreThanTwelveMonths_ShowsTheMessageAndDoesNotAskMembership(string months)
+    {
+        // Arrange: a number so large that its last day would be past the year 9999 must not reach the date arithmetic
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+        cut.Find("#pause-from-month").Change("2026-12-01");
+        cut.Find("#pause-months").Change(months);
+
+        // Act
+        cut.Find("form.pause").Submit();
+
+        // Assert
+        Assert.That(_membership.PauseRequest, Is.Null);
+        Assert.That(cut.Find(".validation-message").TextContent.Trim(), Is.EqualTo("Pausen kan højst vare 12 måneder."));
+    }
+
+    [Test]
+    public void PauseForm_ForTwelveMonths_SendsTheLastDayOfTheTwelfthMonth()
+    {
+        // Arrange
+        IRenderedComponent<MyMembership> cut = Render<MyMembership>();
+        cut.Find("#pause-from-month").Change("2026-12-01");
+        cut.Find("#pause-months").Change("12");
+
+        // Act
+        cut.Find("form.pause").Submit();
+
+        // Assert
+        Assert.That(_membership.PauseRequest, Is.EqualTo(new PauseRequest(new DateOnly(2026, 12, 1), new DateOnly(2027, 11, 30))));
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow()

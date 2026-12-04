@@ -19,7 +19,7 @@ public static class MemberEndpoints
 
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
-    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST /members/me/cancellation</c>. All need a token from Identity, except
+    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
     /// <c>GET /members/first-fee</c>, which <c>/bliv-medlem</c> reads before the person has an account (#1294). A status is the status on today, the UTC date.
     /// </summary>
     /// <param name="app">The routes.</param>
@@ -61,11 +61,7 @@ public static class MemberEndpoints
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd), ConcurrentChangeExceptionHandler.Code));
-        members.MapPost("/me/cancellation", Cancel)
-            .WithName("CancelMyMembership")
-            .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), nameof(CancelResult.StaffMembershipKept), ConcurrentChangeExceptionHandler.Code));
+        members.MapCancellationEndpoints();
         return MapFirstFee(app);
     }
 
@@ -223,31 +219,8 @@ public static class MemberEndpoints
         return TypedResults.Ok(mine);
     }
 
-    private static async Task<Results<Ok<MembershipCancellationResponse>, NotFound, ProblemHttpResult>> Cancel(
-        ClaimsPrincipal user, CancelMembershipHandler handler, CancellationToken cancellationToken)
-    {
-        MembershipCommandResult<CancelResult> result = await handler.HandleAsync(
-            new CancelMembershipCommand(user.GetAccountId()), cancellationToken).ConfigureAwait(false);
-        if (result.Membership is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        if (result.Result == CancelResult.StaffMembershipKept)
-        {
-            return Conflict("Staff keep their membership while they hold Træner or Admin", nameof(CancelResult.StaffMembershipKept));
-        }
-
-        if (result.Result != CancelResult.Cancelled || result.Membership.LastTrainingDay is not { } lastTrainingDay)
-        {
-            return Conflict("The membership is already cancelled", nameof(CancelResult.MembershipAlreadyCancelled));
-        }
-
-        return TypedResults.Ok(new MembershipCancellationResponse(lastTrainingDay));
-    }
-
     // 409 problem details whose extension "code" names what was rejected, e.g. "PauseStartsInThePast"
-    private static ProblemHttpResult Conflict(string title, string code)
+    internal static ProblemHttpResult Conflict(string title, string code)
     {
         return TypedResults.Problem(
             title: title,
@@ -274,7 +247,7 @@ public static class MemberEndpoints
             member.ShowsFirstName);
     }
 
-    private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
+    internal static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
     {
         Member? member = await readers.Members.FindByAccountIdAsync(accountId, cancellationToken).ConfigureAwait(false);
         if (member is null)

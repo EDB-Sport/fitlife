@@ -70,6 +70,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | Betalingsfrist | The day a membership with Betaling mangler passes its payment deadline, 7 days after payment went missing; from that day the member's reservations and waitlist entries are freed (#1023) | `Membership.PaymentDeadline` | – | Membership | Term | Due date, Grace period, PaymentDueDate |
 | Medlemskab pauset | A membership is on pause for a period | `MembershipPaused` | – | Membership | Domain event | MembershipFrozen, Suspended |
 | Medlemskab opsagt | A member has given notice; the membership ends after the notice period | `MembershipCancelled` | – | Membership | Domain event | MembershipDeleted, Unsubscribed |
+| Opsigelse trukket tilbage | A member takes back their cancellation, up to and including the last training day: Opsagt is Aktiv again, or Betaling mangler again with its missing fee and payment deadline, and has no last training day (#1289, decided in #1228) | `MembershipCancellationWithdrawn` | – | Membership | Domain event | Uncancel, Reactivation, MembershipReactivated, Fortrydelse |
 | Betaling fejlet | A charge for the membership fee did not go through | `PaymentFailed` | – | Membership | Domain event | ChargeError, PaymentDeclined |
 | Betalingsfrist overskredet | A membership has been Betaling mangler for 7 days; announced once, and the membership is kept (#754) | `PaymentDeadlinePassed` | – | Membership | Domain event | PaymentOverdue, PaymentExpired, MembershipSuspended |
 

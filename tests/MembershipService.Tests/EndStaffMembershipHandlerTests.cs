@@ -42,7 +42,7 @@ public sealed class EndStaffMembershipHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(_memberships.Get(_member.Id).StatusOn(Today), Is.EqualTo(MembershipStatus.Ended));
-            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), Today.AddDays(-1)) }));
+            Assert.That(_memberships.Saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), Today.AddDays(-1), _clock.GetUtcNow()) }));
         });
     }
 

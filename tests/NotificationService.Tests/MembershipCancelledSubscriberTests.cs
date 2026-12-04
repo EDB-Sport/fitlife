@@ -13,14 +13,19 @@ namespace NotificationService.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // a fresh repository and logger for every test
 public sealed class MembershipCancelledSubscriberTests
 {
-    private static readonly MembershipCancelled Cancelled = new("member-1", new DateOnly(2027, 1, 31));
+    private static readonly MembershipCancelled Cancelled = new("member-1", new DateOnly(2027, 1, 31), new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero));
+
+    // The member takes the cancellation back and cancels again in the same month (#1289): the same last training day
+    private static readonly MembershipCancelled CancelledAgainInTheSameMonth = new("member-1", new DateOnly(2027, 1, 31), new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero));
 
     // The same member joins again after the membership has ended (#1041) and cancels the new one
-    private static readonly MembershipCancelled CancelledAgain = new("member-1", new DateOnly(2027, 6, 30));
+    private static readonly MembershipCancelled CancelledAgain = new("member-1", new DateOnly(2027, 6, 30), new DateTimeOffset(2027, 5, 10, 8, 0, 0, TimeSpan.Zero));
 
     private static readonly string[] CorrelatedLine = ["Notification to member member-1: Dit medlemskab er opsagt. Din sidste træningsdag er 31.01.2027. (correlation ID corr-1)"];
 
-    private static readonly string[] TwoCancellationIds = ["membership-cancelled:member-1:2027-01-31", "membership-cancelled:member-1:2027-06-30"];
+    private static readonly string[] TwoCancellationIds = ["membership-cancelled:member-1:2026-12-04T09:30:00Z", "membership-cancelled:member-1:2027-05-10T08:00:00Z"];
+
+    private static readonly string[] SameMonthCancellationIds = ["membership-cancelled:member-1:2026-12-04T09:30:00Z", "membership-cancelled:member-1:2026-12-20T14:00:00Z"];
 
     private readonly InMemoryNotificationRepository _repository = new();
     private readonly CapturingLogger<MembershipCancelledSubscriber> _logger = new();
@@ -57,9 +62,9 @@ public sealed class MembershipCancelledSubscriberTests
         // Act
         await new MembershipCancelledSubscriber(_repository, new FixedTime(now), _logger).HandleAsync(Cancelled, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the key is the member and the last training day, so a later cancellation is a new notification (contracts/events/README.md)
+        // Assert: the key is the member and when the member cancelled, so a later cancellation is a new notification (contracts/events/README.md, #1289)
         Notification stored = _repository.Stored.Single();
-        Assert.That((stored.Id, stored.MemberId, stored.Kind, stored.OccurredAt), Is.EqualTo(("membership-cancelled:member-1:2027-01-31", "member-1", "MembershipCancelled", now)));
+        Assert.That((stored.Id, stored.MemberId, stored.Kind, stored.OccurredAt), Is.EqualTo(("membership-cancelled:member-1:2026-12-04T09:30:00Z", "member-1", "MembershipCancelled", now)));
     }
 
     [Test]
@@ -77,14 +82,28 @@ public sealed class MembershipCancelledSubscriberTests
     }
 
     [Test]
+    public async Task HandleAsync_ACancellationAgainInTheSameMonthAfterTakingItBack_StoresTwoNotifications()
+    {
+        // Arrange: cancelled, taken back (#1289) and cancelled again, with the same last training day
+        MembershipCancelledSubscriber subscriber = Subscriber();
+
+        // Act
+        await subscriber.HandleAsync(Cancelled, CancellationToken.None).ConfigureAwait(false);
+        await subscriber.HandleAsync(CancelledAgainInTheSameMonth, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(_repository.Stored.Select(notification => notification.Id), Is.EquivalentTo(SameMonthCancellationIds));
+    }
+
+    [Test]
     public async Task HandleAsync_SameEventTwice_StoresOneNotification()
     {
         // Arrange
         MembershipCancelledSubscriber subscriber = Subscriber();
         await subscriber.HandleAsync(Cancelled, CancellationToken.None).ConfigureAwait(false);
 
-        // Act: a redelivery of the same event, the same last training day
-        await subscriber.HandleAsync(new MembershipCancelled("member-1", new DateOnly(2027, 1, 31)), CancellationToken.None).ConfigureAwait(false);
+        // Act: a redelivery of the same event, the same last training day and moment
+        await subscriber.HandleAsync(new MembershipCancelled("member-1", new DateOnly(2027, 1, 31), new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero)), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         Assert.That((_repository.Stored.Count, _logger.NotificationLines.Count()), Is.EqualTo((1, 1)));

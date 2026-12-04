@@ -24,6 +24,7 @@ RabbitMQ can deliver an event more than once, so each consumer handles it only o
 | `class-session-changed` | Booking | `classSessionId` + `startTime` |
 | `membership-paused` | Membership | `memberId` + `from` + `to` (a pause still to come can be replaced by one with the same `from`) |
 | `membership-cancelled` | Membership | `memberId` + `lastTrainingDay` (a member who joins again can cancel again) |
+| `membership-cancellation-withdrawn` | Membership | `memberId` + `withdrawnAt` (a member can cancel and take it back twice with the same `lastTrainingDay`) |
 | `payment-failed` | Membership | `memberId` + `failedAt` |
 | `payment-deadline-passed` | Membership | `memberId` + `paymentMissingSince` |
 

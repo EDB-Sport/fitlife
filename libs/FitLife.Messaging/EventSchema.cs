@@ -67,6 +67,7 @@ public static class EventSchema
             [ClassSessionChanged.RoutingKey] = Generate<ClassSessionChanged>(),
             [MembershipPaused.RoutingKey] = Generate<MembershipPaused>(),
             [MembershipCancelled.RoutingKey] = Generate<MembershipCancelled>(),
+            [MembershipCancellationWithdrawn.RoutingKey] = Generate<MembershipCancellationWithdrawn>(),
             [PaymentFailed.RoutingKey] = Generate<PaymentFailed>(),
             [PaymentDeadlinePassed.RoutingKey] = Generate<PaymentDeadlinePassed>(),
         };

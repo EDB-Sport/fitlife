@@ -391,6 +391,46 @@ public sealed class Membership
     }
 
     /// <summary>
+    /// The member takes back the cancellation (Opsigelse trukket tilbage, #1289, Lucas's decision in #1228, option 1): up to
+    /// and including the last training day, Opsagt is Aktiv again with no last training day. A membership that owes a fee
+    /// (<see cref="OwedFees"/>, as after cancelling Betaling mangler) is Betaling mangler again, with the day payment went
+    /// missing and so its payment deadline kept; one that started owing while Opsagt has had payment missing since today.
+    /// A pause period is kept.
+    /// </summary>
+    /// <param name="today">Today.</param>
+    /// <returns>
+    /// <see cref="WithdrawCancellationResult.CancellationWithdrawn"/>, or <see cref="WithdrawCancellationResult.NoCancellationToWithdraw"/>
+    /// when it isn't Opsagt, or <see cref="WithdrawCancellationResult.LastTrainingDayPassed"/> when it is Afsluttet.
+    /// </returns>
+    public WithdrawCancellationResult WithdrawCancellation(DateOnly today)
+    {
+        if (Status != MembershipStatus.Cancelled)
+        {
+            return WithdrawCancellationResult.NoCancellationToWithdraw;
+        }
+
+        if (StatusOn(today) == MembershipStatus.Ended)
+        {
+            return WithdrawCancellationResult.LastTrainingDayPassed;
+        }
+
+        LastTrainingDay = null;
+        if (OwedFees > 0)
+        {
+            // Betaling mangler owes the missing fee by itself, so OwedFees is 0 outside Opsagt
+            OwedFees = 0;
+            PaymentMissingSince ??= today;
+            Status = MembershipStatus.PaymentMissing;
+        }
+        else
+        {
+            Status = MembershipStatus.Active;
+        }
+
+        return WithdrawCancellationResult.CancellationWithdrawn;
+    }
+
+    /// <summary>
     /// Starts a payment of a missing fee (Betaling i gang, #946): when a fee is owed (<see cref="OwesFee"/>) and no other
     /// payment started less than <see cref="PaymentStartedFor"/> ago, <see cref="PaymentStartedAt"/> becomes
     /// <paramref name="now"/>. Save the membership before the charge, so a second request reads the mark and isn't charged.

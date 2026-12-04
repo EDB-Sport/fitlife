@@ -49,7 +49,7 @@ public sealed class WithdrawCancellationHandlerTests
         {
             Assert.That(result.Result, Is.EqualTo(WithdrawCancellationResult.CancellationWithdrawn));
             Assert.That(result.Membership?.LastTrainingDay, Is.Null);
-            Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancellationWithdrawn(_member.Id.ToString(), new DateOnly(2026, 12, 31)) }));
+            Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancellationWithdrawn(_member.Id.ToString(), new DateOnly(2026, 12, 31), _clock.GetUtcNow()) }));
         });
         _memberships.Verify(memberships => memberships.SaveAsync(_membership, It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Once);
     }

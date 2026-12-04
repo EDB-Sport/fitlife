@@ -2,6 +2,7 @@ using System.Text;
 using FitLife.Correlation;
 using FitLife.Messaging;
 using MembershipService.Domain;
+using MembershipCancellationWithdrawnEvent = FitLife.Messaging.Events.MembershipCancellationWithdrawn;
 using MembershipCancelledEvent = FitLife.Messaging.Events.MembershipCancelled;
 using MembershipPausedEvent = FitLife.Messaging.Events.MembershipPaused;
 using PaymentDeadlinePassedEvent = FitLife.Messaging.Events.PaymentDeadlinePassed;
@@ -10,7 +11,7 @@ using PaymentFailedEvent = FitLife.Messaging.Events.PaymentFailed;
 namespace MembershipService.Application;
 
 /// <summary>
-/// Membership's four integration events (#251, #649, #863) as the pending events a handler saves with the membership (#1032),
+/// Membership's five integration events (#251, #649, #863, #1289) as the pending events a handler saves with the membership (#1032),
 /// and back. The handler saves them in the same save as the change; <c>Jobs/PendingEventsJob</c> publishes them.
 /// </summary>
 public static class MembershipEvents
@@ -19,6 +20,7 @@ public static class MembershipEvents
     {
         [MembershipPausedEvent.RoutingKey] = ReadAs<MembershipPausedEvent>,
         [MembershipCancelledEvent.RoutingKey] = ReadAs<MembershipCancelledEvent>,
+        [MembershipCancellationWithdrawnEvent.RoutingKey] = ReadAs<MembershipCancellationWithdrawnEvent>,
         [PaymentFailedEvent.RoutingKey] = ReadAs<PaymentFailedEvent>,
         [PaymentDeadlinePassedEvent.RoutingKey] = ReadAs<PaymentDeadlinePassedEvent>,
     };
@@ -27,6 +29,7 @@ public static class MembershipEvents
     {
         [MembershipPausedEvent.RoutingKey] = PublishAs<MembershipPausedEvent>,
         [MembershipCancelledEvent.RoutingKey] = PublishAs<MembershipCancelledEvent>,
+        [MembershipCancellationWithdrawnEvent.RoutingKey] = PublishAs<MembershipCancellationWithdrawnEvent>,
         [PaymentFailedEvent.RoutingKey] = PublishAs<PaymentFailedEvent>,
         [PaymentDeadlinePassedEvent.RoutingKey] = PublishAs<PaymentDeadlinePassedEvent>,
     };
@@ -48,6 +51,16 @@ public static class MembershipEvents
     public static PendingEvent MembershipCancelled(Guid memberId, DateOnly lastTrainingDay)
     {
         return Pending(new MembershipCancelledEvent(memberId.ToString(), lastTrainingDay));
+    }
+
+    /// <summary><c>MembershipCancellationWithdrawn</c> for the member who took back their cancellation (#1289).</summary>
+    /// <param name="memberId">The member whose cancellation is taken back.</param>
+    /// <param name="lastTrainingDay">The last training day of the cancellation, which no longer applies.</param>
+    /// <param name="withdrawnAt">When the member took it back.</param>
+    /// <returns>The pending event.</returns>
+    public static PendingEvent MembershipCancellationWithdrawn(Guid memberId, DateOnly lastTrainingDay, DateTimeOffset withdrawnAt)
+    {
+        return Pending(new MembershipCancellationWithdrawnEvent(memberId.ToString(), lastTrainingDay, withdrawnAt));
     }
 
     /// <summary><c>PaymentFailed</c> for the member's declined charge.</summary>
@@ -82,7 +95,7 @@ public static class MembershipEvents
     /// <summary>The integration event a pending event holds.</summary>
     /// <param name="pendingEvent">The pending event.</param>
     /// <returns>The event, as the record of its routing key.</returns>
-    /// <exception cref="InvalidOperationException">The routing key is none of Membership's four events.</exception>
+    /// <exception cref="InvalidOperationException">The routing key is none of Membership's five events.</exception>
     public static object Read(PendingEvent pendingEvent)
     {
         ArgumentNullException.ThrowIfNull(pendingEvent);
@@ -94,7 +107,7 @@ public static class MembershipEvents
     /// <param name="pendingEvent">The pending event.</param>
     /// <param name="cancellationToken">Cancels the publish.</param>
     /// <returns>A task that completes when RabbitMQ has taken the message.</returns>
-    /// <exception cref="InvalidOperationException">The routing key is none of Membership's four events.</exception>
+    /// <exception cref="InvalidOperationException">The routing key is none of Membership's five events.</exception>
     public static Task PublishAsync(IEventPublisher events, PendingEvent pendingEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(events);

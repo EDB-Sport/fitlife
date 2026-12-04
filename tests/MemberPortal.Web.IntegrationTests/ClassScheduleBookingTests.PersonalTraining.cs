@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace MemberPortal.Web.IntegrationTests;
 
-/// <summary>"Book" on <c>/personlig-traening</c> posts to the address that holds the chosen time (#1144).</summary>
+/// <summary>"Tilmeld" on <c>/personlig-traening</c> posts to the address that holds the chosen time (#1144, #1104).</summary>
 public sealed partial class ClassScheduleBookingTests
 {
     private static readonly ClassSessionResponse Training = Session(new Guid("33333333-3333-4333-8333-333333333333"), freeSeats: 1) with { IsPersonalTraining = true };
@@ -23,14 +23,14 @@ public sealed partial class ClassScheduleBookingTests
         Assert.Multiple(() =>
         {
             Assert.That(_factory.Booking.Reserved, Is.EqualTo(new[] { Training.Id }));
-            Assert.That(answer, Does.Contain("Du har booket personlig træning."));
+            Assert.That(answer, Does.Contain("Du er tilmeldt personlig træning."));
         });
     }
 
     [Test]
     public async Task PersonalTrainingTimes_Book_WhenTheTimeIsTakenByThen_ShowsTheSentence()
     {
-        // Arrange: the page shows "Book", then another member takes the time before the POST arrives
+        // Arrange: the page shows "Tilmeld", then another member takes the time before the POST arrives
         _factory.Booking.Sessions = [Training];
         using HttpResponseMessage logIn = await LogInAsync().ConfigureAwait(false);
 
@@ -45,7 +45,7 @@ public sealed partial class ClassScheduleBookingTests
         });
     }
 
-    // What the browser sends for "Book": the form's name and the antiforgery token, to the page's own address
+    // What the browser sends for "Tilmeld": the form's name and the antiforgery token, to the page's own address
     private async Task<string> PostBookAsync(Action? beforeThePost = null)
     {
         var address = new Uri($"/personlig-traening?tid={Training.Id}", UriKind.Relative);

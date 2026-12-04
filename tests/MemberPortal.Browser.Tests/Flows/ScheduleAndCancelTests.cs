@@ -57,7 +57,7 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             // Assert: the Medlem sees it at /hold, bookable
             await BrowserLogIn.LogInAsync(medlem, MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
             await medlem.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
-            await Expect(Row(medlem, instructor).GetByRole(AriaRole.Button, new() { Name = "Book" })).ToBeVisibleAsync().ConfigureAwait(false);
+            await Expect(Row(medlem, instructor).GetByRole(AriaRole.Button, new() { Name = "Tilmeld" })).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the Træner cancels it
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
@@ -69,8 +69,8 @@ public sealed class ScheduleAndCancelTests : TracedPageTest
             await medlem.ReloadAsync().ConfigureAwait(false);
             ILocator row = Row(medlem, instructor);
             await Expect(row.GetByText(CancelledWord, new() { Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
-            await Expect(row.GetByRole(AriaRole.Button, new() { Name = "Book" })).ToHaveCountAsync(0).ConfigureAwait(false);
-            Assert.That(await row.GetByRole(AriaRole.Button, new() { Name = "Book" }).CountAsync().ConfigureAwait(false), Is.Zero, "a cancelled class session can't be booked");
+            await Expect(row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" })).ToHaveCountAsync(0).ConfigureAwait(false);
+            Assert.That(await row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" }).CountAsync().ConfigureAwait(false), Is.Zero, "a cancelled class session can't be booked");
         }
         finally
         {

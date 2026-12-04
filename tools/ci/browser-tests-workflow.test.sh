@@ -3,7 +3,8 @@
 # browser tests run in a workflow of their own that is not a required check, on a pull request only when it has the
 # label run-browser-tests (#1209), nightly on develop and by hand, never on push; one run at a time per PR, 15 minutes
 # at most, one retry in CI only; the trace and a screenshot uploaded on failure; Chromium cached on the Playwright
-# package version; the compose stack always stopped.
+# package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the flows'
+# log-ins don't get 429 (#964).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -167,6 +168,21 @@ EOF
 
   run_script green 0
   [ "$status" -eq 0 ] && pass "a green run exits 0" || fail "a green run exits 0 (exit $status)"
+  # The .env the script creates raises the log-in burst (#964), as api-tests.sh does for its collections (#556): the
+  # flows log in more often than .env.example's burst of 10 covers before the minute refills, so the later log-ins
+  # would get 429 from the gateway.
+  example_burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$stub_root/compose/.env.example")
+  burst=$(sed -n 's/^LOGIN_RATE_BURST=//p' "$stub_root/compose/.env" 2>/dev/null)
+  if [ -n "$burst" ] && [ "$burst" -gt "$example_burst" ] 2>/dev/null; then
+    pass "the .env the script creates raises LOGIN_RATE_BURST above .env.example's $example_burst (found $burst)"
+  else
+    fail "the .env the script creates raises LOGIN_RATE_BURST above .env.example's $example_burst (found '${burst:-}')"
+  fi
+  if diff -q <(grep -v -e '^LOGIN_RATE_BURST=' -e '^$' "$stub_root/compose/.env.example") <(grep -v -e '^LOGIN_RATE_BURST=' -e '^$' "$stub_root/compose/.env") >/dev/null 2>&1; then
+    pass "the rest of the .env the script creates is .env.example"
+  else
+    fail "the rest of the .env the script creates is .env.example"
+  fi
   grep -q '^docker compose up -d --wait' "$log" && pass "the script starts the compose stack" || fail "the script starts the compose stack"
   grep -q '^pwsh .*playwright.ps1 install --with-deps chromium' "$log" && pass "the script installs Chromium" || fail "the script installs Chromium"
   grep -q '^dotnet test tests/MemberPortal.Browser.Tests .*FITLIFE_BROWSER_TESTS=1$' "$log" && pass "the tests run with FITLIFE_BROWSER_TESTS=1" || fail "the tests run with FITLIFE_BROWSER_TESTS=1"

@@ -1,10 +1,7 @@
-using System.Text;
 using FitLife.Contracts.Testing;
-using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using MembershipService.Application;
 using MembershipService.Domain;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
@@ -15,10 +12,15 @@ namespace MembershipService.Tests;
 public sealed class JoinMembershipHandlerTests
 {
     private readonly InMemoryMembers _members = new();
-    private readonly InMemoryMemberships _memberships = new();
+    private readonly SavedEvents _saved = new();
+    private readonly InMemoryMemberships _memberships;
     private readonly StubPaymentProvider _payments = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 24, 9, 0, 0, TimeSpan.Zero));
-    private readonly RecordingEventPublisher _events = new();
+
+    public JoinMembershipHandlerTests()
+    {
+        _memberships = new InMemoryMemberships(_saved);
+    }
 
     private JoinMembershipHandler Handler()
     {
@@ -26,8 +28,7 @@ public sealed class JoinMembershipHandlerTests
             _members,
             _memberships,
             new MembershipFee(_payments, Options.Create(new MembershipFeeSettings { MonthlyFeeDkk = 350m })),
-            _clock,
-            new MembershipEventPublisher(_events, NullLogger<MembershipEventPublisher>.Instance));
+            _clock);
     }
 
     [Test]
@@ -64,7 +65,7 @@ public sealed class JoinMembershipHandlerTests
             Assert.That(result.Membership?.IsActive, Is.True);
             Assert.That(result.Membership?.OwesFee, Is.False);
             Assert.That(_payments.Charges, Is.Empty);
-            Assert.That(_events.Published, Is.Empty);
+            Assert.That(_saved.Events, Is.Empty);
         });
     }
 
@@ -241,9 +242,9 @@ public sealed class JoinMembershipHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_WhenTheChargeFails_PublishesPaymentFailed()
+    public async Task HandleAsync_WhenTheChargeFails_SavesPaymentFailedWithTheMembership()
     {
-        // Arrange: #251, after the membership is stored with Betaling mangler
+        // Arrange: #251, #1032: the membership is stored with Betaling mangler, and PaymentFailed is saved with it for the job
         _payments.Paid = false;
         JoinMembershipHandler handler = Handler();
 
@@ -251,50 +252,36 @@ public sealed class JoinMembershipHandlerTests
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
 
         // Assert
-        Assert.That(_events.Published, Is.EqualTo(new object[] { new PaymentFailed(result.Member?.Id.ToString() ?? "", _clock.GetUtcNow()) }));
+        Assert.That(_saved.Events, Is.EqualTo(new object[] { new PaymentFailed(result.Member?.Id.ToString() ?? "", _clock.GetUtcNow()) }));
     }
 
     [Test]
-    public async Task HandleAsync_WhenTheChargeFails_PublishesAnEventThatMatchesTheSchema()
+    public async Task HandleAsync_WhenTheChargeFails_SavesAnEventThatMatchesTheSchema()
     {
         // Arrange
         _payments.Paid = false;
         await Handler().HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
-        var published = (PaymentFailed)_events.Published.Single();
+        PendingEvent saved = _saved.Pending.Single();
 
         // Act
-        IReadOnlyList<string> errors = EventSchemas.Validate(PaymentFailed.RoutingKey, Encoding.UTF8.GetString(EventJson.Serialize(published)));
+        IReadOnlyList<string> errors = EventSchemas.Validate(saved.RoutingKey, saved.Body);
 
         // Assert
-        Assert.That(errors, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.RoutingKey, Is.EqualTo(PaymentFailed.RoutingKey));
+            Assert.That(errors, Is.Empty);
+        });
     }
 
     [Test]
-    public async Task HandleAsync_WhenTheChargeIsAccepted_PublishesNothing()
+    public async Task HandleAsync_WhenTheChargeIsAccepted_SavesNoEvent()
     {
         // Act
         await Handler().HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
 
         // Assert
-        Assert.That(_events.Published, Is.Empty);
-    }
-
-    [Test]
-    public async Task HandleAsync_WhenPublishingThrows_TheMembershipIsStillStored()
-    {
-        // Arrange: RabbitMQ can't be reached; the join is kept and the member gets the same answer (#192's safe default)
-        _payments.Paid = false;
-        _events.Failure = new InvalidOperationException("RabbitMQ is down.");
-
-        // Act
-        JoinResult result = await Handler().HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Joined, Is.True);
-            Assert.That(_memberships.Stored.Single().Status, Is.EqualTo(MembershipStatus.PaymentMissing));
-        });
+        Assert.That(_saved.Events, Is.Empty);
     }
 
     private sealed class StubPaymentProvider : IPaymentProvider
@@ -355,7 +342,7 @@ public sealed class JoinMembershipHandlerTests
         }
     }
 
-    private sealed class InMemoryMemberships : IMembershipRepository
+    private sealed class InMemoryMemberships(SavedEvents saved) : IMembershipRepository
     {
         public List<Membership> Stored { get; } = [];
 
@@ -379,10 +366,16 @@ public sealed class JoinMembershipHandlerTests
 
         public Task SaveAsync(Membership membership, CancellationToken cancellationToken)
         {
+            return SaveAsync(membership, [], cancellationToken);
+        }
+
+        public Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
             // As the MongoDB driver: a cancelled token stops the save
             cancellationToken.ThrowIfCancellationRequested();
             Stored.RemoveAll(stored => stored.Id == membership.Id);
             Stored.Add(Copy(membership));
+            saved.Add(pendingEvents);
             return Task.CompletedTask;
         }
 

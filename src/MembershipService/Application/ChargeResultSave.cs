@@ -16,8 +16,13 @@ internal static class ChargeResultSave
     /// <param name="memberships">The memberships.</param>
     /// <param name="memberId">The member id.</param>
     /// <param name="change">The change, made on each fresh copy.</param>
+    /// <param name="pendingEvents">The integration events saved with the change (#1032); none when it raises none.</param>
     /// <returns>The saved membership, or null when the member has none.</returns>
-    public static async Task<Membership?> SaveAsync(IMembershipRepository memberships, Guid memberId, Action<Membership> change)
+    public static async Task<Membership?> SaveAsync(
+        IMembershipRepository memberships,
+        Guid memberId,
+        Action<Membership> change,
+        IReadOnlyList<PendingEvent> pendingEvents)
     {
         int attempt = 0;
         while (true)
@@ -33,7 +38,7 @@ internal static class ChargeResultSave
             change(membership);
             try
             {
-                await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
+                await memberships.SaveAsync(membership, pendingEvents, CancellationToken.None).ConfigureAwait(false);
                 return membership;
             }
             catch (ConcurrencyConflictException) when (attempt < Attempts)

@@ -27,18 +27,46 @@ public sealed class ClassScheduleController : ControllerBase
         _classSchedule = classSchedule;
     }
 
-    /// <summary>Lists the upcoming class sessions of a centre and a class type, or of all of them, by start, with names and free seats. No login needed.</summary>
-    /// <remarks>Only class sessions that start after now. A cancelled one has no free seats. An unknown centre or class type has an empty name.</remarks>
+    /// <summary>
+    /// Lists the class sessions of a window of days, of a centre and a class type, or of all of them, by start, with names and
+    /// free seats. No login needed. Without a window it answers today and the next 27 days, the days a member can reserve ahead (#1205).
+    /// </summary>
+    /// <remarks>Only class sessions that are upcoming and start inside the window. A cancelled one has no free seats. An unknown centre or class type has an empty name.</remarks>
     /// <param name="centerId">The centre; leave it out for every centre.</param>
     /// <param name="classTypeId">The class type; leave it out for every class type. An unknown one gives an empty list (#1030).</param>
+    /// <param name="from">The window's first day, as yyyy-MM-dd in UTC; leave it out for today.</param>
+    /// <param name="to">The window's last day, as yyyy-MM-dd in UTC, at most 62 days after <paramref name="from"/>; leave it out for 27 days after <paramref name="from"/>.</param>
     /// <param name="cancellationToken">Stops the request.</param>
+    /// <response code="400">The window's last day is before its first day (code WindowEndsBeforeStart), or the window is longer than 62 days (code WindowTooLong).</response>
     [HttpGet]
     [AllowAnonymous]
+    [ProblemCodes(StatusCodes.Status400BadRequest, nameof(GetClassSessionsOutcome.WindowEndsBeforeStart), nameof(GetClassSessionsOutcome.WindowTooLong))]
     [ProducesResponseType<IReadOnlyList<ClassSessionResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions([FromQuery] Guid? centerId, [FromQuery] Guid? classTypeId, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<ClassSessionResponse>>> GetClassSessions(
+        [FromQuery] Guid? centerId,
+        [FromQuery] Guid? classTypeId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken)
     {
-        IReadOnlyList<ClassSessionSummary> schedule = await _classSchedule.Handle(new GetClassSessionsQuery(centerId, classTypeId), cancellationToken).ConfigureAwait(false);
-        return Ok(schedule.Select(ClassSessionResponse.Of).ToList());
+        GetClassSessionsResult result = await _classSchedule.Handle(new GetClassSessionsQuery(centerId, classTypeId, from, to), cancellationToken).ConfigureAwait(false);
+        switch (result.Outcome)
+        {
+            case GetClassSessionsOutcome.Listed:
+                return Ok(result.ClassSessions.Select(ClassSessionResponse.Of).ToList());
+            case GetClassSessionsOutcome.WindowEndsBeforeStart:
+                return ReservationProblems.Create(
+                    this, StatusCodes.Status400BadRequest, "The window's last day is before its first day.", nameof(GetClassSessionsOutcome.WindowEndsBeforeStart));
+            case GetClassSessionsOutcome.WindowTooLong:
+                return ReservationProblems.Create(
+                    this,
+                    StatusCodes.Status400BadRequest,
+                    $"The window is longer than {GetClassSessionsQueryHandler.DaysInTheLongestWindow} days.",
+                    nameof(GetClassSessionsOutcome.WindowTooLong));
+            default:
+                throw new UnreachableException($"GetClassSessionsOutcome.{result.Outcome} has no status code.");
+        }
     }
 
     /// <summary>Schedules a class session (#238). It then shows in the class schedule, and members can reserve a seat on it.</summary>

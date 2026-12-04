@@ -35,7 +35,7 @@ public sealed class MyMembershipPaymentDeadlineTests : BunitContext
         // Assert: a sentence with a role, not colour alone
         Assert.That(
             cut.Find(".payment-deadline [role=alert]").TextContent.Trim(),
-            Is.EqualTo("Betalingen mangler. Betal inden 08-12-2026, ellers bliver dine bookinger og pladser på venteliste frigivet."));
+            Is.EqualTo("Betalingen mangler. Betal inden 08-12-2026, ellers bliver dine hold og pladser på venteliste frigivet."));
     }
 
     [Test]
@@ -51,7 +51,7 @@ public sealed class MyMembershipPaymentDeadlineTests : BunitContext
         // Assert
         Assert.That(
             cut.Find(".payment-deadline [role=alert]").TextContent.Trim(),
-            Is.EqualTo("Betalingsfristen 08-12-2026 er overskredet. Dine bookinger og pladser på venteliste er frigivet."));
+            Is.EqualTo("Betalingsfristen 08-12-2026 er overskredet. Dine hold og pladser på venteliste er frigivet."));
     }
 
     [Test]

@@ -8,8 +8,8 @@ namespace MemberPortal.Browser.Tests.Support;
 /// <summary>
 /// The set-up the browser flows do over HTTP before the browser starts (#937), and their clean-up after it: through the
 /// gateway it logs the Træner demo account in, schedules a class session, registers a fresh member with a unique e-mail
-/// and makes that account a member, or a member whose first fee the payment mock declines (#966), and cancels what it
-/// created. The routes and request shapes are the Postman e2e
+/// and makes that account a member, or a member whose first fee the payment mock declines (#966), reserves the member's
+/// seat on a class session (#964), and cancels what it created. The routes and request shapes are the Postman e2e
 /// collections' (tests/postman/e2e/*), and the demo centre and class type come from Booking's class schedule, since no
 /// endpoint lists them. The browser then does only the step under test, and the flow no longer depends on the seeded
 /// schedule's first free seat or on the Medlem demo account.
@@ -203,6 +203,29 @@ public sealed class ApiSeed : IDisposable
         }
 
         return new SeededMember(email, password);
+    }
+
+    /// <summary>
+    /// Reserves the class session's seat for the member the helper registered (#964): Booking gives it to that member's
+    /// own token, so a flow can open <c>/mine-bookinger</c> with a booking the browser did not make.
+    /// </summary>
+    /// <param name="classSessionId">The class session to reserve.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    /// <returns>A task that completes when Booking gave the member the seat.</returns>
+    public async Task ReserveSeatAsync(Guid classSessionId, CancellationToken cancellationToken = default)
+    {
+        if (_memberToken is null)
+        {
+            throw new InvalidOperationException("ApiSeed has no member to reserve a seat for: call RegisterMemberAsync first.");
+        }
+
+        using var message = new HttpRequestMessage(HttpMethod.Post, $"{ClassSessionsPath}/{classSessionId}/reservations");
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);
+        using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidOperationException($"Booking answered {(int)response.StatusCode} when ApiSeed reserved the member's seat.");
+        }
     }
 
     /// <summary>Deletes the member's reservation on the class session over the API, quietly: a failed run may have none.</summary>

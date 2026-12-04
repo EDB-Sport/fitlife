@@ -40,6 +40,7 @@ try
 
     // The member behind the token's account (#1028), for GET /notifications/mine
     builder.Services.AddMembershipClient();
+    builder.Services.AddScoped<GetDeliveryLogQueryHandler>();
     builder.Services.AddScoped<GetMyNotificationsQueryHandler>();
 
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped

@@ -13,7 +13,9 @@
 # After the collections it stops the rabbitmq container: NotificationService, which consumes from it, must answer
 # /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698).
 # While it is stopped the demo Medlem reserves a seat, and once it is started the Medlem's notification log has the
-# ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980).
+# ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980). Also while it is
+# stopped the Medlem pauses for the 4 weeks one can book, which answers 200, and once it is started Booking frees that
+# seat: Membership kept MembershipPaused with the membership until RabbitMQ took it (#1032). Then the pause is ended.
 # Then it stops membership-svc, which proves TO-BE-kontekst §5 "Robust" (a failure in one service doesn't stop
 # booking): through the gateway the class schedule and Booking's /health still answer 200 and reserving answers 503
 # MembershipUnavailable, and once membership-svc is started the same reservation answers 201 (#979). That step
@@ -149,6 +151,13 @@ log_in() {
   jq -r '.accessToken' <<<"$answer"
 }
 
+# seat_reserved <token> <class session id>: true while the Medlem's reservations include one on the class session
+seat_reserved() {
+  ask -H "Authorization: Bearer $1" "$gateway/api/booking/reservations/mine"
+  [ "$status" = 200 ] || { unexpected "the Medlem's reservations"; return 0; }
+  jq -e --arg id "$2" 'any(.reservations[]; .classSessionId == $id)' <<<"$answer" >/dev/null 2>&1
+}
+
 # reservations_made <admin token> <member id>: prints how many ReservationMade notifications the member has got
 reservations_made() {
   ask -H "Authorization: Bearer $1" "$notification/notifications?memberId=$2"
@@ -156,10 +165,10 @@ reservations_made() {
   jq '[.[] | select(.kind == "ReservationMade")] | length' <<<"$answer"
 }
 
-# The RabbitMQ outage (#698, #980). The demo Medlem logs in and joins, and an Admin logs in, while RabbitMQ is up.
+# The RabbitMQ outage (#698, #980, #1032). The demo Medlem logs in and joins, and an Admin logs in, while RabbitMQ is up.
 # rabbitmq is started again whatever the checks say, also when the run is interrupted.
 rabbitmq_outage() {
-  local result=0 medlem admin class_session member before='' now until
+  local result=0 medlem admin class_session member before='' now until paused=0 pause
   medlem=$(log_in medlemEmail medlemPassword) || return 1
   admin=$(log_in adminEmail adminPassword) || return 1
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -178,6 +187,10 @@ rabbitmq_outage() {
       unexpected "reserving with rabbitmq stopped"
       result=1
     fi
+    # From today, Membership's UTC date, for the 4 weeks one can book, so the pause covers the seat just reserved
+    pause=$(jq -nc '{from: (now | strftime("%Y-%m-%d")), to: ((now + 28 * 86400) | strftime("%Y-%m-%d"))}')
+    ask -X PUT -H "Authorization: Bearer $medlem" -H 'Content-Type: application/json' --data "$pause" "$gateway/api/membership/members/me/pause"
+    if [ "$status" = 200 ]; then paused=1; else unexpected "pausing with rabbitmq stopped"; result=1; fi
   else
     echo "::error::api-tests: rabbitmq couldn't be stopped."
     result=1
@@ -194,6 +207,21 @@ rabbitmq_outage() {
     fi
   else
     result=1
+  fi
+
+  # Membership publishes the kept MembershipPaused once RabbitMQ is back, and Booking frees the seat inside the pause
+  if [ "$paused" = 1 ] && [ -n "$before" ]; then
+    until=$((SECONDS + outage_wait))
+    while seat_reserved "$medlem" "$class_session" && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
+    if seat_reserved "$medlem" "$class_session"; then
+      echo "::error::api-tests: the Medlem's seat on $class_session is still reserved ${outage_wait} s after rabbitmq started; Membership lost MembershipPaused."
+      result=1
+    fi
+  fi
+  # Ended whatever the check says, so the Membership step can reserve
+  if [ "$paused" = 1 ]; then
+    ask -X DELETE -H "Authorization: Bearer $medlem" "$gateway/api/membership/members/me/pause"
+    [ "$status" = 200 ] || { unexpected "ending the pause"; result=1; }
   fi
   trap stop_stack EXIT
   return "$result"

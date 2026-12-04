@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Acceptance check for #366: the gateway limits log-ins (POST /api/identity/tokens) per client address, and, with the
-# same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess the current password.
+# Acceptance check for #366, #1195 and #1261: the gateway limits log-ins (POST /api/identity/tokens) per client address,
+# and, with the same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess the
+# current password. Both with or without a trailing slash, in any letter case (#1261).
 #
 # Run it from anywhere in the repo:  deploy/compose/gateway-rate-limit.test.sh
 # It only reads files. `nginx -t` on the rendered template is deploy-check's step 3 (tools/ci/deploy-check.sh),
@@ -8,9 +9,9 @@
 #
 # Checks:
 #   1. the template has a limit_req_zone keyed on $binary_remote_addr, with ${LOGIN_RATE_LIMIT} as its rate
-#   2. a location = /api/identity/tokens and a location = /api/identity/accounts/me/password, each with limit_req
-#      (burst ${LOGIN_RATE_BURST}), routed as /api/identity/ is, and limit_req_status 429. No proxy_set_header in
-#      them: that would drop the server-level ones
+#   2. the location that each spelling of /api/identity/tokens and /api/identity/accounts/me/password ends up in
+#      (#1261: Identity's routing accepts a trailing slash and any letter case) has limit_req (burst ${LOGIN_RATE_BURST}), is routed as /api/identity/ is, and limit_req_status is 429.
+#      No proxy_set_header in it: that would drop the server-level ones
 #   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (Caddy in Azure)
 #   4. LOGIN_RATE_LIMIT and LOGIN_RATE_BURST are set for the gateway in services.yml, .env.example and containers.bicep
 #   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (both paths) and that it answers 429
@@ -37,11 +38,39 @@ has() {
 # The template without comments, so a commented-out line doesn't count.
 config=$(sed -e 's/#.*$//' "$TEMPLATE")
 
-# The body of `location = <path> { ... }`, up to its closing brace. $1 is the path, a regex without special characters.
+# The location nginx picks for a path, as "<modifier> <pattern>": an exact `location =` first, then the
+# first regex location (`~` or `~*`) that matches, then the longest prefix. (No `^~` in the template.)
+# Regexes are tried with grep -E, which is enough for the template's patterns.
+location_for() {
+  local path=$1 mod pattern best='' best_len=-1 flags
+  while read -r mod pattern; do
+    [[ $mod == '=' && $pattern == "$path" ]] && { printf '= %s\n' "$pattern"; return; }
+  done <<<"$locations"
+  while read -r mod pattern; do
+    [[ $mod == '~' || $mod == '~*' ]] || continue
+    flags=-qE
+    [[ $mod == '~*' ]] && flags=-qiE
+    if grep "$flags" -- "$pattern" <<<"$path"; then printf '%s %s\n' "$mod" "$pattern"; return; fi
+  done <<<"$locations"
+  while read -r mod pattern; do
+    [[ $mod == prefix && $path == "$pattern"* && ${#pattern} -gt $best_len ]] && { best="prefix $pattern"; best_len=${#pattern}; }
+  done <<<"$locations"
+  printf '%s\n' "$best"
+}
+
+# Each location as "<modifier> <pattern>" (modifier "prefix" for none), one per line.
+locations=$(sed -nE \
+  -e 's/^[[:space:]]*location[[:space:]]+(=|~\*|~)[[:space:]]+([^[:space:]{]+)[[:space:]]*\{.*/\1 \2/p' \
+  -e 's/^[[:space:]]*location[[:space:]]+([^=~[:space:]{][^[:space:]{]*)[[:space:]]*\{.*/prefix \1/p' <<<"$config")
+
+# The body of the location given as "<modifier> <pattern>", up to its closing brace.
 location_body() {
-  awk -v path="$1" '
-    $0 ~ "location[[:space:]]+=[[:space:]]+" path "[[:space:]]*[{]" { inside = 1; next }
-    inside && /^[[:space:]]*[}]/ { exit }
+  local mod=${1%% *} pattern=${1#* }
+  [[ $mod == prefix ]] && mod=''
+  awk -v head="location $mod${mod:+ }$pattern" '
+    !inside { line = $0; sub(/^[[:space:]]+/, "", line); gsub(/[[:space:]]+/, " ", line); sub(/ ?\{.*$/, "", line) }
+    !inside && line == head { inside = 1; next }
+    inside && /^[[:space:]]*\}/ { exit }
     inside { print }
   ' <<<"$config"
 }
@@ -53,30 +82,30 @@ else
   fail 'the template has no "limit_req_zone $binary_remote_addr zone=login:<n>m rate=${LOGIN_RATE_LIMIT};"'
 fi
 
-# 2. The locations: log-in (#366) and the password change (#1195).
-for path in /api/identity/tokens /api/identity/accounts/me/password; do
-  body=$(location_body "$path")
+# 2. The location of every spelling of the log-in path (#366) and the password change path (#1195).
+for path in /api/identity/tokens /api/identity/tokens/ /api/identity/Tokens /api/identity/TOKENS/ \
+  /api/identity/accounts/me/password /api/identity/accounts/me/password/ \
+  /api/identity/Accounts/Me/Password /api/identity/ACCOUNTS/ME/PASSWORD/; do
+  picked=$(location_for "$path")
+  body=$(location_body "$picked")
   if [[ -z $body ]]; then
-    fail "the template has no 'location = $path'"
+    fail "$path: no location found for it"
     continue
   fi
-  ok "the template has 'location = $path'"
   if grep -qE 'limit_req[[:space:]]+zone=login[[:space:]]+burst=\$\{LOGIN_RATE_BURST\}' <<<"$body"; then
-    ok "$path has limit_req zone=login burst=\${LOGIN_RATE_BURST}"
+    ok "$path is limited: 'location $picked' has limit_req zone=login burst=\${LOGIN_RATE_BURST}"
   else
-    fail "$path has no \"limit_req zone=login burst=\${LOGIN_RATE_BURST}\""
+    fail "$path is not limited: 'location $picked' has no \"limit_req zone=login burst=\${LOGIN_RATE_BURST}\""
   fi
   if grep -qE 'proxy_pass[[:space:]]+\$identity_upstream;' <<<"$body" \
     && grep -qE 'set[[:space:]]+\$identity_upstream[[:space:]]+\$\{IDENTITY_URL\};' <<<"$body" \
     && grep -qE 'rewrite[[:space:]]+\^/api/identity/\(\.\*\)\$[[:space:]]+/\$1[[:space:]]+break;' <<<"$body"; then
-    ok "$path routes to Identity as /api/identity/ does"
+    ok "$path is routed to Identity as /api/identity/ is"
   else
-    fail "$path doesn't route to Identity as /api/identity/ does (set \$identity_upstream, rewrite, proxy_pass)"
+    fail "$path isn't routed to Identity as /api/identity/ is (set \$identity_upstream, rewrite, proxy_pass)"
   fi
   if grep -qE 'proxy_set_header' <<<"$body"; then
-    fail "$path has a proxy_set_header, which drops the server-level ones there"
-  else
-    ok "$path has no proxy_set_header"
+    fail "'location $picked' has a proxy_set_header, which drops the server-level ones there"
   fi
 done
 if grep -qE 'limit_req_status[[:space:]]+429;' <<<"$config"; then

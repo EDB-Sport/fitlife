@@ -109,6 +109,10 @@ try
 
     app.MapLogOut();
 
+    // The member's page moved to /mine-hold (#1104): the old address redirects, query string and all, so old links and
+    // bookmarks keep working. The page itself no longer answers the old address, so the two can't both match it.
+    app.MapGet(PortalRoutes.MyHoldBefore, (HttpContext context) => Results.LocalRedirect(PortalRoutes.MyHold + context.Request.QueryString.Value));
+
     // The smoke collection's report that `docker compose run --rm newman` writes (#724). Under /status, so the
     // DevTools guard above answers 404 for it where the setting is off
     if (devToolsEnabled)

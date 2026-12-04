@@ -9,8 +9,8 @@
 # http://localhost:8180 (PORT_OFFSET=100), starts under the project name fitlife-browser-tests with that offset;
 # the default stack starts with the compose project's own name and offset 0, as tools/ci/api-tests.sh starts it.
 # A missing deploy/compose/.env is created from .env.example (made-up passwords), so the demo account's password is
-# the set-up's default. FITLIFE_TRAENER_PASSWORD is the Træner demo account's password when your .env differs; the
-# set-up reads it.
+# the set-up's default, with a higher log-in burst than .env.example's because the flows log in more often (#964).
+# FITLIFE_TRAENER_PASSWORD is the Træner demo account's password when your .env differs; the set-up reads it.
 # Chromium install: the route must run on the platform of the dotnet in use (it asks `dotnet --info`), because the
 # build's driver and the test host are that platform's. playwright.ps1 with a matching pwsh is the Playwright .NET
 # docs' route (`pwsh bin/Debug/netX/playwright.ps1 install chromium`, from the project folder and with the ps1 path
@@ -112,11 +112,16 @@ start_stack() {
   if [ "$wsl" = 1 ] && windows_command "$docker_cmd"; then
     share="GATEWAY_PORT:MONGO_HOST_PORT:RABBITMQ_HOST_PORT:RABBITMQ_MANAGEMENT_HOST_PORT:VAULT_HOST_PORT:LOKI_HOST_PORT:MOCK_SERVER_HOST_PORT"
   fi
+  # The flows log in once or twice each, and the whole suite sends about 15 log-ins through the portal in a minute: a
+  # fast machine runs past .env.example's burst (10) and the gateway answers 429 (#964), so the .env this script
+  # creates gets a higher burst. A person's own .env is left as it is.
+  local ci_login_burst=40
   if [ ! -f "$compose_dir/.env" ]; then
-    if ! cp "$compose_dir/.env.example" "$compose_dir/.env"; then
+    if ! grep -v '^LOGIN_RATE_BURST=' "$compose_dir/.env.example" > "$compose_dir/.env"; then
       echo "error: cannot create $compose_dir/.env from .env.example." >&2
       return 1
     fi
+    printf '\nLOGIN_RATE_BURST=%s\n' "$ci_login_burst" >> "$compose_dir/.env"
     echo "Created $compose_dir/.env from .env.example (made-up passwords)."
   fi
   if ! command -v "$docker_cmd" >/dev/null 2>&1; then

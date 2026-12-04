@@ -34,7 +34,7 @@ public sealed class AccessTests : TracedPageTest
         await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
 
         // Assert
-        await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
+        await Expect(NavLink("Mine hold")).ToBeVisibleAsync().ConfigureAwait(false);
         await Expect(Page).ToHaveURLAsync($"{Origin}/").ConfigureAwait(false);
         Assert.That(Page.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
     }
@@ -50,17 +50,17 @@ public sealed class AccessTests : TracedPageTest
         // Assert
         await Expect(Page.GetByText(WrongLogInSentence)).ToBeVisibleAsync().ConfigureAwait(false);
         await Expect(Page.GetByLabel("Adgangskode")).ToHaveValueAsync(string.Empty).ConfigureAwait(false);
-        await Expect(NavLink("Mine bookinger")).ToHaveCountAsync(0).ConfigureAwait(false);
+        await Expect(NavLink("Mine hold")).ToHaveCountAsync(0).ConfigureAwait(false);
         Assert.That(await Page.GetByLabel("Adgangskode").InputValueAsync().ConfigureAwait(false), Is.Empty, "the wrong password is not shown again");
     }
 
     /// <summary>A logged-out visit to a member's page is sent to the log-in, on the gateway's port (#893).</summary>
     /// <returns>A task that completes when the log-in page shows.</returns>
     [Test]
-    public async Task MineBookinger_WhenLoggedOut_RedirectsToLogIndOnTheGatewaysPort()
+    public async Task MineHold_WhenLoggedOut_RedirectsToLogIndOnTheGatewaysPort()
     {
         // Act
-        await Page.GotoAsync($"{Origin}/mine-bookinger").ConfigureAwait(false);
+        await Page.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
 
         // Assert
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
@@ -70,19 +70,19 @@ public sealed class AccessTests : TracedPageTest
     /// <summary>Log ud takes the member's links away.</summary>
     /// <returns>A task that completes when the link is gone.</returns>
     [Test]
-    public async Task LogUd_AfterALogIn_RemovesMineBookinger()
+    public async Task LogUd_AfterALogIn_RemovesMineHold()
     {
         // Arrange
         await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
-        await Expect(NavLink("Mine bookinger")).ToBeVisibleAsync().ConfigureAwait(false);
+        await Expect(NavLink("Mine hold")).ToBeVisibleAsync().ConfigureAwait(false);
 
         // Act
         await Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true }).ClickAsync().ConfigureAwait(false);
 
         // Assert
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Log ind", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
-        await Expect(NavLink("Mine bookinger")).ToHaveCountAsync(0).ConfigureAwait(false);
-        Assert.That(await NavLink("Mine bookinger").CountAsync().ConfigureAwait(false), Is.Zero, "the member's links are gone after Log ud");
+        await Expect(NavLink("Mine hold")).ToHaveCountAsync(0).ConfigureAwait(false);
+        Assert.That(await NavLink("Mine hold").CountAsync().ConfigureAwait(false), Is.Zero, "the member's links are gone after Log ud");
     }
 
     // A link in the main menu, by its name: the role locator the portal rewrite keeps

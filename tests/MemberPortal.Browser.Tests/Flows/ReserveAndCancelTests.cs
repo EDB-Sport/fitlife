@@ -6,7 +6,7 @@ namespace MemberPortal.Browser.Tests.Flows;
 /// <summary>
 /// The portal's one browser flow (#695, #937), with state the test sets up itself: <see cref="ApiSeed"/> schedules a
 /// class session and registers a fresh member, then the browser logs in at <c>/log-ind</c>, reserves a seat on that
-/// class session at <c>/hold</c>, sees it at <c>/mine-bookinger</c> and cancels it there. The browser only does the step
+/// class session at <c>/hold</c>, sees it at <c>/mine-hold</c> and cancels it there. The browser only does the step
 /// under test, the flow runs again on the same stack, and a failed run removes what it created through the API.
 /// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
     private const string ReservedSentence = "Du har en plads på holdet.";
 
     /// <summary>Shown when "Afmeld" worked.</summary>
-    private const string CancelledSentence = "Din booking er afmeldt.";
+    private const string CancelledSentence = "Din tilmelding er afmeldt.";
 
     /// <summary>The one flow: log in, reserve the seat on the class session the test scheduled, see it, and cancel it.</summary>
     /// <returns>A task that completes when the reservation is cancelled.</returns>
@@ -40,7 +40,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             ILocator row = RowOf(classSession);
             await Expect(row).ToHaveCountAsync(1).ConfigureAwait(false);
             // The name starts with the visible word and continues with the row (#1123), so it is not an exact match
-            ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Book" });
+            ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" });
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);
 
             // What was booked, as both pages show it: the row of the class session the test scheduled
@@ -57,8 +57,8 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             // The answer to the form post: the page is live again only after the book interaction
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
-            // Act: the reservation shows at /mine-bookinger
-            await NavLink("Mine bookinger").ClickAsync().ConfigureAwait(false);
+            // Act: the reservation shows at /mine-hold
+            await NavLink("Mine hold").ClickAsync().ConfigureAwait(false);
             ILocator reservation = Reservation(classType, center, when);
             await Expect(reservation).ToHaveCountAsync(1).ConfigureAwait(false);
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when.Split(' ')[1]).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");

@@ -151,7 +151,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(cut.Find(".chosen").TextContent, Does.Contain("Vælg en tid for at booke."));
+            Assert.That(cut.Find(".chosen").TextContent, Does.Contain("Vælg en tid for at tilmelde dig."));
             Assert.That(cut.FindAll(".chosen button"), Is.Empty);
         });
     }
@@ -167,7 +167,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
     }
 
     [Test]
-    public void WithATime_ShowsWhatIsChosenAndTheBookButton()
+    public void WithATime_ShowsWhatIsChosenAndTheTilmeldButton()
     {
         // Arrange
         LogIn();
@@ -181,7 +181,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
             Assert.That(cut.Find("h2.day").TextContent, Is.EqualTo("04-12-2026"));
             Assert.That(cut.Find(".times a[aria-current]").TextContent, Is.EqualTo("08:00"));
             Assert.That(cut.Find(".chosen").TextContent, Does.Contain("08:00").And.Contain("04-12-2026").And.Contain("30 minutter").And.Contain("Amir").And.Contain("FitLife Odense"));
-            Assert.That(cut.Find(".chosen button").TextContent.Trim(), Is.EqualTo("Book"));
+            Assert.That(cut.Find(".chosen button").TextContent.Trim(), Is.EqualTo("Tilmeld"));
             Assert.That(cut.Find(".chosen button").GetAttribute("form"), Is.EqualTo(cut.Find("form.book").Id));
         });
     }
@@ -195,7 +195,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(cut.Find(".chosen a[href='/log-ind']").TextContent, Is.EqualTo("Log ind for at booke"));
+            Assert.That(cut.Find(".chosen a[href='/log-ind']").TextContent, Is.EqualTo("Log ind for at tilmelde dig"));
             Assert.That(cut.FindAll(".chosen button"), Is.Empty);
         });
     }
@@ -211,7 +211,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
     }
 
     [Test]
-    public void Book_ReservesTheTimeAndLinksToMineBookinger()
+    public void Tilmeld_ReservesTheTimeAndLinksToMineHold()
     {
         // Arrange
         LogIn();
@@ -225,8 +225,8 @@ public sealed class PersonalTrainingTimesTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(_booking.Reserved, Is.EqualTo<Guid[]>([LouiseThursday.Id]));
-            Assert.That(cut.Find("[role=status]").TextContent, Does.Contain("Du har booket personlig træning."));
-            Assert.That(cut.FindAll("[role=status] a[href='/mine-bookinger']"), Has.Count.EqualTo(1));
+            Assert.That(cut.Find("[role=status]").TextContent, Does.Contain("Du er tilmeldt personlig træning."));
+            Assert.That(cut.FindAll("[role=status] a[href='/mine-hold']"), Has.Count.EqualTo(1));
             Assert.That(Texts(cut, ".times a"), Is.EqualTo<string[]>(["09:30"]));
             Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
         });
@@ -236,8 +236,8 @@ public sealed class PersonalTrainingTimesTests : BunitContext
     [TestCase("ClassSessionCancelled", "Tiden er ikke længere ledig. Vælg en anden.")]
     [TestCase("ClassSessionNotFound", "Tiden er ikke længere ledig. Vælg en anden.")]
     [TestCase("ClassSessionStarted", "Tiden er ikke længere ledig. Vælg en anden.")]
-    [TestCase("TooFarAhead", "Tiden kan først bookes 4 uger før.")]
-    [TestCase("MemberAlreadyHasReservation", "Du har allerede booket tiden.")]
+    [TestCase("TooFarAhead", "Tiden kan først tilmeldes 4 uger før.")]
+    [TestCase("MemberAlreadyHasReservation", "Du er allerede tilmeldt tiden.")]
     [TestCase("MembershipNotActive", "Dit medlemskab er ikke aktivt.")]
     public void Book_WhenBookingRejects_ShowsTheSentence(string code, string sentence)
     {

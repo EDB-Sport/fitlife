@@ -39,7 +39,8 @@ test_report_tail() {
 # fails in CI (CI=true, set by GitHub Actions), as the PyYAML guard does (#449). Tests: tools/ci/python3-guard.test.sh
 test_report_needs_python3() {
   [ "$(python3 -c 'print(1)' 2>/dev/null)" = 1 ] && return 0
-  local line="$(basename "$0") needs python3, which does not run here: install it (on Windows from python.org, or winget install Python.Python.3.13), or turn off the Microsoft Store alias (Settings > Apps > Advanced app settings > App execution aliases)"
+  local line
+  line="$(basename "$0") needs python3, which does not run here: install it (on Windows from python.org, or winget install Python.Python.3.13), or turn off the Microsoft Store alias (Settings > Apps > Advanced app settings > App execution aliases)"
   if [ "${CI:-}" = true ]; then
     echo "FAIL  $line"
     exit 1

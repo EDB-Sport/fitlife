@@ -16,7 +16,7 @@ public partial class StaffClassSessionsTests
 
         public List<ScheduleClassSessionRequest> Scheduled { get; } = [];
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             Calls++;
             return Task.FromResult<IReadOnlyList<ClassSessionResponse>>([First, Second]);

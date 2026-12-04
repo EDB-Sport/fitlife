@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -22,25 +23,10 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private const int FirstServerError = 500;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(
+        Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
-        var query = new List<string>(2);
-        if (centerId is Guid center)
-        {
-            query.Add($"centerId={center}");
-        }
-
-        if (classTypeId is Guid classType)
-        {
-            query.Add($"classTypeId={classType}");
-        }
-
-        string path = ClassSessionsPath;
-        if (query.Count > 0)
-        {
-            path = $"{ClassSessionsPath}?{string.Join("&", query)}";
-        }
-
+        string path = PathOf(centerId, classTypeId, from, until);
         ClassSession[]? sessions;
         try
         {
@@ -73,6 +59,38 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         }
 
         return sessions;
+    }
+
+    // The class schedule's path with the filters and the window it is asked for; Booking applies its defaults for what is left out
+    private static string PathOf(Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until)
+    {
+        var query = new List<string>(4);
+        if (centerId is Guid center)
+        {
+            query.Add($"centerId={center}");
+        }
+
+        if (classTypeId is Guid classType)
+        {
+            query.Add($"classTypeId={classType}");
+        }
+
+        if (from is DateOnly firstDay)
+        {
+            query.Add($"from={firstDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (until is DateOnly lastDay)
+        {
+            query.Add($"to={lastDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (query.Count == 0)
+        {
+            return ClassSessionsPath;
+        }
+
+        return $"{ClassSessionsPath}?{string.Join("&", query)}";
     }
 
     /// <inheritdoc />

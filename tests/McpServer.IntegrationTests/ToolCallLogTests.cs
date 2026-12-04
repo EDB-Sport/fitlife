@@ -66,7 +66,7 @@ public sealed class ToolCallLogTests
 
     private sealed class EmptyBookingClient : IBookingClient
     {
-        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyList<ClassSession>>([]);
         }

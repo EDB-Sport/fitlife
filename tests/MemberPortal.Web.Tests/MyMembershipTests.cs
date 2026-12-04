@@ -12,7 +12,7 @@ namespace MemberPortal.Web.Tests;
 /// the real pipeline reads <c>[Authorize]</c>.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class MyMembershipTests : BunitContext
+public sealed partial class MyMembershipTests : BunitContext
 {
     private readonly FakeMembershipClient _membership = new();
 

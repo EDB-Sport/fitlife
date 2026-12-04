@@ -74,6 +74,11 @@ internal sealed class BookingHost : WebApplicationFactory<booking::Program>
             host.SignalOf(cancelledMembership.MemberId).TrySetResult();
         }
 
+        public Task WithdrawAsync(Guid memberId, DateTimeOffset withdrawnAt, CancellationToken cancellationToken)
+        {
+            return inner.WithdrawAsync(memberId, withdrawnAt, cancellationToken);
+        }
+
         public Task<IReadOnlyList<CancelledMembership>> ListEndedAsync(DateOnly today, CancellationToken cancellationToken)
         {
             return inner.ListEndedAsync(today, cancellationToken);

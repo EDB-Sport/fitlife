@@ -23,6 +23,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private const string PaymentMissing = "PaymentMissing";
     private const string Active = "Active";
     private const string Paused = "Paused";
+    private const string Ended = "Ended";
 
     // How many months the pause form offers to start in (#1108)
     private const int MonthsOffered = 12;
@@ -90,6 +91,11 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private static string Status(MyMembershipResponse membership)
     {
         return MembershipStatusText.InDanish(membership.MembershipStatus);
+    }
+
+    private static bool HasEnded(MyMembershipResponse membership)
+    {
+        return string.Equals(membership.MembershipStatus, Ended, StringComparison.Ordinal);
     }
 
     private static bool CanPay(MyMembershipResponse membership)

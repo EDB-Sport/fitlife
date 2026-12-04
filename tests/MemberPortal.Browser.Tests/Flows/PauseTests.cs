@@ -35,7 +35,7 @@ public sealed class PauseTests : TracedPageTest
         try
         {
             // Arrange
-            await LogInAsync(member).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
             await Page.GotoAsync($"{Origin}/mit-medlemskab").ConfigureAwait(false);
 
             // Act: Sæt på pause
@@ -74,15 +74,5 @@ public sealed class PauseTests : TracedPageTest
     private ILocator EndPauseButton()
     {
         return Page.GetByRole(AriaRole.Button, new() { Name = "Afslut pause", Exact = true });
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private async Task LogInAsync(SeededMember member)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(member.Email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(member.Password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

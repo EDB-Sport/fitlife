@@ -36,7 +36,7 @@ public sealed class MembershipCancelledContractTests
     public void Deserialize_WithoutMemberId_Throws()
     {
         // Arrange
-        byte[] body = Encoding.UTF8.GetBytes("""{"lastTrainingDay":"2027-01-31"}""");
+        byte[] body = Encoding.UTF8.GetBytes("""{"lastTrainingDay":"2027-01-31","cancelledAt":"2026-12-04T09:30:00+00:00"}""");
 
         // Act and assert
         Assert.Throws<JsonException>(() => EventJson.Deserialize<MembershipCancelled>(body));
@@ -46,7 +46,7 @@ public sealed class MembershipCancelledContractTests
     public void Deserialize_AMemberIdThatIsNull_Throws()
     {
         // Arrange
-        byte[] body = Encoding.UTF8.GetBytes("""{"memberId":null,"lastTrainingDay":"2027-01-31"}""");
+        byte[] body = Encoding.UTF8.GetBytes("""{"memberId":null,"lastTrainingDay":"2027-01-31","cancelledAt":"2026-12-04T09:30:00+00:00"}""");
 
         // Act and assert
         Assert.Throws<JsonException>(() => EventJson.Deserialize<MembershipCancelled>(body));
@@ -77,6 +77,7 @@ public sealed class MembershipCancelledContractTests
     {
         return new MembershipCancelled(
         "6741f0c2a9e1b3d4c5f6071a",
-        new DateOnly(2027, 1, 31));
+        new DateOnly(2027, 1, 31),
+        new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero));
     }
 }

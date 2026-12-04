@@ -114,6 +114,12 @@ public static class ErrorSentences
     /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
     public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
 
+    /// <summary>Membership's <c>NoCancellationToWithdraw</c>: the membership isn't cancelled, so there is nothing to take back (#1289).</summary>
+    public const string NoCancellationToWithdraw = "Dit medlemskab er ikke opsagt, så der er ingen opsigelse at trække tilbage.";
+
+    /// <summary>Membership's <c>LastTrainingDayPassed</c>: the last training day has passed and the membership has ended (#1289).</summary>
+    public const string LastTrainingDayPassed = "Din sidste træningsdag er passeret, så opsigelsen kan ikke trækkes tilbage.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -157,6 +163,8 @@ public static class ErrorSentences
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             "StaffMembershipKept" => StaffMembershipKept,
+            "NoCancellationToWithdraw" => NoCancellationToWithdraw,
+            "LastTrainingDayPassed" => LastTrainingDayPassed,
             _ => Generic,
         };
     }

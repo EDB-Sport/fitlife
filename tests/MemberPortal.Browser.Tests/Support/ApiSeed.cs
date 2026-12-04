@@ -139,7 +139,7 @@ public sealed class ApiSeed : IDisposable
     {
         SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
         (string email, string password) = (account.Email, account.Password);
-        _memberToken = await LogInAsync(email, password, cancellationToken).ConfigureAwait(false);
+        _memberToken = await TokenForAsync(email, password, cancellationToken).ConfigureAwait(false);
         _memberTokens[email] = _memberToken;
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
@@ -164,7 +164,7 @@ public sealed class ApiSeed : IDisposable
     public async Task<SeededMember> RegisterMemberWithUnpaidFeeAsync(CancellationToken cancellationToken = default)
     {
         SeededMember account = await RegisterAccountAsync(cancellationToken).ConfigureAwait(false);
-        _memberToken = await LogInAsync(account.Email, account.Password, cancellationToken).ConfigureAwait(false);
+        _memberToken = await TokenForAsync(account.Email, account.Password, cancellationToken).ConfigureAwait(false);
 
         using var join = new HttpRequestMessage(HttpMethod.Post, MembersPath);
         join.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _memberToken);
@@ -297,7 +297,7 @@ public sealed class ApiSeed : IDisposable
     {
         if (_traenerToken is null)
         {
-            _traenerToken = await LogInAsync(TraenerEmail, _traenerPassword, cancellationToken).ConfigureAwait(false);
+            _traenerToken = await TokenForAsync(TraenerEmail, _traenerPassword, cancellationToken).ConfigureAwait(false);
         }
 
         return _traenerToken;
@@ -308,14 +308,14 @@ public sealed class ApiSeed : IDisposable
     {
         if (!_memberTokens.TryGetValue(member.Email, out string? token))
         {
-            token = await LogInAsync(member.Email, member.Password, cancellationToken).ConfigureAwait(false);
+            token = await TokenForAsync(member.Email, member.Password, cancellationToken).ConfigureAwait(false);
             _memberTokens[member.Email] = token;
         }
 
         return token;
     }
 
-    private async Task<string> LogInAsync(string email, string password, CancellationToken cancellationToken)
+    private async Task<string> TokenForAsync(string email, string password, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, TokensPath) { Content = JsonContent.Create(new LogInRequest(email, password)) };
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);

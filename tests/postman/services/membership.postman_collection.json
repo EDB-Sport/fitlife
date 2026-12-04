@@ -1151,6 +1151,90 @@
           ]
         }
       }
+    },
+    {
+      "name": "Take back the cancellation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body is the membership, no longer cancelled and with no last training day\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.membershipStatus).to.be.oneOf([\"Active\", \"PaymentMissing\"]);",
+              "    pm.expect(membership.lastTrainingDay).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "cancellation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Take back the cancellation again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is NoCancellationToWithdraw\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoCancellationToWithdraw\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "cancellation"
+          ]
+        }
+      }
     }
   ]
 }

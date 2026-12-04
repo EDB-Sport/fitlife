@@ -215,3 +215,24 @@ Which checks are required is set in the repository's rulesets, not in a file; `g
 - That every group member can explain the code at the exam.
 
 The course mapping (section 12 of the old list) is not carried over: it stays in the old list in `docs/legacy/`, and course material is added by hand when needed.
+
+## 11a. Personal data (GDPR): a known gap
+
+Decided on 2026-12-04 ([#1193](https://github.com/EDB-Sport/fitlife/issues/1193)): the PoC documents this and builds nothing for it. **It deletes nothing of a person's data and keeps it for ever** (the exceptions are in the table); no endpoint deletes an account, a member or their data.
+
+| Service | Personal data it holds | Kept |
+|---|---|---|
+| Identity, `accounts` | E-mail address, password hash, roles | For ever |
+| Membership, `members` and `memberships` | Account id, name, whether other members see the first name; membership, pause period, payments owed | For ever, also once Afsluttet |
+| Booking, `classSessions` | Member ids on reservations and waitlist entries; the instructor's name and account id | For ever, also on past class sessions |
+| Booking, `cancelledMemberships` | Member id and last training day | Until the seats after the last training day are freed (#913) |
+| Notification, `notifications` | Member id and the text of every notification | For ever |
+| Training | Nothing yet: the service has `/health` only. Its feature issues add helbredsdata, a special category (art. 9; #1112, #1113, #1114) | – |
+| Loki | Log lines with account and member ids (e.g. the MCP `ToolCallLog`) | 7 days (`deploy/compose/loki/loki.yml`) |
+
+A real FitLife would need at least:
+
+- **Deletion across the services** (art. 17): a person's account deleted in Identity, and every other service deleting or anonymising what it holds about them, backups (section 8) included.
+- **Retention periods** (art. 5(1)(e)): how long each kind of data is needed, and a job that removes it after that.
+- **Access to one's own data** (art. 15): one place where a person gets what every service holds about them.
+- **A record of processing activities** (art. 30).

@@ -58,6 +58,7 @@ try
     builder.Services.AddScoped<PauseMembershipHandler>();
     builder.Services.AddScoped<EndPauseHandler>();
     builder.Services.AddScoped<CancelMembershipHandler>();
+    builder.Services.AddScoped<WithdrawCancellationHandler>();
     builder.Services.AddScoped<PayMembershipHandler>();
     builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
     builder.Services.AddProblemDetails();

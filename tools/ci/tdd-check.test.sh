@@ -150,6 +150,23 @@ echo '// a test that passes on base' >> "$repo/tests/CalculatorTests.cs"
 commit "$repo" "libs change with a test that doesn't depend on it"
 expect_tdd "a libs/ change whose tests also pass on base fails check 4" fail "$repo" "also pass without the production change" "" "$prod_dirs"
 
+# 1c. .razor markup under src/ is production code (#1276): a markup change needs a test, like a .cs change.
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+commit "$repo" "change markup without a test"
+expect_tdd "a .razor change without a test fails check 1 (#1276)" fail "$repo" "no test under tests/ was added or changed"
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+cat >> "$repo/tests/CalculatorTests.cs" <<'EOF2'
+public class GreetingTests
+{
+    [Test] // needs: Hej
+    public void Greeting_ShowsHej() { }
+}
+EOF2
+commit "$repo" "markup with its test"
+expect_tdd "a .razor change with a test that is red on base passes (#1276)" pass "$repo"
+
 # 2. Refactor PRs (METHODOLOGY section 8)
 expect_tdd "refactor PR with the refactor label passes" pass "$(refactor_pr)" "" refactor
 expect_tdd "refactor label among other labels passes" pass "$(refactor_pr)" "" "setup,refactor"
@@ -654,6 +671,7 @@ wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, 
 wf "workflow takes BASE_SHA from the merge commit's first parent" 'BASE_SHA=\$\(git rev-parse HEAD\^1\)'
 wf "workflow passes the PR's labels" 'PR_LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, '"','"'\) \}\}'
 wf "workflow treats libs/ as production code (issue #379)" "SRC_DIR: 'src/ libs/'( #.*)?$"
+wf "workflow treats .razor under src/ and libs/ as production code (#1276)" "SRC_FILE_REGEX: '[\\][.][(]cs[|]razor[)][\$]'$"
 wf "workflow checks tools/Analyzers (issue #49): SRC_DIR" 'SRC_DIR: tools/Analyzers/Team\.Analyzers/$'
 wf "workflow checks tools/Analyzers (issue #49): TEST_DIR" 'TEST_DIR: tools/Analyzers/Team\.Analyzers\.Tests/$'
 wf "workflow passes the event and its label (issue #136)" 'EVENT_LABEL: \$\{\{ github\.event\.label\.name \}\}'

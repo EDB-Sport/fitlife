@@ -38,7 +38,7 @@ public sealed class AdminGivesAndTakesTraenerTests : TracedPageTest
         // Arrange: an account of the run's own, with Medlem only, and the Admin logged in at the accounts page
         using var seed = new ApiSeed(BrowserTestGate.BaseAddress);
         SeededMember account = await seed.RegisterAccountAsync().ConfigureAwait(false);
-        await LogInAsync(AdminEmail, AdminPassword).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, AdminEmail, AdminPassword).ConfigureAwait(false);
         await Page.GotoAsync($"{Origin}/admin/konti").ConfigureAwait(false);
         ILocator row = AccountRow(account.Email);
         await Expect(row).ToBeVisibleAsync().ConfigureAwait(false);
@@ -83,15 +83,5 @@ public sealed class AdminGivesAndTakesTraenerTests : TracedPageTest
     private ILocator Status(string sentence)
     {
         return Page.GetByRole(AriaRole.Status).Filter(new() { HasText = sentence });
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private async Task LogInAsync(string email, string password)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

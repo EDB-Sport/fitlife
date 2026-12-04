@@ -57,7 +57,7 @@ public sealed class NotificationLogTests : TracedPageTest
             SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
 
             // Act: the member books it in the browser
-            await LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
             await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
             ILocator row = Page.GetByRole(AriaRole.Row).Filter(new() { HasText = classSession.InstructorName });
             await row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" }).ClickAsync().ConfigureAwait(false);
@@ -72,7 +72,7 @@ public sealed class NotificationLogTests : TracedPageTest
             await Expect(Page.GetByText(PausedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
             // Act: the Admin chooses the member in the notification log, and asks until the pause has arrived
-            await LogInAsync(staff, AdminEmail, BrowserTestGate.Value("FITLIFE_ADMIN_PASSWORD") ?? DefaultAdminPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(staff, AdminEmail, BrowserTestGate.Value("FITLIFE_ADMIN_PASSWORD") ?? DefaultAdminPassword).ConfigureAwait(false);
             ILocator pause = staff.GetByRole(AriaRole.Cell).Filter(new() { HasText = PauseNotificationStart });
             await ShowLogUntilAsync(staff, member.Email, pause).ConfigureAwait(false);
 
@@ -81,7 +81,7 @@ public sealed class NotificationLogTests : TracedPageTest
 
             // Act: the Træner logs in instead, and asks until the booking has arrived
             await staffContext.ClearCookiesAsync().ConfigureAwait(false);
-            await LogInAsync(staff, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(staff, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
             ILocator confirmation = staff.GetByRole(AriaRole.Cell).Filter(new() { HasText = ConfirmationStart }).Filter(new() { HasText = ConfirmationEnd });
             await ShowLogUntilAsync(staff, member.Email, confirmation).ConfigureAwait(false);
 
@@ -115,13 +115,4 @@ public sealed class NotificationLogTests : TracedPageTest
         while (await cell.CountAsync().ConfigureAwait(false) == 0 && waited.Elapsed <= EventWait);
     }
 
-    // Fills in /log-ind and waits for the logged-in menu
-    private static async Task LogInAsync(IPage page, string email, string password)
-    {
-        await page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
-    }
 }

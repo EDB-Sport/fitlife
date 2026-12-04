@@ -143,6 +143,24 @@ commit "$repo" "libs change, src wiring, and a test that depends on libs"
 expect_tdd "libs/ and src/ wiring with tests that depend on libs/ passes check 4" pass "$repo" "" "" "$prod_dirs"
 expect_tdd "the same PR fails when only src/ counts as production (the #98 case)" fail "$repo" "also pass without the production change"
 
+# 1c. .razor markup under src/ is production code (issue #1276): a page or component change needs a test too.
+repo=$(fixture)
+echo '<p>Bliv medlem igen</p>' > "$repo/src/MyMembership.razor"
+commit "$repo" "change a .razor page without a test"
+expect_tdd "a .razor change without a test fails check 1" fail "$repo" "no test under tests/ was added or changed"
+
+repo=$(fixture)
+echo '<a href="/bliv-medlem">JoinAgain</a>' > "$repo/src/MyMembership.razor"
+cat >> "$repo/tests/CalculatorTests.cs" <<'EOF'
+public class MyMembershipTests
+{
+    [Test] // needs: JoinAgain
+    public void MyMembership_WhenEnded_ShowsTheLink() { }
+}
+EOF
+commit "$repo" "a .razor change with a bUnit test that is red on base"
+expect_tdd "a .razor change with a test that is red on base passes" pass "$repo"
+
 # A test that depends on neither directory's change is red on nothing: both are reset together.
 repo=$(fixture)
 echo 'public static class Clock { public static int Ticks() => 2; }' > "$repo/libs/Clock.cs"
@@ -654,6 +672,9 @@ wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, 
 wf "workflow takes BASE_SHA from the merge commit's first parent" 'BASE_SHA=\$\(git rev-parse HEAD\^1\)'
 wf "workflow passes the PR's labels" 'PR_LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, '"','"'\) \}\}'
 wf "workflow treats libs/ as production code (issue #379)" "SRC_DIR: 'src/ libs/'( #.*)?$"
+# Both jobs' SRC_FILE_REGEX, read as text: a fixed string, so the regex's own backslashes need no escaping
+razor_jobs=$(grep -cF "SRC_FILE_REGEX: '\.(cs|razor)\$'" "$workflow")
+expect "workflow treats .razor markup as production code in both jobs (issue #1276)" test "$razor_jobs" -eq 2
 wf "workflow checks tools/Analyzers (issue #49): SRC_DIR" 'SRC_DIR: tools/Analyzers/Team\.Analyzers/$'
 wf "workflow checks tools/Analyzers (issue #49): TEST_DIR" 'TEST_DIR: tools/Analyzers/Team\.Analyzers\.Tests/$'
 wf "workflow passes the event and its label (issue #136)" 'EVENT_LABEL: \$\{\{ github\.event\.label\.name \}\}'

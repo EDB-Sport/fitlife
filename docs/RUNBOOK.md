@@ -2,7 +2,7 @@
 
 What to do when a Grafana alert fires, a service or its dependency is down, or a deploy fails. It is for the local compose stack and for the demo on Azure (ACI). Where they differ, the step says which.
 
-**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml`, Booking's latency rule in `latency.yml` and the four 5xx-share rules (Booking, Identity, Membership, Notification) in `server-errors.yml`. Notifications go to Grafana's default contact point "until the team picks a channel" (the header of `error-rate.yml`). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the error rule counts `Error` and `Fatal` log lines, and the latency and 5xx rules read request lines. A service that logs nothing, or gets no requests, gives no data, which all of them treat as OK. Down is caught by the health probes instead (see "Service down").
+**Who gets the alarm?** Nobody is paged. The only alerts are the six error-rate rules in `deploy/compose/grafana/provisioning/alerting/error-rate.yml`, Booking's latency rule in `latency.yml` and the four 5xx-share rules (Booking, Identity, Membership, Notification) in `server-errors.yml`. Training has no rule. Notifications go to Grafana's default contact point "until the team picks a channel" (the header of `error-rate.yml`). A rule that fires shows in Grafana under Alerting → Alert rules (folder FitLife), and nowhere else. Whoever has Grafana open, or the status page, sees it. No rota exists. A service that is down fires **no** alert: the error rule counts `Error` and `Fatal` log lines, and the latency and 5xx rules read request lines. A service that logs nothing, or gets no requests, gives no data, which all of them treat as OK. Down is caught by the health probes instead (see "Service down").
 
 **How fast?** Every rule is evaluated every minute. An error rule must hold for 2 minutes over a 5-minute window, so it fires 2 to 3 minutes after the sixth error line at the earliest. The latency rule and the 5xx rules must hold for 5 minutes. Measured: not tried yet.
 
@@ -13,7 +13,7 @@ A step marked **not tried yet** is written from the files, and no person has run
 | Gateway | http://localhost:8080 | `https://edb-fitlife.switzerlandnorth.azurecontainer.io` |
 | Grafana | http://localhost:8080/grafana/, log in with `GRAFANA_ADMIN_*` from `deploy/compose/.env` | `/grafana/` on the public URL, user `fitlife-admin`, password `GRAFANA_ADMIN_PASSWORD` |
 | Status page | http://localhost:8080/ (one row per service with up or down, and a RabbitMQ queues section) | none (`DevTools` stays out of Azure) |
-| A service's health | `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/<context>/health`, with `<context>` `booking`, `membership`, `identity` or `notification`; 200 is healthy | the same path on the public URL |
+| A service's health | `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/<context>/health`, with `<context>` `booking`, `membership`, `identity`, `notification` or `training`; 200 is healthy | the same path on the public URL, except `training`, which is not deployed there |
 | A crashed container | stays down: compose has no restart policy. `docker compose ps` shows it | restarts by itself (`restartPolicy: Always`); a failing liveness probe restarts it ([`deploy/azure/README.md`](../deploy/azure/README.md)) |
 
 Compose commands run from `deploy/compose/` ([`deploy/compose/README.md`](../deploy/compose/README.md), "Start and stop").
@@ -60,9 +60,10 @@ An alert named `<service> error rate`: more than 5 `Error` or `Fatal` log lines 
 
 A service answers no `/health`, or the gateway answers 502 for its route ("A route whose service isn't running answers 502", compose README, "The gateway").
 
-- **Check RabbitMQ first when Booking or Notification answers 503:** both read events from RabbitMQ, and their `/health` fails while it is away, so they look down although the cause is RabbitMQ. Go to "RabbitMQ down" and do not stop the group (see below). Membership, Identity, the portal and the gateway do not depend on RabbitMQ for `/health`.
+- **Check RabbitMQ first when Booking or Notification answers 503:** both read events from RabbitMQ, and their `/health` fails while it is away, so they look down although the cause is RabbitMQ. Go to "RabbitMQ down" and do not stop the group (see below). Membership, Identity, Training, the portal and the gateway do not depend on RabbitMQ for `/health`.
+- **Training** (#1109) has only `/health` so far, and nothing calls it: when it is down members notice nothing, and no alert fires. It is not deployed to Azure yet, so there `/api/training/` always answers 502; that is expected, not an outage.
 - **How you see it:** the status page (compose) shows the row down; `docker compose ps`; the health URL above. In Azure the smoke test after a deploy, or the public URL answering 502 for a route. No alert (see the top).
-- **What members notice:** pages that need the service show a sentence, never the service's text: "Vi kan ikke hente dit medlemskab lige nu. Prøv igen om lidt." (Membership), "Vi kan ikke hente holdene lige nu. Prøv igen om lidt." (Booking, on `/hold`) or "Det lykkedes ikke. Prøv igen om lidt." (`src/MemberPortal.Web/ErrorSentences.cs`).
+- **What members notice:** pages that need the service show a sentence, never the service's text: "Vi kan ikke hente dit medlemskab lige nu. Prøv igen om lidt." (Membership), "Vi kan ikke hente holdene lige nu. Prøv igen om lidt." (Booking, on `/hold`) or "Det lykkedes ikke. Prøv igen om lidt." (in `src/MemberPortal.Web/`: `Components/Pages/Dashboard/MemberDashboard.razor.cs`, `Components/Pages/Booking/ClassSchedule.razor.cs` and `ErrorSentences.cs`).
 - **What to do (compose):** `docker compose logs <service>` for why it stopped, then `docker compose start <service>`, or `docker compose up -d --wait` for all of them. After a code change add `--build`.
 - **What to do (Azure):** nothing to start by hand: the group restarts a failing container itself. If a container other than Booking or Notification keeps failing (for those two, check RabbitMQ first), read its log lines in Grafana, then stop and start the whole group with the azure-power workflow ([`deploy/azure/README.md`](../deploy/azure/README.md), "Cost"). **That empties MongoDB** (see "How much can be lost").
 - **Fixed when:** the health URL answers 200, and on the status page the row is up.
@@ -90,13 +91,13 @@ Booking asks Membership over HTTP before a reservation, so this is the one outag
 
 ## MongoDB down
 
-All four services keep their data in the one MongoDB container.
+All five services keep their data in the one MongoDB container.
 
 - **How you see it:** the `mongodb` container is not healthy (`docker compose ps`; in Azure its `mongosh` ping probe).
 - **What members notice:** pages that read or save data fail with a sentence from above. Logging in fails too, because Identity keeps its accounts there.
 - **What to do (compose):** `docker compose logs mongodb`. A MongoDB that will not start on a new Docker Desktop is the Linux kernel problem in the compose README ("MongoDB: one database per service": `MONGO_IMAGE=mongo:8.2` in `.env`). Otherwise `docker compose start mongodb`, then `docker compose up -d --wait`. **`docker compose down -v` deletes the data**: use it only when the data is meant to go.
 - **What to do (Azure):** the container restarts by itself and keeps its data, because a restart keeps the `emptyDir` volume. A stop of the group does not (see below).
-- **Fixed when:** the class schedule (`/hold`, Booking) shows classes and a log-in works (Identity). A 200 from `/health` is not proof: Booking, Membership and Notification have no MongoDB check in `/health`.
+- **Fixed when:** the class schedule (`/hold`, Booking) shows classes and a log-in works (Identity). A 200 from `/health` is not proof: Booking, Membership, Notification and Training have no MongoDB check in `/health`.
 - Tried: not tried yet.
 
 ## Failed deploy

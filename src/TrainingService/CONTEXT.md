@@ -12,6 +12,7 @@ The full rows, with the names to avoid, are in `GLOSSARY.md`.
 |---|---|---|
 | Personlig træner | An account with the role Træner, in this context the trainer of one or more PT-forløb | `PersonalTrainer` (the account id from the token) |
 | Ledig tid | A time in a trainer's calendar, at one centre, that a member can pick (#1110, #1111) | `AvailableTime` |
+| Trænerkalender | One personlig træner's ledige tider, in one place; no two of them overlap, at any centre (#1110) | `TrainerCalendar` |
 | PT-forløb | One member's series of training sessions with one personlig træner, with follow-up | `TrainingProgram` |
 | Træningspas | One training session in a PT-forløb: a ledig tid a member got, and what was trained | `TrainingSession` |
 | Træningsdata | What was trained on a træningspas: exercises, sets, loads, notes (#1113) | `TrainingData` |

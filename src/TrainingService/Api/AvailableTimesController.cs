@@ -84,7 +84,7 @@ public sealed class AvailableTimesController : ControllerBase
     /// <response code="404">The account's calendar has no such time (code TimeNotFound).</response>
     /// <response code="409">A member has picked the time (code TimePicked), or another request changed the calendar at the same time (code ConcurrentChange).</response>
     [HttpDelete("{id:guid}")]
-    [ProblemCodes(StatusCodes.Status404NotFound, nameof(RemoveTimeResult.NotFound))]
+    [ProblemCodes(StatusCodes.Status404NotFound, "TimeNotFound")]
     [ProblemCodes(StatusCodes.Status409Conflict, nameof(RemoveTimeResult.TimePicked), TrainingProblems.ConcurrentChange)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

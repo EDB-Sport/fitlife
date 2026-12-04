@@ -45,6 +45,29 @@ public sealed partial class JoinMembershipHandlerTests
         Assert.That((again.Joined, _memberships.Stored.Count, _payments.Charges.Count), Is.EqualTo((false, 1, 1)));
     }
 
+    [Test]
+    public async Task Join_AgainTwiceAtOnce_StartsOneMembershipAndChargesOnce()
+    {
+        // Arrange (review on #1239): Afsluttet, and a second rejoin of the same account (a double submit) runs to the end
+        // while the first is between its read and its save
+        JoinMembershipHandler handler = Handler();
+        JoinResult first = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
+        await CancelAsync(first);
+        _clock.SetUtcNow(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        JoinResult? other = null;
+        _memberships.AfterNextFind = async () => other = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        JoinResult again = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
+
+        // Assert: one of them joins, the other is already a member; the ended and one new membership, two charges in all
+        Assert.Multiple(() =>
+        {
+            Assert.That((again.Joined, other?.Joined), Is.EqualTo((false, (bool?)true)));
+            Assert.That((_memberships.Stored.Count, _payments.Charges.Count), Is.EqualTo((2, 2)));
+        });
+    }
+
     // Cancels the stored membership on the clock's day, as CancelMembershipHandler does
     private async Task CancelAsync(JoinResult joined)
     {

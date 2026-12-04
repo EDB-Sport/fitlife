@@ -346,11 +346,15 @@ public sealed partial class JoinMembershipHandlerTests
     {
         public List<Membership> Stored { get; } = [];
 
+        // Runs once, after the next find: another request that gets there between this one's read and its writes
+        public Func<Task>? AfterNextFind { get; set; }
+
         // Copies, as a database does: a change to a membership is stored only when it is saved
         private static Membership Copy(Membership membership)
         {
             var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
             copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            copy.Version = membership.Version;
             return copy;
         }
 
@@ -375,6 +379,13 @@ public sealed partial class JoinMembershipHandlerTests
         {
             // As the MongoDB driver: a cancelled token stops the save
             cancellationToken.ThrowIfCancellationRequested();
+            // As MongoMembershipRepository: only the version the copy was read at is changed (#945)
+            if (Stored.Find(stored => stored.Id == membership.Id) is { } current && current.Version != membership.Version)
+            {
+                throw new ConcurrencyConflictException($"Membership {membership.Id} was saved since version {membership.Version}.");
+            }
+
+            membership.Version++;
             Stored.RemoveAll(stored => stored.Id == membership.Id);
             Stored.Add(Copy(membership));
             saved.Add(pendingEvents);
@@ -386,11 +397,24 @@ public sealed partial class JoinMembershipHandlerTests
             throw new NotSupportedException("Joining never lists the memberships.");
         }
 
-        public Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
+        public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
         {
             // The newest membership is the member's current one (#1041), as MongoMembershipRepository finds it
             Membership? newest = Stored.Where(membership => membership.MemberId == memberId).MaxBy(membership => membership.StartDate);
-            return Task.FromResult(newest);
+            Membership? found = null;
+            if (newest is not null)
+            {
+                found = Copy(newest);
+            }
+
+            Func<Task>? afterFind = AfterNextFind;
+            AfterNextFind = null;
+            if (afterFind is not null)
+            {
+                await afterFind().ConfigureAwait(false);
+            }
+
+            return found;
         }
     }
 }

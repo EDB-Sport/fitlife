@@ -58,7 +58,7 @@ public sealed class JoinMembershipHandler(
             return JoinResult.Success(member, membership);
         }
 
-        return await ChargeFirstFeeAsync(member, membership, cancellationToken).ConfigureAwait(false);
+        return await ChargeFirstFeeAsync(member, membership, today, cancellationToken).ConfigureAwait(false);
     }
 
     // The account is a member already. Its membership is Afsluttet: a new one starts, for the same member, so Booking and
@@ -85,10 +85,10 @@ public sealed class JoinMembershipHandler(
             return JoinResult.AlreadyAMember();
         }
 
-        return await ChargeFirstFeeAsync(member, membership, cancellationToken).ConfigureAwait(false);
+        return await ChargeFirstFeeAsync(member, membership, today, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<JoinResult> ChargeFirstFeeAsync(Member member, Membership membership, CancellationToken cancellationToken)
+    private async Task<JoinResult> ChargeFirstFeeAsync(Member member, Membership membership, DateOnly today, CancellationToken cancellationToken)
     {
         // Charged once the membership is stored, so a paid fee always has a membership. It is stored with Betaling mangler and
         // made active only after the charge is approved: a join stopped before or during the charge leaves no free access.

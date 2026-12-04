@@ -23,6 +23,11 @@
       "description": "When the class session starts, ISO 8601 with an offset.",
       "type": "string",
       "format": "date-time"
+    },
+    "isFromWaitlist": {
+      "description": "Whether the seat came from the waitlist (Ventelisteplads) rather than from the member booking it now. Optional: a message without it is false.",
+      "type": "boolean",
+      "default": false
     }
   },
   "required": [
@@ -37,7 +42,8 @@
       "reservationId": "6741f0c2a9e1b3d4c5f60718",
       "classSessionId": "6741f0c2a9e1b3d4c5f60719",
       "memberId": "6741f0c2a9e1b3d4c5f6071a",
-      "startTime": "2026-12-01T17:00:00+00:00"
+      "startTime": "2026-12-01T17:00:00+00:00",
+      "isFromWaitlist": false
     }
   ]
 }

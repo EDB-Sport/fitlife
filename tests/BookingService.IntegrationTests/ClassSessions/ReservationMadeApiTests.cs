@@ -67,7 +67,7 @@ public sealed class ReservationMadeApiTests
                 Is.EqualTo(new object[]
                 {
                     new ReservationCancelledEvent(cancelledId.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
-                    new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime),
+                    new ReservationMadeEvent(fromWaitlist.Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime, IsFromWaitlist: true),
                 }));
         });
     }

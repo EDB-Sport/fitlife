@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using MembershipService.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -179,6 +180,38 @@ public sealed class CancellationApiTests
             Assert.That(
                 (now.GetProperty("membershipStatus").GetString(), now.GetProperty("startDate").GetString(), now.GetProperty("lastTrainingDay").ValueKind),
                 Is.EqualTo(("Active", Iso(Today), JsonValueKind.Null)));
+        });
+    }
+
+    [Test]
+    public async Task Join_AfterTheMembershipEndedOwingAFee_Returns409WithItsCode()
+    {
+        // Arrange (#1309): cancelled, a monthly charge declined while Opsagt (#920), then Afsluttet with that fee owed
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+        using HttpResponseMessage before = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+        using JsonDocument first = await Body(before).ConfigureAwait(false);
+        Guid memberId = first.RootElement.GetProperty("memberId").GetGuid();
+        using HttpResponseMessage cancelled = await client.PostAsync(CancellationUri, content: null).ConfigureAwait(false);
+        using (IServiceScope scope = App.Services.CreateScope())
+        {
+            IMembershipRepository memberships = scope.ServiceProvider.GetRequiredService<IMembershipRepository>();
+            Membership stored = await memberships.FindByMemberIdAsync(memberId, CancellationToken.None).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The member has just joined.");
+            stored.RegisterDeclinedCharge(Today);
+            await memberships.SaveAsync(stored, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        _clock.Advance(TimeSpan.FromDays(LastTrainingDay.DayNumber - Today.DayNumber + 1));
+
+        // Act
+        using HttpResponseMessage joined = await client.PostAsync(new Uri("/members", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Assert
+        using JsonDocument body = await Body(joined).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That((cancelled.StatusCode, joined.StatusCode), Is.EqualTo((HttpStatusCode.OK, HttpStatusCode.Conflict)));
+            Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("EndedMembershipOwesFee"));
         });
     }
 

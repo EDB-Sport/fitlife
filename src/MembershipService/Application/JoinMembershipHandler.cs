@@ -86,7 +86,8 @@ public sealed class JoinMembershipHandler(
         if (isStaff)
         {
             Membership? membership = await memberships.FindByMemberIdAsync(member.Id, cancellationToken).ConfigureAwait(false);
-            if (membership is not null && membership.Type != MembershipType.Staff)
+            // Also a Personalemedlemskab that ended when the role was taken, and the role was given back (#1162)
+            if (membership is not null && (membership.Type != MembershipType.Staff || membership.LastTrainingDay is not null))
             {
                 membership.BecomeStaff();
                 await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);

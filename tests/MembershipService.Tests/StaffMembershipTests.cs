@@ -81,4 +81,51 @@ public sealed class StaffMembershipTests
         // Assert
         Assert.That((result, membership.LastTrainingDay, membership.StatusOn(Today)), Is.EqualTo((CancelResult.StaffMembershipKept, (DateOnly?)null, MembershipStatus.Active)));
     }
+
+    [Test]
+    public void EndStaffMembership_WhenTheLastStaffRoleIsTaken_IsAfsluttetFromThatDay()
+    {
+        // Arrange: Lucas's decision on #1162, the Personalemedlemskab ends the day the last staff role goes
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+
+        // Act
+        bool ended = membership.EndStaffMembership(Today);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(ended, Is.True);
+            Assert.That(membership.StatusOn(Today), Is.EqualTo(MembershipStatus.Ended));
+            Assert.That(membership.MayBookOn(Today), Is.False);
+            Assert.That(membership.TryStartMonthlyCharge(ChargeDay), Is.False, "an ended membership is never charged");
+        });
+    }
+
+    [Test]
+    public void EndStaffMembership_ForAStandardMembership_ChangesNothing()
+    {
+        // Arrange: a paying Medlem never held a staff role, so there is nothing to end
+        var membership = Membership.Start(Guid.NewGuid(), Joined);
+        membership.MarkPaid();
+
+        // Act
+        bool ended = membership.EndStaffMembership(Today);
+
+        // Assert
+        Assert.That((ended, membership.StatusOn(Today), membership.LastTrainingDay), Is.EqualTo((false, MembershipStatus.Active, (DateOnly?)null)));
+    }
+
+    [Test]
+    public void EndStaffMembership_WhenItHasEnded_ChangesNothing()
+    {
+        // Arrange
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+        membership.EndStaffMembership(Today.AddDays(-5));
+
+        // Act
+        bool ended = membership.EndStaffMembership(Today);
+
+        // Assert
+        Assert.That((ended, membership.LastTrainingDay), Is.EqualTo((false, (DateOnly?)Today.AddDays(-6))));
+    }
 }

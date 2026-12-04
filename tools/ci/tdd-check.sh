@@ -70,7 +70,8 @@ LIST_CMD="${LIST_CMD:-$TEST_CMD --list-tests -v q}"
 SRC_DIR="${SRC_DIR:-src/}"
 read -r -a src_dirs <<< "$SRC_DIR"
 TEST_DIR="${TEST_DIR:-tests/}"
-SRC_FILE_REGEX="${SRC_FILE_REGEX:-\.cs$}"
+# .razor is production code too: a page's markup is behaviour, tested with bUnit (#1276).
+SRC_FILE_REGEX="${SRC_FILE_REGEX:-\.(cs|razor)$}"
 TEST_FILE_REGEX="${TEST_FILE_REGEX:-\.cs$}"
 # Errors that stop the test run before anything is built: no project or solution found, or a failed restore.
 default_setup_errors='error (MSB1003|MSB1009|NU1[0-9]{3}):'

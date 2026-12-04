@@ -143,6 +143,8 @@ If a merge-in (section 2.1) is still needed after the approval and it is clean (
 ### TDD
 Red → green → refactor: write a failing test, make it pass with the simplest code, then clean up while the tests stay green.
 
+CI's `tdd-check` counts `.cs` and `.razor` files under `src/` and `libs/` as production code: a change to a page's markup needs a test too, usually a bUnit one (#1276).
+
 ### Arrange–Act–Assert
 Every test has three parts, in this order:
 - **Arrange:** set up the objects, data and fakes the test needs.

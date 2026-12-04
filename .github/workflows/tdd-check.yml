@@ -51,7 +51,7 @@ jobs:
           TEST_CMD: dotnet test -c Release --blame-hang-timeout 5m --blame-hang-dump-type none
           SRC_DIR: 'src/ libs/' # libs/ is production code too (issue #379)
           TEST_DIR: tests/
-          SRC_FILE_REGEX: '\.cs$'
+          SRC_FILE_REGEX: '\.(cs|razor)$' # .razor markup is production code too (issue #1276)
           TEST_FILE_REGEX: '\.cs$'
           SKIP_MARKERS: '[[,][[:space:]]*(Ignore|Explicit)\b|\bIgnoreReason\b|Assert\.(Ignore|Inconclusive)|\bAssume\.'
 
@@ -68,6 +68,6 @@ jobs:
           TEST_CMD: dotnet test -c Release --blame-hang-timeout 5m --blame-hang-dump-type none
           SRC_DIR: tools/Analyzers/Team.Analyzers/
           TEST_DIR: tools/Analyzers/Team.Analyzers.Tests/
-          SRC_FILE_REGEX: '\.cs$'
+          SRC_FILE_REGEX: '\.(cs|razor)$'
           TEST_FILE_REGEX: '\.cs$'
           SKIP_MARKERS: '[[,][[:space:]]*(Ignore|Explicit)\b|\bIgnoreReason\b|Assert\.(Ignore|Inconclusive)|\bAssume\.'

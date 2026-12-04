@@ -41,7 +41,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 
 | Kind | Name | Notes |
 |---|---|---|
-| Event (consumed) | `ReservationMade` | Queue `notification.reservation-made`. Logs one line with the member id and the correlation ID, and stores the notification with its kind (`ReservationMade`) and time |
+| Event (consumed) | `ReservationMade` | Queue `notification.reservation-made`. Logs one line with the member id and the correlation ID, and stores the notification with its kind (`ReservationMade`) and time. Text: "Din booking på holdet den {start} er bekræftet." For a Ventelisteplads (`isFromWaitlist` true, #1298): "Du har fået en plads fra ventelisten på holdet den {start}. Kan du ikke komme, så afmeld dig, så pladsen går videre." The kind is the same; an event without the field gets the first text |
 | Event (consumed) | `ReservationCancelled` | Queue `notification.reservation-cancelled`. One notification to the member, id `reservation-cancelled:<reservationId>` |
 | Event (consumed) | `ClassSessionCancelled` | Queue `notification.class-session-cancelled`. One notification per listed member, id `class-session-cancelled:<classSessionId>:<memberId>`; none when the list is empty |
 | Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed member, reserved (`memberIds`) or waitlisted (`waitlistedMemberIds`, optional, #1025), id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; a waitlisted member is told they are still on the waitlist; none when both lists are empty |

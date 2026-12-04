@@ -38,7 +38,7 @@ The portal is at http://localhost:8080 through the gateway. In the local stack, 
 
 | Demo role | In the portal | Through `/mcp` |
 |---|---|---|
-| Medlem | `/hold`, `/mine-hold`, `/mit-medlemskab`, `/overblik`: sign up for a hold, cancel, join and leave a waitlist; pause, end the pause, cancel the membership, "Betal nu" | `list_class_sessions` and the five member tools |
+| Medlem | `/hold`, `/mine-hold`, `/mit-medlemskab`, `/overblik`: sign up for a hold, cancel, join and leave a waitlist; pause, end the pause, cancel the membership and take the cancellation back, "Betal nu" | `list_class_sessions` and the five member tools |
 | Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog), and as a member (#1140) the Medlem pages, without "Betal nu" or cancelling the free membership | `list_class_sessions` and the five member tools |
 | Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` and the five member tools |
 
@@ -60,7 +60,8 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 1. Pause: pick "Pause fra" and "Pause til" and press "Sæt på pause": "Dit medlemskab er sat på pause." and the period is shown.
 2. End the pause: press "Afslut pause": "Din pause er afsluttet."
 3. Cancel: press "Opsig medlemskab", read the question and press "Bekræft opsigelse": "Dit medlemskab er opsagt. Sidste træningsdag er …", and the status is "Opsagt".
-4. Betaling mangler: sign up a third member at `/bliv-medlem` with "Lokal test: afvis den første betaling" ticked (compose only, see [Mock server](deploy/compose/README.md#mock-server)). `/mit-medlemskab` shows the status "Betaling mangler" and "Betal nu". Press it: "Din betaling er modtaget." and the status is "Aktiv".
+4. Take it back: press "Træk opsigelsen tilbage", read the question and press "Bekræft": "Din opsigelse er trukket tilbage.", the status is "Aktiv" again and the last training day is gone (#1292).
+5. Betaling mangler: sign up a third member at `/bliv-medlem` with "Lokal test: afvis den første betaling" ticked (compose only, see [Mock server](deploy/compose/README.md#mock-server)). `/mit-medlemskab` shows the status "Betaling mangler" and "Betal nu". Press it: "Din betaling er modtaget." and the status is "Aktiv".
 
 **5. Staff: move and cancel a class session.** Schedule a class session as in step 3.5, and book it as a member. Then, as the Træner on `/personale/hold`:
 

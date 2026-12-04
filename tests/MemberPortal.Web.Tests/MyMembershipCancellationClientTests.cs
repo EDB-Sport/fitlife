@@ -11,12 +11,14 @@ namespace MemberPortal.Web.Tests;
 
 /// <summary>
 /// The portal cancels the member's own membership with <c>POST api/membership/members/me/cancellation</c> through the
-/// gateway (#210). The real registration, with a stub handler in place of the gateway. The membership's status is in
-/// <see cref="MyMembershipClientTests"/>.
+/// gateway (#210), and takes the cancellation back with <c>DELETE</c> on the same path (#1292). The real registration,
+/// with a stub handler in place of the gateway. The membership's status is in <see cref="MyMembershipClientTests"/>.
 /// </summary>
 public sealed class MyMembershipCancellationClientTests
 {
     private const string Cancellation = """{"lastTrainingDay":"2027-01-31"}""";
+
+    private const string ActiveMembership = """{"memberId":"0b7d8c55-6f1e-4b8e-9a39-2a3c3f1f6a10","membershipType":"Standard","membershipStatus":"Active","isActive":true,"startDate":"2026-11-03"}""";
 
     [Test]
     public async Task CancelAsync_PostsToMembershipThroughTheGatewayWithoutABody()
@@ -91,6 +93,64 @@ public sealed class MyMembershipCancellationClientTests
     }
 
     [Test]
+    public async Task WithdrawCancellationAsync_DeletesTheCancellationThroughTheGatewayWithoutABody()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, ActiveMembership);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await WithdrawCancellation(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Delete));
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/membership/members/me/cancellation")));
+        Assert.That(gateway.HadBody, Is.False);
+    }
+
+    [Test]
+    public async Task WithdrawCancellationAsync_On200_ReturnsTheMembership()
+    {
+        // Arrange: Membership answers with the body of GET /members/me (#1289)
+        using var gateway = new StubGateway(HttpStatusCode.OK, ActiveMembership);
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClientResult<MyMembershipResponse> answer = await WithdrawCancellation(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer.IsOk, Is.True);
+        Assert.That(answer.Value?.MembershipStatus, Is.EqualTo("Active"));
+        Assert.That(answer.Value?.LastTrainingDay, Is.Null);
+    }
+
+    [TestCase("NoCancellationToWithdraw")]
+    [TestCase("LastTrainingDayPassed")]
+    public async Task WithdrawCancellationAsync_On409_ReturnsTheCode(string code)
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, $$"""{"title":"Rejected","status":409,"code":"{{code}}"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClientResult<MyMembershipResponse> answer = await WithdrawCancellation(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.Conflict, code)));
+    }
+
+    [Test]
+    public async Task WithdrawCancellationAsync_WhenMembershipAnswersAnError_ThrowsMembershipUnavailable()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.InternalServerError, "{}");
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(() => WithdrawCancellation(services), Throws.TypeOf<MembershipUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
     public void MembershipCancellationResponse_HasTheFieldsOfMembershipsContract()
     {
         // Arrange
@@ -101,6 +161,11 @@ public sealed class MyMembershipCancellationClientTests
 
         // Assert
         Assert.That(fields, Is.EqualTo(contract));
+    }
+
+    private static Task<ClientResult<MyMembershipResponse>> WithdrawCancellation(ServiceProvider services)
+    {
+        return services.GetRequiredService<IMembershipClient>().WithdrawCancellationAsync(CancellationToken.None);
     }
 
     private static Task<ClientResult<DateOnly>> Cancel(ServiceProvider services)

@@ -665,6 +665,30 @@ git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
 commit "$repo" "move the test file"
 expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
 
+# 4g. Check 4 runs the suite only on base (#1225): the required `test` job already proves the head green, so
+# tdd-check runs TEST_CMD once, in the base copy, and never in the PR's own checkout.
+# head_runs <repo>: how many TEST_CMD runs had the PR's checkout as their directory, and how many in all.
+head_runs() {
+  local calls="$1.test-runs" status
+  rm -f "$calls"
+  printf '%s\n' 'pwd -P >> "$TEST_RUNS"' 'exec bash run-tests.sh "$@"' > "$1/run-tests-counted.sh"
+  git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
+  out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests-counted.sh" LIST_CMD="bash run-tests.sh --list-tests" \
+    TEST_RUNS="$calls" "$check" 2>&1)
+  status=$?
+  head_count=$(grep -cxF "$(cd "$1" && pwd -P)" "$calls" 2>/dev/null)
+  all_count=$(grep -c . "$calls" 2>/dev/null)
+  return "$status"
+}
+repo=$(feature_pr)
+if head_runs "$repo" && [ "${head_count:-0}" -eq 0 ] && [ "${all_count:-0}" -eq 1 ]; then
+  pass "a feature PR runs the tests once, on base, never on the head (#1225)"
+else
+  fail "a feature PR runs the tests once, on base, never on the head (#1225): ${head_count:-0} run(s) on the head, ${all_count:-0} in all"
+  echo "$out" | sed 's/^/      /'
+fi
+# A refactoring PR keeps its own green run: "refactor PR with a red suite fails" (section 2) still holds.
+
 # 5. The workflow (finding 1 and 3)
 wf() { grep -qE "$2" "$workflow" && echo "PASS  $1" || { echo "FAIL  $1: '$2' not in $workflow"; failures=$((failures + 1)); }; }
 wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, labeled, unlabeled\]'

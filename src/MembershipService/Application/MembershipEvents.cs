@@ -47,10 +47,11 @@ public static class MembershipEvents
     /// <summary><c>MembershipCancelled</c> for the member's cancellation.</summary>
     /// <param name="memberId">The member whose membership is cancelled.</param>
     /// <param name="lastTrainingDay">The last day the member may train.</param>
+    /// <param name="cancelledAt">When it was cancelled.</param>
     /// <returns>The pending event.</returns>
-    public static PendingEvent MembershipCancelled(Guid memberId, DateOnly lastTrainingDay)
+    public static PendingEvent MembershipCancelled(Guid memberId, DateOnly lastTrainingDay, DateTimeOffset cancelledAt)
     {
-        return Pending(new MembershipCancelledEvent(memberId.ToString(), lastTrainingDay));
+        return Pending(new MembershipCancelledEvent(memberId.ToString(), lastTrainingDay, cancelledAt));
     }
 
     /// <summary><c>MembershipCancellationWithdrawn</c> for the member who took back their cancellation (#1289).</summary>

@@ -68,6 +68,7 @@ public sealed class MembershipEventsTests
         {
             MembershipPaused paused => MembershipEvents.Pending(paused),
             MembershipCancelled cancelled => MembershipEvents.Pending(cancelled),
+            MembershipCancellationWithdrawn withdrawn => MembershipEvents.Pending(withdrawn),
             PaymentFailed failed => MembershipEvents.Pending(failed),
             PaymentDeadlinePassed passed => MembershipEvents.Pending(passed),
             _ => throw new ArgumentException($"{integrationEvent.GetType().Name} is none of Membership's events.", nameof(integrationEvent)),

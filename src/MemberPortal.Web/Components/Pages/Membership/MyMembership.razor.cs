@@ -254,7 +254,10 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         return MembershipTexts.Cancelled(Day(lastTrainingDay));
     }
 
-    /// <summary>The fields of the pause form (#1108): the first month, and how many whole months, at least one.</summary>
+    /// <summary>
+    /// The fields of the pause form (#1108): the first month, and how many whole months, at least one and at most
+    /// <see cref="MaxPauseMonths"/>, so the last day never leaves the calendar.
+    /// </summary>
     internal sealed class PauseForm
     {
         [Required(ErrorMessage = MembershipTexts.PauseFromMonthRequired)]
@@ -262,6 +265,10 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
         [Required(ErrorMessage = MembershipTexts.PauseMonthsRequired)]
         [Range(1, int.MaxValue, ErrorMessage = MembershipTexts.PauseAtLeastOneMonth)]
+        [AtMost(MaxPauseMonths, ErrorMessage = MembershipTexts.PauseAtMostTwelveMonths)]
         public int? Months { get; set; }
+
+        // The form's own limit, as many months as the list of first months offers; Membership's rule may be stricter (#1275)
+        private const int MaxPauseMonths = 12;
     }
 }

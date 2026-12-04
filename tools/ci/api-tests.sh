@@ -204,8 +204,9 @@ rabbitmq_outage() {
     result=1
   fi
 
-  # Membership publishes the kept MembershipPaused once RabbitMQ is back, and Notification logs it (the pause starts next
-  # month, after every seat one can book, so Booking has no seat to free that would show it, #1108)
+  # Membership publishes the kept MembershipPaused once RabbitMQ is back, and Notification logs it. A pause starts next
+  # month at the earliest (#1108), and until about the 4th of a month the 28 days one can book end before it, so no seat
+  # inside it can be reserved then; the step checks the notice, which every run has, instead of Booking freeing a seat
   if [ "$paused" = 1 ] && [ -n "$pauses_before" ]; then
     until=$((SECONDS + outage_wait))
     while now=$(notices "$admin" "$member" MembershipPaused) && [ "$now" -le "$pauses_before" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done

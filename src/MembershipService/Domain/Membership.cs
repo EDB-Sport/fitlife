@@ -86,6 +86,21 @@ public sealed class Membership
     public bool IsActive => Status == MembershipStatus.Active;
 
     /// <summary>
+    /// The first fee at Indmeldelse (#1294, Lucas's decision in #1176): the share of the monthly fee for the days left of the
+    /// joining month, the joining day included, rounded to whole øre (half an øre up). Joining on the 1st pays the full fee;
+    /// the monthly charge on the 1st (Opkrævning) is always the full fee.
+    /// </summary>
+    /// <param name="monthlyFeeDkk">The monthly fee in Danish kroner.</param>
+    /// <param name="joiningDay">The day the member joins.</param>
+    /// <returns>The first fee in Danish kroner, with at most two decimals.</returns>
+    public static decimal FirstFee(decimal monthlyFeeDkk, DateOnly joiningDay)
+    {
+        int daysInMonth = DateTime.DaysInMonth(joiningDay.Year, joiningDay.Month);
+        int daysLeft = daysInMonth - joiningDay.Day + 1;
+        return decimal.Round(monthlyFeeDkk * daysLeft / daysInMonth, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
     /// A new membership starts the day the member joins, with Betaling mangler until the first fee is paid
     /// (<see cref="MarkPaid"/>), so an interrupted join never gives access without a paid fee (TO-BE-kontekst §8, UC5).
     /// </summary>

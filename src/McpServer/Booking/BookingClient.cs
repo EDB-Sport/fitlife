@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace McpServer.Booking;
 
 /// <summary>
-/// Booking's class schedule (<c>GET class-sessions</c>), the member's own reservations (<c>GET reservations/mine</c>, #704), and the
+/// Booking's class schedule (<c>GET class-sessions</c>), one class session (<c>GET class-sessions/{id}</c>, #1293), the member's own reservations (<c>GET reservations/mine</c>, #704), and the
 /// member's reserve, cancel, join and leave the waitlist (#705), reached
 /// through the gateway's route <c>api/booking</c> (#213), over a typed client. A member's call carries the caller's own token and gives a
 /// rejection back with its status and <c>code</c>; every other failure becomes a <see cref="BookingUnavailableException"/>.
@@ -59,6 +59,39 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         }
 
         return sessions;
+    }
+
+    /// <inheritdoc />
+    public async Task<ClassSession?> GetClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri($"{ClassSessionsPath}/{classSessionId}", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<ClassSession>(cancellationToken).ConfigureAwait(false)
+                ?? throw new BookingUnavailableException("Booking's answer is empty.");
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+        catch (IOException exception)
+        {
+            throw new BookingUnavailableException("The connection to Booking ended before the answer was read.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new BookingUnavailableException("Booking's answer can't be read.", exception);
+        }
     }
 
     // The class schedule's path with the filters and the window it is asked for; Booking applies its defaults for what is left out

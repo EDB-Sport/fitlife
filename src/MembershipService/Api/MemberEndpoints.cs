@@ -19,7 +19,8 @@ public static class MemberEndpoints
 
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
-    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity. A status is the status on today, the UTC date.
+    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
+    /// <c>GET /members/first-fee</c>, which <c>/bliv-medlem</c> reads before the person has an account (#1294). A status is the status on today, the UTC date.
     /// </summary>
     /// <param name="app">The routes.</param>
     /// <returns>The routes.</returns>
@@ -61,7 +62,7 @@ public static class MemberEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd), ConcurrentChangeExceptionHandler.Code));
         members.MapCancellationEndpoints();
-        return app;
+        return MapFirstFee(app);
     }
 
     // Every route here, and the choice in MemberNameEndpoints, reads the account id. A valid token without one (no `sub`) is answered 401, as before #368,
@@ -74,6 +75,23 @@ public static class MemberEndpoints
         }
 
         return await next(context).ConfigureAwait(false);
+    }
+
+    // Outside the group: open, and read before there is an account id (#1294)
+    private static IEndpointRouteBuilder MapFirstFee(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/members/first-fee", GetFirstFee)
+            .AllowAnonymous()
+            .WithTags("Members")
+            .WithName("GetFirstFee")
+            .WithSummary("What the first fee at Indmeldelse costs today, pro rata for the days left of the month, and the monthly fee after it");
+        return app;
+    }
+
+    private static Ok<FirstFeeResponse> GetFirstFee(MembershipFee fee, TimeProvider clock)
+    {
+        // Today as the join sees it: the UTC date
+        return TypedResults.Ok(new FirstFeeResponse(fee.FirstFeeOn(MembershipLookup.Today(clock)), fee.MonthlyFeeDkk));
     }
 
     private static async Task<Results<Created<MemberResponse>, ProblemHttpResult, ValidationProblem>> Join(

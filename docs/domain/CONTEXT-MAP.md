@@ -124,7 +124,7 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 
 | Event (past tense) | Danish name | Published by | Consumed by | What the consumer does | Schema |
 |---|---|---|---|---|---|
-| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist | `contracts/events/reservation-made.schema.json` |
+| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist (`isFromWaitlist`, #1297) | `contracts/events/reservation-made.schema.json` |
 | `ReservationCancelled` | BookingAfmeldt | Booking | Notification | Confirms the cancellation | `contracts/events/reservation-cancelled.schema.json` |
 | `ClassSessionCancelled` | HoldAflyst | Booking | Notification | Tells everyone reserved or waitlisted | `contracts/events/class-session-cancelled.schema.json` |
 | `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved (cancelling is free) or waitlisted (#1025) | `contracts/events/class-session-changed.schema.json` |

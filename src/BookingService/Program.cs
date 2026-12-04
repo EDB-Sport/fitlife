@@ -44,6 +44,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
+    builder.Services.AddScoped<GetClassSessionQueryHandler>(); // one class session, for the MCP server's confirmation (#1293)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
     // Booking's events to RabbitMQ (#192, #242): saved with the class session, published by the job, so a RabbitMQ outage
     // loses none (#980). RabbitMq:Username and RabbitMq:Password come from Vault; nothing connects until the first publish

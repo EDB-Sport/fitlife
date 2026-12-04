@@ -28,6 +28,10 @@
 
     @if (!PaymentIsMissing && !AccountMadeButNotJoined)
     {
+        @if (FirstFee is not null)
+        {
+            <p id="first-fee">@AccountTexts.FirstFee(FirstFee.FirstFeeDkk, FirstFee.MonthlyFeeDkk)</p>
+        }
         <div class="form-card">
             <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">
                 <DataAnnotationsValidator />

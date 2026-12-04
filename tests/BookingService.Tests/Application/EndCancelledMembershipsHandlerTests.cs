@@ -77,6 +77,31 @@ public sealed class EndCancelledMembershipsHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_AfterTheCancellationWasTakenBack_KeepsTheSeatsAfterTheOldLastTrainingDay()
+    {
+        // Arrange: Opsigelse trukket tilbage before the last training day (#1290), and the day after it has come
+        var booked = new FakeTimeProvider(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
+        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero), booked);
+        TheMembersClassSessionsAre(dayAfter);
+        var withdrawn = new MembershipCancellationWithdrawnSubscriber(_cancelledMemberships, NullLogger<MembershipCancellationWithdrawnSubscriber>.Instance);
+        await withdrawn.HandleAsync(
+            new FitLife.Messaging.Events.MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero)),
+            CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        int ended = await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(ended, Is.Zero);
+            Assert.That(dayAfter.Reservations.Select(reservation => reservation.MemberId), Is.EqualTo(new[] { _memberId }));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.That(_cancelledMemberships.Stored, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_AFreedSeat_PublishesTheCancelNotLateAndTheSeatTheFirstWaitlistEntryGot()
     {
         // Arrange

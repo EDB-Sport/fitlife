@@ -100,6 +100,27 @@ public sealed class ChangeClassSessionCapacityApiTests
     }
 
     [Test]
+    public async Task PutCapacity_OverTheLimit_ReturnsBadRequestAndSavesNothing()
+    {
+        // Arrange (#1206): a class session has at most 200 seats
+        using BookingApiFactory factory = Factory();
+        ClassSession classSession = await StoredAsync(factory).ConfigureAwait(false);
+        using HttpClient client = ClientWithRole(factory, FitLifeRoles.Traener);
+
+        // Act
+        using HttpResponseMessage response = await client.PutAsJsonAsync(CapacityOf(classSession.Id), new ChangeCapacityRequest(201)).ConfigureAwait(false);
+
+        // Assert
+        (HttpStatusCode Status, string? Code) problem = await StatusAndCodeAsync(response).ConfigureAwait(false);
+        ClassSession? stored = await ReadAsync(factory, classSession.Id).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(problem, Is.EqualTo((HttpStatusCode.BadRequest, "CapacityOverLimit")));
+            Assert.That(stored?.Capacity, Is.EqualTo(new Capacity(2)));
+        });
+    }
+
+    [Test]
     public async Task PutCapacity_OnACancelledClassSession_ReturnsConflict()
     {
         // Arrange

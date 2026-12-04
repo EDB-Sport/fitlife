@@ -10,7 +10,7 @@ namespace MemberPortal.Web.Components.Pages.Booking;
 /// <summary>
 /// The page <c>/personlig-traening</c> (#1144): the free times for personal training, for anyone. The person chooses a trainer, a
 /// centre, a day and a time, and a logged-in member books it. Every choice is in the address, so the page renders statically and
-/// works without a script. Booking decides when "Book" is pressed; the page shows its answer as a sentence.
+/// works without a script. Booking decides when "Tilmeld" is pressed; the page shows its answer as a sentence.
 /// Times are shown as Booking sends them, as on <see cref="ClassSchedule"/>.
 /// </summary>
 /// <param name="bookingClient">Booking, through the gateway.</param>
@@ -29,21 +29,21 @@ public partial class PersonalTrainingTimes(IBookingClient bookingClient)
     public const string NoMatchSentence = "Der er ingen ledige tider, der passer. Vælg en anden træner eller et andet center.";
 
     /// <summary>Shown in place of the chosen time before one is chosen.</summary>
-    public const string ChooseSentence = "Vælg en tid for at booke.";
+    public const string ChooseSentence = "Vælg en tid for at tilmelde dig.";
 
     /// <summary>Shown when the chosen time is taken, removed or past.</summary>
     public const string GoneSentence = "Tiden er ikke længere ledig. Vælg en anden.";
 
     /// <summary>Booking's <c>TooFarAhead</c>.</summary>
-    public const string TooFarAheadSentence = "Tiden kan først bookes 4 uger før.";
+    public const string TooFarAheadSentence = "Tiden kan først tilmeldes 4 uger før.";
 
     /// <summary>Booking's <c>MemberAlreadyHasReservation</c>.</summary>
-    public const string AlreadyBookedSentence = "Du har allerede booket tiden.";
+    public const string AlreadyBookedSentence = "Du er allerede tilmeldt tiden.";
 
     /// <summary>Shown when Booking reserved the time.</summary>
-    public const string BookedSentence = "Du har booket personlig træning.";
+    public const string BookedSentence = "Du er tilmeldt personlig træning.";
 
-    /// <summary>The form "Book" posts.</summary>
+    /// <summary>The form "Tilmeld" posts.</summary>
     public const string BookFormName = "book-tid";
 
     private const string DayFormat = "yyyy-MM-dd";
@@ -106,7 +106,7 @@ public partial class PersonalTrainingTimes(IBookingClient bookingClient)
     {
         try
         {
-            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
             FreeTimes = [.. sessions.Where(session => session.IsPersonalTraining && !session.IsCancelled && session.FreeSeats > 0)];
         }
         catch (BookingUnavailableException)
@@ -194,7 +194,7 @@ public partial class PersonalTrainingTimes(IBookingClient bookingClient)
         return value;
     }
 
-    // "Book": the time in the address
+    // "Tilmeld": the time in the address
     private async Task BookAsync()
     {
         ErrorSentence = null;

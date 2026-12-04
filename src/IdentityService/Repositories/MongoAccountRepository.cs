@@ -100,6 +100,18 @@ public sealed class MongoAccountRepository : IAccountRepository, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task<bool> SavePasswordHashAsync(Account account, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        UpdateResult result = await _accounts.UpdateOneAsync(
+            stored => stored.Id == account.Id,
+            Builders<AccountDocument>.Update.Set(stored => stored.PasswordHash, account.PasswordHash),
+            options: null,
+            cancellationToken).ConfigureAwait(false);
+        return result.MatchedCount == 1;
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         _indexLock.Dispose();

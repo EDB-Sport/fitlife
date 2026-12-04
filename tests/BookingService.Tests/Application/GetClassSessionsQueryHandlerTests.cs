@@ -6,7 +6,8 @@ using Moq;
 
 namespace BookingService.Tests.Application;
 
-/// <summary>The class schedule: upcoming class sessions with their free seats and the names of their centre and class type (#254).</summary>
+/// <summary>The class schedule: a window of days, today and the next 27 unless the caller names them (#254, #1205).</summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class GetClassSessionsQueryHandlerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
@@ -34,24 +35,107 @@ public sealed class GetClassSessionsQueryHandlerTests
         Stored(classSession);
 
         // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
+        GetClassSessionsResult result = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(schedule.Single().FreeSeats, Is.EqualTo(2));
+        Assert.That(result.ClassSessions.Single().FreeSeats, Is.EqualTo(2));
     }
 
     [Test]
-    public async Task Handle_AsksForClassSessionsThatStartAfterNow()
+    public async Task Handle_WithoutAWindow_AsksForTodayAndTheNext27Days()
     {
         // Arrange
         Stored();
-        var centerId = Guid.NewGuid();
 
         // Act
-        await Handler().Handle(new GetClassSessionsQuery(centerId), CancellationToken.None).ConfigureAwait(false);
+        await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: from today's start, which is before now, so from just after now (a class session starting this instant
+        // is not upcoming); to the start of the 28th day
+        _classSessions.Verify(
+            repository => repository.ListInWindowAsync(null, null, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WithFromAndTo_AsksForThoseDays()
+    {
+        // Arrange
+        Stored();
+
+        // Act
+        await Handler().Handle(new GetClassSessionsQuery(CenterId: null, From: new DateOnly(2026, 12, 4), To: new DateOnly(2026, 12, 6)), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: midnight to midnight, the last day included
+        _classSessions.Verify(
+            repository => repository.ListInWindowAsync(
+                null,
+                null,
+                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WithFromButNoTo_AsksForTheNext28DaysFromThatDay()
+    {
+        // Arrange
+        Stored();
+
+        // Act
+        await Handler().Handle(new GetClassSessionsQuery(CenterId: null, From: new DateOnly(2026, 12, 4)), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        _classSessions.Verify(repository => repository.ListAsync(centerId, Now, It.IsAny<CancellationToken>()), Times.Once);
+        _classSessions.Verify(
+            repository => repository.ListInWindowAsync(
+                null,
+                null,
+                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WhenToIsBeforeFrom_IsRejectedAndReadsNothing()
+    {
+        // Act
+        GetClassSessionsResult result = await Handler().Handle(
+            new GetClassSessionsQuery(CenterId: null, From: new DateOnly(2026, 12, 10), To: new DateOnly(2026, 12, 9)),
+            CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(GetClassSessionsOutcome.WindowEndsBeforeStart));
+        _classSessions.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task Handle_WhenTheWindowIsLongerThan62Days_IsRejectedAndReadsNothing()
+    {
+        // Act: the 1st of December to the 1st of February is 63 days
+        GetClassSessionsResult result = await Handler().Handle(
+            new GetClassSessionsQuery(CenterId: null, From: new DateOnly(2026, 12, 1), To: new DateOnly(2027, 2, 1)),
+            CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(result.Outcome, Is.EqualTo(GetClassSessionsOutcome.WindowTooLong));
+        _classSessions.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task Handle_WithAClassType_AsksTheRepositoryForIt()
+    {
+        // Arrange: the Holdtype filter is the MongoDB query's (#1205)
+        Stored();
+
+        // Act
+        await Handler().Handle(new GetClassSessionsQuery(CenterId: null, ClassTypeId: Yoga.Id), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        _classSessions.Verify(
+            repository => repository.ListInWindowAsync(null, Yoga.Id, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Test]
@@ -62,10 +146,10 @@ public sealed class GetClassSessionsQueryHandlerTests
         Stored(classSession);
 
         // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
+        GetClassSessionsResult result = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(schedule, Is.EqualTo(new[]
+        Assert.That(result.ClassSessions, Is.EqualTo(new[]
         {
             new ClassSessionSummary(classSession.Id, Center.Id, "FitLife Center 1", Yoga.Id, "Yoga", "Mette", classSession.StartTime, DurationMinutes: 45, Capacity: 3, FreeSeats: 3, IsCancelled: false),
         }));
@@ -78,52 +162,10 @@ public sealed class GetClassSessionsQueryHandlerTests
         Stored(ClassSessionIn(Guid.NewGuid(), capacity: 3));
 
         // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
+        GetClassSessionsResult result = await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
 
         // Assert
-        Assert.That(schedule.Single().CenterName, Is.Empty);
-    }
-
-    [Test]
-    public async Task Handle_WithAClassType_ReturnsOnlyItsClassSessions()
-    {
-        // Arrange
-        ClassSession yoga = ClassSessionIn(Center.Id, capacity: 3);
-        Stored(yoga, ClassSessionIn(Center.Id, capacity: 3, Spinning.Id));
-
-        // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null, ClassTypeId: Yoga.Id), CancellationToken.None).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(schedule.Select(summary => summary.Id), Is.EqualTo(new[] { yoga.Id }));
-    }
-
-    [Test]
-    public async Task Handle_WithACentreAndAClassType_AsksForTheCentreAndReturnsOnlyTheClassType()
-    {
-        // Arrange
-        ClassSession spinning = ClassSessionIn(Center.Id, capacity: 3, Spinning.Id);
-        Stored(ClassSessionIn(Center.Id, capacity: 3), spinning);
-
-        // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(Center.Id, Spinning.Id), CancellationToken.None).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(schedule.Select(summary => summary.Id), Is.EqualTo(new[] { spinning.Id }));
-        _classSessions.Verify(repository => repository.ListAsync(Center.Id, Now, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Test]
-    public async Task Handle_WithAnUnknownClassType_ReturnsAnEmptyList()
-    {
-        // Arrange
-        Stored(ClassSessionIn(Center.Id, capacity: 3));
-
-        // Act
-        IReadOnlyList<ClassSessionSummary> schedule = await Handler().Handle(new GetClassSessionsQuery(CenterId: null, ClassTypeId: Guid.NewGuid()), CancellationToken.None).ConfigureAwait(false);
-
-        // Assert
-        Assert.That(schedule, Is.Empty);
+        Assert.That(result.ClassSessions.Single().CenterName, Is.Empty);
     }
 
     private static ClassSession ClassSessionIn(Guid centerId, int capacity, Guid? classTypeId = null)
@@ -133,7 +175,7 @@ public sealed class GetClassSessionsQueryHandlerTests
 
     private void Stored(params ClassSession[] classSessions)
     {
-        _classSessions.Setup(repository => repository.ListAsync(It.IsAny<Guid?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(classSessions);
+        _classSessions.Setup(repository => repository.ListInWindowAsync(It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(classSessions);
     }
 
     private GetClassSessionsQueryHandler Handler()

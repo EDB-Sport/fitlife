@@ -6,9 +6,16 @@
 <div class="account-page container py-4">
     <PageHeading Text="Bliv medlem" />
 
-    @if (PaymentIsMissing)
+    @if (AccountMadeButNotJoined)
+    {
+        @* The account exists, but the join didn't finish: the next step is a log-in (#1099) *@
+        <Alert Kind="AlertKind.Error">@ErrorSentences.AccountMadeButNotJoined</Alert>
+        <p><a href="@PortalAuthentication.LogInPath" class="btn btn-primary">Log ind</a></p>
+    }
+    else if (PaymentIsMissing)
     {
         <div class="alert alert-warning" role="status">@ErrorSentences.JoinedButPaymentMissing</div>
+        <p><a href="/mit-medlemskab" class="btn btn-primary">Betal nu</a></p>
     }
     else if (ShowLogInLink)
     {
@@ -19,7 +26,7 @@
         <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
-    @if (!PaymentIsMissing)
+    @if (!PaymentIsMissing && !AccountMadeButNotJoined)
     {
         <div class="form-card">
             <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">

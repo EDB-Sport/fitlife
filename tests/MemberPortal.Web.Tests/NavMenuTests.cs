@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using FitLife.Authentication;
 using MemberPortal.Web.Components.Layout;
@@ -10,7 +11,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine bookinger", "Mit medlemskab"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mit medlemskab", "Mine beskeder"];
 
     public NavMenuTests()
     {
@@ -152,7 +153,33 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineBookinger()
+    public void NavMenu_WhenLoggedIn_LinksSkiftAdgangskodeByTheEmail()
+    {
+        // Arrange (#1195): any role, so a Medlem with no other role too
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find(".account a[href=skift-adgangskode]").TextContent.Trim(), Is.EqualTo("Skift adgangskode"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoSkiftAdgangskode()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=skift-adgangskode]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineHold()
     {
         // Arrange
         AddAuthorization();
@@ -163,7 +190,7 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("a[href=log-ind]").TextContent.Trim(), Is.EqualTo("Log ind"));
         Assert.That(cut.Find("a[href=bliv-medlem]").TextContent.Trim(), Is.EqualTo("Bliv medlem"));
-        Assert.That(cut.FindAll("a[href=mine-bookinger]"), Is.Empty);
+        Assert.That(cut.FindAll("a[href=mine-hold]"), Is.Empty);
     }
 
     [Test]
@@ -181,7 +208,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedIn_ShowsMineBookinger()
+    public void NavMenu_WhenLoggedIn_ShowsMineHold()
     {
         // Arrange: the link is hidden by log-in state only, never by role (decision O14)
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -190,7 +217,33 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+        Assert.That(cut.Find("a[href=mine-hold]").TextContent.Trim(), Is.EqualTo("Mine hold"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMineBeskeder()
+    {
+        // Arrange: the member's own notifications (#1028), hidden by log-in state like the other member pages
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=mine-beskeder]").TextContent.Trim(), Is.EqualTo("Mine beskeder"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoMineBeskeder()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=mine-beskeder]"), Is.Empty);
     }
 
     [Test]
@@ -351,6 +404,37 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("a.brand").GetAttribute("href"), Is.EqualTo(string.Empty));
         Assert.That(cut.Find("a.brand").TextContent.Trim(), Is.EqualTo("fitlife"));
+    }
+
+    [Test]
+    public void NavMenu_TheLogo_IsInABannerLandmark()
+    {
+        // Arrange: axe's region rule wants all page content in a landmark (#965)
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("header.top-row a.brand").TextContent.Trim(), Is.EqualTo("fitlife"));
+    }
+
+    [Test]
+    public void NavMenu_WhenLoggedIn_TheNameAndLogUd_AreInAComplementaryLandmark()
+    {
+        // Arrange: axe's region rule wants all page content in a landmark (#965)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test");
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert: the name and Log ud are a landmark of their own, beside the menu
+        IElement account = cut.Find("aside[aria-label=Konto]");
+        Assert.Multiple(() =>
+        {
+            Assert.That(account.QuerySelector(".logged-in-email")?.TextContent, Is.EqualTo("medlem@fitlife.test"));
+            Assert.That(account.QuerySelector("form[action=log-ud] button[type=submit]")?.TextContent, Is.EqualTo("Log ud"));
+        });
     }
 
     private sealed class FakeAntiforgery : AntiforgeryStateProvider

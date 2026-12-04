@@ -15,6 +15,9 @@ public enum ChangeCapacityResult
     /// <summary>The new capacity is under 1 seat.</summary>
     CapacityUnderOne,
 
+    /// <summary>The new capacity is over <see cref="Capacity.Max"/> seats (#1206).</summary>
+    CapacityOverLimit,
+
     /// <summary>The new capacity is under the number of reservations; no reservation is cancelled to make room.</summary>
     CapacityUnderReservations,
 

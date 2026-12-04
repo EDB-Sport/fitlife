@@ -23,10 +23,14 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
 {
     private static readonly Guid MemberId = new("7c9e6679-7425-40de-944b-e07fc1f90ae7");
     private static readonly DateTimeOffset ExpiresAt = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string[] TimeAndText = ["Tid", "Tekst"];
+
+    private static readonly string[] CancelledRow = ["30-11-2026 09:05 | Din booking er afmeldt."];
+
     private static readonly string[] TwoRows =
     [
-        "ReservationMade | 30-11-2026 09:05 | Du har fået en plads på Hold.",
-        "MembershipPaused | 29-11-2026 14:30 | Dit medlemskab er sat på pause.",
+        "30-11-2026 09:05 | Du har fået en plads på Hold.",
+        "29-11-2026 14:30 | Dit medlemskab er sat på pause.",
     ];
 
     private readonly FakeNotificationClient _notifications = new();
@@ -66,6 +70,24 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
         {
             Assert.That(_notifications.MemberId, Is.EqualTo(MemberId.ToString()));
             Assert.That(Rows(cut), Is.EqualTo(TwoRows));
+        });
+    }
+
+    [Test]
+    public void StatusPage_ARowOfAReservationCancelled_ShowsNoEnglishEventType()
+    {
+        // Arrange (#1019): as on the staff page since #894, the person sees the time and the Danish text, not a code name
+        _notifications.Entries = [Entry("notification-1", "ReservationCancelled", "Din booking er afmeldt.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
+        IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
+
+        // Act
+        PressUpdate(cut);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.FindAll("#delivery-log thead th").Select(header => header.TextContent.Trim()), Is.EqualTo(TimeAndText));
+            Assert.That(Rows(cut), Is.EqualTo(CancelledRow));
         });
     }
 

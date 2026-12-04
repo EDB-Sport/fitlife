@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TrainingService\TrainingService.csproj" />
+    <ProjectReference Include="..\FitLife.Logging.Testing\FitLife.Logging.Testing.csproj" />
   </ItemGroup>
 
 </Project>

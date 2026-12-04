@@ -19,6 +19,8 @@
     <PackageReference Include="NLog.Web.AspNetCore" />
     <PackageReference Include="NLog.Targets.Loki" />
     <PackageReference Include="MongoDB.Driver" />
+    <!-- Time-out, retry and circuit breaker on the call to Membership (#1028) -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +31,13 @@
     <!-- Shared code: /health's answer with the service's version (#716) -->
     <ProjectReference Include="$(RepoRoot)libs/FitLife.Health/FitLife.Health.csproj" />
     <ProjectReference Include="$(RepoRoot)libs/FitLife.Messaging/FitLife.Messaging.csproj" />
+    <!-- Shared code: the problem details' code and its values in the OpenAPI document (#785) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.OpenApi/FitLife.OpenApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests shorten the resilience delays through an internal overload (#1028) -->
+    <InternalsVisibleTo Include="NotificationService.Tests" />
   </ItemGroup>
 
   <ItemGroup>

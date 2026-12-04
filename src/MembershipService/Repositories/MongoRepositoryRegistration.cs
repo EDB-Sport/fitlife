@@ -1,4 +1,5 @@
 using FitLife.Configuration.Repositories;
+using MembershipService.Application;
 using MembershipService.Domain;
 
 namespace MembershipService.Repositories;
@@ -17,6 +18,7 @@ public static class MongoRepositoryRegistration
         services.AddMongoDatabase();
         services.AddSingleton<IMemberRepository, MongoMemberRepository>();
         services.AddSingleton<IMembershipRepository, MongoMembershipRepository>();
+        services.AddSingleton<IPendingEventRepository, MongoPendingEventRepository>();
         return services;
     }
 }

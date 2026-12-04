@@ -17,6 +17,7 @@ namespace MemberPortal.Web.Tests;
 public sealed class StaffClassSessionsTests : BunitContext
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset ClockNow = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
     private static readonly Guid AarhusId = new("aaaaaaaa-1111-4111-8111-111111111111");
     private static readonly Guid SpinningId = new("bbbbbbbb-2222-4222-8222-222222222222");
     private static readonly ClassSessionResponse Spinning = new(
@@ -27,6 +28,7 @@ public sealed class StaffClassSessionsTests : BunitContext
     public StaffClassSessionsTests()
     {
         Services.AddSingleton<IBookingClient>(_booking);
+        Services.AddSingleton<TimeProvider>(new FixedClock(ClockNow));
         _booking.ClassSessions = [Spinning];
     }
 
@@ -44,6 +46,25 @@ public sealed class StaffClassSessionsTests : BunitContext
             Assert.That(Options(cut, "#class-type"), Is.EqualTo("Spinning"));
             Assert.That(cut.FindAll("#instructor, #starts-at, #duration, #capacity"), Has.Count.EqualTo(4));
             Assert.That(cut.Find("form.schedule button[type=submit]").TextContent.Trim(), Is.EqualTo("Planlæg hold"));
+        });
+    }
+
+    [Test]
+    public void StaffClassSessions_TheInputsCarryTheUpperLimits()
+    {
+        // Act (#1206): the browser refuses a value over the limit before a request
+        IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
+        IElement row = cut.Find("tr.class-session");
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#instructor").GetAttribute("maxlength"), Is.EqualTo("100"));
+            Assert.That(cut.Find("#starts-at").GetAttribute("max"), Is.EqualTo("2027-12-03T12:00"));
+            Assert.That(cut.Find("#duration").GetAttribute("max"), Is.EqualTo("240"));
+            Assert.That(cut.Find("#capacity").GetAttribute("max"), Is.EqualTo("200"));
+            Assert.That(row.QuerySelector("form.move input[name=NewStart]")?.GetAttribute("max"), Is.EqualTo("2027-12-03T12:00"));
+            Assert.That(row.QuerySelector("form.capacity input[name=NewCapacity]")?.GetAttribute("max"), Is.EqualTo("200"));
         });
     }
 
@@ -163,6 +184,24 @@ public sealed class StaffClassSessionsTests : BunitContext
         });
     }
 
+    [TestCase("CapacityOverLimit", "Der kan højst være 200 pladser på et hold.")]
+    [TestCase("DurationOverLimit", "Et hold kan højst vare 240 minutter.")]
+    [TestCase("StartTooFarAhead", "Starttiden kan højst være et år frem.")]
+    [TestCase("InstructorNameTooLong", "Instruktørens navn kan højst være 100 tegn.")]
+    public void Create_WhenBookingRejectsWithALimitCode_ShowsTheCodesSentence(string code, string sentence)
+    {
+        // Arrange
+        _booking.StaffAnswer = ClientResult.Problem<int?>(HttpStatusCode.BadRequest, code);
+        IRenderedComponent<StaffClassSessions> cut = Render<StaffClassSessions>();
+        FillIn(cut);
+
+        // Act
+        cut.Find("form.schedule").Submit();
+
+        // Assert
+        Assert.That(cut.Find("[role=alert]").TextContent, Is.EqualTo(sentence));
+    }
+
     [Test]
     public void Create_WithoutAnInstructor_DoesNotCallBooking()
     {
@@ -240,6 +279,7 @@ public sealed class StaffClassSessionsTests : BunitContext
         {
             Assert.That(input?.GetAttribute("value"), Is.EqualTo("20"));
             Assert.That(input?.GetAttribute("min"), Is.EqualTo("1"));
+            Assert.That(input?.GetAttribute("max"), Is.EqualTo("200"));
             Assert.That(row.QuerySelector($"form.capacity label[for='{input?.Id}']")?.TextContent, Is.EqualTo("Nye pladser Spinning 03-12-2026 17:30"));
             Assert.That(AccessibleName.VisibleOf(Button(row, "form.capacity")), Is.EqualTo("Ret pladser"));
         });
@@ -262,8 +302,10 @@ public sealed class StaffClassSessionsTests : BunitContext
         });
     }
 
-    [TestCase("CapacityUnderReservations", "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.")]
+    [TestCase("CapacityUnderReservations", "Der er flere tilmeldinger end pladser. Vælg mindst lige så mange pladser, som der er tilmeldinger.")]
     [TestCase("CapacityUnderOne", "Pladser skal være mindst 1.")]
+    [TestCase("CapacityOverLimit", "Der kan højst være 200 pladser på et hold.")]
+    [TestCase("StartTooFarAhead", "Starttiden kan højst være et år frem.")]
     [TestCase("ClassSessionCancelled", "Holdet er allerede aflyst.")]
     [TestCase("ClassSessionStarted", "Holdet er gået i gang og kan ikke ændres.")]
     public void ForCode_OfAChangedCapacity_IsTheCodesSentence(string code, string sentence)
@@ -295,5 +337,13 @@ public sealed class StaffClassSessionsTests : BunitContext
         cut.Find("#starts-at").Change("2026-12-10T18:00");
         cut.Find("#duration").Change("45");
         cut.Find("#capacity").Change("16");
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            return now;
+        }
     }
 }

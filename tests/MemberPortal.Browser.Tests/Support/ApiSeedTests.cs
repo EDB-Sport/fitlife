@@ -9,10 +9,10 @@ namespace MemberPortal.Browser.Tests.Support;
 /// Proves the browser flows' set-up over HTTP (#937) without a stack: a recording <see cref="HttpMessageHandler"/> answers
 /// as the gateway's Identity, Membership and Booking routes do (tests/postman/e2e/*), and each test asserts the request
 /// <see cref="ApiSeed"/> sent: the trainer's log-in, the class session it schedules, the fresh member's account and
-/// membership, and the clean-up. The flows themselves run only with <c>FITLIFE_BROWSER_TESTS=1</c>; these tests run in
-/// every test run.
+/// membership, the seat it reserves for that member (#964), and the clean-up. The flows themselves run only with
+/// <c>FITLIFE_BROWSER_TESTS=1</c>; these tests run in every test run.
 /// </summary>
-public sealed class ApiSeedTests
+public sealed partial class ApiSeedTests
 {
     private static readonly Uri BaseAddress = new("http://localhost:8080", UriKind.Absolute);
 
@@ -186,6 +186,40 @@ public sealed class ApiSeedTests
     }
 
     /// <summary>
+    /// A seat for the member the helper registered (#964): Booking gives it to the member's own token, so the flow can
+    /// open <c>/mine-bookinger</c> with a booking the browser did not make.
+    /// </summary>
+    /// <returns>A task that completes when the request is proven.</returns>
+    [Test]
+    public async Task ReserveSeat_AMemberTheHelperRegistered_ReservesTheSeatWithTheMembersToken()
+    {
+        using var handler = new RecordingHandler((request, body) => (request.Method, PathOf(request)) switch
+        {
+            (var method, "/api/identity/accounts") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.Created, new { id = Guid.NewGuid(), email = EmailIn(body), roles = MedlemRoles }),
+            (var method, "/api/identity/tokens") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.OK, new { accessToken = $"token-{EmailIn(body)}" }),
+            (var method, "/api/membership/members") when method == HttpMethod.Post =>
+                Json(HttpStatusCode.Created, new { memberId = Guid.NewGuid(), isActive = true }),
+            (var method, var path) when method == HttpMethod.Post && string.Equals(path, $"/api/booking/class-sessions/{ScheduledClassSessionId}/reservations", StringComparison.Ordinal) =>
+                new HttpResponseMessage(HttpStatusCode.Created),
+            (var method, var path) => throw new InvalidOperationException($"Unexpected request: {method} {path}"),
+        });
+        using var seed = new ApiSeed(BaseAddress, handler, new FakeTimeProvider(Now), TrainerPassword);
+        SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
+
+        await seed.ReserveSeatAsync(ScheduledClassSessionId).ConfigureAwait(false);
+
+        RecordedRequest reserve = handler.Requests[^1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(reserve.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(reserve.Path, Is.EqualTo($"/api/booking/class-sessions/{ScheduledClassSessionId}/reservations"));
+            Assert.That(reserve.Authorization, Is.EqualTo($"Bearer token-{member.Email}"), "only the member reserves its own seat");
+        });
+    }
+
+    /// <summary>
     /// The clean-up removes the reservation over the API, with the member's token, and a failed run that never booked
     /// one is not an error: Booking answers 404 when there is nothing to remove.
     /// </summary>
@@ -289,7 +323,7 @@ public sealed class ApiSeedTests
         return request.RequestUri?.AbsolutePath ?? "";
     }
 
-    private sealed record RecordedRequest(HttpMethod Method, string Path, string? Authorization, string Body);
+    private sealed record RecordedRequest(HttpMethod Method, string Path, string? Authorization, string Body, string? MockResponseName);
 
     private sealed class RecordingHandler(Func<HttpRequestMessage, string, HttpResponseMessage> answer) : HttpMessageHandler
     {
@@ -303,7 +337,12 @@ public sealed class ApiSeedTests
                 body = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            Requests.Add(new RecordedRequest(request.Method, PathOf(request), request.Headers.Authorization?.ToString(), body));
+            string? mockResponseName = null;
+            if (request.Headers.TryGetValues("x-mock-response-name", out IEnumerable<string>? names))
+            {
+                mockResponseName = names.Single();
+            }
+            Requests.Add(new RecordedRequest(request.Method, PathOf(request), request.Headers.Authorization?.ToString(), body, mockResponseName));
             return answer(request, body);
         }
     }

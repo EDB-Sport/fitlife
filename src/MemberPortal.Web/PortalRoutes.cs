@@ -21,6 +21,9 @@ public static class PortalRoutes
     /// </summary>
     public const string Dashboard = "/overblik";
 
+    /// <summary>A logged-in person changes their own password (#1195). Any role.</summary>
+    public const string ChangeSecret = "/skift-adgangskode";
+
     /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
     public const string AdminAccounts = "/admin/konti";
 
@@ -28,4 +31,10 @@ public static class PortalRoutes
     /// Where the cookie sends a logged-in person who lacks the page's role, such as a Medlem on a staff page (#896).
     /// </summary>
     public const string AccessDenied = "/ingen-adgang";
+
+    /// <summary>The member's own page: their reservations and waitlist entries (#1104).</summary>
+    public const string MyHold = "/mine-hold";
+
+    /// <summary>The member's own page's address before #1104; it redirects to <see cref="MyHold"/>, so old links work.</summary>
+    public const string MyHoldBefore = "/mine-bookinger";
 }

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using MembershipService.Application;
 using MembershipService.Domain;
 using MembershipService.Repositories;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -152,6 +153,16 @@ public sealed class ConcurrentChangeApiTests
             }
 
             return stored.SaveAsync(membership, cancellationToken);
+        }
+
+        public Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
+        {
+            if (refuse.On)
+            {
+                return Task.FromException(new ConcurrencyConflictException("Saved by a job since it was read."));
+            }
+
+            return stored.SaveAsync(membership, pendingEvents, cancellationToken);
         }
 
         public Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)

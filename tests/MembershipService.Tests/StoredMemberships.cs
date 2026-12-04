@@ -1,3 +1,4 @@
+using MembershipService.Application;
 using MembershipService.Domain;
 
 namespace MembershipService.Tests;
@@ -68,7 +69,15 @@ internal sealed class StoredMemberships : IMembershipRepository
         return Task.FromResult<Membership?>(Copy(stored));
     }
 
+    /// <summary>The events saved with the memberships (#1032), only those of a save that was stored.</summary>
+    public SavedEvents Saved { get; } = new();
+
     public Task SaveAsync(Membership membership, CancellationToken cancellationToken)
+    {
+        return SaveAsync(membership, [], cancellationToken);
+    }
+
+    public Task SaveAsync(Membership membership, IReadOnlyList<PendingEvent> pendingEvents, CancellationToken cancellationToken)
     {
         // As the MongoDB driver: a cancelled token stops the save
         cancellationToken.ThrowIfCancellationRequested();
@@ -79,6 +88,7 @@ internal sealed class StoredMemberships : IMembershipRepository
         }
 
         Put(membership);
+        Saved.Add(pendingEvents);
         return Task.CompletedTask;
     }
 

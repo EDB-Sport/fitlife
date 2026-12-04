@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PaymentDeadlinePassed",
-  "description": "Betalingsfrist overskredet: a membership has been Betaling mangler for 7 days. Published once per missing payment by Membership, consumed by Booking, which frees the member's future seats (docs/domain/CONTEXT-MAP.md section 5). The membership itself is kept. The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "description": "Betalingsfrist overskredet: a membership has been Betaling mangler for 7 days. Published once per missing payment by Membership, consumed by Booking and Notification: Booking frees the member's future seats, and Notification tells the member (docs/domain/CONTEXT-MAP.md section 5). The membership itself is kept. The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
   "type": "object",
   "properties": {
     "memberId": {

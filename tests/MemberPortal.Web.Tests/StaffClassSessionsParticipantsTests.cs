@@ -24,6 +24,7 @@ public sealed class StaffClassSessionsParticipantsTests : BunitContext
     {
         Services.AddSingleton<IBookingClient>(new FakeBookingClient { ClassSessions = [Spinning, Yoga] });
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Test]
@@ -36,8 +37,8 @@ public sealed class StaffClassSessionsParticipantsTests : BunitContext
         IReadOnlyList<IElement> links = cut.FindAll("tr.class-session a.show-participants");
         Assert.Multiple(() =>
         {
-            Assert.That(links.Select(AccessibleName.VisibleOf), Is.EqualTo<string[]>(["Vis bookinger", "Vis bookinger"]));
-            Assert.That(links.Select(AccessibleName.Of), Is.EqualTo<string[]>(["Vis bookinger Spinning 03-12-2026 17:30", "Vis bookinger Yoga 03-12-2026 17:30"]));
+            Assert.That(links.Select(AccessibleName.VisibleOf), Is.EqualTo<string[]>(["Vis tilmeldinger", "Vis tilmeldinger"]));
+            Assert.That(links.Select(AccessibleName.Of), Is.EqualTo<string[]>(["Vis tilmeldinger Spinning 03-12-2026 17:30", "Vis tilmeldinger Yoga 03-12-2026 17:30"]));
             Assert.That(links[1].GetAttribute("href"), Is.EqualTo($"/personale/hold?vis={Yoga.Id}#hold-{Yoga.Id}"));
             Assert.That(cut.FindAll("tr.participants"), Is.Empty);
         });
@@ -57,8 +58,8 @@ public sealed class StaffClassSessionsParticipantsTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(open.PreviousElementSibling?.Id, Is.EqualTo($"hold-{Yoga.Id}"));
-            Assert.That(open.TextContent, Does.Contain("Ingen har booket endnu."));
-            Assert.That(AccessibleName.Of(cut.Find($"#hold-{Yoga.Id} a.show-participants")), Is.EqualTo("Skjul bookinger Yoga 03-12-2026 17:30"));
+            Assert.That(open.TextContent, Does.Contain("Ingen er tilmeldt endnu."));
+            Assert.That(AccessibleName.Of(cut.Find($"#hold-{Yoga.Id} a.show-participants")), Is.EqualTo("Skjul tilmeldinger Yoga 03-12-2026 17:30"));
             Assert.That(cut.Find($"#hold-{Yoga.Id} a.show-participants").GetAttribute("href"), Is.EqualTo($"/personale/hold#hold-{Yoga.Id}"));
         });
     }

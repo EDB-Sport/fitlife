@@ -48,6 +48,7 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
 
             // Act: the member logs in and sees the reservation at /mine-hold
             await BrowserLogIn.LogInAsync(member, account.Email, account.Password).ConfigureAwait(false);
+            Assert.That(member.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
             await member.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
             Assert.That(member.Url, Is.EqualTo($"{Origin}/mine-hold"), "the page keeps the gateway's port");
             ILocator reservation = Reservation(member, classSession);
@@ -56,6 +57,7 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
 
             // Act: the Træner cancels the class session at /personale/hold
             await BrowserLogIn.LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            Assert.That(traener.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
             Assert.That(traener.Url, Is.EqualTo($"{Origin}/personale/hold"), "the page keeps the gateway's port");
             await Row(traener, classSession.InstructorName).GetByRole(AriaRole.Button, new() { Name = "Aflys" }).ClickAsync().ConfigureAwait(false);

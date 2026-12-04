@@ -127,6 +127,24 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
             occurredAt);
     }
 
+    /// <summary>The notice of an Opsigelse trukket tilbage: the membership continues, with no last training day (#1291).</summary>
+    /// <param name="withdrawn">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member who took the cancellation back.</returns>
+    public static Notification For(MembershipCancellationWithdrawn withdrawn, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(withdrawn);
+        // The schema's key is the member and when the cancellation was taken back: taking back again after a new cancellation,
+        // with the same last training day, is a new notification, while a redelivery carries the same moment; as UTC, so one
+        // instant gives one id
+        return new Notification(
+            $"{MembershipCancellationWithdrawn.RoutingKey}:{withdrawn.MemberId}:{withdrawn.WithdrawnAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}",
+            withdrawn.MemberId,
+            nameof(MembershipCancellationWithdrawn),
+            "Din opsigelse er trukket tilbage. Dit medlemskab fortsætter.",
+            occurredAt);
+    }
+
     /// <summary>The notice of a failed charge of the membership fee. No deadline or consequence: the 7-day rule is not in the PoC.</summary>
     /// <param name="paymentFailed">The event from Membership.</param>
     /// <param name="occurredAt">When it is sent.</param>

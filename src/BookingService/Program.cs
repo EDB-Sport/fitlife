@@ -56,6 +56,9 @@ try
     // MembershipCancelled frees the member's seats after the last training day (#244)
     builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
     builder.Services.AddEventConsumer<MembershipCancelled>("booking");
+    // MembershipCancellationWithdrawn: the cancellation is taken back, so the seats after the last training day stay (#1290)
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancellationWithdrawn>, MembershipCancellationWithdrawnSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancellationWithdrawn>("booking");
     // PaymentDeadlinePassed from Membership frees the member's seats on every class session that hasn't started (#864)
     builder.Services.AddScoped<IEventSubscriber<PaymentDeadlinePassed>, PaymentDeadlinePassedSubscriber>();
     builder.Services.AddEventConsumer<PaymentDeadlinePassed>("booking");

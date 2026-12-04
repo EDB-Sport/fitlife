@@ -33,6 +33,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string AccountIsAlreadyAMemberCode = "AccountIsAlreadyAMember";
 
+    private const string EndedMembershipOwesFeeCode = "EndedMembershipOwesFee";
+
     private const string PaymentPath = "api/membership/members/me/payment";
 
     private const string PausePath = "api/membership/members/me/pause";
@@ -60,10 +62,18 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict
-                && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
+            if (response.StatusCode == HttpStatusCode.Conflict)
             {
-                return JoinMembershipAnswer.AlreadyAMember;
+                string? code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
+                if (string.Equals(code, AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
+                {
+                    return JoinMembershipAnswer.AlreadyAMember;
+                }
+
+                if (string.Equals(code, EndedMembershipOwesFeeCode, StringComparison.Ordinal))
+                {
+                    return JoinMembershipAnswer.EndedMembershipOwesFee;
+                }
             }
 
             response.EnsureSuccessStatusCode();

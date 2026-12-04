@@ -354,6 +354,7 @@ public sealed partial class JoinMembershipHandlerTests
         {
             var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
             copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            copy.RestoreOwedFees(membership.OwedFees);
             copy.Version = membership.Version;
             return copy;
         }

@@ -169,6 +169,11 @@ reservations_made() {
 # rabbitmq is started again whatever the checks say, also when the run is interrupted.
 rabbitmq_outage() {
   local result=0 medlem admin class_session member before='' now until paused=0 pause
+  # The pause below is from the Danish date (#1295). Without time zone data, date falls back to UTC without a word
+  case "$(TZ=Europe/Copenhagen date +%Z)" in
+    CET | CEST) ;;
+    *) echo "::error::api-tests: no time zone data for Europe/Copenhagen (install tzdata)."; return 1 ;;
+  esac
   medlem=$(log_in medlemEmail medlemPassword) || return 1
   admin=$(log_in adminEmail adminPassword) || return 1
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -187,8 +192,10 @@ rabbitmq_outage() {
       unexpected "reserving with rabbitmq stopped"
       result=1
     fi
-    # From today, Membership's UTC date, for the 4 weeks one can book, so the pause covers the seat just reserved
-    pause=$(jq -nc '{from: (now | strftime("%Y-%m-%d")), to: ((now + 28 * 86400) | strftime("%Y-%m-%d"))}')
+    # From today, Membership's Danish date (#1295), for the 4 weeks one can book, so the pause covers the seat just
+    # reserved. The UTC date is yesterday in Denmark between Danish and UTC midnight, and would be PauseStartsInThePast.
+    pause=$(jq -nc --arg from "$(TZ=Europe/Copenhagen date +%F)" --arg to "$(TZ=Europe/Copenhagen date -d '+28 days' +%F)" \
+      '{from: $from, to: $to}')
     ask -X PUT -H "Authorization: Bearer $medlem" -H 'Content-Type: application/json' --data "$pause" "$gateway/api/membership/members/me/pause"
     if [ "$status" = 200 ]; then paused=1; else unexpected "pausing with rabbitmq stopped"; result=1; fi
   else

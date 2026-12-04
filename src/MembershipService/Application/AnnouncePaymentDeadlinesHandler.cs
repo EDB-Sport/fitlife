@@ -5,7 +5,7 @@ namespace MembershipService.Application;
 
 /// <summary>
 /// Betalingsfrist overskredet (#863, #754 option 1): every membership that has been Betaling mangler for
-/// <see cref="Membership.PaymentDeadlineDays"/> days on today's UTC date is saved as announced, with
+/// <see cref="Membership.PaymentDeadlineDays"/> days on today's Danish date (#1295) is saved as announced, with
 /// <see cref="PaymentDeadlinePassed"/> in the same save (#1032), once per missing payment. <see cref="Membership.CheckPaymentDeadline"/>
 /// decides; the membership itself is kept.
 /// </summary>

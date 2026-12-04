@@ -29,10 +29,12 @@
     },
     {
       "name": "list_class_sessions",
-      "description": "Lists the upcoming class sessions of a centre and a class type, or of all of them, with names and free seats. A cancelled class session has no free seats. Needs no login.",
+      "description": "Lists the upcoming class sessions of a window of days, of a centre and a class type, or of all of them, with names and free seats. Without from and to it answers today and the next 27 days. A cancelled class session has no free seats. Needs no login.",
       "inputs": [
         "centerId",
-        "classTypeId"
+        "classTypeId",
+        "from",
+        "to"
       ],
       "scope": null
     },

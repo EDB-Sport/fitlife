@@ -477,23 +477,43 @@ else:
     fail(f"main.bicepparam with UI_IMAGE_TAG=1.2.3 sets includeMemberPortal {with_ui.get('includeMemberPortal')} "
          f"and uiImageTag {with_ui.get('uiImageTag')}, expected true and 1.2.3")
 
+# The blocks a service merges in with a YAML merge key (<<: *anchor, #1076) are the top-level extension mappings
+# `x-<name>: &<anchor>`: anchor name -> its "  key: value" entries.
+def compose_anchors(lines):
+    anchors, anchor = {}, None
+    for line in lines:
+        if match := re.fullmatch(r"x-[\w-]+: &([\w-]+)", line):
+            anchor = match.group(1)
+            anchors[anchor] = {}
+        elif anchor is not None and (match := re.fullmatch(r"  (\w+): (.*)", line)):
+            anchors[anchor][match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
+        elif re.fullmatch(r"[^ ].*", line):
+            anchor = None
+    return anchors
+
 # The settings of a service's environment block in deploy/compose/services.yml (checks 9 and 12), or in another compose
-# file (check 19).
+# file (check 19), with the entries of each anchor the block merges in (#1076). A literal entry overrides a merged one.
 def compose_environment(service, compose_file="deploy/compose/services.yml"):
     in_service = in_environment = False
     settings = {}
     with open(os.path.join(root, compose_file), encoding="utf-8") as compose:
-        for line in compose.read().splitlines():
-            if re.fullmatch(r"  [\w-]+:", line):
-                in_service, in_environment = line.strip() == f"{service}:", False
-            elif in_service and re.fullmatch(r"    environment:", line):
-                in_environment = True
-            elif in_service and re.fullmatch(r"    \S.*", line):
-                in_environment = False
-            elif in_service and in_environment:
-                match = re.fullmatch(r"      (\w+): (.*)", line)
-                if match:
-                    settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
+        lines = compose.read().splitlines()
+    anchors = compose_anchors(lines)
+    for line in lines:
+        if re.fullmatch(r"  [\w-]+:", line):
+            in_service, in_environment = line.strip() == f"{service}:", False
+        elif in_service and re.fullmatch(r"    environment:", line):
+            in_environment = True
+        elif in_service and re.fullmatch(r"    \S.*", line):
+            in_environment = False
+        elif in_service and in_environment and (match := re.fullmatch(r"      <<: (.*)", line)):
+            for name in re.findall(r"\*([\w-]+)", match.group(1)):
+                for key, value in anchors.get(name, {}).items():
+                    settings.setdefault(key, value)
+        elif in_service and in_environment:
+            match = re.fullmatch(r"      (\w+): (.*)", line)
+            if match:
+                settings[match.group(1)] = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip('"')
     return settings
 
 # 9. NotificationService's Loki__Url and its database password.

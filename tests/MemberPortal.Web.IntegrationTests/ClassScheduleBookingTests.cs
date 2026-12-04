@@ -209,7 +209,7 @@ public sealed partial class ClassScheduleBookingTests : IDisposable
         /// <summary>Every class session a reservation or a waitlist entry was asked for, accepted or not.</summary>
         public List<Guid> Asked { get; } = [];
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             return Task.FromResult(Sessions);
         }

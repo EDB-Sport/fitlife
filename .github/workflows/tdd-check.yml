@@ -35,6 +35,9 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
+      # A PR that changes no code restores nothing, and the cache's post step above fails on a missing folder (#1302).
+      - run: mkdir -p "$HOME/.nuget/packages"
+
       - name: tdd-check
         # The checked-out merge commit's first parent is the exact base it was built from;
         # the base sha in the pull_request event can lag behind it.

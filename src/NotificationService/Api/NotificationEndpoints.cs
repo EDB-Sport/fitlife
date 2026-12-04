@@ -4,7 +4,6 @@ using FitLife.OpenApi;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NotificationService.Application;
 using NotificationService.Models;
-using NotificationService.Repositories;
 
 namespace NotificationService.Api;
 
@@ -23,7 +22,7 @@ public static class NotificationEndpoints
             .RequireAuthorization(FitLifePolicies.TraenerOrAdmin)
             .WithTags("Notifications")
             .WithName("ListNotifications")
-            .WithSummary("The notifications a member has got, newest first. For staff: Træner and Admin")
+            .WithSummary("The notifications a member has got, newest first. For staff: an Admin reads all, a Træner only those from Booking")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
@@ -40,7 +39,7 @@ public static class NotificationEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<NotificationResponse>>, ProblemHttpResult>> List(
-        string? memberId, INotificationRepository notifications, CancellationToken cancellationToken)
+        string? memberId, ClaimsPrincipal user, GetDeliveryLogQueryHandler getDeliveryLog, CancellationToken cancellationToken)
     {
         // Text, not a Guid: the events carry member ids as strings (contracts/events/reservation-made)
         if (string.IsNullOrEmpty(memberId))
@@ -48,7 +47,7 @@ public static class NotificationEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Give the member id: /notifications?memberId={id}.");
         }
 
-        IReadOnlyList<Notification> listed = await notifications.ListForMemberAsync(memberId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Notification> listed = await getDeliveryLog.Handle(new GetDeliveryLogQuery(memberId, user.IsInRole(FitLifeRoles.Admin)), cancellationToken).ConfigureAwait(false);
         return TypedResults.Ok<IReadOnlyList<NotificationResponse>>([.. listed.Select(ToResponse)]);
     }
 

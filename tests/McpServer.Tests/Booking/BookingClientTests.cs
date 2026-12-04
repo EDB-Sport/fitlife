@@ -97,6 +97,34 @@ public sealed class BookingClientTests
     }
 
     [Test]
+    public async Task GetClassSessionsAsync_WithFromAndTo_AsksBookingForThatWindow()
+    {
+        // Arrange (#1205)
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Get(services, centerId: null, classTypeId: null, from: new DateOnly(2026, 12, 4), to: new DateOnly(2026, 12, 6)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions?from=2026-12-04&to=2026-12-06")));
+    }
+
+    [Test]
+    public async Task GetClassSessionsAsync_WithOnlyFrom_AsksBookingForFromAndLeavesToToIt()
+    {
+        // Arrange: Booking answers 27 days from from (#1205)
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await Get(services, centerId: null, classTypeId: null, from: new DateOnly(2026, 12, 4)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/booking/class-sessions?from=2026-12-04")));
+    }
+
+    [Test]
     public async Task GetClassSessionsAsync_SendsTheCorrelationId()
     {
         // Arrange
@@ -207,7 +235,7 @@ public sealed class BookingClientTests
 
         // Act & Assert: the caller's own cancellation is not Booking's fault
         await Assert.ThatAsync(
-            () => services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId: null, classTypeId: null, cancelled.Token),
+            () => services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId: null, classTypeId: null, from: null, until: null, cancelled.Token),
             Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
     }
 
@@ -223,9 +251,9 @@ public sealed class BookingClientTests
         await Assert.ThatAsync(() => Get(services, centerId: null, classTypeId: null), Throws.TypeOf<BookingUnavailableException>()).ConfigureAwait(false);
     }
 
-    private static Task<IReadOnlyList<ClassSession>> Get(ServiceProvider services, Guid? centerId, Guid? classTypeId)
+    private static Task<IReadOnlyList<ClassSession>> Get(ServiceProvider services, Guid? centerId, Guid? classTypeId, DateOnly? from = null, DateOnly? to = null)
     {
-        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId, classTypeId, CancellationToken.None);
+        return services.GetRequiredService<IBookingClient>().GetClassSessionsAsync(centerId, classTypeId, from, to, CancellationToken.None);
     }
 
     private static ServiceProvider Services(StubGateway gateway)

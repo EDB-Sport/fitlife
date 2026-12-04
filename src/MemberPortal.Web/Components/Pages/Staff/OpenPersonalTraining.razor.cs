@@ -45,7 +45,7 @@ public partial class OpenPersonalTraining(IBookingClient bookingClient)
         try
         {
             // No endpoint lists the centres, so they come from the class schedule, as on /personale/hold
-            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+            IReadOnlyList<ClassSessionResponse> sessions = await bookingClient.GetClassSessionsAsync(from: null, until: null, CancellationToken.None).ConfigureAwait(false);
             Centers = [.. sessions.DistinctBy(session => session.CenterId).Select(session => new Choice(session.CenterId, session.CenterName)).OrderBy(center => center.Name, StringComparer.OrdinalIgnoreCase)];
         }
         catch (BookingUnavailableException)

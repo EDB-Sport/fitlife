@@ -22,8 +22,9 @@
 #                               list, and when the sums differ both sides' per-project counts are printed.
 #                               A PR that changes no file under TEST_DIR (added, modified, deleted or moved)
 #                               cannot remove a test, so it lists nothing (#1223).
-#   4. Red on base              the PR's tests pass with the change and fail without it
-#                               (production code reset to the base branch, tests kept).
+#   4. Red on base              the PR's tests fail without the change (production code reset to the base
+#                               branch, tests kept). That they pass with it is the required `test` job's
+#                               proof on the same head, so the head is not run here (#1225).
 #                               A test that no longer compiles on base counts as red. A run that stops before
 #                               any test is built (no project found, restore error: SETUP_ERRORS) does not.
 #
@@ -309,13 +310,9 @@ else
   rm -f "$head_counts" "$base_counts"
 fi
 
-# 4. Green with the change, red without it. Only meaningful when production code changed.
+# 4. Red without the change. Only meaningful when production code changed. Green with the change is the
+# required `test` job's, on the same head (develop and main both require it), so it isn't run again here (#1225).
 if [[ -n "$src_changes" ]]; then
-  echo "::group::Tests with the change (must pass)"
-  $TEST_CMD; green=$?
-  echo "::endgroup::"
-  (( green == 0 )) || fail "the tests fail with the change."
-
   # Fail closed: if the base copy can't be set up, red on base is not proven, so the check fails.
   # Only the test run itself may fail (including a compile error on base), and that counts as red.
   worktree=$(mktemp -d)

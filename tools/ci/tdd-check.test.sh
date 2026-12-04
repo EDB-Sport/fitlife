@@ -330,7 +330,8 @@ expect_tdd "compile error from missing production code is red" pass "$repo"
 
 # 4c. Annotations (issue #133). setup-dotnet's csc problem matcher turns a line like
 # "File.cs(1,1): error CS0103: ..." into an ##[error] annotation. The base run is expected to fail to
-# compile, so its output must not match; the head run's must, and the real failure goes to the summary.
+# compile, so its output must not match, and the real failure goes to the summary. The head is never run here
+# (#1225): its compile errors are the required `test` job's annotations.
 csc_line='^[^[:space:]].*\([0-9]+(,[0-9]+)*\): +(error|warning) +[A-Za-z]+[0-9]+:'
 run_check() { # run_check <repo> [summary file]: the check's output in $out
   out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" GITHUB_STEP_SUMMARY="${2:-}" "$check" 2>&1)
@@ -352,12 +353,11 @@ annotation "the base run's output is still in the log" grep -qF "| Calc.cs(1,1):
 
 repo=$(feature_pr)
 compile_error_runner "$repo"
-echo 'public static class Minus { }' > "$repo/src/Subtractor.cs" # head still lacks Subtract
+echo 'public static class Subtract { }' > "$repo/libs/Subtract.cs" # a library already has the word, so base is green
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
 summary="$tmp_root/summary.md"
 run_check "$repo" "$summary"
-annotation "compile errors of the head run stay annotations" grep -qE "$csc_line" <<<"$out"
-annotation "the real failure goes to the job summary" grep -qF "the tests fail with the change" "$summary"
+annotation "the real failure goes to the job summary" grep -qF "the PR's tests also pass without the production change" "$summary"
 
 # 4d. Label events (issue #136). A label other than "refactor" doesn't change what tdd-check checks, so the
 # check reports the last completed tdd-check result on the PR's head commit again, read with `gh api`, and
@@ -389,7 +389,8 @@ label_event() { # label_event <description> <pass|fail> <repo> <action> <label> 
   failures=$((failures + 1))
 }
 marked() { # marked <repo>: the fixture's runner also leaves suite-ran behind, so a case can tell whether the suite ran
-  printf '%s\n' 'touch suite-ran' 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
+  # An absolute path: the suite runs only in the base copy, a worktree elsewhere (#1225).
+  printf '%s\n' "touch '$1/suite-ran'" 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
   git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
   echo "$1"
 }

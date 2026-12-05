@@ -29,9 +29,15 @@ public sealed class TrainingProgramClientTests
         ITrainingClient training = services.GetRequiredService<ITrainingClient>();
 
         // Act
-        IReadOnlyList<TrainingProgramResponse> answer = path.EndsWith("mine", StringComparison.Ordinal)
-            ? await training.GetMyTrainingProgramsAsync(CancellationToken.None).ConfigureAwait(false)
-            : await training.GetTrainersTrainingProgramsAsync(CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<TrainingProgramResponse> answer;
+        if (path.EndsWith("mine", StringComparison.Ordinal))
+        {
+            answer = await training.GetMyTrainingProgramsAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        else
+        {
+            answer = await training.GetTrainersTrainingProgramsAsync(CancellationToken.None).ConfigureAwait(false);
+        }
 
         // Assert
         TrainingProgramResponse program = answer.Single();

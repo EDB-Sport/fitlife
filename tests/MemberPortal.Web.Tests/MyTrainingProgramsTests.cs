@@ -11,6 +11,8 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class MyTrainingProgramsTests : BunitContext
 {
+    private static readonly string[] TwoSessions = ["03-12-2026 08:00", "10-12-2026 17:00"];
+
     private readonly FakeTrainingClient _training = new();
 
     public MyTrainingProgramsTests()
@@ -44,7 +46,7 @@ public sealed class MyTrainingProgramsTests : BunitContext
         {
             Assert.That(cut.Find("h1").TextContent, Is.EqualTo("Mine PT-forløb"));
             Assert.That(cut.Find(".training-program h2").TextContent, Is.EqualTo("PT-forløb fra 01-12-2026"));
-            Assert.That(cut.FindAll(".training-program li").Select(session => session.TextContent.Trim()), Is.EqualTo(new[] { "03-12-2026 08:00", "10-12-2026 17:00" }));
+            Assert.That(cut.FindAll(".training-program li").Select(session => session.TextContent.Trim()), Is.EqualTo(TwoSessions));
         });
     }
 

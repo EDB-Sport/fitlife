@@ -22,8 +22,11 @@ public sealed class StaffTrainingProgramsTests : BunitContext
     private static readonly TrainingProgramResponse AnnasProgram = new(
         AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))]);
 
+    private static readonly string[] AnnasSession = ["10-12-2026 17:00"];
+    private static readonly string[] ChooseOrAnna = [StaffTexts.ChooseMember, "anna@fitlife.test"];
+
     private readonly FakeTrainingClient _training = new();
-    private readonly FakeIdentityClient _identity = new();
+    private readonly FakeIdentityClient _identity = new(token: null);
     private readonly FakeMembershipClient _membership = new();
 
     public StaffTrainingProgramsTests()
@@ -54,7 +57,7 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         {
             Assert.That(cut.Find("h1").TextContent, Is.EqualTo("PT-forløb"));
             Assert.That(cut.Find(".training-program h2").TextContent, Is.EqualTo("Anna Hansen"));
-            Assert.That(cut.FindAll(".training-program li").Select(session => session.TextContent.Trim()), Is.EqualTo(new[] { "10-12-2026 17:00" }));
+            Assert.That(cut.FindAll(".training-program li").Select(session => session.TextContent.Trim()), Is.EqualTo(AnnasSession));
         });
     }
 
@@ -82,7 +85,7 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(cut.Markup, Does.Contain(StaffTexts.NoTrainingPrograms));
-            Assert.That(cut.FindAll("#program-member option").Select(option => option.TextContent), Is.EqualTo(new[] { StaffTexts.ChooseMember, "anna@fitlife.test" }));
+            Assert.That(cut.FindAll("#program-member option").Select(option => option.TextContent), Is.EqualTo(ChooseOrAnna));
             Assert.That(cut.FindAll("#session-program"), Is.Empty);
         });
     }

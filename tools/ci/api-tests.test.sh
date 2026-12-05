@@ -155,7 +155,15 @@ echo "newman $*" >> "$CALLS"
 [[ "$*" == *failing* ]] && exit 1
 exit 0
 EOF
-chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl" "$work/bin/clock"
+# The RabbitMQ step checks that the runner knows Europe/Copenhagen (#1295): the stub answers CET, or STUB_ZONE, to
+# date +%Z, so the cases pass where the runner has no time zone data (Git Bash); any other call is the real date
+real_date=$(command -v date)
+cat > "$work/bin/date" <<EOF
+#!/usr/bin/env bash
+if [ "\$*" = "+%Z" ]; then echo "\${STUB_ZONE:-CET}"; exit 0; fi
+exec "$real_date" "\$@"
+EOF
+chmod +x "$work/bin/docker" "$work/bin/newman" "$work/bin/curl" "$work/bin/clock" "$work/bin/date"
 
 # fixture: a repo with the compose folder and the Postman layout. Prints its path.
 fixture() {
@@ -508,16 +516,24 @@ outage_fails "a Membership that can't be stopped" "membership-svc couldn't be st
 pause="$api/membership/members/me/pause"
 rabbitmq_stop='^docker compose --profile full stop rabbitmq'
 rabbitmq_start='^docker compose --profile full start rabbitmq'
-today=$(jq -rn 'now | strftime("%Y-%m-%d")')
+# Membership's today is the Danish date (#1295)
+today=$(TZ=Europe/Copenhagen date +%F)
 repo=$(fixture)
 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
 check "a pause whose seat is freed after the outage passes" [ "$status" -eq 0 ]
 check "the Medlem pauses while rabbitmq is stopped" between "$rabbitmq_stop" "^curl PUT $pause " "$rabbitmq_start"
 check "the pause is made after the outage reservation" before "^curl POST $api/booking/class-sessions/cs-1/reservations$" "^curl PUT $pause "
-check "the pause starts today, in UTC" grep -qE "^curl PUT $pause \{\"from\":\"$today\"," <<<"$calls"
-check "the pause covers the 4 weeks one can book" grep -qE "^curl PUT $pause .*\"to\":\"$(jq -rn '(now + 28 * 86400) | strftime("%Y-%m-%d")')\"" <<<"$calls"
+check "the pause starts today, on the Danish date" grep -qE "^curl PUT $pause \{\"from\":\"$today\"," <<<"$calls"
+check "the pause covers the 4 weeks one can book" grep -qE "^curl PUT $pause .*\"to\":\"$(TZ=Europe/Copenhagen date -d '+28 days' +%F)\"" <<<"$calls"
 check "the Medlem's reservations are read after rabbitmq is started" between "$rabbitmq_start" "^curl $api/booking/reservations/mine$" "^curl DELETE $pause$"
 check "the pause is ended before Membership is stopped" before "^curl DELETE $pause$" "$stop"
+
+# Without time zone data, date answers UTC for Europe/Copenhagen without a word, and the pause would be from the UTC date (#1295)
+repo=$(fixture)
+STUB_ZONE=UTC API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
+check "a runner without time zone data fails the run" [ "$status" -ne 0 ]
+check "it says to install tzdata" grep -qF "::error::api-tests: no time zone data for Europe/Copenhagen (install tzdata)." <<<"$out"
+check "rabbitmq isn't stopped without time zone data" no_call "$rabbitmq_stop"
 
 repo=$(fixture)
 STUB_PAUSE_RABBITMQ_STOPPED=503 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"

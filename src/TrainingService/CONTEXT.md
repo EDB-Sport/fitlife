@@ -36,6 +36,7 @@ Words from other contexts that we do **not** use here:
 
 - **Children:** `TrainingSession`, with its `TrainingData` and `HealthData`
 - **Referenced by Id only:** `MemberId` (Membership), the trainer's account id (Identity)
+- **Started by the trainer** (#1331, Lucas's decision on #1111): the trainer starts it with a member and adds its træningspas. The time itself is booked in Booking, as a class session with one seat (#1143, #1144); Training books nothing
 
 ### `Consent` (aggregate root)
 
@@ -53,6 +54,8 @@ Words from other contexts that we do **not** use here:
 | 5 | A Samtykke is one member's, to one trainer (#1112) | `Consent.Give` | `ConsentTests.Give_WithoutAMemberOrATrainer_IsRefused` |
 | 6 | No helbredsdata without a given Samtykke to the account that reads; every read is logged with who and when (#1112) | `Consent.LetsRead`, `Consent.ReadHealthData` | `ConsentTests.LetsRead_AnotherTrainer_IsRefused`, `ConsentTests.LetsRead_AfterTheWithdrawal_IsRefused`, `ConsentTests.ReadHealthData_ByTheTrainer_IsLoggedWithWhoAndWhen` |
 | 7 | A withdrawal stands until the member gives it again; giving it while it is given keeps its time (#1112) | `Consent.Withdraw`, `Consent.GiveAgain` | `ConsentTests.Withdraw_AConsentWithdrawnBefore_ChangesNothing`, `ConsentTests.GiveAgain_WhileGiven_KeepsWhenItWasGiven` |
+| 8 | A PT-forløb is one member's, with one trainer; there is one per member and trainer (#1331) | `TrainingProgram.Start`, and the store's key | `TrainingProgramTests.Start_WithoutAMemberOrATrainer_IsRefused`, `MongoTrainingProgramRepositoryTests.SaveAsync_ASecondNewProgramForTheSameMemberAndTrainer_IsAConflict` |
+| 9 | Only the PT-forløb's trainer adds a træningspas (#1331) | `TrainingProgram.AddSession` | `TrainingProgramTests.AddSession_ByAnotherTrainer_IsRefusedAndNothingIsAdded` |
 
 ## Commands, queries and events
 
@@ -61,6 +64,10 @@ Words from other contexts that we do **not** use here:
 | Add a ledig tid (#1110) | `POST /available-times` | Træner, Admin: the token's own calendar | Invariants 1 to 3 |
 | List own ledige tider (#1110) | `GET /available-times/mine` | Træner, Admin | Upcoming ones only: a time that has ended is left out |
 | Remove a ledig tid (#1110) | `DELETE /available-times/{id}` | Træner, Admin: the token's own calendar | Invariant 4 |
+| Start a PT-forløb (#1331) | `POST /training-programs` | Træner, Admin: as its trainer | Invariant 8 |
+| List own PT-forløb (#1331) | `GET /training-programs` | Træner, Admin | Only the token's own |
+| Add a træningspas (#1331) | `POST /training-programs/{memberId}/sessions` | Træner, Admin: to their own PT-forløb with the member | Invariant 9 |
+| List the member's PT-forløb (#1331) | `GET /training-programs/mine` | Medlem: the member behind the token, from Membership | – |
 
 - Samtykke commands (#1112, `MyConsentsHandler`): give a Samtykke to a trainer, withdraw it. Queries: the member's given Samtykke, the member's log of helbredsdata reads.
 - A trainer's read of a member's helbredsdata (`ReadHealthDataHandler`, #1112): refused without the Samtykke, logged with it. The helbredsdata themselves come with #1113.

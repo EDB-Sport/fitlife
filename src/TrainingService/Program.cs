@@ -51,6 +51,7 @@ try
     builder.Services.AddMembershipClient();
     builder.Services.AddScoped<MyConsentsHandler>();
     builder.Services.AddScoped<ReadHealthDataHandler>();
+    builder.Services.AddScoped<TrainingProgramsHandler>();
 
     WebApplication app = builder.Build();
 
@@ -74,6 +75,9 @@ try
 
     // A member's Samtykke to share helbredsdata with one trainer, and the log of who read them (#1112)
     app.MapConsentEndpoints();
+
+    // A Træner's PT-forløb with a member, and its træningspas (#1331)
+    app.MapTrainingProgramEndpoints();
 
     // A path with no endpoint answers 404, not 401 (#440)
     app.MapFitLifeNotFoundFallback();

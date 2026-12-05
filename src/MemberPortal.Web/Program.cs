@@ -48,6 +48,9 @@ try
     // The class schedule at /hold reads Booking without a log-in (#205)
     builder.Services.AddBookingClient();
 
+    // A Træner's calendar of ledige tider (#1110)
+    builder.Services.AddTrainingClient();
+
     WebApplication app = builder.Build();
 
     // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set

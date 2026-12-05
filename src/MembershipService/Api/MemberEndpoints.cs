@@ -14,6 +14,9 @@ public static class MemberEndpoints
     // Membership's 409 on joining; not a result name, because a join that finds a member returns no result (#785)
     private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
 
+    // The member's Afsluttet membership still owes a fee: pay it with POST /members/me/payment first (#1309)
+    private const string EndedMembershipOwesFee = "EndedMembershipOwesFee";
+
     // Joining works without a body. Without this, a request with no content type matches the 404 fallback instead of the route
     private static readonly AcceptsMetadata AnyContentType = new([], typeof(JoinRequest), isOptional: true);
 
@@ -46,7 +49,7 @@ public static class MemberEndpoints
             .WithName("JoinMembership")
             .WithSummary("The account in the token joins FitLife and gets an active membership")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(AnyContentType, new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
+            .WithMetadata(AnyContentType, new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember, EndedMembershipOwesFee));
         members.MapGet("/by-account/{accountId}", GetByAccount)
             .WithName("GetMemberByAccount")
             .WithSummary("The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)");
@@ -115,6 +118,11 @@ public static class MemberEndpoints
 
         string accountId = user.GetAccountId();
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand(accountId, name, IsStaff(user)), cancellationToken).ConfigureAwait(false);
+        if (result.EndedMembershipOwesFee)
+        {
+            return Conflict("The ended membership still owes a fee", EndedMembershipOwesFee);
+        }
+
         if (result.Member is null || result.Membership is null)
         {
             return Conflict("The account is already a member", AccountIsAlreadyAMember);

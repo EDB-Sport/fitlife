@@ -46,6 +46,9 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
     // The account is made, but joining failed: the page says so and leads on to a log-in, not the form (#1099)
     private bool AccountMadeButNotJoined { get; set; }
 
+    // Joining again was refused: the ended membership still owes a fee, paid on Mit medlemskab first (#1309)
+    private bool EndedMembershipOwesFee { get; set; }
+
     // What joining costs today (#1294); null when Membership didn't answer, and the page goes on without it
     private FirstFeeResponse? FirstFee { get; set; }
 
@@ -156,6 +159,12 @@ public partial class BecomeMember(IIdentityClient identityClient, IMembershipCli
                 AccountMadeButNotJoined = true;
             }
 
+            return false;
+        }
+
+        if (answer == JoinMembershipAnswer.EndedMembershipOwesFee)
+        {
+            EndedMembershipOwesFee = true;
             return false;
         }
 

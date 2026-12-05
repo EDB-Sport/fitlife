@@ -45,6 +45,9 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     // component instance for every request.
     private bool IsConfirmingCancellation { get; set; }
 
+    // True after "Træk opsigelsen tilbage", until it is confirmed (#1292), as IsConfirmingCancellation
+    private bool IsConfirmingWithdrawal { get; set; }
+
     // Set from the posted form, whose inputs are named after PauseFields (#892); null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause", Name = nameof(PauseFields))]
     private PauseForm? PauseFormValues { get; set; }
@@ -181,16 +184,17 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     {
         DateOnly from = PauseFields.FromMonth.GetValueOrDefault();
         var request = new PauseRequest(from, from.AddMonths(PauseFields.Months.GetValueOrDefault()).AddDays(-1));
-        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
+        await ShowMembershipAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
     private async Task EndPauseAsync()
     {
-        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
+        await ShowMembershipAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
     }
 
-    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
-    private async Task ShowPauseAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
+    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was: a pause,
+    // its end and taking a cancellation back all answer with the membership
+    private async Task ShowMembershipAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
     {
         ClientResult<MyMembershipResponse> answer;
         try
@@ -253,6 +257,23 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
             // The cancellation succeeded: show its confirmation alone, never the status from before it
             Membership = null;
         }
+    }
+
+    // Opsagt, or a Betaling mangler that was cancelled, until the last training day: Afsluttet can't take it back (#1292)
+    private static bool CanWithdrawCancellation(MyMembershipResponse membership)
+    {
+        return membership.LastTrainingDay is not null && !HasEnded(membership);
+    }
+
+    // "Træk opsigelsen tilbage": only opens the confirmation, so one click never changes the membership
+    private void OpenWithdrawal()
+    {
+        IsConfirmingWithdrawal = true;
+    }
+
+    private async Task WithdrawCancellationAsync()
+    {
+        await ShowMembershipAnswerAsync(() => membershipClient.WithdrawCancellationAsync(CancellationToken.None), MembershipTexts.CancellationWithdrawn).ConfigureAwait(false);
     }
 
     private static string CancelledSentence(DateOnly lastTrainingDay)

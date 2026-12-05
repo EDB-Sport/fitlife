@@ -17,6 +17,12 @@
         <div class="alert alert-warning" role="status">@ErrorSentences.JoinedButPaymentMissing</div>
         <p><a href="/mit-medlemskab" class="btn btn-primary">Betal nu</a></p>
     }
+    else if (EndedMembershipOwesFee)
+    {
+        @* The Betal button on the ended membership pays the owed fee; then the member can join again (#1309) *@
+        <Alert Kind="AlertKind.Error">@ErrorSentences.EndedMembershipOwesFee</Alert>
+        <p><a href="/mit-medlemskab" class="btn btn-primary pay-first">Gå til Mit medlemskab</a></p>
+    }
     else if (ShowLogInLink)
     {
         <Alert Kind="AlertKind.Error"><a href="@PortalAuthentication.LogInPath" class="alert-link">@ErrorSentence</a></Alert>

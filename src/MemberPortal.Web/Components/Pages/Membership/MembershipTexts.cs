@@ -39,6 +39,12 @@ public static class MembershipTexts
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";
 
+    /// <summary>The question above "Bekræft" when the member takes the cancellation back (#1292).</summary>
+    public const string WithdrawCancellationQuestion = "Vil du trække din opsigelse tilbage? Dit medlemskab fortsætter, og der er ingen sidste træningsdag.";
+
+    /// <summary>The confirmation once the cancellation is taken back (#1292).</summary>
+    public const string CancellationWithdrawn = "Din opsigelse er trukket tilbage.";
+
     /// <summary>The choice when other members see the first name (#1145).</summary>
     public const string FirstNameIsShown = "Medlemmer på samme hold som dig kan se dit fornavn.";
 

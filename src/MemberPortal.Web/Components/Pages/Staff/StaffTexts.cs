@@ -174,6 +174,65 @@ public static class StaffTexts
     /// <summary>Stands in for Booking's <c>code</c> when Booking gave no answer. Never shown.</summary>
     internal const string UnavailableCode = "Unavailable";
 
+    /// <summary>The heading of <c>/personale/kalender</c> (#1110).</summary>
+    public const string CalendarHeading = "Min kalender";
+
+    /// <summary>Shown when the Træner has no upcoming ledig tid.</summary>
+    public const string NoAvailableTimes = "Du har ingen ledige tider endnu.";
+
+    /// <summary>Shown when Training can't be read for the calendar.</summary>
+    public const string CalendarUnavailable = "Vi kan ikke hente din kalender lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that adds a ledig tid.</summary>
+    public const string AddAvailableTimeHeading = "Læg en ledig tid i kalenderen";
+
+    /// <summary>The form's button.</summary>
+    public const string AddAvailableTime = "Læg i kalenderen";
+
+    /// <summary>Training's 201 on adding a ledig tid.</summary>
+    public const string AvailableTimeAdded = "Tiden er lagt i kalenderen.";
+
+    /// <summary>The row text a screen reader reads after "Fjern", and the chip on a ledig tid nobody has picked.</summary>
+    public const string AvailableTimeRow = "Ledig tid";
+
+    /// <summary>The chip on a ledig tid a member has picked.</summary>
+    public const string PickedTime = "Valgt";
+
+    /// <summary>Training's <c>StartNotInTheFuture</c>.</summary>
+    public const string AvailableTimeNotInTheFuture = "Tiden skal ligge efter nu.";
+
+    /// <summary>Training's <c>DurationOverLimit</c> and <c>DurationUnderOneMinute</c>, and the form's own check.</summary>
+    public const string AvailableTimeLength = "Længden skal være fra 1 til 240 minutter.";
+
+    /// <summary>Training's <c>OverlapsAnotherTime</c>.</summary>
+    public const string AvailableTimeOverlaps = "Du har allerede en tid, der overlapper. Vælg et andet tidspunkt.";
+
+    /// <summary>Training's <c>ConcurrentChange</c>.</summary>
+    public const string CalendarConcurrentChange = "Kalenderen blev ændret samtidig. Prøv igen.";
+
+    /// <summary>Training's <c>TimePicked</c>: a member has picked the time since the page was shown.</summary>
+    public const string AvailableTimePicked = "En medlem har valgt tiden, så den kan ikke fjernes.";
+
+    /// <summary>Training's <c>TimeNotFound</c>.</summary>
+    public const string AvailableTimeNotFound = "Tiden findes ikke længere.";
+
+    /// <summary>The sentence for Training's <c>code</c> on adding or removing a ledig tid, never its text.</summary>
+    /// <param name="code">The <c>code</c>, or empty when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="ErrorSentences.Generic"/> for a code the portal has no sentence for.</returns>
+    public static string ForCalendarCode(string code)
+    {
+        return code switch
+        {
+            "StartNotInTheFuture" => AvailableTimeNotInTheFuture,
+            "DurationUnderOneMinute" or "DurationOverLimit" => AvailableTimeLength,
+            "OverlapsAnotherTime" => AvailableTimeOverlaps,
+            "ConcurrentChange" => CalendarConcurrentChange,
+            "TimePicked" => AvailableTimePicked,
+            "TimeNotFound" => AvailableTimeNotFound,
+            _ => ErrorSentences.Generic,
+        };
+    }
+
     /// <summary>The sentence for Booking's <c>code</c> on opening a time.</summary>
     /// <param name="code">The <c>code</c>, empty when the answer had none, or <see cref="UnavailableCode"/>.</param>
     /// <returns>The code's sentence, or <see cref="OpenRejected"/> for an answer without a code.</returns>

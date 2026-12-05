@@ -215,7 +215,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "AccountIsAlreadyAMember"
+                            "AccountIsAlreadyAMember",
+                            "EndedMembershipOwesFee"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."

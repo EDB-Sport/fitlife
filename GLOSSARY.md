@@ -51,6 +51,7 @@ People and agents use these words, and only these words, in code, tests, issues,
 | PT-forløb | A personal training programme: one member's series of training sessions with their personal trainer, with follow-up | `TrainingProgram` | ExercisePlan | Training | Aggregate root | Course, Plan, Package |
 | Samtykke | A member's permission to share their training and health data with a trainer or an external app. It can be withdrawn (principle P4 in the target architecture) | `Consent` | – | Training | Aggregate root | Permission, Approval, Acceptance |
 | Ledig tid | A time in a trainer's calendar, at one centre, that a member can pick for a træningspas (#1109) | `AvailableTime` | – | Training | Entity | Slot, Opening, Availability |
+| Trænerkalender | One personlig træner's ledige tider, in one place. No two of them overlap, at any centre; the Træner adds them and removes one nobody has picked (#1110) | `TrainerCalendar` | – | Training | Aggregate root | Schedule, Timetable, Agenda |
 | Træningsdata | What was trained on a træningspas: exercises, sets, loads and notes (#1109) | `TrainingData` | – | Training | Value object | Workout log, Exercise data |
 | Helbredsdata | Health data on a træningspas, e.g. pulse and weight. Shared with the personlige træner only with a Samtykke (#1109) | `HealthData` | – | Training | Value object | Medical data, Vitals |
 | Adgangsbrik | The key fob a member uses to get into a centre. Today the 2012 system handles the key fobs [PB p. 4] (NEXT) | `KeyFob` | – | Access | Entity | Key card, Tag, Badge |

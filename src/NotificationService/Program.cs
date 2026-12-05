@@ -62,6 +62,8 @@ try
     builder.Services.AddEventConsumer<MembershipPaused>("notification");
     builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
     builder.Services.AddEventConsumer<MembershipCancelled>("notification");
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancellationWithdrawn>, MembershipCancellationWithdrawnSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancellationWithdrawn>("notification");
     builder.Services.AddScoped<IEventSubscriber<PaymentFailed>, PaymentFailedSubscriber>();
     builder.Services.AddEventConsumer<PaymentFailed>("notification");
 

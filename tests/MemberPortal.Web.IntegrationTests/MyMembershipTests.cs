@@ -208,6 +208,11 @@ public sealed class MyMembershipTests : IDisposable
             return Task.FromResult(ClientResult.Ok(CancelledLastTrainingDay));
         }
 
+        public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These page tests don't take a cancellation back; MyMembershipWithdrawCancellationTests do.");
+        }
+
         private static MyMembershipResponse Membership(string status)
         {
             return new MyMembershipResponse(Guid.Empty, "Standard", status, IsActive: false, StartDate);

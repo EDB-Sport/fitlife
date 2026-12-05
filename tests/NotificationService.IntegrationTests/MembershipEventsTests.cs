@@ -10,8 +10,8 @@ using NotificationService.Repositories;
 namespace NotificationService.IntegrationTests;
 
 /// <summary>
-/// MembershipPaused, MembershipCancelled, PaymentFailed and PaymentDeadlinePassed (#1022) on the real RabbitMQ each become a notification,
-/// stored in the real MongoDB (#224).
+/// MembershipPaused, MembershipCancelled, MembershipCancellationWithdrawn (#1291), PaymentFailed and PaymentDeadlinePassed
+/// (#1022) on the real RabbitMQ each become a notification, stored in the real MongoDB (#224).
 /// </summary>
 public sealed class MembershipEventsTests
 {
@@ -19,6 +19,7 @@ public sealed class MembershipEventsTests
 
     [TestCase("MembershipPaused")]
     [TestCase("MembershipCancelled")]
+    [TestCase("MembershipCancellationWithdrawn")]
     [TestCase("PaymentFailed")]
     [TestCase("PaymentDeadlinePassed")]
     public async Task Consume_EachMembershipEventExample_StoresANotification(string kind)
@@ -33,6 +34,7 @@ public sealed class MembershipEventsTests
         {
             nameof(MembershipPaused) => await PublishExampleAsync<MembershipPaused>(factory, example => example.MemberId).ConfigureAwait(false),
             nameof(MembershipCancelled) => await PublishExampleAsync<MembershipCancelled>(factory, example => example.MemberId).ConfigureAwait(false),
+            nameof(MembershipCancellationWithdrawn) => await PublishExampleAsync<MembershipCancellationWithdrawn>(factory, example => example.MemberId).ConfigureAwait(false),
             nameof(PaymentDeadlinePassed) => await PublishExampleAsync<PaymentDeadlinePassed>(factory, example => example.MemberId).ConfigureAwait(false),
             _ => await PublishExampleAsync<PaymentFailed>(factory, example => example.MemberId).ConfigureAwait(false),
         };

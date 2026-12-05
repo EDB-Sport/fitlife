@@ -6,7 +6,8 @@ namespace MembershipService.Application;
 /// <summary>
 /// Joins an account to FitLife: one member per account, and a membership that becomes active once the first fee is paid.
 /// A fee that isn't paid leaves the membership with Betaling mangler and saves <see cref="PaymentFailed"/> with it (#251, #1032).
-/// A member whose membership is Afsluttet joins again with a new membership, as the same member (#1041).
+/// A member whose membership is Afsluttet joins again with a new membership, as the same member (#1041), once it owes no fee
+/// (#1309).
 /// </summary>
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
@@ -69,6 +70,12 @@ public sealed class JoinMembershipHandler(
         if (isStaff || current is null || !current.HasEndedOn(today))
         {
             return await AlreadyAMemberAsync(current, isStaff, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (current.OwesFee)
+        {
+            // Lucas's decision on #1309 (option 1): the fee is paid on the ended membership first, as the new one would hide it
+            return JoinResult.OwesFeeOnEndedMembership();
         }
 
         var membership = Membership.Start(member.Id, today);

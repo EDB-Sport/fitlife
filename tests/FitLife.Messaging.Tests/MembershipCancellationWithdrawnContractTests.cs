@@ -63,13 +63,13 @@ public sealed class MembershipCancellationWithdrawnContractTests
     }
 
     [Test]
-    public void Description_NamesBookingAsTheConsumer()
+    public void Description_NamesBookingAndNotificationAsConsumers()
     {
         // Act
         string? description = typeof(MembershipCancellationWithdrawn).GetCustomAttribute<System.ComponentModel.DescriptionAttribute>()?.Description;
 
         // Assert
-        Assert.That(description, Does.Contain("consumed by Booking:"));
+        Assert.That(description, Does.Contain("consumed by Booking and Notification"));
     }
 
     // The same values as the record's Example, written out so the test doesn't read what it checks

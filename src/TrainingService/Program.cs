@@ -5,6 +5,7 @@ using FitLife.Configuration;
 using FitLife.Correlation;
 using FitLife.Health;
 using FitLife.OpenApi;
+using Microsoft.AspNetCore.OpenApi;
 using NLog;
 using NLog.Web;
 using Scalar.AspNetCore;
@@ -25,7 +26,17 @@ try
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
 
-    builder.Services.AddOpenApi(options => options.AddOperationTransformer<ProblemCodesTransformer>());
+    builder.Services.AddControllers();
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<ConcurrentChangeExceptionHandler>(); // a refused save is 409
+
+    // The bearer token in the document: the scheme, and a requirement on each endpoint with [Authorize], and the
+    // problem details' code and its values
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddFitLifeBearerSecurity();
+        options.AddOperationTransformer<ProblemCodesTransformer>();
+    });
     builder.Services.AddHealthChecks();
 
     // The token from Identity, checked the same way in every service (#183), and closed by default (#368)
@@ -53,11 +64,13 @@ try
         app.MapScalarApiReference().AllowAnonymous();
     }
 
+    app.UseExceptionHandler(); // an unexpected error is a problem-details 500, without the exception's text
     app.UseAuthentication();
     app.UseAuthorization();
 
     // The readiness probe, with the service's version (#716)
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
+    app.MapControllers();
 
     // A member's Samtykke to share helbredsdata with one trainer, and the log of who read them (#1112)
     app.MapConsentEndpoints();

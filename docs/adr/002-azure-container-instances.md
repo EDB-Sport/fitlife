@@ -1,8 +1,8 @@
 # ADR 002: Production on Azure Container Instances, one container group
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-23
-- **Deciders:** to be confirmed by the group (issue #1)
+- **Deciders:** LucasTvilum (on [#1089](https://github.com/EDB-Sport/fitlife/issues/1089)), and the group members who agree on #1089 or approve its PR
 
 ## Context
 
@@ -10,9 +10,9 @@ The IT-arkitektur course runs the system on-premises with Docker Compose, and it
 
 ## Decision
 
-Production runs on **Azure Container Instances**, provisioned with **Bicep** in `deploy/azure/`, in **one container group with one public port**. Every container (Caddy, Nginx, the services, the Blazor UIs, MongoDB, RabbitMQ, Vault, Loki, Grafana) runs in that group. Only the entry point has a port on the group's public IP. The containers reach each other on `localhost`, each on its own port, with the addresses taken from configuration. Caddy as a sidecar gives HTTPS with a Let's Encrypt certificate. Data lives on Azure Files shares. Docker Compose stays the environment for laptops and CI.
+Production runs on **Azure Container Instances**, provisioned with **Bicep** in `deploy/azure/`, in **one container group with one public port**. Every container (Caddy, Nginx, the services, the member portal, MongoDB, RabbitMQ, Vault, Loki, Grafana) runs in that group (`deploy/azure/modules/containers.bicep`). Only the entry point has a port on the group's public IP, 443. ADR 011 gives the reasons for ACI, Nginx and Vault as the PoC of the TO-BE target. The containers reach each other on `localhost`, each on its own port, with the addresses taken from configuration. Caddy as a sidecar gives HTTPS with a Let's Encrypt certificate. Data lives on Azure Files shares. Docker Compose stays the environment for laptops and CI.
 
-`deploy.yml` deploys each release from `main` after one member approves it on the `production` environment, logging in to Azure with OpenID Connect (OIDC), so no client secret is stored. That depends on the check below.
+`deploy.yml` deploys the released images from `main` only on request (#651: a person or `milestone-acceptance.yml` starts it, never a push or a release), after one member approves it on the `production` environment, logging in to Azure with OpenID Connect (OIDC), so no client secret is stored. That depends on the check below. To save the credit, a deploy never stays up: the run stops the container group 30 minutes after it started, and `azure-sweep.yml` stops anything left running every 12 hours.
 
 ## App registration check
 
@@ -44,6 +44,6 @@ The steps, kept for the record:
 
 ## Consequences
 
-- Easier: the whole environment is rebuilt from the repo with one command, reviewed like code, and removed with `az group delete` after the exam. ACI bills per second while the containers run, and there is no gateway cost.
+- Easier: the whole environment is rebuilt from the repo with one command, reviewed like code, and removed with `az group delete` after the exam. ACI bills per second while the containers run, and there is no gateway cost; stopped after each deploy, the group costs almost nothing between demos.
 - Harder: one container group means no autoscaling and one failure domain. A group has CPU and memory limits per region, so the .NET containers get small requests, and a second group is needed if the total doesn't fit. Containers share `localhost`, so every .NET container needs its own port (`ASPNETCORE_HTTP_PORTS`), unlike compose. ACI gives no certificate, so the Caddy sidecar is needed for HTTPS.
-- Must do: set a budget alert on the subscription, keep the group running from hand-in (18 Dec) through the exam, and delete the resource group after the exam.
+- Must do: keep the budget alert on the subscription (`deploy/azure/budget.bicep`), deploy on request whenever the running system has to be shown (a milestone acceptance, the hand-in links, the exam), and delete the resource group after the exam.

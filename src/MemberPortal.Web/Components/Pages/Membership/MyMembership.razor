@@ -93,6 +93,23 @@
                 }
                 <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
 
+                @if (CanWithdrawCancellation(Membership))
+                {
+                    @* As the cancellation below: both forms are always rendered while it can be taken back (#1292) *@
+                    <div class="withdraw-confirmation" hidden="@(!IsConfirmingWithdrawal)">
+                        <p>@MembershipTexts.WithdrawCancellationQuestion</p>
+                        <form class="confirm-withdraw-cancellation mb-3" method="post" @formname="bekraeft-traek-opsigelse-tilbage" @onsubmit="WithdrawCancellationAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-primary">Bekræft</button>
+                        </form>
+                        <a href="/mit-medlemskab">Fortryd</a>
+                    </div>
+                    <form class="withdraw-cancellation mb-3" method="post" @formname="traek-opsigelse-tilbage" @onsubmit="OpenWithdrawal" hidden="@IsConfirmingWithdrawal">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-secondary">Træk opsigelsen tilbage</button>
+                    </form>
+                }
+
                 @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
                 @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))
                 {

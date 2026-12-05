@@ -13,7 +13,7 @@ namespace MemberPortal.Web.Tests;
 /// tests, because the log-in needs the request's cookie.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class BecomeMemberTests : BunitContext
+public sealed partial class BecomeMemberTests : BunitContext
 {
     private readonly FakeIdentityClient _identity = new(new TokenResponse("header.payload.signature", new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
     private readonly FakeMembershipClient _membership = new();

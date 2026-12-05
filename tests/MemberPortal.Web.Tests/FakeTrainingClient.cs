@@ -3,7 +3,7 @@ using MemberPortal.Web.Clients.Training;
 
 namespace MemberPortal.Web.Tests;
 
-/// <summary>Answers the Træner's calendar as set, or fails, and remembers what the page asked it to add and remove.</summary>
+/// <summary>Answers the Træner's calendar and the PT-forløb as set, or fails, and remembers what the page asked it to add, remove and start.</summary>
 internal sealed class FakeTrainingClient : ITrainingClient
 {
     public IReadOnlyList<AvailableTimeResponse> Answer { get; set; } = [];
@@ -19,6 +19,22 @@ internal sealed class FakeTrainingClient : ITrainingClient
     public List<AddAvailableTimeRequest> Added { get; } = [];
 
     public List<Guid> Removed { get; } = [];
+
+    /// <summary>The trainer's PT-forløb (#1331).</summary>
+    public IReadOnlyList<TrainingProgramResponse> Programs { get; set; } = [];
+
+    /// <summary>The member's own PT-forløb (#1331).</summary>
+    public IReadOnlyList<TrainingProgramResponse> MyPrograms { get; set; } = [];
+
+    public ClientResult<int?> StartAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    public ClientResult<int?> AddSessionAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    /// <summary>The members the page started a PT-forløb with.</summary>
+    public List<Guid> Started { get; } = [];
+
+    /// <summary>The træningspas the page added: the member's PT-forløb and the start.</summary>
+    public List<(Guid MemberId, DateTimeOffset Start)> AddedSessions { get; } = [];
 
     public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
     {
@@ -50,5 +66,47 @@ internal sealed class FakeTrainingClient : ITrainingClient
 
         Removed.Add(id);
         return Task.FromResult(RemoveAnswer);
+    }
+
+    public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<TrainingProgramResponse>>(Failure);
+        }
+
+        return Task.FromResult(Programs);
+    }
+
+    public Task<IReadOnlyList<TrainingProgramResponse>> GetMyTrainingProgramsAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<TrainingProgramResponse>>(Failure);
+        }
+
+        return Task.FromResult(MyPrograms);
+    }
+
+    public Task<ClientResult<int?>> StartTrainingProgramAsync(Guid memberId, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        Started.Add(memberId);
+        return Task.FromResult(StartAnswer);
+    }
+
+    public Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        AddedSessions.Add((memberId, start));
+        return Task.FromResult(AddSessionAnswer);
     }
 }

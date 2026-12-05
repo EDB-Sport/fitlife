@@ -118,5 +118,25 @@ public partial class StaffClassSessionsTests
             Removed.Add(id);
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
+
+        public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar reads no PT-forløb (#1331).");
+        }
+
+        public Task<IReadOnlyList<TrainingProgramResponse>> GetMyTrainingProgramsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar reads no PT-forløb (#1331).");
+        }
+
+        public Task<ClientResult<int?>> StartTrainingProgramAsync(Guid memberId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar starts no PT-forløb (#1331).");
+        }
+
+        public Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar adds no træningspas (#1331).");
+        }
     }
 }

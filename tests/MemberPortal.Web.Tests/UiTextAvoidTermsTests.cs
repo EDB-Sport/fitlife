@@ -7,6 +7,8 @@ namespace MemberPortal.Web.Tests;
 /// </summary>
 public sealed class UiTextAvoidTermsTests
 {
+    private static readonly string[] OnlyTheWordOnItsOwn = ["Fixture.razor:2: \"PT\""];
+
     [Test]
     public void AvoidTermCheck_ReadsTheAvoidColumnOfTheTermsTable()
     {
@@ -32,6 +34,19 @@ public sealed class UiTextAvoidTermsTests
 
         // Assert
         Assert.That(findings, Has.Count.EqualTo(1).And.Contains("Fixture.razor:3: \"Kunde\""));
+    }
+
+    [Test]
+    public void AvoidTermCheck_OnAnAvoidTermAsTheFirstPartOfAHyphenatedWord_FindsOnlyTheWordOnItsOwn()
+    {
+        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own: a hyphenated word is one word (#1331)
+        const string razor = "<h1>Mine PT-forløb</h1>\n<p>Din PT ringer.</p>\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["PT"]);
+
+        // Assert
+        Assert.That(findings, Is.EqualTo(OnlyTheWordOnItsOwn));
     }
 
     [Test]

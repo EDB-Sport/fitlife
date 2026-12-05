@@ -81,8 +81,9 @@ internal static partial class AvoidTermCheck
         var findings = new List<string>();
         for (int index = 0; index < lines.Length; index++)
         {
+            // A whole word only; a hyphenated word such as "PT-forløb" is one word, so its first part is no finding (#1331)
             findings.AddRange(terms
-                .Where(term => Regex.IsMatch(lines[index], $@"(?<![\p{{L}}\d_]){Regex.Escape(term)}(?![\p{{L}}\d_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
+                .Where(term => Regex.IsMatch(lines[index], $@"(?<![\p{{L}}\d_]){Regex.Escape(term)}(?![\p{{L}}\d_]|-\p{{L}})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
                 .Select(term => $"{path}:{index + 1}: \"{term}\""));
         }
 

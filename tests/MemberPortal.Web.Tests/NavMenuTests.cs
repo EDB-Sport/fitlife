@@ -367,6 +367,19 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_ForStaff_ShowsMinKalender()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/kalender\"]").TextContent.Trim(), Is.EqualTo("Min kalender"));
+    }
+
+    [Test]
     public void NavMenu_ForAMember_HasNoPlanlaegHold()
     {
         // Arrange

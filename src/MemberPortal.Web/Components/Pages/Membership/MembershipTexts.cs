@@ -9,6 +9,9 @@ public static class MembershipTexts
     /// <summary>Shown when Membership has no membership for the account (404).</summary>
     public const string NotAMember = "Du er ikke medlem endnu.";
 
+    /// <summary>The link to <c>/bliv-medlem</c> of a membership that is Afsluttet: the account joins again (#1041).</summary>
+    public const string JoinAgain = "Bliv medlem igen";
+
     /// <summary>The Medlemstype of a Træner's or Admin's free membership, Membership's <c>Staff</c> (#1140).</summary>
     public const string StaffMembershipType = "Personalemedlemskab (gratis)";
 
@@ -29,6 +32,12 @@ public static class MembershipTexts
 
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";
+
+    /// <summary>The question above "Bekræft" when the member takes the cancellation back (#1292).</summary>
+    public const string WithdrawCancellationQuestion = "Vil du trække din opsigelse tilbage? Dit medlemskab fortsætter, og der er ingen sidste træningsdag.";
+
+    /// <summary>The confirmation once the cancellation is taken back (#1292).</summary>
+    public const string CancellationWithdrawn = "Din opsigelse er trukket tilbage.";
 
     /// <summary>The choice when other members see the first name (#1145).</summary>
     public const string FirstNameIsShown = "Medlemmer på samme hold som dig kan se dit fornavn.";

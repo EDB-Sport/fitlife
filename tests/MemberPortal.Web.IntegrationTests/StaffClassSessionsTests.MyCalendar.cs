@@ -1,0 +1,122 @@
+using System.Net;
+using FitLife.Authentication;
+using MemberPortal.Web.Clients;
+using MemberPortal.Web.Clients.Training;
+using NUnit.Framework;
+
+namespace MemberPortal.Web.IntegrationTests;
+
+/// <summary><c>/personale/kalender</c> has the same policy as the other staff pages, and its two forms post through the real pipeline (#1110).</summary>
+public partial class StaffClassSessionsTests
+{
+    private const string MyCalendar = "/personale/kalender";
+
+    [Test]
+    public async Task MyAvailableTimes_AsAMember_RedirectsToIngenAdgang()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await _client.GetAsync(new Uri(MyCalendar, UriKind.Relative)).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(PortalForms.RedirectPath(_client, response), Is.EqualTo(PortalRoutes.AccessDenied));
+            Assert.That(_factory.Training.Calls, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task MyAvailableTimes_LaegITiden_WithTheFieldsTheBrowserSends_AddsTheTime()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+
+        // Act: the inputs' names as the page renders them, which is what a browser posts
+        string answer = await PostMyCalendarAsync(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["_handler"] = "laeg-ledig-tid",
+            ["Fields.CenterId"] = First.CenterId.ToString(),
+            ["Fields.Day"] = "2026-12-04",
+            ["Fields.From"] = "09:00",
+            ["Fields.Minutes"] = "45",
+        }).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                _factory.Training.Added,
+                Is.EqualTo(new[] { new AddAvailableTimeRequest(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), 45, First.CenterId) }));
+            Assert.That(answer, Does.Contain("Tiden er lagt i kalenderen."));
+        });
+    }
+
+    [Test]
+    public async Task MyAvailableTimes_Fjern_RemovesThatTime()
+    {
+        // Arrange
+        using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
+        var id = new Guid("33333333-3333-4333-8333-333333333333");
+
+        // Act
+        string answer = await PostMyCalendarAsync(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["_handler"] = "fjern-ledig-tid",
+            ["RemoveId"] = id.ToString(),
+        }).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(_factory.Training.Removed, Is.EqualTo(new[] { id }));
+            Assert.That(answer, Does.Contain("Tiden er fjernet."));
+        });
+    }
+
+    // The page's hidden fields, among them the antiforgery token, and the given ones
+    private async Task<string> PostMyCalendarAsync(Dictionary<string, string> given)
+    {
+        string page = await _client.GetStringAsync(new Uri(MyCalendar, UriKind.Relative)).ConfigureAwait(false);
+        Dictionary<string, string> fields = PortalForms.HiddenFields(page);
+        foreach ((string name, string value) in given)
+        {
+            fields[name] = value;
+        }
+
+        using var form = new FormUrlEncodedContent(fields);
+        using HttpResponseMessage response = await _client.PostAsync(new Uri(MyCalendar, UriKind.Relative), form).ConfigureAwait(false);
+        return WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+    }
+
+    /// <summary>Training: an empty calendar, and what the page added and removed.</summary>
+    private sealed class FakeTraining : ITrainingClient
+    {
+        public int Calls { get; private set; }
+
+        public List<AddAvailableTimeRequest> Added { get; } = [];
+
+        public List<Guid> Removed { get; } = [];
+
+        public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyList<AvailableTimeResponse>>([]);
+        }
+
+        public Task<ClientResult<int?>> AddAvailableTimeAsync(AddAvailableTimeRequest request, CancellationToken cancellationToken)
+        {
+            Added.Add(request);
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public Task<ClientResult<int?>> RemoveAvailableTimeAsync(Guid id, CancellationToken cancellationToken)
+        {
+            Removed.Add(id);
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+    }
+}

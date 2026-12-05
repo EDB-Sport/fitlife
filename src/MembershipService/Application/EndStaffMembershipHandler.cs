@@ -30,7 +30,7 @@ public sealed class EndStaffMembershipHandler(
 
         DateOnly lastTrainingDay = membership.LastTrainingDay
             ?? throw new InvalidOperationException("An ended membership has a last training day.");
-        PendingEvent ended = MembershipEvents.MembershipCancelled(membership.MemberId, lastTrainingDay);
+        PendingEvent ended = MembershipEvents.MembershipCancelled(membership.MemberId, lastTrainingDay, clock.GetUtcNow());
         await memberships.SaveAsync(membership, [ended], cancellationToken).ConfigureAwait(false);
     }
 }

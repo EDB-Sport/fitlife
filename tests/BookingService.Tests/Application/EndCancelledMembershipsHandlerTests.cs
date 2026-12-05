@@ -28,7 +28,7 @@ public sealed class EndCancelledMembershipsHandlerTests
     public void EverySaveSucceeds()
     {
         _events.Record(_classSessions);
-        _cancelledMemberships.Stored.Add(new CancelledMembership(_memberId, LastTrainingDay));
+        _cancelledMemberships.Stored.Add(new CancelledMembership(_memberId, LastTrainingDay, new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero)));
     }
 
     [Test]
@@ -77,6 +77,31 @@ public sealed class EndCancelledMembershipsHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_AfterTheCancellationWasTakenBack_KeepsTheSeatsAfterTheOldLastTrainingDay()
+    {
+        // Arrange: Opsigelse trukket tilbage before the last training day (#1290), and the day after it has come
+        var booked = new FakeTimeProvider(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
+        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero), booked);
+        TheMembersClassSessionsAre(dayAfter);
+        var withdrawn = new MembershipCancellationWithdrawnSubscriber(_cancelledMemberships, NullLogger<MembershipCancellationWithdrawnSubscriber>.Instance);
+        await withdrawn.HandleAsync(
+            new FitLife.Messaging.Events.MembershipCancellationWithdrawn(_memberId.ToString(), LastTrainingDay, new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero)),
+            CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        int ended = await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(ended, Is.Zero);
+            Assert.That(dayAfter.Reservations.Select(reservation => reservation.MemberId), Is.EqualTo(new[] { _memberId }));
+            _classSessions.Verify(repository => repository.SaveAsync(It.IsAny<ClassSession>(), It.IsAny<IReadOnlyList<PendingEvent>>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.That(_cancelledMemberships.Stored, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_AFreedSeat_PublishesTheCancelNotLateAndTheSeatTheFirstWaitlistEntryGot()
     {
         // Arrange
@@ -96,7 +121,7 @@ public sealed class EndCancelledMembershipsHandlerTests
             Is.EqualTo(new object[]
             {
                 new ReservationCancelledEvent(cancelledReservationId.ToString(), classSession.Id.ToString(), _memberId.ToString(), classSession.StartTime, IsLateCancellation: false),
-                new ReservationMadeEvent(classSession.Reservations.Single().Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime),
+                new ReservationMadeEvent(classSession.Reservations.Single().Id.ToString(), classSession.Id.ToString(), waitingMemberId.ToString(), classSession.StartTime, IsFromWaitlist: true),
             }));
     }
 
@@ -133,29 +158,5 @@ public sealed class EndCancelledMembershipsHandlerTests
             _cancelledMemberships,
             _classSessions.Object,
             _clock);
-    }
-
-    /// <summary>The cancelled memberships, with the real rule of what has ended: a last training day before today.</summary>
-    private sealed class InMemoryCancelledMemberships : ICancelledMembershipRepository
-    {
-        public List<CancelledMembership> Stored { get; } = [];
-
-        public Task SaveAsync(CancelledMembership cancelledMembership, CancellationToken cancellationToken)
-        {
-            Stored.RemoveAll(stored => stored.MemberId == cancelledMembership.MemberId);
-            Stored.Add(cancelledMembership);
-            return Task.CompletedTask;
-        }
-
-        public Task<IReadOnlyList<CancelledMembership>> ListEndedAsync(DateOnly today, CancellationToken cancellationToken)
-        {
-            return Task.FromResult<IReadOnlyList<CancelledMembership>>([.. Stored.Where(stored => stored.LastTrainingDay < today)]);
-        }
-
-        public Task RemoveAsync(Guid memberId, CancellationToken cancellationToken)
-        {
-            Stored.RemoveAll(stored => stored.MemberId == memberId);
-            return Task.CompletedTask;
-        }
     }
 }

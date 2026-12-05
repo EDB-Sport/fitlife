@@ -54,6 +54,8 @@ The payment provider is outside FitLife Digital (CONTEXT-MAP section 2), so a Po
 | `POST /v1/charges` | `charge-declined` | 402, `outcome: declined` with a `decline_code`. Membership: Betaling mangler |
 | `POST /v1/charges` | `provider-error` | 503, `error`. Membership: Betaling mangler, since the fee isn't paid |
 
+The mock answers whatever `amount_minor` it is sent. The examples show a full month, 35000 (350 kr.), as the monthly charge on the 1st sends; the first fee at Indmeldelse is pro rata, e.g. 1129 (11,29 kr.) on 31 January (#1294).
+
 In compose, Membership charges through the local mock server (`PaymentProvider__BaseUrl`, #279), which serves these examples; without a header it answers `charge-approved`. Azure's Membership charges through the Postman Mock Server (#762).
 
 **The mock server exists**, public, in Jesper's Postman workspace "FitLife Digital". Its URL is not committed: no collection calls this mock, so no file in `environments/` needs it. Without the `x-mock-response-name` header it answers `provider-error` (503), so Azure's Membership sends `charge-approved` by default (`PaymentProvider__MockResponseName`).

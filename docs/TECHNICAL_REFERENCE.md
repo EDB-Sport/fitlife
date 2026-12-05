@@ -89,7 +89,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Event schema tests** with JsonSchema.Net against `contracts/events/*.schema.json` (`tests/FitLife.Contracts.Tests`, one `<Event>SchemaTests.cs` per schema, #92, #231 and #863). `EventCoverageTests` there fails an event that has no producer or consumer in `src/`, or no row in [CONTEXT-MAP](domain/CONTEXT-MAP.md) section 5 (#701).
 - **Postman collections run by Newman** (`tests/postman/`): `services/` (identity #225, notification #230, mcp-server #630, membership #775, booking #776), `integration/` (booking-membership #228, membership-payment #699), `e2e/` (waitlist-flow #229, log-in-and-roles #857, booking-flow #274), `mocks/` (account registration, payment provider), `smoke/thin-slice` (run by `deploy.yml`), with `local`, `ci` and `azure` environments. `tools/ci/api-tests.sh` runs the `services/`, `integration/`, `e2e/` and mock-test collections against the compose stack (section 10).
 - **NLog config tests** (`LoggingConfigurationTests`) load `libs/nlog.config` with `throwConfigExceptions` and check the Loki target and its labels.
-- **tdd-check** (`.github/workflows/tdd-check.yml`, `tools/ci/tdd-check.sh`): production changes in `src/` and `libs/` (and, in a second step, `tools/Analyzers/Team.Analyzers/`) come with tests that fail on the base and pass on the head; no test is deleted or skipped; a PR labelled `refactor` changes no test. A compile error on the base counts as red. It proves that the tests depend on the change, not that they came first: the `red:`/`green:` commits show the order. Details and limits: [`tests/README.md`](../tests/README.md#tdd-check).
+- **tdd-check** (`.github/workflows/tdd-check.yml`, `tools/ci/tdd-check.sh`): production changes in `src/` and `libs/` (and, in a second step, `tools/Analyzers/Team.Analyzers/`) come with tests that fail on the base (that they pass on the head is the required `test` job's proof, #1225); no test is deleted or skipped; a PR labelled `refactor` changes no test. A compile error on the base counts as red. It proves that the tests depend on the change, not that they came first: the `red:`/`green:` commits show the order. Details and limits: [`tests/README.md`](../tests/README.md#tdd-check).
 - **Stryker.NET** (`tools/ci/mutation.sh`, `stryker-config.json` with `break: 60`) is wired up, but the `mutation` job is disabled: its condition is `github.event_name == 'workflow_dispatch'`, which nothing triggers (owner's call, 25 November 2026). #385 lists what re-enabling it needs.
 
 ## 6a. Blazor user interfaces (lightweight)
@@ -103,7 +103,7 @@ The test layout, the pyramid, how to run each level and how tdd-check works are 
 - **Danish sentences, never a service's own text:** `ErrorSentences.cs` maps each rejection to a sentence.
 - **bUnit tests** in `tests/MemberPortal.Web.Tests` with the clients faked; the cookie and the form posts in `tests/MemberPortal.Web.IntegrationTests`.
 - **Logic in `.razor.cs` code-behind**, not in `@code` blocks, so the analyzers read it and tdd-check sees it.
-- **Browser tests** in `tests/MemberPortal.Browser.Tests` (Playwright, #695): flows in Chromium against the compose stack, one per portal path: members reserve and cancel seats, a Træner schedules and cancels class sessions and reads a booking's confirmation in the notification log, members pause and cancel their membership, and the log-in, role-gate and Bliv medlem paths (the list is in [`tests/README.md`](../tests/README.md#browser-tests)). A flow that needs state sets it up over the API (`Support/ApiSeed.cs`): it schedules a class session, registers a new member and, where the browser makes no booking, reserves the member's seat (#964). The flows run only with `FITLIFE_BROWSER_TESTS=1`: locally through `tools/dev/browser-tests.sh` (#763), in CI through `browser-tests.yml` and `tools/ci/browser-tests.sh` (#764), which is not a required check, so a browser flake blocks no merge.
+- **Browser tests** in `tests/MemberPortal.Browser.Tests` (Playwright, #695): flows in Chromium against the compose stack, one per portal path: members reserve and cancel seats, a Træner schedules and cancels class sessions and reads a booking's confirmation in the notification log, members pause and cancel their membership, members join a full class session's waitlist and leave it (#938), and the log-in, role-gate and Bliv medlem paths (the list is in [`tests/README.md`](../tests/README.md#browser-tests)). A flow that needs state sets it up over the API (`Support/ApiSeed.cs`): it schedules a class session, registers a new member and, where the browser makes no booking, reserves the member's seat (#964). The flows run only with `FITLIFE_BROWSER_TESTS=1`: locally through `tools/dev/browser-tests.sh` (#763), in CI through `browser-tests.yml` and `tools/ci/browser-tests.sh` (#764), which is not a required check, so a browser flake blocks no merge.
 - A browser test framework was first left out on purpose (YAGNI). #695 added one, because Newman reaches the API but nothing drove the portal's pages in a browser.
 
 ## 7. Logging and monitoring (course rule #8: NLog → Loki → Grafana)
@@ -215,3 +215,24 @@ Which checks are required is set in the repository's rulesets, not in a file; `g
 - That every group member can explain the code at the exam.
 
 The course mapping (section 12 of the old list) is not carried over: it stays in the old list in `docs/legacy/`, and course material is added by hand when needed.
+
+## 11a. Personal data (GDPR): a known gap
+
+Decided on 2026-12-04 ([#1193](https://github.com/EDB-Sport/fitlife/issues/1193)): the PoC documents this and builds nothing for it. **It deletes nothing of a person's data and keeps it for ever** (the exceptions are in the table); no endpoint deletes an account, a member or their data.
+
+| Service | Personal data it holds | Kept |
+|---|---|---|
+| Identity, `accounts` | E-mail address, password hash, roles | For ever |
+| Membership, `members` and `memberships` | Account id, name, whether other members see the first name; membership, pause period, payments owed | For ever, also once Afsluttet |
+| Booking, `classSessions` | Member ids on reservations and waitlist entries; the instructor's name and account id | For ever, also on past class sessions |
+| Booking, `cancelledMemberships` | Member id and last training day | Until the seats after the last training day are freed (#913) |
+| Notification, `notifications` | Member id and the text of every notification | For ever |
+| Training | Nothing yet: the service has `/health` only. Its feature issues add helbredsdata, a special category (art. 9; #1112, #1113, #1114) | – |
+| Loki | Log lines with account and member ids (e.g. the MCP `ToolCallLog`) | 7 days (`deploy/compose/loki/loki.yml`) |
+
+A real FitLife would need at least:
+
+- **Deletion across the services** (art. 17): a person's account deleted in Identity, and every other service deleting or anonymising what it holds about them, backups (section 8) included.
+- **Retention periods** (art. 5(1)(e)): how long each kind of data is needed, and a job that removes it after that.
+- **Access to one's own data** (art. 15): one place where a person gets what every service holds about them.
+- **A record of processing activities** (art. 30).

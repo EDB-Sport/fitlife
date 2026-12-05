@@ -6,6 +6,7 @@ using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Clients.Notification;
+using MemberPortal.Web.Clients.Training;
 using MemberPortal.Web.Components.Pages;
 using MemberPortal.Web.DevTools;
 using Microsoft.AspNetCore.Components;
@@ -31,6 +32,7 @@ public sealed class HeadingLevelTests : BunitContext
         Services.AddSingleton<IBookingClient>(new FakeBookingClient());
         Services.AddSingleton<IMyClassSessionsClient>(new FakeMyClassSessionsClient());
         Services.AddSingleton<IOtherMembersClient>(new FakeOtherMembersClient());
+        Services.AddSingleton<ITrainingClient>(new FakeTrainingClient());
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
         Services.AddSingleton<INameVisibilityClient>(new FakeNameVisibilityClient());
         Services.AddSingleton<INotificationClient>(new FakeNotificationClient());

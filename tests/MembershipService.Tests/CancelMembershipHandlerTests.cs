@@ -94,14 +94,14 @@ public sealed class CancelMembershipHandlerTests
     [Test]
     public async Task HandleAsync_WhenCancelled_SavesMembershipCancelledWithTheCancellation()
     {
-        // Arrange: #649, #1032: saved in the same save as the cancellation, with its last training day; the job publishes it
+        // Arrange: #649, #1032: saved in the same save as the cancellation, with its last training day and when (#1289); the job publishes it
         var handler = new CancelMembershipHandler(_members.Object, _memberships.Object, _clock);
 
         // Act
         await handler.HandleAsync(new CancelMembershipCommand(AccountId), CancellationToken.None);
 
         // Assert
-        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2027, 1, 31)) }));
+        Assert.That(_saved.Events, Is.EqualTo(new object[] { new MembershipCancelled(_member.Id.ToString(), new DateOnly(2027, 1, 31), _clock.GetUtcNow()) }));
     }
 
     [Test]

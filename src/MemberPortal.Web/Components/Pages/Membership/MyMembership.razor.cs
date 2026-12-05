@@ -23,6 +23,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private const string PaymentMissing = "PaymentMissing";
     private const string Active = "Active";
     private const string Paused = "Paused";
+    private const string Ended = "Ended";
 
     private MyMembershipResponse? Membership { get; set; }
 
@@ -37,6 +38,9 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     // the two forms: both must be in the render tree on the POST that submits one, because static SSR builds a new
     // component instance for every request.
     private bool IsConfirmingCancellation { get; set; }
+
+    // True after "Træk opsigelsen tilbage", until it is confirmed (#1292), as IsConfirmingCancellation
+    private bool IsConfirmingWithdrawal { get; set; }
 
     // Set from the posted form, whose inputs are named after PauseFields (#892); null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause", Name = nameof(PauseFields))]
@@ -84,6 +88,11 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private static string Status(MyMembershipResponse membership)
     {
         return MembershipStatusText.InDanish(membership.MembershipStatus);
+    }
+
+    private static bool HasEnded(MyMembershipResponse membership)
+    {
+        return string.Equals(membership.MembershipStatus, Ended, StringComparison.Ordinal);
     }
 
     private static bool CanPay(MyMembershipResponse membership)
@@ -153,16 +162,17 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private async Task PauseAsync()
     {
         var request = new PauseRequest(PauseFields.From.GetValueOrDefault(), PauseFields.To.GetValueOrDefault());
-        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
+        await ShowMembershipAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
     private async Task EndPauseAsync()
     {
-        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
+        await ShowMembershipAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
     }
 
-    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
-    private async Task ShowPauseAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
+    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was: a pause,
+    // its end and taking a cancellation back all answer with the membership
+    private async Task ShowMembershipAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
     {
         ClientResult<MyMembershipResponse> answer;
         try
@@ -225,6 +235,23 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
             // The cancellation succeeded: show its confirmation alone, never the status from before it
             Membership = null;
         }
+    }
+
+    // Opsagt, or a Betaling mangler that was cancelled, until the last training day: Afsluttet can't take it back (#1292)
+    private static bool CanWithdrawCancellation(MyMembershipResponse membership)
+    {
+        return membership.LastTrainingDay is not null && !HasEnded(membership);
+    }
+
+    // "Træk opsigelsen tilbage": only opens the confirmation, so one click never changes the membership
+    private void OpenWithdrawal()
+    {
+        IsConfirmingWithdrawal = true;
+    }
+
+    private async Task WithdrawCancellationAsync()
+    {
+        await ShowMembershipAnswerAsync(() => membershipClient.WithdrawCancellationAsync(CancellationToken.None), MembershipTexts.CancellationWithdrawn).ConfigureAwait(false);
     }
 
     private static string CancelledSentence(DateOnly lastTrainingDay)

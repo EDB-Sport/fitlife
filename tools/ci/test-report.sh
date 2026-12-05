@@ -34,6 +34,21 @@ test_report_tail() {
   tail -n 20 <<<"$2" | sed "s/^/      $1: /"
 }
 
+# test_report_needs_python3: the first line of a test whose cases run python3 (#950). When python3 doesn't run, as with
+# the Microsoft Store alias on Windows (it exits 49), the test says so in one line and stops: it skips on a laptop and
+# fails in CI (CI=true, set by GitHub Actions), as the PyYAML guard does (#449). Tests: tools/ci/python3-guard.test.sh
+test_report_needs_python3() {
+  [ "$(python3 -c 'print(1)' 2>/dev/null)" = 1 ] && return 0
+  local line
+  line="$(basename "$0") needs python3, which does not run here: install it (on Windows from python.org, or winget install Python.Python.3.13), or turn off the Microsoft Store alias (Settings > Apps > Advanced app settings > App execution aliases)"
+  if [ "${CI:-}" = true ]; then
+    echo "FAIL  $line"
+    exit 1
+  fi
+  echo "SKIP: $line"
+  exit 0
+}
+
 pass() { echo "PASS  $1"; }
 
 fail() {

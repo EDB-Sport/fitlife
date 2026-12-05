@@ -24,6 +24,9 @@ public static class ErrorSentences
     /// <summary>Membership's 409 on joining: the account is already a member.</summary>
     public const string AlreadyAMember = "Du er allerede medlem.";
 
+    /// <summary>Membership's 409 <c>EndedMembershipOwesFee</c> on joining again: the ended membership still owes a fee (#1309).</summary>
+    public const string EndedMembershipOwesFee = "Dit tidligere medlemskab skylder stadig betaling. Betal på Mit medlemskab, før du melder dig ind igen.";
+
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
     public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt.";
 
@@ -105,6 +108,12 @@ public static class ErrorSentences
     /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
     public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
 
+    /// <summary>Membership's <c>NoCancellationToWithdraw</c>: the membership isn't cancelled, so there is nothing to take back (#1289).</summary>
+    public const string NoCancellationToWithdraw = "Dit medlemskab er ikke opsagt, så der er ingen opsigelse at trække tilbage.";
+
+    /// <summary>Membership's <c>LastTrainingDayPassed</c>: the last training day has passed and the membership has ended (#1289).</summary>
+    public const string LastTrainingDayPassed = "Din sidste træningsdag er passeret, så opsigelsen kan ikke trækkes tilbage.";
+
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
 
@@ -123,6 +132,7 @@ public static class ErrorSentences
             "MemberAlreadyHasReservation" => MemberAlreadyHasReservation,
             "MembershipNotActive" => MembershipNotActive,
             "AccountIsAlreadyAMember" => AlreadyAMember,
+            "EndedMembershipOwesFee" => EndedMembershipOwesFee,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
             "ClassSessionStarted" => ClassSessionStarted,
@@ -145,6 +155,8 @@ public static class ErrorSentences
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             "StaffMembershipKept" => StaffMembershipKept,
+            "NoCancellationToWithdraw" => NoCancellationToWithdraw,
+            "LastTrainingDayPassed" => LastTrainingDayPassed,
             _ => Generic,
         };
     }

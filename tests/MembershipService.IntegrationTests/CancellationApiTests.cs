@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using MembershipService.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -152,6 +153,66 @@ public sealed class CancellationApiTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Join_AfterTheMembershipEnded_AnswersTheNewMembershipForTheSameMember()
+    {
+        // Arrange (#1041): cancelled, and the day after the last training day the membership is Afsluttet
+        Uri mine = new("/members/me", UriKind.Relative);
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+        using HttpResponseMessage before = await client.GetAsync(mine).ConfigureAwait(false);
+        using JsonDocument first = await Body(before).ConfigureAwait(false);
+        using HttpResponseMessage cancelled = await client.PostAsync(CancellationUri, content: null).ConfigureAwait(false);
+        _clock.Advance(TimeSpan.FromDays(LastTrainingDay.DayNumber - Today.DayNumber + 1));
+
+        // Act
+        using HttpResponseMessage joined = await client.PostAsync(new Uri("/members", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Assert: GET /members/me answers the newest membership, for the member who was there before
+        using HttpResponseMessage after = await client.GetAsync(mine).ConfigureAwait(false);
+        using JsonDocument body = await Body(after).ConfigureAwait(false);
+        JsonElement now = body.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That((cancelled.StatusCode, joined.StatusCode), Is.EqualTo((HttpStatusCode.OK, HttpStatusCode.Created)));
+            Assert.That(now.GetProperty("memberId").GetString(), Is.EqualTo(first.RootElement.GetProperty("memberId").GetString()));
+            Assert.That(
+                (now.GetProperty("membershipStatus").GetString(), now.GetProperty("startDate").GetString(), now.GetProperty("lastTrainingDay").ValueKind),
+                Is.EqualTo(("Active", Iso(Today), JsonValueKind.Null)));
+        });
+    }
+
+    [Test]
+    public async Task Join_AfterTheMembershipEndedOwingAFee_Returns409WithItsCode()
+    {
+        // Arrange (#1309): cancelled, a monthly charge declined while Opsagt (#920), then Afsluttet with that fee owed
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+        using HttpResponseMessage before = await client.GetAsync(new Uri("/members/me", UriKind.Relative)).ConfigureAwait(false);
+        using JsonDocument first = await Body(before).ConfigureAwait(false);
+        Guid memberId = first.RootElement.GetProperty("memberId").GetGuid();
+        using HttpResponseMessage cancelled = await client.PostAsync(CancellationUri, content: null).ConfigureAwait(false);
+        using (IServiceScope scope = App.Services.CreateScope())
+        {
+            IMembershipRepository memberships = scope.ServiceProvider.GetRequiredService<IMembershipRepository>();
+            Membership stored = await memberships.FindByMemberIdAsync(memberId, CancellationToken.None).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The member has just joined.");
+            stored.RegisterDeclinedCharge(Today);
+            await memberships.SaveAsync(stored, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        _clock.Advance(TimeSpan.FromDays(LastTrainingDay.DayNumber - Today.DayNumber + 1));
+
+        // Act
+        using HttpResponseMessage joined = await client.PostAsync(new Uri("/members", UriKind.Relative), content: null).ConfigureAwait(false);
+
+        // Assert
+        using JsonDocument body = await Body(joined).ConfigureAwait(false);
+        Assert.Multiple(() =>
+        {
+            Assert.That((cancelled.StatusCode, joined.StatusCode), Is.EqualTo((HttpStatusCode.OK, HttpStatusCode.Conflict)));
+            Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("EndedMembershipOwesFee"));
+        });
     }
 
     private static string Iso(DateOnly day)

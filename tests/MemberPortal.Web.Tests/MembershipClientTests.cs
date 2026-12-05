@@ -62,6 +62,20 @@ public sealed class MembershipClientTests
         Assert.That(answer, Is.EqualTo(expected));
     }
 
+    [Test]
+    public async Task JoinAsync_On409EndedMembershipOwesFee_SaysToPayFirst()
+    {
+        // Arrange (#1309)
+        using var gateway = new StubGateway(HttpStatusCode.Conflict, """{"status":409,"code":"EndedMembershipOwesFee"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        JoinMembershipAnswer answer = await Join(services, "fresh.token.signature").ConfigureAwait(false);
+
+        // Assert
+        Assert.That(answer, Is.EqualTo(JoinMembershipAnswer.EndedMembershipOwesFee));
+    }
+
     [TestCase("""{"status":409,"code":"SomethingElse"}""")]
     [TestCase("""{"status":409}""")]
     [TestCase("not json")]

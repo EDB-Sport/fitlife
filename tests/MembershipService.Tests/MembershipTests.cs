@@ -129,20 +129,6 @@ public sealed class MembershipTests
     }
 
     [Test]
-    public void Pause_StartingToday_IsPausedToday()
-    {
-        // Arrange
-        Membership membership = ActiveMembership();
-
-        // Act
-        PauseResult result = membership.Pause(Today, Today.AddDays(1), Today);
-
-        // Assert
-        Assert.That(result, Is.EqualTo(PauseResult.Paused));
-        Assert.That(membership.StatusOn(Today), Is.EqualTo(MembershipStatus.Paused));
-    }
-
-    [Test]
     public void Pause_WhenNotActive_IsRejected()
     {
         // Arrange
@@ -161,7 +147,7 @@ public sealed class MembershipTests
     {
         // Arrange
         Membership membership = ActiveMembership();
-        membership.Pause(Today, new DateOnly(2026, 12, 31), Today);
+        membership.RestorePausePeriod(Today, new DateOnly(2026, 12, 31));
 
         // Act
         PauseResult result = membership.Pause(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31), Today);
@@ -349,7 +335,7 @@ public sealed class MembershipTests
     {
         // Arrange
         Membership membership = ActiveMembership();
-        membership.Pause(Today, new DateOnly(2026, 12, 15), Today);
+        membership.RestorePausePeriod(Today, new DateOnly(2026, 12, 15)); // stored before #1108
 
         // Act
         CancelResult result = membership.Cancel(Today);

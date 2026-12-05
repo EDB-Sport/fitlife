@@ -63,11 +63,12 @@ public sealed class NotificationLogTests : TracedPageTest
             await row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 
-            // Act: the member pauses from tomorrow for a week
-            DateOnly from = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(1);
+            // Act: the member pauses all of next month (a pause covers whole months, from next month at the earliest, #1108)
+            var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+            DateOnly from = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
             await Page.GotoAsync($"{Origin}/mit-medlemskab").ConfigureAwait(false);
-            await Page.GetByLabel("Pause fra").FillAsync(from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
-            await Page.GetByLabel("Pause til").FillAsync(from.AddDays(6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            await Page.GetByLabel("Pause fra måned").SelectOptionAsync(from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            await Page.GetByLabel("Antal måneder").FillAsync("1").ConfigureAwait(false);
             await Page.GetByRole(AriaRole.Button, new() { Name = "Sæt på pause", Exact = true }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(PausedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
 

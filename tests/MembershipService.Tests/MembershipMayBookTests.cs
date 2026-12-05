@@ -57,7 +57,7 @@ public sealed class MembershipMayBookTests
         // Arrange
         var paymentMissing = Membership.Start(Guid.NewGuid(), Today);
         Membership paused = ActiveMembership();
-        paused.Pause(Today, Today.AddDays(6), Today);
+        paused.RestorePausePeriod(Today, Today.AddDays(6)); // stored before #1108
 
         // Act & Assert
         Assert.Multiple(() =>
@@ -105,9 +105,9 @@ public sealed class MembershipMayBookTests
     [Test]
     public void MayBookOn_AfterPausingThenCancelling_IsFalseInsideThePause()
     {
-        // Arrange: a pause from 1 to 7 December, then notice; the last training day is 31 December
+        // Arrange: a pause from 1 to 7 December, stored before #1108, then notice; the last training day is 31 December
         Membership membership = ActiveMembership();
-        membership.Pause(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7), Today);
+        membership.RestorePausePeriod(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7));
         membership.Cancel(Today);
 
         // Act & Assert

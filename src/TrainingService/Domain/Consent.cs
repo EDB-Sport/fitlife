@@ -26,6 +26,9 @@ public sealed class Consent
     /// <summary>Gets when it was withdrawn; null while it is given.</summary>
     public DateTimeOffset? WithdrawnAt { get; private set; }
 
+    /// <summary>Goes up by one on every save, so a save on a stale copy finds no document and can't undo a withdrawal (optimistic concurrency).</summary>
+    public int Version { get; internal set; }
+
     /// <summary>Gets a value indicating whether it is given now.</summary>
     public bool IsGiven => WithdrawnAt is null;
 
@@ -55,23 +58,26 @@ public sealed class Consent
     /// <param name="trainerId">The trainer's account id.</param>
     /// <param name="givenAt">When it was last given.</param>
     /// <param name="withdrawnAt">When it was withdrawn, or null.</param>
+    /// <param name="version">The version it was saved with.</param>
     /// <returns>The Samtykke.</returns>
-    public static Consent Restore(Guid memberId, Guid trainerId, DateTimeOffset givenAt, DateTimeOffset? withdrawnAt)
+    public static Consent Restore(Guid memberId, Guid trainerId, DateTimeOffset givenAt, DateTimeOffset? withdrawnAt, int version)
     {
-        return new Consent(memberId, trainerId, givenAt, withdrawnAt);
+        return new Consent(memberId, trainerId, givenAt, withdrawnAt) { Version = version };
     }
 
     /// <summary>The member gives it again. A Samtykke that is given keeps the time it was given.</summary>
     /// <param name="now">The time it is given again.</param>
-    public void GiveAgain(DateTimeOffset now)
+    /// <returns>True if it had been withdrawn and is given now; false if it was given, so there is nothing to save.</returns>
+    public bool GiveAgain(DateTimeOffset now)
     {
         if (IsGiven)
         {
-            return;
+            return false;
         }
 
         GivenAt = now;
         WithdrawnAt = null;
+        return true;
     }
 
     /// <summary>The member withdraws it; from now on the trainer reads no helbredsdata.</summary>

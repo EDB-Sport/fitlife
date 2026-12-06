@@ -35,6 +35,46 @@ public sealed class MongoConsentRepositoryTests
     }
 
     [Test]
+    public async Task SaveAsync_ACopyReadBeforeAWithdrawal_ThrowsAndTheWithdrawalStands()
+    {
+        // Arrange: a give and a withdrawal at once both read the given Samtykke
+        var consents = new MongoConsentRepository(MongoDbFixture.NewDatabase());
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        await consents.SaveAsync(Consent.Give(memberId, trainerId, Now), CancellationToken.None).ConfigureAwait(false);
+        Consent readByTheGive = await consents.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The Samtykke was saved, so it is found.");
+        Consent readByTheWithdrawal = await consents.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The Samtykke was saved, so it is found.");
+        readByTheWithdrawal.Withdraw(Now.AddMinutes(1));
+        await consents.SaveAsync(readByTheWithdrawal, CancellationToken.None).ConfigureAwait(false);
+
+        // Act: the give saves its copy from before the withdrawal
+        Func<Task> staleSave = () => consents.SaveAsync(readByTheGive, CancellationToken.None);
+
+        // Assert
+        Assert.ThrowsAsync<ConcurrencyConflictException>(staleSave);
+        Consent? found = await consents.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false);
+        Assert.That(found?.IsGiven, Is.False);
+    }
+
+    [Test]
+    public async Task SaveAsync_TwoFirstGivesToTheSameTrainer_TheSecondThrows()
+    {
+        // Arrange
+        var consents = new MongoConsentRepository(MongoDbFixture.NewDatabase());
+        var memberId = Guid.NewGuid();
+        var trainerId = Guid.NewGuid();
+        await consents.SaveAsync(Consent.Give(memberId, trainerId, Now), CancellationToken.None).ConfigureAwait(false);
+
+        // Act
+        Func<Task> second = () => consents.SaveAsync(Consent.Give(memberId, trainerId, Now.AddMinutes(1)), CancellationToken.None);
+
+        // Assert
+        Assert.ThrowsAsync<ConcurrencyConflictException>(second);
+    }
+
+    [Test]
     public async Task ListGivenAsync_TwoTrainers_ListsOnlyTheMembersGivenOnes()
     {
         // Arrange

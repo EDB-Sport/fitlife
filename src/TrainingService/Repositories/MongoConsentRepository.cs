@@ -29,11 +29,36 @@ public sealed class MongoConsentRepository(IMongoDatabase database) : IConsentRe
     }
 
     /// <inheritdoc />
-    public Task SaveAsync(Consent consent, CancellationToken cancellationToken)
+    public async Task SaveAsync(Consent consent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(consent);
-        var document = ConsentDocument.From(consent);
-        return _consents.ReplaceOneAsync(stored => stored.Id == document.Id, document, new ReplaceOptions { IsUpsert = true }, cancellationToken);
+        int version = consent.Version;
+        var document = ConsentDocument.From(consent, version + 1);
+        try
+        {
+            if (version == 0)
+            {
+                await _consents.InsertOneAsync(document, options: null, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                ReplaceOneResult result = await _consents.ReplaceOneAsync(
+                        stored => stored.Id == document.Id && stored.Version == version, document, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                if (result.MatchedCount == 0)
+                {
+                    throw new ConcurrencyConflictException(
+                        $"The Samtykke of {consent.MemberId} to {consent.TrainerId} was saved by another request since version {version} was read.");
+                }
+            }
+        }
+        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            // Another request gave it first
+            throw new ConcurrencyConflictException($"The Samtykke of {consent.MemberId} to {consent.TrainerId} was given by another request.", exception);
+        }
+
+        consent.Version = version + 1;
     }
 
     private static string Key(Guid memberId, Guid trainerId)
@@ -57,7 +82,9 @@ public sealed class MongoConsentRepository(IMongoDatabase database) : IConsentRe
 
         public DateTime? WithdrawnAt { get; init; }
 
-        public static ConsentDocument From(Consent consent)
+        public int Version { get; init; }
+
+        public static ConsentDocument From(Consent consent, int version)
         {
             return new ConsentDocument
             {
@@ -66,6 +93,7 @@ public sealed class MongoConsentRepository(IMongoDatabase database) : IConsentRe
                 TrainerId = consent.TrainerId,
                 GivenAt = consent.GivenAt.UtcDateTime,
                 WithdrawnAt = consent.WithdrawnAt?.UtcDateTime,
+                Version = version,
             };
         }
 
@@ -77,7 +105,7 @@ public sealed class MongoConsentRepository(IMongoDatabase database) : IConsentRe
                 withdrawnAt = new DateTimeOffset(DateTime.SpecifyKind(withdrawn, DateTimeKind.Utc));
             }
 
-            return Consent.Restore(MemberId, TrainerId, new DateTimeOffset(DateTime.SpecifyKind(GivenAt, DateTimeKind.Utc)), withdrawnAt);
+            return Consent.Restore(MemberId, TrainerId, new DateTimeOffset(DateTime.SpecifyKind(GivenAt, DateTimeKind.Utc)), withdrawnAt, Version);
         }
     }
 }

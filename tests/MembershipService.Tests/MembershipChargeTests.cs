@@ -12,7 +12,7 @@ public sealed class MembershipChargeTests
     public void TryStartMonthlyCharge_ForAStaffMembership_IsNeverCharged()
     {
         // Arrange: staff pay no membership fee (#1140)
-        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), new DateTimeOffset(2026, 11, 24, 9, 0, 0, TimeSpan.Zero));
 
         // Act
         bool charged = membership.TryStartMonthlyCharge(ChargeDay);

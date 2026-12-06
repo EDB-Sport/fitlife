@@ -18,9 +18,10 @@ public interface IConsentRepository
     /// <returns>The given ones; empty when there are none.</returns>
     Task<IReadOnlyList<Consent>> ListGivenAsync(Guid memberId, CancellationToken cancellationToken);
 
-    /// <summary>Stores the Samtykke, in place of the one for the same member and trainer.</summary>
+    /// <summary>Stores the Samtykke, in place of the one for the same member and trainer, if that is still the version it was read at.</summary>
     /// <param name="consent">The Samtykke.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when it is stored.</returns>
+    /// <exception cref="ConcurrencyConflictException">Another request saved the Samtykke since it was read.</exception>
     Task SaveAsync(Consent consent, CancellationToken cancellationToken);
 }

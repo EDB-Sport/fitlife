@@ -33,9 +33,10 @@ public sealed class MyConsentsHandler(IMembershipClient membership, IConsentRepo
         {
             consent = Consent.Give(member.MemberId, trainerId, now);
         }
-        else
+        else if (!consent.GiveAgain(now))
         {
-            consent.GiveAgain(now);
+            // Already given: saving the unchanged copy could undo a withdrawal saved since it was read
+            return ConsentOutcome.Done;
         }
 
         await consents.SaveAsync(consent, cancellationToken).ConfigureAwait(false);

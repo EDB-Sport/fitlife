@@ -85,11 +85,12 @@ public sealed class ConsentTests
         consent.Withdraw(Now.AddDays(1));
 
         // Act
-        consent.GiveAgain(Now.AddDays(2));
+        bool changed = consent.GiveAgain(Now.AddDays(2));
 
         // Assert
         Assert.Multiple(() =>
         {
+            Assert.That(changed, Is.True);
             Assert.That(consent.IsGiven, Is.True);
             Assert.That(consent.GivenAt, Is.EqualTo(Now.AddDays(2)));
             Assert.That(consent.WithdrawnAt, Is.Null);
@@ -103,10 +104,14 @@ public sealed class ConsentTests
         var consent = Consent.Give(MemberId, TrainerId, Now);
 
         // Act
-        consent.GiveAgain(Now.AddDays(2));
+        bool changed = consent.GiveAgain(Now.AddDays(2));
 
-        // Assert
-        Assert.That(consent.GivenAt, Is.EqualTo(Now));
+        // Assert: nothing changed, so there is nothing to save
+        Assert.Multiple(() =>
+        {
+            Assert.That(changed, Is.False);
+            Assert.That(consent.GivenAt, Is.EqualTo(Now));
+        });
     }
 
     [Test]

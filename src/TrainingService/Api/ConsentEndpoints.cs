@@ -42,8 +42,10 @@ public static class ConsentEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status404NotFound, nameof(ConsentOutcome.NotAMember)))
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, TrainingProblems.ConcurrentChange))
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(ConsentOutcome.MembershipUnavailable)));
         app.MapDelete("/consents/mine/{trainerId:guid}", Withdraw)
             .RequireAuthorization(FitLifePolicies.Medlem)
@@ -54,8 +56,10 @@ public static class ConsentEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status404NotFound, nameof(ConsentOutcome.ConsentNotGiven), nameof(ConsentOutcome.NotAMember)))
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, TrainingProblems.ConcurrentChange))
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(ConsentOutcome.MembershipUnavailable)));
         return app.MapHealthDataEndpoints();
     }

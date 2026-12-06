@@ -7,7 +7,7 @@ namespace TrainingService.Api;
 public sealed class ConcurrentChangeExceptionHandler : IExceptionHandler
 {
     /// <summary>What went wrong, for a person.</summary>
-    public const string Title = "The calendar changed at the same time. Try again.";
+    public const string Title = "Another request changed it at the same time. Try again.";
 
     /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)

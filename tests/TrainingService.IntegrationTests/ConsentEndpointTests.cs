@@ -38,10 +38,10 @@ public sealed class ConsentEndpointTests
     }
 
     [Test]
-    public async Task GiveConsent_TwiceToTheSameTrainer_ListsItOnce()
+    public async Task GiveConsent_TwiceToTheSameTrainer_ListsItOnceAndSavesOnce()
     {
         // Arrange
-        (Guid accountId, _) = AMember();
+        (Guid accountId, Guid memberId) = AMember();
         var trainerId = Guid.NewGuid();
         using HttpClient client = ClientWith(accountId, FitLifeRoles.Medlem);
         using HttpResponseMessage first = await client.PutAsync(ConsentUri(trainerId), content: null).ConfigureAwait(false);
@@ -50,9 +50,27 @@ public sealed class ConsentEndpointTests
         using HttpResponseMessage second = await client.PutAsync(ConsentUri(trainerId), content: null).ConfigureAwait(false);
         using HttpResponseMessage listed = await client.GetAsync(new Uri("/consents/mine", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert
+        // Assert: the second changes nothing, so it saves nothing that could undo a withdrawal made at the same time
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(await TrainerIds(listed).ConfigureAwait(false), Is.EqualTo(new[] { trainerId }));
+        Assert.That(_factory.Consents.SavesFor(memberId, trainerId), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task WithdrawConsent_AnotherRequestSavedItSinceItWasRead_Returns409WithTheCode()
+    {
+        // Arrange
+        (Guid accountId, Guid memberId) = AMember();
+        var trainerId = Guid.NewGuid();
+        using HttpClient client = ClientWith(accountId, FitLifeRoles.Medlem);
+        using HttpResponseMessage given = await client.PutAsync(ConsentUri(trainerId), content: null).ConfigureAwait(false);
+        _factory.Consents.ChangedByAnotherRequest(memberId, trainerId);
+
+        // Act
+        using HttpResponseMessage response = await client.DeleteAsync(ConsentUri(trainerId)).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(await Problem(response).ConfigureAwait(false), Is.EqualTo((HttpStatusCode.Conflict, "application/problem+json", "ConcurrentChange")));
     }
 
     [Test]

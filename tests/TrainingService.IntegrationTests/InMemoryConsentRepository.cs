@@ -8,6 +8,25 @@ namespace TrainingService.IntegrationTests;
 internal sealed class InMemoryConsentRepository : IConsentRepository
 {
     private readonly ConcurrentDictionary<(Guid MemberId, Guid TrainerId), Consent> _consents = new();
+    private readonly ConcurrentDictionary<(Guid MemberId, Guid TrainerId), int> _saves = new();
+    private readonly ConcurrentDictionary<(Guid MemberId, Guid TrainerId), bool> _changedByAnotherRequest = new();
+
+    /// <summary>How many times the member's Samtykke to the trainer was saved.</summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="trainerId">The trainer's account id.</param>
+    /// <returns>The number of saves.</returns>
+    public int SavesFor(Guid memberId, Guid trainerId)
+    {
+        return _saves.GetValueOrDefault((memberId, trainerId));
+    }
+
+    /// <summary>The next save of the member's Samtykke to the trainer finds that another request saved it since it was read.</summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="trainerId">The trainer's account id.</param>
+    public void ChangedByAnotherRequest(Guid memberId, Guid trainerId)
+    {
+        _changedByAnotherRequest[(memberId, trainerId)] = true;
+    }
 
     /// <inheritdoc />
     public Task<Consent?> FindAsync(Guid memberId, Guid trainerId, CancellationToken cancellationToken)
@@ -27,7 +46,14 @@ internal sealed class InMemoryConsentRepository : IConsentRepository
     public Task SaveAsync(Consent consent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(consent);
-        _consents[(consent.MemberId, consent.TrainerId)] = consent;
+        (Guid MemberId, Guid TrainerId) key = (consent.MemberId, consent.TrainerId);
+        if (_changedByAnotherRequest.TryRemove(key, out _))
+        {
+            throw new ConcurrencyConflictException($"The Samtykke of {consent.MemberId} to {consent.TrainerId} was saved by another request.");
+        }
+
+        _consents[key] = consent;
+        _saves.AddOrUpdate(key, 1, (_, saves) => saves + 1);
         return Task.CompletedTask;
     }
 }

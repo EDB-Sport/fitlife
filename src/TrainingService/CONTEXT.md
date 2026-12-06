@@ -52,7 +52,7 @@ Words from other contexts that we do **not** use here:
 | 4 | A ledig tid a member has picked is not removed (#1110) | `TrainerCalendar.Remove` | `TrainerCalendarTests.Remove_ATimeAMemberHasPicked_IsRejectedAndStays` |
 | 5 | A Samtykke is one member's, to one trainer (#1112) | `Consent.Give` | `ConsentTests.Give_WithoutAMemberOrATrainer_IsRefused` |
 | 6 | No helbredsdata without a given Samtykke to the account that reads; every read is logged with who and when (#1112) | `Consent.LetsRead`, `Consent.ReadHealthData` | `ConsentTests.LetsRead_AnotherTrainer_IsRefused`, `ConsentTests.LetsRead_AfterTheWithdrawal_IsRefused`, `ConsentTests.ReadHealthData_ByTheTrainer_IsLoggedWithWhoAndWhen` |
-| 7 | A withdrawal stands until the member gives it again; giving it while it is given keeps its time (#1112) | `Consent.Withdraw`, `Consent.GiveAgain` | `ConsentTests.Withdraw_AConsentWithdrawnBefore_ChangesNothing`, `ConsentTests.GiveAgain_WhileGiven_KeepsWhenItWasGiven` |
+| 7 | A withdrawal stands until the member gives it again; giving it while it is given keeps its time and saves nothing, and a save on a copy read before another request's save is refused with 409 `ConcurrentChange` (#1112) | `Consent.Withdraw`, `Consent.GiveAgain`, `MongoConsentRepository.SaveAsync` (version) | `ConsentTests.Withdraw_AConsentWithdrawnBefore_ChangesNothing`, `ConsentTests.GiveAgain_WhileGiven_KeepsWhenItWasGiven`, `MongoConsentRepositoryTests.SaveAsync_ACopyReadBeforeAWithdrawal_ThrowsAndTheWithdrawalStands` |
 
 ## Commands, queries and events
 

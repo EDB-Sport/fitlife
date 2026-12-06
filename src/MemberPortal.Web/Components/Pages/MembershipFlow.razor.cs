@@ -29,8 +29,11 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
     public const string PaymentMissingHint =
         "Betaling mangler fås ved at melde ind på /bliv-medlem med \"" + AccountTexts.DeclineFirstPayment + "\": så svarer betalingsmocken med sit afviste eksempel.";
 
-    // Membership's only code on joining's 409 (contracts/openapi/membershipservice.json); the client answers it as AlreadyAMember
+    // Membership's code for an account that is already a member on joining's 409 (contracts/openapi/membershipservice.json)
     private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
+
+    // Joining again while the ended membership owes a fee (#1309)
+    private const string EndedMembershipOwesFee = "EndedMembershipOwesFee";
 
     private const string Separator = " · ";
 
@@ -90,13 +93,14 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
         }
     }
 
-    // The client gives the three answers of joining, each with one status (IMembershipClient.JoinAsync)
+    // The client gives the four answers of joining, each with one status (IMembershipClient.JoinAsync)
     private static string JoinLine(JoinMembershipAnswer answer)
     {
         return answer switch
         {
             JoinMembershipAnswer.Joined => Join(HttpStatusCode.Created, BookingFlow.AcceptedSentence),
             JoinMembershipAnswer.PaymentMissing => Join(HttpStatusCode.Created, ErrorSentences.JoinedButPaymentMissing),
+            JoinMembershipAnswer.EndedMembershipOwesFee => Join(HttpStatusCode.Conflict, EndedMembershipOwesFee, ErrorSentences.EndedMembershipOwesFee),
             _ => Join(HttpStatusCode.Conflict, AccountIsAlreadyAMember, ErrorSentences.AlreadyAMember),
         };
     }

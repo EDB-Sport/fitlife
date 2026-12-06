@@ -37,6 +37,7 @@ public sealed class StatusPageMembershipFlowTests : BunitContext
     [TestCase(JoinMembershipAnswer.Joined, "201 · Det lykkedes.")]
     [TestCase(JoinMembershipAnswer.PaymentMissing, "201 · " + ErrorSentences.JoinedButPaymentMissing)]
     [TestCase(JoinMembershipAnswer.AlreadyAMember, "409 · AccountIsAlreadyAMember · " + ErrorSentences.AlreadyAMember)]
+    [TestCase(JoinMembershipAnswer.EndedMembershipOwesFee, "409 · EndedMembershipOwesFee · " + ErrorSentences.EndedMembershipOwesFee)]
     public void StatusPage_BlivMedlem_ShowsTheStatusCodeTheCodeAndTheSentence(JoinMembershipAnswer answer, string line)
     {
         // Arrange

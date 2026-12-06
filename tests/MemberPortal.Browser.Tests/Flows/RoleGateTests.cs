@@ -1,3 +1,4 @@
+using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
 
 namespace MemberPortal.Browser.Tests.Flows;
@@ -38,7 +39,7 @@ public sealed class RoleGateTests : TracedPageTest
     public async Task StaffAndAdminPages_AsMedlem_ShowTheAccessDeniedSentence()
     {
         // Arrange
-        await LogInAsync(MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, MedlemEmail, BrowserTestGate.Value("FITLIFE_MEDLEM_PASSWORD") ?? DefaultMedlemPassword).ConfigureAwait(false);
 
         foreach ((string path, string heading) in StaffAndAdminPages)
         {
@@ -75,7 +76,7 @@ public sealed class RoleGateTests : TracedPageTest
     public async Task Traener_ReachesPersonaleHoldButNotTheAdminPage()
     {
         // Arrange
-        await LogInAsync(TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
 
         // Act & Assert: the staff page shows its content
         await Page.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
@@ -87,16 +88,6 @@ public sealed class RoleGateTests : TracedPageTest
         await Expect(Page.GetByText(AccessDeniedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
         await Expect(Heading("Konti")).ToHaveCountAsync(0).ConfigureAwait(false);
         Assert.That(Page.Url, Does.StartWith($"{Origin}/ingen-adgang"), "a Træner is sent to the access-denied page from /admin/konti");
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private async Task LogInAsync(string email, string password)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 
     // The page's one h1, by its text

@@ -11,4 +11,7 @@ public enum JoinMembershipAnswer
 
     /// <summary>409: the account is already a member.</summary>
     AlreadyAMember,
+
+    /// <summary>409 <c>EndedMembershipOwesFee</c>: the member's Afsluttet membership still owes a fee, paid before joining again (#1309).</summary>
+    EndedMembershipOwesFee,
 }

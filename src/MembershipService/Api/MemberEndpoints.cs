@@ -14,12 +14,16 @@ public static class MemberEndpoints
     // Membership's 409 on joining; not a result name, because a join that finds a member returns no result (#785)
     private const string AccountIsAlreadyAMember = "AccountIsAlreadyAMember";
 
+    // The member's Afsluttet membership still owes a fee: pay it with POST /members/me/payment first (#1309)
+    private const string EndedMembershipOwesFee = "EndedMembershipOwesFee";
+
     // Joining works without a body. Without this, a request with no content type matches the 404 fallback instead of the route
     private static readonly AcceptsMetadata AnyContentType = new([], typeof(JoinRequest), isOptional: true);
 
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
-    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST /members/me/cancellation</c>. All need a token from Identity. A status is the status on today, the UTC date.
+    /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
+    /// <c>GET /members/first-fee</c>, which <c>/bliv-medlem</c> reads before the person has an account (#1294). A status is the status on today, the UTC date.
     /// </summary>
     /// <param name="app">The routes.</param>
     /// <returns>The routes.</returns>
@@ -33,7 +37,7 @@ public static class MemberEndpoints
             .WithName("JoinMembership")
             .WithSummary("The account in the token joins FitLife and gets an active membership")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(AnyContentType, new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember));
+            .WithMetadata(AnyContentType, new ProblemCodesAttribute(StatusCodes.Status409Conflict, AccountIsAlreadyAMember, EndedMembershipOwesFee));
         members.MapGet("/by-account/{accountId}", GetByAccount)
             .WithName("GetMemberByAccount")
             .WithSummary("The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)");
@@ -60,12 +64,8 @@ public static class MemberEndpoints
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(EndPauseResult.NoPauseToEnd), ConcurrentChangeExceptionHandler.Code));
-        members.MapPost("/me/cancellation", Cancel)
-            .WithName("CancelMyMembership")
-            .WithSummary("Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month")
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(CancelResult.MembershipAlreadyCancelled), nameof(CancelResult.StaffMembershipKept), ConcurrentChangeExceptionHandler.Code));
-        return app;
+        members.MapCancellationEndpoints();
+        return MapFirstFee(app);
     }
 
     // Every route here, and the choice in MemberNameEndpoints, reads the account id. A valid token without one (no `sub`) is answered 401, as before #368,
@@ -78,6 +78,23 @@ public static class MemberEndpoints
         }
 
         return await next(context).ConfigureAwait(false);
+    }
+
+    // Outside the group: open, and read before there is an account id (#1294)
+    private static IEndpointRouteBuilder MapFirstFee(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/members/first-fee", GetFirstFee)
+            .AllowAnonymous()
+            .WithTags("Members")
+            .WithName("GetFirstFee")
+            .WithSummary("What the first fee at Indmeldelse costs today, pro rata for the days left of the month, and the monthly fee after it");
+        return app;
+    }
+
+    private static Ok<FirstFeeResponse> GetFirstFee(MembershipFee fee, TimeProvider clock)
+    {
+        // Today as the join sees it: the UTC date
+        return TypedResults.Ok(new FirstFeeResponse(fee.FirstFeeOn(MembershipLookup.Today(clock)), fee.MonthlyFeeDkk));
     }
 
     private static async Task<Results<Created<MemberResponse>, ProblemHttpResult, ValidationProblem>> Join(
@@ -94,6 +111,11 @@ public static class MemberEndpoints
 
         string accountId = user.GetAccountId();
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand(accountId, name, IsStaff(user)), cancellationToken).ConfigureAwait(false);
+        if (result.EndedMembershipOwesFee)
+        {
+            return Conflict("The ended membership still owes a fee", EndedMembershipOwesFee);
+        }
+
         if (result.Member is null || result.Membership is null)
         {
             return Conflict("The account is already a member", AccountIsAlreadyAMember);
@@ -205,31 +227,8 @@ public static class MemberEndpoints
         return TypedResults.Ok(mine);
     }
 
-    private static async Task<Results<Ok<MembershipCancellationResponse>, NotFound, ProblemHttpResult>> Cancel(
-        ClaimsPrincipal user, CancelMembershipHandler handler, CancellationToken cancellationToken)
-    {
-        MembershipCommandResult<CancelResult> result = await handler.HandleAsync(
-            new CancelMembershipCommand(user.GetAccountId()), cancellationToken).ConfigureAwait(false);
-        if (result.Membership is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        if (result.Result == CancelResult.StaffMembershipKept)
-        {
-            return Conflict("Staff keep their membership while they hold Træner or Admin", nameof(CancelResult.StaffMembershipKept));
-        }
-
-        if (result.Result != CancelResult.Cancelled || result.Membership.LastTrainingDay is not { } lastTrainingDay)
-        {
-            return Conflict("The membership is already cancelled", nameof(CancelResult.MembershipAlreadyCancelled));
-        }
-
-        return TypedResults.Ok(new MembershipCancellationResponse(lastTrainingDay));
-    }
-
     // 409 problem details whose extension "code" names what was rejected, e.g. "PauseStartsInThePast"
-    private static ProblemHttpResult Conflict(string title, string code)
+    internal static ProblemHttpResult Conflict(string title, string code)
     {
         return TypedResults.Problem(
             title: title,
@@ -256,7 +255,7 @@ public static class MemberEndpoints
             member.ShowsFirstName);
     }
 
-    private static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
+    internal static async Task<MyMembershipResponse?> FindMine(string accountId, MembershipReaders readers, CancellationToken cancellationToken)
     {
         Member? member = await readers.Members.FindByAccountIdAsync(accountId, cancellationToken).ConfigureAwait(false);
         if (member is null)

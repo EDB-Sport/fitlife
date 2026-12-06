@@ -39,7 +39,7 @@ The portal is at http://localhost:8080 through the gateway. In the local stack, 
 
 | Demo role | In the portal | Through `/mcp` |
 |---|---|---|
-| Medlem | `/hold`, `/mine-hold`, `/mit-medlemskab`, `/overblik`: sign up for a hold, cancel, join and leave a waitlist; pause, end the pause, cancel the membership, "Betal nu" | `list_class_sessions` and the five member tools |
+| Medlem | `/hold`, `/mine-hold`, `/mit-medlemskab`, `/overblik`: sign up for a hold, cancel, join and leave a waitlist; pause, end the pause, cancel the membership and take the cancellation back, "Betal nu" | `list_class_sessions` and the five member tools |
 | Træner | `/personale/hold` (schedule, move and cancel a class session) and `/personale/beskeder` (Notifikationslog), and as a member (#1140) the Medlem pages, without "Betal nu" or cancelling the free membership | `list_class_sessions` and the five member tools |
 | Admin | everything Træner may, and `/admin/konti` ("Giv træner", "Fjern træner") | `list_class_sessions` and the five member tools |
 
@@ -54,14 +54,15 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 5. A waitlist needs a full class session. Log out ("Log ud"), log in as the Træner, and on `/personale/hold` ("Planlæg hold") schedule a class session a few days ahead with 1 seat ("Holdet er planlagt."). Log out, sign up member B at `/bliv-medlem`, and book that class session on `/hold`. Its row now says "Fuldt hold".
 6. Log out, and log in again at `/log-ind` as member A. On `/hold` the full class session has "Skriv på venteliste". Press it: "Du står på ventelisten som nummer 1." `/mine-hold` shows the waitlist entry with its position.
 7. Log out, log in at `/log-ind` as member B, and press "Afmeld" on `/mine-hold`: "Din tilmelding er afmeldt." Log out, log in as member A: `/mine-hold` now lists the reservation as "Tilmeldt", and the waitlist is empty.
-8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Din booking på holdet den … er bekræftet." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
+8. Log out, log in as the Træner, and open "Notifikationslog" (`/personale/beskeder`). Choose a member by e-mail address and press "Vis notifikationer". A's log shows "Du har fået en plads fra ventelisten på holdet den … Kan du ikke komme, så afmeld dig, så pladsen går videre." for the seat A got from the waitlist, and B's log shows "Din booking på holdet den … er afmeldt."
 
 **4. The membership flows.** Log in as a member you signed up (member B is done booking) and open `/mit-medlemskab` ("Mit medlemskab"). It shows the membership type, the start date and the status, "Aktiv".
 
 1. Pause: pick "Pause fra" and "Pause til" and press "Sæt på pause": "Dit medlemskab er sat på pause." and the period is shown.
 2. End the pause: press "Afslut pause": "Din pause er afsluttet."
 3. Cancel: press "Opsig medlemskab", read the question and press "Bekræft opsigelse": "Dit medlemskab er opsagt. Sidste træningsdag er …", and the status is "Opsagt".
-4. Betaling mangler: sign up a third member at `/bliv-medlem` with "Lokal test: afvis den første betaling" ticked (compose only, see [Mock server](deploy/compose/README.md#mock-server)). `/mit-medlemskab` shows the status "Betaling mangler" and "Betal nu". Press it: "Din betaling er modtaget." and the status is "Aktiv".
+4. Take it back: press "Træk opsigelsen tilbage", read the question and press "Bekræft": "Din opsigelse er trukket tilbage.", the status is "Aktiv" again and the last training day is gone (#1292).
+5. Betaling mangler: sign up a third member at `/bliv-medlem` with "Lokal test: afvis den første betaling" ticked (compose only, see [Mock server](deploy/compose/README.md#mock-server)). `/mit-medlemskab` shows the status "Betaling mangler" and "Betal nu". Press it: "Din betaling er modtaget." and the status is "Aktiv".
 
 **5. Staff: move and cancel a class session.** Schedule a class session as in step 3.5, and book it as a member. Then, as the Træner on `/personale/hold`:
 

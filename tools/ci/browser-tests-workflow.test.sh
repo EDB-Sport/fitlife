@@ -7,6 +7,7 @@
 # log-ins don't get 429 (#964).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2

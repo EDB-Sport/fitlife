@@ -10,6 +10,7 @@
 # tool list on /mcp (#555). One request reads data: Booking's class schedule, which needs its database (#519).
 # Usage: tools/ci/postman-azure-environment.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
+test_report_needs_python3
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2

@@ -1,12 +1,13 @@
 using Deque.AxeCore.Commons;
 using Deque.AxeCore.Playwright;
+using MemberPortal.Browser.Tests.Support;
 using Microsoft.Playwright;
 
 namespace MemberPortal.Browser.Tests.Flows;
 
 /// <summary>
 /// The accessibility scan (#965): axe-core, with the rule set it ships, against the three main pages — <c>/log-ind</c>
-/// while logged out, and <c>/hold</c> and <c>/mine-bookinger</c> as the demo Medlem. One violation fails the scan, and the
+/// while logged out, and <c>/hold</c> and <c>/mine-hold</c> as the demo Medlem. One violation fails the scan, and the
 /// failure names each rule, its impact and the elements it found, so the page is fixed instead of the rule set weakened.
 /// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
@@ -42,7 +43,7 @@ public sealed class AxeAccessibilityTests : TracedPageTest
     public async Task Hold_AsTheMedlem_HasNoAxeViolation()
     {
         // Arrange
-        await LogInAsync().ConfigureAwait(false);
+        await LogInAsMedlemAsync().ConfigureAwait(false);
 
         // Act
         await Page.GotoAsync($"{Origin}/hold").ConfigureAwait(false);
@@ -52,29 +53,26 @@ public sealed class AxeAccessibilityTests : TracedPageTest
         await AssertNoAxeViolationsAsync("/hold").ConfigureAwait(false);
     }
 
-    /// <summary>Mine bookinger, as the demo Medlem sees it, has no axe violation.</summary>
+    /// <summary>Mine hold, as the demo Medlem sees it, has no axe violation.</summary>
     /// <returns>A task that completes when the page is scanned.</returns>
     [Test]
-    public async Task MineBookinger_AsTheMedlem_HasNoAxeViolation()
+    public async Task MineHold_AsTheMedlem_HasNoAxeViolation()
     {
         // Arrange
-        await LogInAsync().ConfigureAwait(false);
+        await LogInAsMedlemAsync().ConfigureAwait(false);
 
         // Act
-        await Page.GotoAsync($"{Origin}/mine-bookinger").ConfigureAwait(false);
+        await Page.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
 
         // Assert
-        Assert.That(Page.Url, Is.EqualTo($"{Origin}/mine-bookinger"), "Mine bookinger shows on the gateway's port");
-        await AssertNoAxeViolationsAsync("/mine-bookinger").ConfigureAwait(false);
+        Assert.That(Page.Url, Is.EqualTo($"{Origin}/mine-hold"), "Mine hold shows on the gateway's port");
+        await AssertNoAxeViolationsAsync("/mine-hold").ConfigureAwait(false);
     }
 
     // Fills in /log-ind and posts it; the log-in lands on the front page on the gateway's port (#893)
-    private async Task LogInAsync()
+    private async Task LogInAsMedlemAsync()
     {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(MedlemEmail).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(MedlemPassword).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
+        await BrowserLogIn.LogInAsync(Page, MedlemEmail, MedlemPassword).ConfigureAwait(false);
         await Expect(Page).ToHaveURLAsync($"{Origin}/").ConfigureAwait(false);
         Assert.That(Page.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
     }

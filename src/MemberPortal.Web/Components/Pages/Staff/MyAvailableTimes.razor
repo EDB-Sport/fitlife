@@ -1,0 +1,85 @@
+@page "/personale/kalender"
+@using MemberPortal.Web.Clients.Training
+
+<PageTitle>Min kalender - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@StaffTexts.CalendarHeading" />
+
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; each "Fjern"
+       posts its ledig tid's id, as on /personale/mine-tider *@
+    <form id="@RemoveFormName" method="post" @formname="@RemoveFormName" @onsubmit="RemoveAsync">
+        <AntiforgeryToken />
+    </form>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <section class="add-available-time card">
+        <div class="card-body">
+            <h2>@StaffTexts.AddAvailableTimeHeading</h2>
+            <EditForm Model="Fields" FormName="@AddFormName" OnValidSubmit="AddAsync" method="post" class="add-time">
+                <DataAnnotationsValidator />
+                <FormField Id="at-center" Label="Center" For="() => Fields.CenterId">
+                    <InputSelect id="at-center" class="form-select" @bind-Value="Fields.CenterId">
+                        <option value="">Vælg center</option>
+                        @foreach (Choice center in Centers)
+                        {
+                            <option value="@center.Id">@center.Name</option>
+                        }
+                    </InputSelect>
+                </FormField>
+                <FormField Id="at-day" Label="Dag" For="() => Fields.Day">
+                    <InputDate id="at-day" class="form-control" @bind-Value="Fields.Day" />
+                </FormField>
+                <FormField Id="at-from" Label="Fra" For="() => Fields.From">
+                    <InputDate id="at-from" Type="InputDateType.Time" class="form-control" @bind-Value="Fields.From" />
+                </FormField>
+                <FormField Id="at-length" Label="Længde i minutter" For="() => Fields.Minutes">
+                    <InputNumber id="at-length" class="form-control" @bind-Value="Fields.Minutes" />
+                </FormField>
+                <div class="mb-3">
+                    <button type="submit" class="btn btn-primary">@StaffTexts.AddAvailableTime</button>
+                </div>
+            </EditForm>
+        </div>
+    </section>
+
+    @if (Mine is { Count: 0 })
+    {
+        <EmptyState Text="@StaffTexts.NoAvailableTimes" />
+    }
+
+    @* One section per day, as on /personale/mine-tider; Training sends them in order *@
+    @foreach (IGrouping<DateTime, AvailableTimeResponse> day in Days)
+    {
+        <section class="day">
+            <h2 class="label">@DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(day.Key))</h2>
+            @foreach (AvailableTimeResponse time in day)
+            {
+                <article class="available-time card">
+                    <div class="summary">
+                        <time>@DanishDateTimeFormat.FormatTime(time.StartTime.DateTime)</time>
+                        <span class="what">@time.DurationMinutes min, @CenterName(time.CenterId)</span>
+                        @if (time.IsPicked)
+                        {
+                            <span class="chip chip-booked">@StaffTexts.PickedTime</span>
+                        }
+                        else
+                        {
+                            <span class="chip chip-full">@StaffTexts.FreeTime</span>
+                            <button type="submit" form="@RemoveFormName" name="@nameof(RemoveId)" value="@time.Id" class="btn btn-sm btn-outline-secondary"><RowLabel Text="@StaffTexts.RemoveTime" Row="@RowText(time)" /></button>
+                        }
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</div>

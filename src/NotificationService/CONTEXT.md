@@ -18,6 +18,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 | Hold ændret | Booking's event: a class session got a new start; everyone reserved or waitlisted is told and keeps the reservation or waitlist entry (#1025) | `ClassSessionChanged` |
 | Medlemskab pauset | Membership's event: a membership is on pause for a period; the member is told both days | `MembershipPaused` |
 | Medlemskab opsagt | Membership's event: a member gave notice; the member is told the last training day | `MembershipCancelled` |
+| Opsigelse trukket tilbage | Membership's event: a member took the cancellation back; the member is told "Din opsigelse er trukket tilbage. Dit medlemskab fortsætter." (#1291) | `MembershipCancellationWithdrawn` |
 | Betaling fejlet | Membership's event: a charge of the fee did not go through; the member is told, with no deadline (not in the PoC) | `PaymentFailed` |
 | Betalingsfrist overskredet | Membership's event: a membership has been Betaling mangler for 7 days; the member is told the payment is still missing and their upcoming reservations and waitlist entries are freed | `PaymentDeadlinePassed` |
 
@@ -41,12 +42,13 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 
 | Kind | Name | Notes |
 |---|---|---|
-| Event (consumed) | `ReservationMade` | Queue `notification.reservation-made`. Logs one line with the member id and the correlation ID, and stores the notification with its kind (`ReservationMade`) and time |
+| Event (consumed) | `ReservationMade` | Queue `notification.reservation-made`. Logs one line with the member id and the correlation ID, and stores the notification with its kind (`ReservationMade`) and time. Text: "Din booking på holdet den {start} er bekræftet." For a Ventelisteplads (`isFromWaitlist` true, #1298): "Du har fået en plads fra ventelisten på holdet den {start}. Kan du ikke komme, så afmeld dig, så pladsen går videre." The kind is the same; an event without the field gets the first text |
 | Event (consumed) | `ReservationCancelled` | Queue `notification.reservation-cancelled`. One notification to the member, id `reservation-cancelled:<reservationId>` |
 | Event (consumed) | `ClassSessionCancelled` | Queue `notification.class-session-cancelled`. One notification per listed member, id `class-session-cancelled:<classSessionId>:<memberId>`; none when the list is empty |
 | Event (consumed) | `ClassSessionChanged` | Queue `notification.class-session-changed`. One notification per listed member, reserved (`memberIds`) or waitlisted (`waitlistedMemberIds`, optional, #1025), id `class-session-changed:<classSessionId>:<startTime as UTC>:<memberId>`; a waitlisted member is told they are still on the waitlist; none when both lists are empty |
 | Event (consumed) | `MembershipPaused` | Queue `notification.membership-paused`. One notification to the member, id `membership-paused:<memberId>:<from>:<to>` |
-| Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>:<lastTrainingDay>`; a member who joins again and cancels again gets a new one |
+| Event (consumed) | `MembershipCancelled` | Queue `notification.membership-cancelled`. One notification to the member, id `membership-cancelled:<memberId>:<cancelledAt as UTC>`; a member who joins again, or takes it back and cancels again in the same month (#1289), gets a new one |
+| Event (consumed) | `MembershipCancellationWithdrawn` | Queue `notification.membership-cancellation-withdrawn`. One notification to the member, id `membership-cancellation-withdrawn:<memberId>:<withdrawnAt as UTC>`; taking it back again after a new cancellation in the same month gets a new one (#1291) |
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
 | Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` (`GetDeliveryLogQueryHandler`) | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md); a Træner gets only the Booking ones (`Notification.IsFromBooking`, #1278). Through the gateway at `/api/notification/notifications` |

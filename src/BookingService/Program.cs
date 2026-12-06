@@ -44,6 +44,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddRepositories();
     builder.Services.AddScoped<GetClassSessionsQueryHandler>(); // the class schedule (#254)
+    builder.Services.AddScoped<GetClassSessionQueryHandler>(); // one class session, for the MCP server's confirmation (#1293)
     builder.Services.AddScoped<ScheduleClassSessionCommandHandler>(); // Træner or Admin (#238)
     // Booking's events to RabbitMQ (#192, #242): saved with the class session, published by the job, so a RabbitMQ outage
     // loses none (#980). RabbitMq:Username and RabbitMq:Password come from Vault; nothing connects until the first publish
@@ -56,6 +57,9 @@ try
     // MembershipCancelled frees the member's seats after the last training day (#244)
     builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
     builder.Services.AddEventConsumer<MembershipCancelled>("booking");
+    // MembershipCancellationWithdrawn: the cancellation is taken back, so the seats after the last training day stay (#1290)
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancellationWithdrawn>, MembershipCancellationWithdrawnSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancellationWithdrawn>("booking");
     // PaymentDeadlinePassed from Membership frees the member's seats on every class session that hasn't started (#864)
     builder.Services.AddScoped<IEventSubscriber<PaymentDeadlinePassed>, PaymentDeadlinePassedSubscriber>();
     builder.Services.AddEventConsumer<PaymentDeadlinePassed>("booking");

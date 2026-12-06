@@ -47,7 +47,8 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
             await seed.ReserveSeatAsync(classSession.Id).ConfigureAwait(false);
 
             // Act: the member logs in and sees the reservation at /mine-hold
-            await LogInAsync(member, account.Email, account.Password).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(member, account.Email, account.Password).ConfigureAwait(false);
+            Assert.That(member.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
             await member.GotoAsync($"{Origin}/mine-hold").ConfigureAwait(false);
             Assert.That(member.Url, Is.EqualTo($"{Origin}/mine-hold"), "the page keeps the gateway's port");
             ILocator reservation = Reservation(member, classSession);
@@ -55,7 +56,8 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(classSession.ClassTypeName).And.Contain(classSession.CenterName), "the reservation is the class session the test scheduled and booked");
 
             // Act: the Træner cancels the class session at /personale/hold
-            await LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(traener, TraenerEmail, BrowserTestGate.Value("FITLIFE_TRAENER_PASSWORD") ?? DefaultTraenerPassword).ConfigureAwait(false);
+            Assert.That(traener.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
             await traener.GotoAsync($"{Origin}/personale/hold").ConfigureAwait(false);
             Assert.That(traener.Url, Is.EqualTo($"{Origin}/personale/hold"), "the page keeps the gateway's port");
             await Row(traener, classSession.InstructorName).GetByRole(AriaRole.Button, new() { Name = "Aflys" }).ClickAsync().ConfigureAwait(false);
@@ -90,16 +92,5 @@ public sealed class TraenerCancelsBookedSessionTests : TracedPageTest
     private static ILocator Row(IPage page, string instructor)
     {
         return page.GetByRole(AriaRole.Row).Filter(new() { HasText = instructor });
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu, which lands on the front page on the gateway's port
-    private static async Task LogInAsync(IPage page, string email, string password)
-    {
-        await page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await page.GetByLabel("E-mail").FillAsync(email).ConfigureAwait(false);
-        await page.GetByLabel("Adgangskode").FillAsync(password).ConfigureAwait(false);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
-        Assert.That(page.Url, Is.EqualTo($"{Origin}/"), "the log-in lands on the front page, on the gateway's port");
     }
 }

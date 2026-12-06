@@ -17,6 +17,16 @@ public interface IBookingClient
     Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(
         Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// One class session by its id, with <c>GET /class-sessions/{id}</c> (#1293), open as the class schedule. The confirmation step
+    /// names it with this.
+    /// </summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The class session, or <see langword="null"/> on a 404: Booking has no such class session.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered another error, an answer that can't be read, or didn't answer at all.</exception>
+    Task<ClassSession?> GetClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken);
+
     /// <summary>The member's upcoming reservations and waitlist entries, with <c>GET /reservations/mine</c> (#265, #704).</summary>
     /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

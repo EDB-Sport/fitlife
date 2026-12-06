@@ -109,7 +109,7 @@ public sealed class ReservationMadeSubscriberTests
         // Act
         await subscriber.HandleAsync(Sample, CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: the start in Danish time, and no id. A seat from the waitlist is the same event
+        // Assert: the start in Danish time, and no id
         Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.12.2026 kl. 18:00 er bekræftet."));
     }
 
@@ -141,6 +141,40 @@ public sealed class ReservationMadeSubscriberTests
 
         // Assert
         Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.06.2026 kl. 17:00 er bekræftet."));
+    }
+
+    [Test]
+    public async Task HandleAsync_ASeatFromTheWaitlist_TextSaysSoAndAsksToCancelIfNotComing()
+    {
+        // Arrange (#1298, decided in #1066): the member got a Ventelisteplads without booking now
+        ReservationMade fromWaitlist = Sample with { IsFromWaitlist = true };
+        var repository = new InMemoryNotificationRepository();
+        var subscriber = new ReservationMadeSubscriber(repository, TimeProvider.System, new CapturingLogger());
+
+        // Act
+        await subscriber.HandleAsync(fromWaitlist, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: the kind is unchanged
+        Notification stored = repository.Stored.Single();
+        Assert.That(
+            (stored.Kind, stored.Text),
+            Is.EqualTo(("ReservationMade", "Du har fået en plads fra ventelisten på holdet den 01.12.2026 kl. 18:00. Kan du ikke komme, så afmeld dig, så pladsen går videre.")));
+    }
+
+    [Test]
+    public async Task HandleAsync_AnEventWithoutIsFromWaitlist_KeepsTheConfirmationText()
+    {
+        // Arrange (#1298): a message published before #1297 has no isFromWaitlist
+        const string Json = """{"reservationId":"reservation-1","classSessionId":"class-session-1","memberId":"member-1","startTime":"2026-12-01T18:00:00+01:00"}""";
+        ReservationMade old = EventJson.Deserialize<ReservationMade>(Encoding.UTF8.GetBytes(Json));
+        var repository = new InMemoryNotificationRepository();
+        var subscriber = new ReservationMadeSubscriber(repository, TimeProvider.System, new CapturingLogger());
+
+        // Act
+        await subscriber.HandleAsync(old, CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(repository.Stored.Single().Text, Is.EqualTo("Din booking på holdet den 01.12.2026 kl. 18:00 er bekræftet."));
     }
 
     /// <summary>The clock, stopped at one instant.</summary>

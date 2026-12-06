@@ -150,6 +150,23 @@ echo '// a test that passes on base' >> "$repo/tests/CalculatorTests.cs"
 commit "$repo" "libs change with a test that doesn't depend on it"
 expect_tdd "a libs/ change whose tests also pass on base fails check 4" fail "$repo" "also pass without the production change" "" "$prod_dirs"
 
+# 1c. .razor markup under src/ is production code (#1276): a markup change needs a test, like a .cs change.
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+commit "$repo" "change markup without a test"
+expect_tdd "a .razor change without a test fails check 1 (#1276)" fail "$repo" "no test under tests/ was added or changed"
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+cat >> "$repo/tests/CalculatorTests.cs" <<'EOF2'
+public class GreetingTests
+{
+    [Test] // needs: Hej
+    public void Greeting_ShowsHej() { }
+}
+EOF2
+commit "$repo" "markup with its test"
+expect_tdd "a .razor change with a test that is red on base passes (#1276)" pass "$repo"
+
 # 2. Refactor PRs (METHODOLOGY section 8)
 expect_tdd "refactor PR with the refactor label passes" pass "$(refactor_pr)" "" refactor
 expect_tdd "refactor label among other labels passes" pass "$(refactor_pr)" "" "setup,refactor"
@@ -313,7 +330,8 @@ expect_tdd "compile error from missing production code is red" pass "$repo"
 
 # 4c. Annotations (issue #133). setup-dotnet's csc problem matcher turns a line like
 # "File.cs(1,1): error CS0103: ..." into an ##[error] annotation. The base run is expected to fail to
-# compile, so its output must not match; the head run's must, and the real failure goes to the summary.
+# compile, so its output must not match, and the real failure goes to the summary. The head is never run here
+# (#1225): its compile errors are the required `test` job's annotations.
 csc_line='^[^[:space:]].*\([0-9]+(,[0-9]+)*\): +(error|warning) +[A-Za-z]+[0-9]+:'
 run_check() { # run_check <repo> [summary file]: the check's output in $out
   out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" GITHUB_STEP_SUMMARY="${2:-}" "$check" 2>&1)
@@ -335,12 +353,11 @@ annotation "the base run's output is still in the log" grep -qF "| Calc.cs(1,1):
 
 repo=$(feature_pr)
 compile_error_runner "$repo"
-echo 'public static class Minus { }' > "$repo/src/Subtractor.cs" # head still lacks Subtract
+echo 'public static class Subtract { }' > "$repo/libs/Subtract.cs" # a library already has the word, so base is green
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
 summary="$tmp_root/summary.md"
 run_check "$repo" "$summary"
-annotation "compile errors of the head run stay annotations" grep -qE "$csc_line" <<<"$out"
-annotation "the real failure goes to the job summary" grep -qF "the tests fail with the change" "$summary"
+annotation "the real failure goes to the job summary" grep -qF "the PR's tests also pass without the production change" "$summary"
 
 # 4d. Label events (issue #136). A label other than "refactor" doesn't change what tdd-check checks, so the
 # check reports the last completed tdd-check result on the PR's head commit again, read with `gh api`, and
@@ -372,7 +389,8 @@ label_event() { # label_event <description> <pass|fail> <repo> <action> <label> 
   failures=$((failures + 1))
 }
 marked() { # marked <repo>: the fixture's runner also leaves suite-ran behind, so a case can tell whether the suite ran
-  printf '%s\n' 'touch suite-ran' 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
+  # An absolute path: the suite runs only in the base copy, a worktree elsewhere (#1225).
+  printf '%s\n' "touch '$1/suite-ran'" 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
   git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
   echo "$1"
 }
@@ -648,12 +666,37 @@ git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
 commit "$repo" "move the test file"
 expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
 
+# 4g. Check 4 runs the suite only on base (#1225): the required `test` job already proves the head green, so
+# tdd-check runs TEST_CMD once, in the base copy, and never in the PR's own checkout.
+# head_runs <repo>: how many TEST_CMD runs had the PR's checkout as their directory, and how many in all.
+head_runs() {
+  local calls="$1.test-runs" status
+  rm -f "$calls"
+  printf '%s\n' 'pwd -P >> "$TEST_RUNS"' 'exec bash run-tests.sh "$@"' > "$1/run-tests-counted.sh"
+  git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
+  out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests-counted.sh" LIST_CMD="bash run-tests.sh --list-tests" \
+    TEST_RUNS="$calls" "$check" 2>&1)
+  status=$?
+  head_count=$(grep -cxF "$(cd "$1" && pwd -P)" "$calls" 2>/dev/null)
+  all_count=$(grep -c . "$calls" 2>/dev/null)
+  return "$status"
+}
+repo=$(feature_pr)
+if head_runs "$repo" && [ "${head_count:-0}" -eq 0 ] && [ "${all_count:-0}" -eq 1 ]; then
+  pass "a feature PR runs the tests once, on base, never on the head (#1225)"
+else
+  fail "a feature PR runs the tests once, on base, never on the head (#1225): ${head_count:-0} run(s) on the head, ${all_count:-0} in all"
+  echo "$out" | sed 's/^/      /'
+fi
+# A refactoring PR keeps its own green run: "refactor PR with a red suite fails" (section 2) still holds.
+
 # 5. The workflow (finding 1 and 3)
 wf() { grep -qE "$2" "$workflow" && echo "PASS  $1" || { echo "FAIL  $1: '$2' not in $workflow"; failures=$((failures + 1)); }; }
 wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, labeled, unlabeled\]'
 wf "workflow takes BASE_SHA from the merge commit's first parent" 'BASE_SHA=\$\(git rev-parse HEAD\^1\)'
 wf "workflow passes the PR's labels" 'PR_LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, '"','"'\) \}\}'
 wf "workflow treats libs/ as production code (issue #379)" "SRC_DIR: 'src/ libs/'( #.*)?$"
+wf "workflow treats .razor under src/ and libs/ as production code (#1276)" "SRC_FILE_REGEX: '[\\][.][(]cs[|]razor[)][\$]'( #.*)?$"
 wf "workflow checks tools/Analyzers (issue #49): SRC_DIR" 'SRC_DIR: tools/Analyzers/Team\.Analyzers/$'
 wf "workflow checks tools/Analyzers (issue #49): TEST_DIR" 'TEST_DIR: tools/Analyzers/Team\.Analyzers\.Tests/$'
 wf "workflow passes the event and its label (issue #136)" 'EVENT_LABEL: \$\{\{ github\.event\.label\.name \}\}'

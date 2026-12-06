@@ -9,7 +9,7 @@ namespace MembershipService.Tests;
 
 /// <summary>Joining FitLife: one member per account, with an active membership (#170).</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh in-memory stores for every test
-public sealed class JoinMembershipHandlerTests
+public sealed partial class JoinMembershipHandlerTests
 {
     private readonly InMemoryMembers _members = new();
     private readonly SavedEvents _saved = new();
@@ -183,16 +183,16 @@ public sealed class JoinMembershipHandlerTests
     }
 
     [Test]
-    public async Task Join_NewAccount_ChargesTheMonthlyFeeForTheNewMember()
+    public async Task Join_NewAccount_ChargesThePartOfTheMonthlyFeeForTheDaysLeftOfTheMonth()
     {
-        // Arrange
+        // Arrange: 24 November, so 7 of November's 30 days are left, the joining day included (#1294)
         JoinMembershipHandler handler = Handler();
 
         // Act
         JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("account-1"), CancellationToken.None);
 
-        // Assert
-        Assert.That(_payments.Charges, Is.EqualTo(new[] { (result.Member?.Id ?? Guid.Empty, 350m) }));
+        // Assert: 350 * 7 / 30 = 81.666..., rounded to whole øre
+        Assert.That(_payments.Charges, Is.EqualTo(new[] { (result.Member?.Id ?? Guid.Empty, 81.67m) }));
     }
 
     [Test]
@@ -346,10 +346,17 @@ public sealed class JoinMembershipHandlerTests
     {
         public List<Membership> Stored { get; } = [];
 
+        // Runs once, after the next find: another request that gets there between this one's read and its writes
+        public Func<Task>? AfterNextFind { get; set; }
+
         // Copies, as a database does: a change to a membership is stored only when it is saved
         private static Membership Copy(Membership membership)
         {
-            return Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            var copy = Membership.Restore(membership.Id, membership.MemberId, membership.Type, membership.Status, membership.StartDate);
+            copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+            copy.RestoreOwedFees(membership.OwedFees);
+            copy.Version = membership.Version;
+            return copy;
         }
 
         public Task AddAsync(Membership membership, CancellationToken cancellationToken)
@@ -373,6 +380,13 @@ public sealed class JoinMembershipHandlerTests
         {
             // As the MongoDB driver: a cancelled token stops the save
             cancellationToken.ThrowIfCancellationRequested();
+            // As MongoMembershipRepository: only the version the copy was read at is changed (#945)
+            if (Stored.Find(stored => stored.Id == membership.Id) is { } current && current.Version != membership.Version)
+            {
+                throw new ConcurrencyConflictException($"Membership {membership.Id} was saved since version {membership.Version}.");
+            }
+
+            membership.Version++;
             Stored.RemoveAll(stored => stored.Id == membership.Id);
             Stored.Add(Copy(membership));
             saved.Add(pendingEvents);
@@ -384,9 +398,24 @@ public sealed class JoinMembershipHandlerTests
             throw new NotSupportedException("Joining never lists the memberships.");
         }
 
-        public Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
+        public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
         {
-            return Task.FromResult(Stored.Find(membership => membership.MemberId == memberId));
+            // The newest membership is the member's current one (#1041), as MongoMembershipRepository finds it
+            Membership? newest = Stored.Where(membership => membership.MemberId == memberId).MaxBy(membership => membership.StartDate);
+            Membership? found = null;
+            if (newest is not null)
+            {
+                found = Copy(newest);
+            }
+
+            Func<Task>? afterFind = AfterNextFind;
+            AfterNextFind = null;
+            if (afterFind is not null)
+            {
+                await afterFind().ConfigureAwait(false);
+            }
+
+            return found;
         }
     }
 }

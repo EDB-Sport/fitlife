@@ -80,7 +80,7 @@ Patterns [M4.01 p. 10]: Customer–Supplier, Open Host Service, Anticorruption L
 | Finance system and payment provider | Membership | ACL | REST + callback. A Postman Mock Server in the PoC [PB p. 9] | External systems outside FitLife Digital. Their names and data model stay outside ours |
 | Identity | All services | Open Host Service | JWT with roles as claims [M10.03]. How it works: [ADR 009](../adr/009-log-in-and-roles.md). Which role may call what: [`ACCESS.md`](ACCESS.md) | Every service checks the same token in the same way |
 | Membership | Booking; Access (NEXT) | Open Host Service | REST, when a reservation is made or a door asks: the caller sends the account id from the token, and the answer is the `MemberId` and whether the membership is active | Several contexts need the same answer. Synchronous, so nobody books on a membership that just ended (group choice, step 7 of the DDD plan) |
-| Membership | Booking | Customer–Supplier | Events: `MembershipPaused`, `MembershipCancelled` | Booking cancels future reservations without Membership knowing what a reservation is |
+| Membership | Booking | Customer–Supplier | Events: `MembershipPaused`, `MembershipCancelled`, `MembershipCancellationWithdrawn` | Booking cancels future reservations without Membership knowing what a reservation is |
 | Booking | Notification | Customer–Supplier | Events | A reservation must not wait for a message to be sent. Notification follows what Booking publishes |
 | Membership | Notification | Customer–Supplier | Events | Same reason |
 | Messaging channels (SMS, e-mail, push) | Notification | ACL | Mocked or only logged in the PoC | External channels (P5). Their formats stay outside our model |
@@ -124,12 +124,13 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 
 | Event (past tense) | Danish name | Published by | Consumed by | What the consumer does | Schema |
 |---|---|---|---|---|---|
-| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist | `contracts/events/reservation-made.schema.json` |
+| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist (`isFromWaitlist`, #1297) | `contracts/events/reservation-made.schema.json` |
 | `ReservationCancelled` | BookingAfmeldt | Booking | Notification | Confirms the cancellation | `contracts/events/reservation-cancelled.schema.json` |
 | `ClassSessionCancelled` | HoldAflyst | Booking | Notification | Tells everyone reserved or waitlisted | `contracts/events/class-session-cancelled.schema.json` |
 | `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved (cancelling is free) or waitlisted (#1025) | `contracts/events/class-session-changed.schema.json` |
 | `MembershipPaused` | MedlemskabPauset | Membership | Booking, Notification | Booking cancels reservations and waitlist entries in the period, not as late cancellations | `contracts/events/membership-paused.schema.json` |
 | `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking keeps the member's seats, and once the last training day has passed (Afsluttet) cancels the reservations and waitlist entries after it (#913) | `contracts/events/membership-cancelled.schema.json` |
+| `MembershipCancellationWithdrawn` | OpsigelseTrukketTilbage | Membership | Booking, Notification | Booking forgets the cancellation, so it keeps the member's reservations and waitlist entries after that last training day, also when it handles the withdrawal before the cancellation (#1290); Notification tells the member the membership continues (#1291) | `contracts/events/membership-cancellation-withdrawn.schema.json` |
 | `PaymentFailed` | BetalingFejlet | Membership | Notification | Tells the member | `contracts/events/payment-failed.schema.json` |
 | `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking, Notification | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1). Notification tells the member (#1022) | `contracts/events/payment-deadline-passed.schema.json` |
 

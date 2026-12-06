@@ -11,7 +11,8 @@ public sealed class MembershipCancelledSchemaTests
     private const string Sample = """
         {
           "memberId": "6741f0c2a9e1b3d4c5f6071a",
-          "lastTrainingDay": "2027-01-31"
+          "lastTrainingDay": "2027-01-31",
+          "cancelledAt": "2026-12-04T09:30:00+00:00"
         }
         """;
 
@@ -40,6 +41,7 @@ public sealed class MembershipCancelledSchemaTests
 
     [TestCase("memberId")]
     [TestCase("lastTrainingDay")]
+    [TestCase("cancelledAt")]
     public void Validate_WithoutARequiredField_IsInvalid(string field)
     {
         // Arrange

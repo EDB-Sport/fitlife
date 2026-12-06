@@ -31,6 +31,27 @@ td.actions {
     text-align: right;
 }
 
+/* A click anywhere on the row follows its "Vis holdoplysninger" link (#1321), without a script (ADR 003): the link's
+   ::after fills the row, which is its containing block, and the cell with the forms is lifted above it */
+tr.row-target {
+    position: relative;
+}
+
+tr.row-target:hover {
+    cursor: pointer;
+}
+
+a.row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.above-row-link {
+    position: relative;
+    z-index: 1;
+}
+
 /* The open row's Holdoplysninger (#1105): the Instruktør's picture as initials in a circle, the data beside it */
 tr.holdoplysninger > td {
     padding: var(--space-3) var(--space-2);
@@ -41,6 +62,27 @@ tr.holdoplysninger > td {
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
+    animation: holdoplysninger-slide-down 200ms ease-out;
+}
+
+/* The Holdoplysninger slide down beneath the row as it opens, like a dropdown (#1321) */
+@keyframes holdoplysninger-slide-down {
+    from {
+        opacity: 0;
+        transform: translateY(calc(-1 * var(--space-2)));
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* At once for a person who asks for less motion */
+@media (prefers-reduced-motion: reduce) {
+    .holdoplysninger-card {
+        animation: none;
+    }
 }
 
 .instructor-picture {

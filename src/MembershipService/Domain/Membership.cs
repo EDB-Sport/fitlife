@@ -71,6 +71,13 @@ public sealed partial class Membership
     public DateTimeOffset? PaymentStartedAt { get; private set; }
 
     /// <summary>
+    /// When the Personalemedlemskab last started (#1335): <see cref="StartForStaff"/>, <see cref="BecomeStaff"/>, also when a
+    /// staff role is given back. A token written before it doesn't end it (<see cref="EndStaffMembership"/>). Null for a
+    /// Standard membership, and for a Personalemedlemskab stored before #1335.
+    /// </summary>
+    public DateTimeOffset? StaffSince { get; private set; }
+
+    /// <summary>
     /// Betalingsfrist (#1023): the day <see cref="PaymentDeadlinePassed"/> becomes true, <see cref="PaymentDeadlineDays"/> days after
     /// <see cref="PaymentMissingSince"/>. Null unless that day is known and the missing fee is still owed: the membership is Betaling
     /// mangler, or was cancelled as Betaling mangler and hasn't paid (#1174).
@@ -116,22 +123,29 @@ public sealed partial class Membership
     }
 
     /// <summary>
-    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged.
+    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged. It starts
+    /// today, the UTC date of <paramref name="now"/>, and saves <paramref name="now"/> as <see cref="StaffSince"/> (#1335).
     /// </summary>
     /// <param name="memberId">The member, an account with Træner or Admin.</param>
-    /// <param name="startDate">Today.</param>
+    /// <param name="now">Now.</param>
     /// <returns>The new membership.</returns>
-    public static Membership StartForStaff(Guid memberId, DateOnly startDate)
+    public static Membership StartForStaff(Guid memberId, DateTimeOffset now)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, startDate);
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            StaffSince = now,
+        };
     }
 
     /// <summary>
-    /// A member who is given Træner or Admin (#1140, review on #1142): the membership becomes the Personalemedlemskab. It is
-    /// Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
+    /// A member who is given Træner or Admin (#1140, review on #1142), or whose ended Personalemedlemskab gets a staff role back
+    /// (#1162): the membership becomes the Personalemedlemskab, started <paramref name="now"/> (<see cref="StaffSince"/>, #1335).
+    /// It is Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
     /// </summary>
-    public void BecomeStaff()
+    /// <param name="now">Now.</param>
+    public void BecomeStaff(DateTimeOffset now)
     {
+        StaffSince = now;
         Type = MembershipType.Staff;
         Status = MembershipStatus.Active;
         OwedFees = 0;
@@ -367,13 +381,20 @@ public sealed partial class Membership
     /// <summary>
     /// The account no longer holds Træner or Admin (#1162, Lucas's decision): the Personalemedlemskab ends that day, so it is
     /// Afsluttet from <paramref name="today"/> and its last training day is the day before. The account keeps its log-in and
-    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is.
+    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is. So is one the token was
+    /// written before (#1335, <see cref="WrittenBeforeStaffSince"/>): a token keeps its roles for up to an hour (ADR 009).
     /// </summary>
     /// <param name="today">Today, the first day without a staff role.</param>
+    /// <param name="tokenIssuedAt">When the token without a staff role was written (its <c>iat</c>); null when it has none.</param>
     /// <returns>True when the Personalemedlemskab was ended.</returns>
-    public bool EndStaffMembership(DateOnly today)
+    public bool EndStaffMembership(DateOnly today, DateTimeOffset? tokenIssuedAt)
     {
         if (Type != MembershipType.Staff || StatusOn(today) is MembershipStatus.Cancelled or MembershipStatus.Ended)
+        {
+            return false;
+        }
+
+        if (WrittenBeforeStaffSince(tokenIssuedAt))
         {
             return false;
         }
@@ -383,6 +404,16 @@ public sealed partial class Membership
         PausedTo = null;
         Status = MembershipStatus.Cancelled;
         return true;
+    }
+
+    // The token's iat is whole seconds, so StaffSince is compared in whole seconds too: a token from the second the
+    // Personalemedlemskab started may be older, and is given the benefit of the doubt; one from the next second ends it. A
+    // token without iat, or a Personalemedlemskab stored without StaffSince, ends it as before #1335
+    private bool WrittenBeforeStaffSince(DateTimeOffset? tokenIssuedAt)
+    {
+        return tokenIssuedAt is { } issuedAt
+            && StaffSince is { } staffSince
+            && issuedAt.ToUnixTimeSeconds() <= staffSince.ToUnixTimeSeconds();
     }
 
     /// <summary>

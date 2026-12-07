@@ -39,8 +39,8 @@ public sealed class UiTextAvoidTermsTests
     [Test]
     public void AvoidTermCheck_OnAnAvoidTermInsideAGlossaryTerm_FindsItEverywhereElse()
     {
-        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own (#1331); "PT-hold" is not
-        const string razor = "<h1>Mine PT-forløb</h1>\n<p>Din PT ringer.</p>\n<p>Et PT-hold.</p>\n";
+        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own, also with an ending (#1331); "PT-hold" is not
+        const string razor = "<h1>Mine PT-forløb, PT-forløbet</h1>\n<p>Din PT ringer.</p>\n<p>Et PT-hold.</p>\n";
 
         // Act
         IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["PT"], ["PT-forløb"]);

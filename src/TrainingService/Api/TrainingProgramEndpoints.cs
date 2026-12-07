@@ -50,8 +50,10 @@ public static class TrainingProgramEndpoints
             .Produces<TrainingSessionResponse>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status400BadRequest, nameof(TrainingProgramOutcome.SessionStartMissing)))
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status404NotFound, nameof(TrainingProgramOutcome.ProgramNotFound)))
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(TrainingProgramOutcome.ConcurrentChange)));
         return app.MapMemberEndpoints();
@@ -94,7 +96,12 @@ public static class TrainingProgramEndpoints
     private static async Task<Results<Created<TrainingSessionResponse>, ProblemHttpResult>> AddSession(
         Guid memberId, AddTrainingSessionRequest request, ClaimsPrincipal user, TrainingProgramsHandler handler, CancellationToken cancellationToken)
     {
-        (TrainingProgramOutcome outcome, TrainingSession? session) = await handler.AddSessionAsync(Trainer(user), memberId, request.Start, cancellationToken).ConfigureAwait(false);
+        if (request.Start is not { } start)
+        {
+            return Problem(TrainingProgramOutcome.SessionStartMissing);
+        }
+
+        (TrainingProgramOutcome outcome, TrainingSession? session) = await handler.AddSessionAsync(Trainer(user), memberId, start, cancellationToken).ConfigureAwait(false);
         if (session is null)
         {
             return Problem(outcome);
@@ -140,6 +147,7 @@ public static class TrainingProgramEndpoints
         (int status, string title) = outcome switch
         {
             TrainingProgramOutcome.MemberIdMissing => (StatusCodes.Status400BadRequest, "Name the member."),
+            TrainingProgramOutcome.SessionStartMissing => (StatusCodes.Status400BadRequest, "Give the træningspas a start."),
             TrainingProgramOutcome.ProgramAlreadyStarted => (StatusCodes.Status409Conflict, "You have already started a PT-forløb with the member."),
             TrainingProgramOutcome.ProgramNotFound => (StatusCodes.Status404NotFound, "You have no PT-forløb with the member."),
             _ => (StatusCodes.Status409Conflict, "The PT-forløb changed at the same time. Try again."),

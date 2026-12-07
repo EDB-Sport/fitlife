@@ -65,7 +65,24 @@ internal static partial class AvoidTermCheck
     /// <returns>Each term once.</returns>
     public static IReadOnlyList<string> GlossaryTerms(string glossary)
     {
-        return [];
+        var terms = new List<string>();
+        bool inTerms = false;
+        foreach (string line in glossary.Split('\n'))
+        {
+            if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                inTerms = string.Equals(line.TrimEnd(), "## Terms", StringComparison.Ordinal);
+                continue;
+            }
+
+            string[] cells = line.Split('|');
+            if (inTerms && cells.Length >= 9 && !string.Equals(cells[1].Trim(), "Term", StringComparison.Ordinal) && !cells[1].TrimStart().StartsWith('-'))
+            {
+                terms.Add(cells[1].Trim());
+            }
+        }
+
+        return [.. terms.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>The Avoid terms in one file's UI text, as whole words in any case.</summary>
@@ -86,17 +103,28 @@ internal static partial class AvoidTermCheck
             text = StringLiterals(content);
         }
 
+        // A glossary term is the word to use, so the Avoid terms inside it, such as "PT" in "PT-forløb", are no finding; it may
+        // have a Danish ending, as in "PT-forløbet" (#1331)
+        foreach (string glossaryTerm in glossaryTerms ?? [])
+        {
+            text = Regex.Replace(text, $@"(?<![\p{{L}}\d_]){Regex.Escape(glossaryTerm)}\p{{L}}*", match => new string(' ', match.Length), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        }
+
         string[] lines = text.Split('\n');
         var findings = new List<string>();
         for (int index = 0; index < lines.Length; index++)
         {
-            // A whole word only; a hyphenated word such as "PT-forløb" is one word, so its first part is no finding (#1331)
             findings.AddRange(terms
-                .Where(term => Regex.IsMatch(lines[index], $@"(?<![\p{{L}}\d_]){Regex.Escape(term)}(?![\p{{L}}\d_]|-\p{{L}})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
+                .Where(term => Regex.IsMatch(lines[index], WholeWord(term), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
                 .Select(term => $"{path}:{index + 1}: \"{term}\""));
         }
 
         return findings;
+    }
+
+    private static string WholeWord(string term)
+    {
+        return $@"(?<![\p{{L}}\d_]){Regex.Escape(term)}(?![\p{{L}}\d_])";
     }
 
     /// <summary>The Avoid terms in every <c>.razor</c> and <c>*Texts.cs</c> under <c>src/MemberPortal.Web</c>.</summary>
@@ -104,12 +132,14 @@ internal static partial class AvoidTermCheck
     public static IReadOnlyList<string> PortalFindings()
     {
         string root = RepositoryRoot();
-        IReadOnlyList<string> terms = AvoidTerms(File.ReadAllText(Path.Combine(root, "GLOSSARY.md")));
+        string glossary = File.ReadAllText(Path.Combine(root, "GLOSSARY.md"));
+        IReadOnlyList<string> terms = AvoidTerms(glossary);
+        IReadOnlyList<string> glossaryTerms = GlossaryTerms(glossary);
         string portal = Path.Combine(root, "src", "MemberPortal.Web");
         IEnumerable<string> files = Directory.EnumerateFiles(portal, "*.razor", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(portal, "*Texts.cs", SearchOption.AllDirectories))
             .Where(file => !IsBuildOutput(Path.GetRelativePath(portal, file)));
-        return [.. files.Order(StringComparer.Ordinal).SelectMany(file => Findings(Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file), terms))];
+        return [.. files.Order(StringComparer.Ordinal).SelectMany(file => Findings(Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file), terms, glossaryTerms))];
     }
 
     private static bool IsBuildOutput(string relativePath)

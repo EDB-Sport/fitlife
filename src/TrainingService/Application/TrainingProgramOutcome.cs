@@ -9,6 +9,9 @@ public enum TrainingProgramOutcome
     /// <summary>The request names no member.</summary>
     MemberIdMissing,
 
+    /// <summary>The træningspas has no start.</summary>
+    SessionStartMissing,
+
     /// <summary>The trainer has already started a PT-forløb with the member.</summary>
     ProgramAlreadyStarted,
 

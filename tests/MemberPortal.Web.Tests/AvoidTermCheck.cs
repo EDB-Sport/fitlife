@@ -60,12 +60,21 @@ internal static partial class AvoidTermCheck
         return [.. terms.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
+    /// <summary>The Term column of the glossary's Terms table.</summary>
+    /// <param name="glossary">The text of <c>GLOSSARY.md</c>.</param>
+    /// <returns>Each term once.</returns>
+    public static IReadOnlyList<string> GlossaryTerms(string glossary)
+    {
+        return [];
+    }
+
     /// <summary>The Avoid terms in one file's UI text, as whole words in any case.</summary>
     /// <param name="path">The file's path, as the finding names it.</param>
     /// <param name="content">The file's text.</param>
     /// <param name="terms">The Avoid terms.</param>
+    /// <param name="glossaryTerms">The glossary's own terms, such as "PT-forløb", whose words are no finding.</param>
     /// <returns>One <c>path:line: "term"</c> per term and line.</returns>
-    public static IReadOnlyList<string> Findings(string path, string content, IReadOnlyList<string> terms)
+    public static IReadOnlyList<string> Findings(string path, string content, IReadOnlyList<string> terms, IReadOnlyList<string>? glossaryTerms = null)
     {
         string text;
         if (path.EndsWith(".razor", StringComparison.Ordinal))

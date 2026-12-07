@@ -159,6 +159,26 @@ public sealed class TrainingProgramEndpointTests
     }
 
     [Test]
+    public async Task AddSession_WithoutAStart_Returns400WithTheCodeAndAddsNothing()
+    {
+        // Arrange
+        (Guid memberAccountId, Guid memberId) = AMember();
+        using HttpClient trainer = ClientWith(Guid.NewGuid(), FitLifeRoles.Traener);
+        using HttpClient member = ClientWith(memberAccountId, FitLifeRoles.Medlem);
+        using HttpResponseMessage started = await Start(trainer, memberId).ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage added = await trainer.PostAsJsonAsync(new Uri($"/training-programs/{memberId}/sessions", UriKind.Relative), new { }).ConfigureAwait(false);
+        using HttpResponseMessage mine = await member.GetAsync(MineUri).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await Code(added).ConfigureAwait(false), Is.EqualTo("SessionStartMissing"));
+        using JsonDocument body = await Json(mine).ConfigureAwait(false);
+        Assert.That(body.RootElement.EnumerateArray().Single().GetProperty("sessions").GetArrayLength(), Is.Zero);
+    }
+
+    [Test]
     public async Task Mine_ForAnAccountThatIsNotAMember_IsEmpty()
     {
         // Arrange

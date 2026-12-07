@@ -7,7 +7,7 @@ namespace MemberPortal.Web.Tests;
 /// </summary>
 public sealed class UiTextAvoidTermsTests
 {
-    private static readonly string[] OnlyTheWordOnItsOwn = ["Fixture.razor:2: \"PT\""];
+    private static readonly string[] AllButTheGlossaryTerm = ["Fixture.razor:2: \"PT\"", "Fixture.razor:3: \"PT\""];
 
     [Test]
     public void AvoidTermCheck_ReadsTheAvoidColumnOfTheTermsTable()
@@ -37,16 +37,29 @@ public sealed class UiTextAvoidTermsTests
     }
 
     [Test]
-    public void AvoidTermCheck_OnAnAvoidTermAsTheFirstPartOfAHyphenatedWord_FindsOnlyTheWordOnItsOwn()
+    public void AvoidTermCheck_OnAnAvoidTermInsideAGlossaryTerm_FindsItEverywhereElse()
     {
-        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own: a hyphenated word is one word (#1331)
-        const string razor = "<h1>Mine PT-forløb</h1>\n<p>Din PT ringer.</p>\n";
+        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own (#1331); "PT-hold" is not
+        const string razor = "<h1>Mine PT-forløb</h1>\n<p>Din PT ringer.</p>\n<p>Et PT-hold.</p>\n";
 
         // Act
-        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["PT"]);
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["PT"], ["PT-forløb"]);
 
         // Assert
-        Assert.That(findings, Is.EqualTo(OnlyTheWordOnItsOwn));
+        Assert.That(findings, Is.EqualTo(AllButTheGlossaryTerm));
+    }
+
+    [Test]
+    public void AvoidTermCheck_ReadsTheGlossarysOwnTerms()
+    {
+        // Arrange
+        string glossary = File.ReadAllText(Path.Combine(AvoidTermCheck.RepositoryRoot(), "GLOSSARY.md"));
+
+        // Act
+        IReadOnlyList<string> terms = AvoidTermCheck.GlossaryTerms(glossary);
+
+        // Assert
+        Assert.That(terms, Does.Contain("PT-forløb").And.Contain("Medlem"));
     }
 
     [Test]

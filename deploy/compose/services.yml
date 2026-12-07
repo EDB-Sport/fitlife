@@ -203,6 +203,7 @@ services:
       <<: [*dotnet-env, *vault-env, *mongodb-env] # the GC cap, Vault and MongoDB settings of the blocks above (#1076)
       ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717); Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is training-svc in appsettings.json
+      Membership__BaseUrl: http://membership-svc:8080 # who the member behind an account is, for the member's Samtykke (#1112)
       # Secrets from Vault (#259): secret/training-svc (Vault:Path in appsettings.json) holds MongoDb:Password and
       # Jwt:SigningKey. The service waits for Vault and the seed job itself (Vault:WaitSeconds).
     healthcheck:

@@ -10,6 +10,8 @@ using NLog;
 using NLog.Web;
 using Scalar.AspNetCore;
 using TrainingService.Api;
+using TrainingService.Application;
+using TrainingService.Clients;
 using TrainingService.Repositories;
 
 try
@@ -45,6 +47,11 @@ try
     // The service's own database (#1109); the features of the Træner og personlig træning milestone store their aggregates in it
     builder.Services.AddTrainingDatabase();
 
+    // Who the member behind an account is, for the member's own Samtykke (#1112), as Booking and Notification ask
+    builder.Services.AddMembershipClient();
+    builder.Services.AddScoped<MyConsentsHandler>();
+    builder.Services.AddScoped<ReadHealthDataHandler>();
+
     WebApplication app = builder.Build();
 
     // First, so every log line of the request carries its X-Correlation-ID
@@ -64,6 +71,9 @@ try
     // The readiness probe, with the service's version (#716)
     app.MapFitLifeHealthChecks(typeof(Program).Assembly).AllowAnonymous();
     app.MapControllers();
+
+    // A member's Samtykke to share helbredsdata with one trainer, and the log of who read them (#1112)
+    app.MapConsentEndpoints();
 
     // A path with no endpoint answers 404, not 401 (#440)
     app.MapFitLifeNotFoundFallback();

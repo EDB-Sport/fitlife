@@ -6,6 +6,7 @@ using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Clients.Training;
 using MemberPortal.Web.Components.Pages.Staff;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +47,7 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         Services.AddSingleton<ITrainingClient>(_training);
         Services.AddSingleton<IIdentityClient>(_identity);
         Services.AddSingleton<IMembershipClient>(_membership);
+        Services.AddSingleton<INotificationClient>(new FakeNotificationClient()); // the page's form for a Notifikation (#1118)
         BunitAuthorizationContext authorization = AddAuthorization();
         authorization.SetAuthorized("louise@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
         authorization.SetClaims(new Claim(FitLifeJwt.AccountIdClaim, Louise.ToString()));

@@ -3,6 +3,7 @@ using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Clients.Training;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -328,6 +329,8 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
 
         public FakeTraining Training { get; } = new();
 
+        public FakeNotification Notifications { get; } = new();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureTestServices(services =>
@@ -335,6 +338,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
                 services.AddSingleton<IIdentityClient>(Identity);
                 services.AddSingleton<IMembershipClient>(Membership);
                 services.AddSingleton<ITrainingClient>(Training);
+                services.AddSingleton<INotificationClient>(Notifications);
             });
         }
     }

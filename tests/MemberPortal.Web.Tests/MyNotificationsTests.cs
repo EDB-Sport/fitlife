@@ -81,4 +81,29 @@ public sealed class MyNotificationsTests : BunitContext
         Assert.That(cut.FindAll("ul.notifications"), Is.Empty);
         Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500").And.Not.Contain("Exception"));
     }
+
+    [Test]
+    public void MyNotifications_FromAPersonalTrainer_SaysWhoSentIt()
+    {
+        // Arrange: a Notifikation the member's personlige træner wrote (#1118), and one from FitLife's own events
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+        _notifications.Entries =
+        [
+            new NotificationResponse(
+                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), Guid.NewGuid().ToString()),
+            new NotificationResponse(
+                "notification-2", "member-1", "ReservationMade", "Din booking er bekræftet.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero)),
+        ];
+
+        // Act
+        IRenderedComponent<MyNotifications> cut = Render<MyNotifications>();
+
+        // Assert
+        IElement[] rows = [.. cut.FindAll("ul.notifications li")];
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows[0].QuerySelector(".notification-sender")?.TextContent, Is.EqualTo(NotificationTexts.FromYourTrainer));
+            Assert.That(rows[1].QuerySelector(".notification-sender"), Is.Null);
+        });
+    }
 }

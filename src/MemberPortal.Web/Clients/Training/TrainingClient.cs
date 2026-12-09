@@ -75,6 +75,30 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     }
 
     /// <inheritdoc />
+    public async Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri($"{ProgramsPath}/mine/export", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new TrainingUnavailableException($"Training answered {(int)response.StatusCode}.");
+            }
+
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new TrainingUnavailableException("Training can't be reached.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new TrainingUnavailableException("Training didn't answer in time.", exception);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResult<int?>> AddAvailableTimeAsync(AddAvailableTimeRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(AvailableTimesPath, UriKind.Relative)) { Content = JsonContent.Create(request) };

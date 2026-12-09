@@ -25,6 +25,7 @@ public sealed class MembershipTextsTests
             Assert.That(MembershipTexts.PauseFromMonthRequired, Is.EqualTo("Vælg den første måned i pausen."));
             Assert.That(MembershipTexts.PauseMonthsRequired, Is.EqualTo("Skriv, hvor mange måneder pausen varer."));
             Assert.That(MembershipTexts.PauseAtLeastOneMonth, Is.EqualTo("Pausen skal vare mindst én måned."));
+            Assert.That(MembershipTexts.PauseAtMostThreeMonths, Is.EqualTo("Pausen kan højst vare 3 måneder."));
         });
     }
 

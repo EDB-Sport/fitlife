@@ -253,6 +253,21 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
 
         public List<(Guid MemberId, Guid SessionId, HealthData Data)> RecordedHealthData { get; } = [];
 
+        public byte[] Export { get; set; } = [];
+
+        public Exception? ExportFailure { get; set; }
+
+        public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (ExportFailure is not null)
+            {
+                return Task.FromException<byte[]>(ExportFailure);
+            }
+
+            return Task.FromResult(Export);
+        }
+
         public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
         {
             Calls++;

@@ -1,6 +1,7 @@
 using FitLife.Authentication;
 using MemberPortal.Web.Clients.Training;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
 
 namespace MemberPortal.Web.Components.Pages.Training;
 
@@ -17,6 +18,10 @@ public partial class MyTrainingPrograms(ITrainingClient trainingClient)
     private IReadOnlyList<TrainingProgramResponse>? Programs { get; set; }
 
     private string? ErrorSentence { get; set; }
+
+    // "fejl" when the export route sent the member back because Training didn't answer (#1114)
+    [SupplyParameterFromQuery(Name = "eksport")]
+    private string? Export { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

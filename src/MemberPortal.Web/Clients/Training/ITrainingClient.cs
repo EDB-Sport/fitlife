@@ -70,4 +70,13 @@ public interface ITrainingClient
     /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
     /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
     Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The logged-in member's export of all their træningsdata and helbredsdata, the JSON file as Training sends it (#1114).
+    /// Training logs it as a read of their helbredsdata.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The file's bytes.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered anything but 200.</exception>
+    Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken);
 }

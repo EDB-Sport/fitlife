@@ -148,5 +148,10 @@ public partial class StaffClassSessionsTests
         {
             throw new NotSupportedException("The calendar writes no helbredsdata (#1113).");
         }
+
+        public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar exports no træningsdata (#1114).");
+        }
     }
 }

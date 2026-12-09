@@ -74,10 +74,11 @@ Words from other contexts that we do **not** use here:
 | Add a træningspas (#1331) | `POST /training-programs/{memberId}/sessions` | Træner, Admin: to their own PT-forløb with the member | Invariant 9 |
 | List the member's PT-forløb (#1331) | `GET /training-programs/mine` | Medlem: the member behind the token, from Membership | – |
 | Write a træningspas's træningsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/training-data` | Træner, Admin: on their own PT-forløb with the member | Invariants 10, 12 |
-| Write a træningspas's helbredsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/health-data` | Træner, Admin: on their own PT-forløb, with the member's Samtykke to them | Invariants 10 to 12. The lists of PT-forløb carry the træningsdata, never the helbredsdata |
+| Write a træningspas's helbredsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/health-data` | Træner, Admin: on their own PT-forløb, with the member's Samtykke to them | Invariants 10 to 12. A trainer's list of PT-forløb carries the træningsdata, never the helbredsdata; the member's own list does (#1114) |
 
 - Samtykke commands (#1112, `MyConsentsHandler`): give a Samtykke to a trainer, withdraw it. Queries: the member's given Samtykke, the member's log of helbredsdata reads.
-- A trainer's read of a member's helbredsdata (`ReadHealthDataHandler`, #1112): refused without the Samtykke, logged with it. The helbredsdata themselves are written with #1113 (above); what the read returns, and the member's own view, is #1114.
+- A trainer's read of a member's helbredsdata (`ReadHealthDataHandler`, #1112): refused without the Samtykke, logged with it. The helbredsdata themselves are written with #1113 (above).
+- The member's own view and export (#1114, `TrainingProgramsHandler`): `GET /training-programs/mine` shows each træningspas with its træningsdata and helbredsdata; `GET /training-programs/mine/export` is all of it as a JSON file, and is logged as a `HealthDataRead` by the member's own account. JSON, not CSV, because the data nest (PT-forløb, træningspas, øvelser) and another app reads them without a column scheme.
 
 No events yet. Events go into `docs/domain/CONTEXT-MAP.md` section 5 when they are built (#1116 publishes the first).
 

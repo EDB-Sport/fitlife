@@ -62,7 +62,7 @@ public sealed class ConsentPagesTests : IDisposable
     public async Task ConsentPage_AsAMember_ShowsTheTrainersTheirSamtykkeAndTheReadLog()
     {
         // Arrange
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [])];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [], Active: true)];
         _factory.Training.Reads = [new HealthDataReadResponse(Trainer, ReadAt)];
         await LogInAsync().ConfigureAwait(false);
 
@@ -86,7 +86,7 @@ public sealed class ConsentPagesTests : IDisposable
     public async Task GiveConsent_WithTheFieldsTheBrowserSends_GivesItToThatTrainer()
     {
         // Arrange: the PT-forløb puts the button on the page
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [])];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [], Active: true)];
         await LogInAsync().ConfigureAwait(false);
 
         // Act
@@ -108,7 +108,7 @@ public sealed class ConsentPagesTests : IDisposable
     public async Task WithdrawConsent_WithTheFieldsTheBrowserSends_WithdrawsItFromThatTrainer()
     {
         // Arrange
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [])];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(Member, Trainer, ProgramStarted, [], Active: true)];
         _factory.Training.Consents = [new ConsentResponse(Trainer, ProgramStarted)];
         await LogInAsync().ConfigureAwait(false);
 
@@ -326,6 +326,21 @@ public sealed class ConsentPagesTests : IDisposable
         public Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("The consent page adds no træningspas.");
+        }
+
+        public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The consent page writes no træningsdata.");
+        }
+
+        public Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The consent page writes no helbredsdata.");
+        }
+
+        public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The consent page exports no træningsdata.");
         }
     }
 }

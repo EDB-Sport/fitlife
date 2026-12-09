@@ -156,6 +156,6 @@ public sealed class MyConsentsTests : BunitContext
 
     private static TrainingProgramResponse Program(Guid trainerId, DateTimeOffset startedAt)
     {
-        return new TrainingProgramResponse(Guid.NewGuid(), trainerId, startedAt, []);
+        return new TrainingProgramResponse(Guid.NewGuid(), trainerId, startedAt, [], Active: true);
     }
 }

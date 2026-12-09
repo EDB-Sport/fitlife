@@ -86,6 +86,26 @@ expect "flow: the line under the table is on the page" html 'Work in progress (o
 expect "mutation score: no score file, so 'not run (#385)'" html 'not run (#385)'
 expect "mutation score: data.json has none" json '.mutation_score_percent == null'
 expect "the charts are inline SVG" html '<svg'
+# Each chart's values as a table (#1358): the rows are built here from the bars' own titles, so the table must have one row
+# per bar, with the bar's label and value, in the bar's order
+bar_rows() { # bar_rows <title pattern>: the bars whose <title> matches, as the table rows they should have
+  grep -oE "<title>$1</title>" "$page" | sed -E 's#<title>(Week of )?([0-9-]+): ([0-9]+)</title>#<tr><td>\2</td><td>\3</td></tr>#' | tr -d '\n'
+}
+pr_rows=$(bar_rows 'Week of [0-9-]+: [0-9]+')
+day_rows=$(bar_rows '[0-9]{4}-[0-9]{2}-[0-9]{2}: [0-9]+')
+count() { grep -o -- "$1" "$page" | wc -l | tr -d ' '; } # count <text>: how often the page holds it
+expect "tables: the PR chart has 12 bars to compare" [ "$(grep -o '<title>Week of ' "$page" | wc -l | tr -d ' ')" -eq 12 ]
+expect "tables: the commits chart has 28 bars to compare" [ "$(printf '%s' "$day_rows" | grep -o '<tr>' | wc -l | tr -d ' ')" -eq 28 ]
+expect "tables: each chart is in a figure" [ "$(count '<figure>')" -eq 2 ]
+expect "tables: each figure has a caption" [ "$(count '<figcaption>')" -eq 2 ]
+expect "tables: the PR chart's caption names it" html '<figcaption>Pull requests merged per week, the last 12 weeks</figcaption>'
+expect "tables: the commits chart's caption names it" html '<figcaption>Commits per day on develop, the last 28 days</figcaption>'
+expect "tables: each chart has a details with its values" [ "$(count '<details><summary>The values as a table</summary>')" -eq 2 ]
+expect "tables: the PR table has one row per week, with the bar's value" \
+  html "<tr><th>Week of</th><th>Pull requests merged</th></tr>$pr_rows</table></details></figure>"
+expect "tables: the commits table has one row per day, with the bar's value" \
+  html "<tr><th>Day</th><th>Commits</th></tr>$day_rows</table></details></figure>"
+expect "tables: the week of 30 November is a row with its 2 merged" html '<tr><td>2026-11-30</td><td>2</td></tr>'
 expect "no external requests: every http URL on the page is a link to the repository" \
   bash -c '! grep -oE "https?://[^\"<> ]*" "$1" | grep -vE "^https://github\.com/o/r([/\"]|$)"' _ "$page"
 expect "no script and no stylesheet from elsewhere" bash -c '! grep -qiE "<script|<link " "$1"' _ "$page"

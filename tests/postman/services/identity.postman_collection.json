@@ -1298,12 +1298,23 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Exactly one mail went to the account's address\", function () {",
-              "    const messages = pm.response.json().messages;",
-              "    pm.expect(messages).to.have.lengthOf(1);",
-              "    pm.expect(messages[0].Subject).to.eql(\"Nulstil din adgangskode\");",
-              "    pm.collectionVariables.set(\"mailId\", messages[0].ID);",
-              "});"
+              "// password-reset answers 202 before PasswordResetBackgroundService sends the mail (#1097),",
+              "// so this request asks again, at most 10 times, one second apart.",
+              "const tries = Number(pm.collectionVariables.get(\"resetMailTries\") || 0) + 1;",
+              "const found = pm.response.json().messages || [];",
+              "if (found.length === 0 && tries < 10) {",
+              "    pm.collectionVariables.set(\"resetMailTries\", tries);",
+              "    setTimeout(function () {}, 1000);",
+              "    pm.execution.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "    pm.collectionVariables.unset(\"resetMailTries\");",
+              "    pm.test(\"Exactly one mail went to the account's address\", function () {",
+              "        const messages = pm.response.json().messages;",
+              "        pm.expect(messages).to.have.lengthOf(1);",
+              "        pm.expect(messages[0].Subject).to.eql(\"Nulstil din adgangskode\");",
+              "        pm.collectionVariables.set(\"mailId\", messages[0].ID);",
+              "    });",
+              "}"
             ]
           }
         }

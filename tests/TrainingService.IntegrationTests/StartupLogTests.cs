@@ -10,9 +10,6 @@ public sealed class StartupLogTests : StartupLogTestsBase<Program>
     protected override string ServiceName => "TrainingService";
 
     /// <inheritdoc />
-    protected override string Version => "0.1.0";
-
-    /// <inheritdoc />
     protected override WebApplicationFactory<Program> CreateApp()
     {
         return new TrainingServiceFactory();

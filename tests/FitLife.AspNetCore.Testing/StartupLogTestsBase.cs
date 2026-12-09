@@ -21,8 +21,12 @@ public abstract class StartupLogTestsBase<TProgram>
     /// <summary>The service's name as its log lines carry it, e.g. <c>BookingService</c>.</summary>
     protected abstract string ServiceName { get; }
 
-    /// <summary>The version in the service's .csproj, e.g. <c>0.1.0</c>.</summary>
-    protected abstract string Version { get; }
+    /// <summary>
+    /// The version in the service's .csproj, e.g. <c>0.2.0</c>, read from the assembly version it builds, so a release
+    /// that raises the version needs no test change (#1339). The service logs its informational version, a separate attribute.
+    /// </summary>
+    protected virtual string Version => typeof(TProgram).Assembly.GetName().Version?.ToString(3)
+        ?? throw new InvalidOperationException($"{typeof(TProgram).Assembly.GetName().Name} has no assembly version.");
 
     /// <summary>Creates the service's app with the setup its tests need, e.g. <c>new WebApplicationFactory&lt;Program&gt;()</c>.</summary>
     /// <returns>The factory that starts the service; the test disposes it.</returns>

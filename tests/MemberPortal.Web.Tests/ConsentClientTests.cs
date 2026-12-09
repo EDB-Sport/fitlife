@@ -104,6 +104,18 @@ public sealed class ConsentClientTests
     }
 
     [Test]
+    public async Task GiveConsentAsync_On503WithoutACode_ThrowsTrainingUnavailable()
+    {
+        // Arrange: a 503 with a code is MembershipUnavailable; without one, Training itself is down
+        using var gateway = new RecordingGateway(HttpStatusCode.ServiceUnavailable, "{}");
+        await using ServiceProvider services = Services(gateway);
+        ITrainingClient training = services.GetRequiredService<ITrainingClient>();
+
+        // Act & Assert
+        await Assert.ThatAsync(() => training.GiveConsentAsync(TrainerId, CancellationToken.None), Throws.TypeOf<TrainingUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
     public async Task WithdrawConsentAsync_On204_DeletesTheTrainerAndIsOk()
     {
         // Arrange

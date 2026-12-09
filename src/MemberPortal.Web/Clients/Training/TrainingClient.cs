@@ -5,8 +5,9 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Training;
 
 /// <summary>
-/// A Træner's ledige tider (#1110) and PT-forløb (#1331) in Training, reached through the gateway's route <c>api/training</c>, over a typed client. A
-/// rejection is a <see cref="ClientResult{T}"/> problem with Training's <c>code</c>; every other failure becomes a
+/// A Træner's ledige tider (#1110), the PT-forløb (#1331) and a member's Samtykke and log of helbredsdata reads (#1327) in
+/// Training, reached through the gateway's route <c>api/training</c>, over a typed client. A rejection is a
+/// <see cref="ClientResult{T}"/> problem with Training's <c>code</c>; every other failure becomes a
 /// <see cref="TrainingUnavailableException"/>.
 /// </summary>
 /// <param name="http">A client with the gateway's base address and the <see cref="BearerTokenHandler"/>, from <c>IHttpClientFactory</c>.</param>
@@ -15,6 +16,10 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     private const string AvailableTimesPath = "api/training/available-times";
 
     private const string ProgramsPath = "api/training/training-programs";
+
+    private const string ConsentsPath = "api/training/consents/mine";
+
+    private const string HealthDataReadsPath = "api/training/health-data-reads/mine";
 
     // The statuses Training says no with, each with a code (contracts/openapi/trainingservice.json). A 403 has none: the token has no role Træner or Admin
     private static readonly HashSet<HttpStatusCode> RejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
@@ -52,6 +57,32 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<ConsentResponse>> GetMyConsentsAsync(CancellationToken cancellationToken)
+    {
+        return GetListAsync<ConsentResponse>(ConsentsPath, "samtykker", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> GiveConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ConsentsPath}/{trainerId}", UriKind.Relative));
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri($"{ConsentsPath}/{trainerId}", UriKind.Relative));
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken)
+    {
+        return GetListAsync<HealthDataReadResponse>(HealthDataReadsPath, "læsninger af helbredsdata", cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResult<int?>> AddAvailableTimeAsync(AddAvailableTimeRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(AvailableTimesPath, UriKind.Relative)) { Content = JsonContent.Create(request) };
@@ -65,7 +96,8 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
         return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
     }
 
-    // The accepted status is ok, a rejection status with a code a problem. Anything else, a 403 among them, is a TrainingUnavailableException
+    // The accepted status is ok, a rejection status a problem with its code. A 503 is a problem only when it carries a code (the
+    // Samtykke's MembershipUnavailable); without one it is Training being down. Anything else, a 403 among them, is unavailable
     private async Task<ClientResult<int?>> SendAsync(HttpRequestMessage message, HttpStatusCode accepted, CancellationToken cancellationToken)
     {
         try
@@ -76,9 +108,13 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
                 return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
-            if (RejectionStatuses.Contains(response.StatusCode))
+            if (RejectionStatuses.Contains(response.StatusCode) || response.StatusCode == HttpStatusCode.ServiceUnavailable)
             {
-                return ClientResult.Problem<int?>(response.StatusCode, await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false));
+                string code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
+                if (RejectionStatuses.Contains(response.StatusCode) || code.Length > 0)
+                {
+                    return ClientResult.Problem<int?>(response.StatusCode, code);
+                }
             }
 
             throw new TrainingUnavailableException($"Training answered {(int)response.StatusCode}.");

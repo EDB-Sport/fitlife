@@ -41,14 +41,15 @@ public sealed class MyConsentsTests : BunitContext
 
         // Assert
         IReadOnlyList<IElement> rows = cut.FindAll(".trainer-consent");
+        IReadOnlyList<IElement> buttons = cut.FindAll(".trainer-consent button");
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find("h1").TextContent, Is.EqualTo(TrainingTexts.ConsentHeading));
             Assert.That(rows, Has.Count.EqualTo(2));
             Assert.That(rows[0].TextContent, Does.Contain("PT-forløb fra").And.Contain("01-12-2026"));
-            Assert.That(AccessibleName.VisibleOf(rows[0].QuerySelector("button")!), Is.EqualTo(TrainingTexts.WithdrawConsent));
+            Assert.That(AccessibleName.VisibleOf(buttons[0]), Is.EqualTo(TrainingTexts.WithdrawConsent));
             Assert.That(rows[1].TextContent, Does.Contain("PT-forløb fra").And.Contain("05-12-2026"));
-            Assert.That(AccessibleName.VisibleOf(rows[1].QuerySelector("button")!), Is.EqualTo(TrainingTexts.GiveConsent));
+            Assert.That(AccessibleName.VisibleOf(buttons[1]), Is.EqualTo(TrainingTexts.GiveConsent));
         });
     }
 
@@ -93,7 +94,7 @@ public sealed class MyConsentsTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find(".read-log h2").TextContent, Is.EqualTo(TrainingTexts.ReadsHeading));
-            Assert.That(rows.Select(row => row.QuerySelector("time")!.TextContent), Is.EqualTo<string[]>(["03-12-2026 08:00", "02-12-2026 17:30"]));
+            Assert.That(cut.FindAll(".read-log li time").Select(time => time.TextContent), Is.EqualTo<string[]>(["03-12-2026 08:00", "02-12-2026 17:30"]));
             Assert.That(rows[0].TextContent, Does.Contain("Læst af din personlige træner (PT-forløb fra 01-12-2026)"));
         });
     }

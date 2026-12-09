@@ -11,6 +11,9 @@ public sealed class StaffMembershipTests
     private static readonly DateOnly Joined = new(2026, 10, 3);
     private static readonly DateOnly Today = new(2026, 12, 2);
     private static readonly DateOnly ChargeDay = new(2027, 1, 1);
+    private static readonly DateTimeOffset JoinedAt = new(2026, 10, 3, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset GivenTraenerAt = new(2026, 11, 20, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset TokenWrittenToday = new(2026, 12, 2, 8, 0, 0, TimeSpan.Zero);
 
     [Test]
     public void BecomeStaff_FromAPaidStandardMembership_IsAFreeStaffMembership()
@@ -20,7 +23,7 @@ public sealed class StaffMembershipTests
         membership.MarkPaid();
 
         // Act
-        membership.BecomeStaff();
+        membership.BecomeStaff(GivenTraenerAt);
 
         // Assert
         Assert.Multiple(() =>
@@ -38,7 +41,7 @@ public sealed class StaffMembershipTests
         var membership = Membership.Start(Guid.NewGuid(), Joined);
 
         // Act
-        membership.BecomeStaff();
+        membership.BecomeStaff(GivenTraenerAt);
 
         // Assert
         Assert.Multiple(() =>
@@ -58,7 +61,7 @@ public sealed class StaffMembershipTests
         membership.Cancel(Joined);
 
         // Act
-        membership.BecomeStaff();
+        membership.BecomeStaff(GivenTraenerAt);
 
         // Assert
         Assert.Multiple(() =>
@@ -73,7 +76,7 @@ public sealed class StaffMembershipTests
     public void Cancel_AStaffMembership_IsRefusedAndChangesNothing()
     {
         // Arrange: staff always have a membership while they hold the role (Lucas's answer 4 on #1137)
-        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
 
         // Act
         CancelResult result = membership.Cancel(Today);
@@ -86,10 +89,10 @@ public sealed class StaffMembershipTests
     public void EndStaffMembership_WhenTheLastStaffRoleIsTaken_IsAfsluttetFromThatDay()
     {
         // Arrange: Lucas's decision on #1162, the Personalemedlemskab ends the day the last staff role goes
-        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
 
         // Act
-        bool ended = membership.EndStaffMembership(Today);
+        bool ended = membership.EndStaffMembership(Today, TokenWrittenToday);
 
         // Assert
         Assert.Multiple(() =>
@@ -109,7 +112,7 @@ public sealed class StaffMembershipTests
         membership.MarkPaid();
 
         // Act
-        bool ended = membership.EndStaffMembership(Today);
+        bool ended = membership.EndStaffMembership(Today, TokenWrittenToday);
 
         // Assert
         Assert.That((ended, membership.StatusOn(Today), membership.LastTrainingDay), Is.EqualTo((false, MembershipStatus.Active, (DateOnly?)null)));
@@ -119,11 +122,11 @@ public sealed class StaffMembershipTests
     public void EndStaffMembership_WhenItHasEnded_ChangesNothing()
     {
         // Arrange
-        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined);
-        membership.EndStaffMembership(Today.AddDays(-5));
+        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
+        membership.EndStaffMembership(Today.AddDays(-5), TokenWrittenToday.AddDays(-5));
 
         // Act
-        bool ended = membership.EndStaffMembership(Today);
+        bool ended = membership.EndStaffMembership(Today, TokenWrittenToday);
 
         // Assert
         Assert.That((ended, membership.LastTrainingDay), Is.EqualTo((false, (DateOnly?)Today.AddDays(-6))));

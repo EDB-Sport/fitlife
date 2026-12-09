@@ -71,6 +71,13 @@ public sealed partial class Membership
     public DateTimeOffset? PaymentStartedAt { get; private set; }
 
     /// <summary>
+    /// When the Personalemedlemskab last started (#1335): <see cref="StartForStaff"/>, <see cref="BecomeStaff"/>, also when a
+    /// staff role is given back. A token written before it doesn't end it (<see cref="EndStaffMembership"/>). Null for a
+    /// Standard membership, and for a Personalemedlemskab stored before #1335.
+    /// </summary>
+    public DateTimeOffset? StaffSince { get; private set; }
+
+    /// <summary>
     /// Betalingsfrist (#1023): the day <see cref="PaymentDeadlinePassed"/> becomes true, <see cref="PaymentDeadlineDays"/> days after
     /// <see cref="PaymentMissingSince"/>. Null unless that day is known and the missing fee is still owed: the membership is Betaling
     /// mangler, or was cancelled as Betaling mangler and hasn't paid (#1174).
@@ -116,22 +123,29 @@ public sealed partial class Membership
     }
 
     /// <summary>
-    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged.
+    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged. It starts
+    /// today, the UTC date of <paramref name="now"/>, and saves <paramref name="now"/> as <see cref="StaffSince"/> (#1335).
     /// </summary>
     /// <param name="memberId">The member, an account with Træner or Admin.</param>
-    /// <param name="startDate">Today.</param>
+    /// <param name="now">Now.</param>
     /// <returns>The new membership.</returns>
-    public static Membership StartForStaff(Guid memberId, DateOnly startDate)
+    public static Membership StartForStaff(Guid memberId, DateTimeOffset now)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, startDate);
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            StaffSince = now,
+        };
     }
 
     /// <summary>
-    /// A member who is given Træner or Admin (#1140, review on #1142): the membership becomes the Personalemedlemskab. It is
-    /// Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
+    /// A member who is given Træner or Admin (#1140, review on #1142), or whose ended Personalemedlemskab gets a staff role back
+    /// (#1162): the membership becomes the Personalemedlemskab, started <paramref name="now"/> (<see cref="StaffSince"/>, #1335).
+    /// It is Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
     /// </summary>
-    public void BecomeStaff()
+    /// <param name="now">Now.</param>
+    public void BecomeStaff(DateTimeOffset now)
     {
+        StaffSince = now;
         Type = MembershipType.Staff;
         Status = MembershipStatus.Active;
         OwedFees = 0;
@@ -212,11 +226,6 @@ public sealed partial class Membership
             MembershipStatus.Cancelled => OwedFees == 0 && !IsInPausePeriodOn(day),
             _ => false,
         };
-    }
-
-    private bool IsInPausePeriodOn(DateOnly day)
-    {
-        return PausedFrom is { } from && PausedTo is { } to && from <= day && day <= to;
     }
 
     /// <summary>Whether memberships are charged on a day: the first day of a month.</summary>
@@ -309,88 +318,22 @@ public sealed partial class Membership
     }
 
     /// <summary>
-    /// Pauses the membership from <paramref name="from"/> to <paramref name="to"/>, both included (UC6). There is one pause
-    /// period: a new one replaces one still to come. A pause covers whole calendar months, from the 1st of next month at the
-    /// earliest (#1108). The rules are checked in this order: not Aktiv, starts before today, starts this month, doesn't end
-    /// after it starts, starts on another day than the 1st, ends on another day than the last of a month.
-    /// </summary>
-    /// <param name="from">The first day of the pause.</param>
-    /// <param name="to">The last day of the pause, the last day of a month after <paramref name="from"/>.</param>
-    /// <param name="today">Today.</param>
-    /// <returns><see cref="PauseResult.Paused"/>, or why the pause was rejected.</returns>
-    public PauseResult Pause(DateOnly from, DateOnly to, DateOnly today)
-    {
-        if (StatusOn(today) != MembershipStatus.Active)
-        {
-            return PauseResult.MembershipNotActive;
-        }
-
-        if (from < today)
-        {
-            return PauseResult.PauseStartsInThePast;
-        }
-
-        if (from.Year == today.Year && from.Month == today.Month)
-        {
-            return PauseResult.PauseStartsThisMonth;
-        }
-
-        if (to <= from)
-        {
-            return PauseResult.PauseEndsBeforeItStarts;
-        }
-
-        if (from.Day != 1)
-        {
-            return PauseResult.PauseStartsInsideAMonth;
-        }
-
-        if (to.AddDays(1).Day != 1)
-        {
-            return PauseResult.PauseEndsInsideAMonth;
-        }
-
-        PausedFrom = from;
-        PausedTo = to;
-        return PauseResult.Paused;
-    }
-
-    /// <summary>Whether the pause period is running or still to come on a day: it has one, and its last day isn't before it.</summary>
-    /// <param name="day">The day, usually today.</param>
-    /// <returns>True while the pause period isn't over.</returns>
-    public bool HasPauseNotOverOn(DateOnly day)
-    {
-        return PausedTo is { } to && day <= to;
-    }
-
-    /// <summary>
-    /// Ends the pause early (UC6): a pause period that isn't over on <paramref name="today"/>, running or still to come, is
-    /// removed, so the membership is Aktiv from today.
-    /// </summary>
-    /// <param name="today">Today.</param>
-    /// <returns><see cref="EndPauseResult.PauseEnded"/>, or <see cref="EndPauseResult.NoPauseToEnd"/>.</returns>
-    public EndPauseResult EndPause(DateOnly today)
-    {
-        if (!HasPauseNotOverOn(today))
-        {
-            return EndPauseResult.NoPauseToEnd;
-        }
-
-        PausedFrom = null;
-        PausedTo = null;
-        return EndPauseResult.PauseEnded;
-    }
-
-    /// <summary>
     /// The account no longer holds Træner or Admin (#1162, Lucas's decision): the Personalemedlemskab ends that day, so it is
     /// Afsluttet from <paramref name="today"/> and its last training day is the day before. The account keeps its log-in and
-    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is.
+    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is. So is one the token was
+    /// written before (#1335, <see cref="WrittenBeforeStaffSince"/>): a token keeps its roles for up to an hour (ADR 009).
     /// </summary>
     /// <param name="today">Today, the first day without a staff role.</param>
+    /// <param name="tokenIssuedAt">When the token without a staff role was written (its <c>iat</c>); null when it has none.</param>
     /// <returns>True when the Personalemedlemskab was ended.</returns>
-    public bool EndStaffMembership(DateOnly today)
+    public bool EndStaffMembership(DateOnly today, DateTimeOffset? tokenIssuedAt)
     {
         if (Type != MembershipType.Staff || StatusOn(today) is MembershipStatus.Cancelled or MembershipStatus.Ended)
+        {
+            return false;
+        }
+
+        if (WrittenBeforeStaffSince(tokenIssuedAt))
         {
             return false;
         }
@@ -400,6 +343,16 @@ public sealed partial class Membership
         PausedTo = null;
         Status = MembershipStatus.Cancelled;
         return true;
+    }
+
+    // The token's iat is whole seconds, so StaffSince is compared in whole seconds too: a token from the second the
+    // Personalemedlemskab started may be older, and is given the benefit of the doubt; one from the next second ends it. A
+    // token without iat, or a Personalemedlemskab stored without StaffSince, ends it as before #1335
+    private bool WrittenBeforeStaffSince(DateTimeOffset? tokenIssuedAt)
+    {
+        return tokenIssuedAt is { } issuedAt
+            && StaffSince is { } staffSince
+            && issuedAt.ToUnixTimeSeconds() <= staffSince.ToUnixTimeSeconds();
     }
 
     /// <summary>

@@ -33,8 +33,8 @@ public static class MembershipTexts
     /// <summary>The pause form with fewer than one month (#1108).</summary>
     public const string PauseAtLeastOneMonth = "Pausen skal vare mindst én måned.";
 
-    /// <summary>The pause form with more than 12 months (#1108).</summary>
-    public const string PauseAtMostTwelveMonths = "Pausen kan højst vare 12 måneder.";
+    /// <summary>The pause form with more than 3 months, the longest pause Membership keeps (#1275, decided in #1125).</summary>
+    public const string PauseAtMostThreeMonths = "Pausen kan højst vare 3 måneder.";
 
     /// <summary>The question above "Bekræft opsigelse" (#210).</summary>
     public const string CancellationQuestion = "Vil du opsige dit medlemskab? Der er en måneds opsigelse fra den første i næste måned.";

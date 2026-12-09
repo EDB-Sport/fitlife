@@ -7,8 +7,8 @@ using MimeKit;
 namespace IdentityService.Mail;
 
 /// <summary>
-/// Sends the Nulstillingslink e-mail over SMTP (ADR 012, #1097): to Mailpit in compose, to the Azure Communication Services SMTP
-/// relay in production. Reads its settings when it sends, so the service starts without them:
+/// Sends the Nulstillingslink e-mail over SMTP (ADR 012, #1097): to Mailpit in compose, to Gmail SMTP
+/// in production. Reads its settings when it sends, so the service starts without them:
 /// <list type="bullet">
 /// <item><c>Smtp:Host</c>, <c>Smtp:From</c> and <c>PasswordReset:LinkPage</c> (the portal page that sets a new password) are required.</item>
 /// <item><c>Smtp:Port</c> (default 587) and <c>Smtp:Security</c> (<c>None</c>, <c>StartTls</c> or <c>SslOnConnect</c>; default <c>StartTls</c>).</item>

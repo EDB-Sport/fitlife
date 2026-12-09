@@ -67,7 +67,7 @@ Identity publishes no events: Membership reads the account's id from the token.
 | Other context / system | How | Pattern | Why |
 |---|---|---|---|
 | Every service | The JWT it issues, checked by `libs/FitLife.Authentication` (#183) | Open Host Service (JWT) | Each service checks the same token in the same way (CONTEXT-MAP section 4) |
-| A mail server (Mailpit in compose, Azure Communication Services in production) | SMTP with MailKit (`Mail/SmtpPasswordResetMailSender.cs`, `Smtp:*` settings, #1097) | Behind the port `IPasswordResetMailSender` | Mails the Nulstillingslink to the person ([ADR 012](../../docs/adr/012-mail-provider.md)) |
+| A mail server (Mailpit in compose, Gmail SMTP in production) | SMTP with MailKit (`Mail/SmtpPasswordResetMailSender.cs`, `Smtp:*` settings, #1097) | Behind the port `IPasswordResetMailSender` | Mails the Nulstillingslink to the person ([ADR 012](../../docs/adr/012-mail-provider.md)) |
 
 ## Rules for this folder
 

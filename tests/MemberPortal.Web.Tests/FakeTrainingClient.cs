@@ -39,6 +39,22 @@ internal sealed class FakeTrainingClient : ITrainingClient
     /// <summary>The træningspas the page added: the member's PT-forløb and the start.</summary>
     public List<(Guid MemberId, DateTimeOffset Start)> AddedSessions { get; } = [];
 
+    /// <summary>The Samtykke the member has given (#1327).</summary>
+    public IReadOnlyList<ConsentResponse> Consents { get; set; } = [];
+
+    /// <summary>The member's log of helbredsdata reads (#1327).</summary>
+    public IReadOnlyList<HealthDataReadResponse> Reads { get; set; } = [];
+
+    public ClientResult<int?> GiveAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    public ClientResult<int?> WithdrawAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    /// <summary>The trainers the page gave a Samtykke to (#1327).</summary>
+    public List<Guid> Given { get; } = [];
+
+    /// <summary>The trainers the page withdrew the Samtykke from (#1327).</summary>
+    public List<Guid> Withdrawn { get; } = [];
+
     public ClientResult<int?> TrainingDataAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public ClientResult<int?> HealthDataAnswer { get; set; } = ClientResult.Ok<int?>(null);
@@ -121,6 +137,48 @@ internal sealed class FakeTrainingClient : ITrainingClient
 
         AddedSessions.Add((memberId, start));
         return Task.FromResult(AddSessionAnswer);
+    }
+
+    public Task<IReadOnlyList<ConsentResponse>> GetMyConsentsAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<ConsentResponse>>(Failure);
+        }
+
+        return Task.FromResult(Consents);
+    }
+
+    public Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<IReadOnlyList<HealthDataReadResponse>>(Failure);
+        }
+
+        return Task.FromResult(Reads);
+    }
+
+    public Task<ClientResult<int?>> GiveConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        Given.Add(trainerId);
+        return Task.FromResult(GiveAnswer);
+    }
+
+    public Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        Withdrawn.Add(trainerId);
+        return Task.FromResult(WithdrawAnswer);
     }
 
     public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)

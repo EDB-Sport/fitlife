@@ -1,6 +1,9 @@
 namespace MemberPortal.Web.Clients.Training;
 
-/// <summary>A Træner's calendar of ledige tider (#1110) and PT-forløb (#1331) in Training, reached through the gateway's route <c>api/training</c>.</summary>
+/// <summary>
+/// A Træner's calendar of ledige tider (#1110), the PT-forløb (#1331) and a member's Samtykke and log of helbredsdata
+/// reads (#1327) in Training, reached through the gateway's route <c>api/training</c>.
+/// </summary>
 public interface ITrainingClient
 {
     /// <summary>The logged-in Træner's upcoming ledige tider, in order.</summary>
@@ -79,4 +82,30 @@ public interface ITrainingClient
     /// <returns>The file's bytes.</returns>
     /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered anything but 200.</exception>
     Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken);
+
+    /// <summary>The Samtykke the logged-in member has given now, the oldest first (#1327).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The consents.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered an error.</exception>
+    Task<IReadOnlyList<ConsentResponse>> GetMyConsentsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The logged-in member gives their Samtykke to share helbredsdata with the personlige træner (#1327).</summary>
+    /// <param name="trainerId">The trainer's account id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
+    Task<ClientResult<int?>> GiveConsentAsync(Guid trainerId, CancellationToken cancellationToken);
+
+    /// <summary>The logged-in member withdraws their Samtykke to the personlige træner (#1327).</summary>
+    /// <param name="trainerId">The trainer's account id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
+    Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken);
+
+    /// <summary>Who read the logged-in member's helbredsdata, and when, the newest first (#1327).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The reads.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered an error.</exception>
+    Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken);
 }

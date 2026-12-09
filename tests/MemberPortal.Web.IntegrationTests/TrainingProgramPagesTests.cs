@@ -293,6 +293,26 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
+        public Task<IReadOnlyList<ConsentResponse>> GetMyConsentsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These pages read no Samtykke.");
+        }
+
+        public Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These pages read no log of helbredsdata reads.");
+        }
+
+        public Task<ClientResult<int?>> GiveConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These pages give no Samtykke.");
+        }
+
+        public Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These pages withdraw no Samtykke.");
+        }
+
         public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
         {
             RecordedTrainingData.Add((memberId, sessionId, data));

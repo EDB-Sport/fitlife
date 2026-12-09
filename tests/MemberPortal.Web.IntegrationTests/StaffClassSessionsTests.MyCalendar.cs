@@ -138,5 +138,25 @@ public partial class StaffClassSessionsTests
         {
             throw new NotSupportedException("The calendar adds no træningspas (#1331).");
         }
+
+        public Task<IReadOnlyList<ConsentResponse>> GetMyConsentsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar reads no Samtykke (#1327).");
+        }
+
+        public Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar reads no log of helbredsdata reads (#1327).");
+        }
+
+        public Task<ClientResult<int?>> GiveConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar gives no Samtykke (#1327).");
+        }
+
+        public Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar withdraws no Samtykke (#1327).");
+        }
     }
 }

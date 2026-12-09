@@ -9,14 +9,14 @@
 # in a sentence what the report shows, and the develop commit and date it comes from; a report more than 3 days old is
 # marked stale, in words (#1361).
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
-#        gh; STATS_PAGES another stats script; NOW the build time in epoch seconds, default now). Tests: reports-pages.test.sh
-#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing
+#        gh; STATS_PAGES another stats script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
+#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing or NOW is not a time
 set -uo pipefail
 
 gh_cmd=${GH:-gh}
 repo=${REPO:-}
 site=${SITE:-site}
-now=${NOW:-$(date -u +%s)}
+now=$(date -u -d "${NOW:-now}" +%s) || exit 2
 if [ -z "$repo" ]; then
   echo "usage: REPO=<owner/name> tools/ci/reports-pages.sh" >&2
   exit 2

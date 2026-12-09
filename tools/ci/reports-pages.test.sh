@@ -117,7 +117,7 @@ EOF
 
   # setup <case>: a fresh stub dir in $stub; then run_script runs the script there, its exit code in $status
   setup() { stub="$work/$1"; mkdir -p "$stub"; }
-  now=$(date -u -d 2026-12-10T12:00:00Z +%s) # the time the site is built; a report from before 2026-12-07T12:00Z is stale
+  now=2026-12-10T12:00:00Z # the time the site is built; a report from before 2026-12-07T12:00Z is stale
   li() { grep "href=\"$1\"" "$stub/site/index.html" 2>/dev/null; } # li <href>: the index line that links to it
   artifact() { mkdir -p "$stub/$1/$2" && echo "<html>$3</html>" > "$stub/$1/$2/$3"; } # artifact <run> <name> <file>
   run_script() {

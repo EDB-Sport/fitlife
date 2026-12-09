@@ -6,7 +6,7 @@
 # Needs Docker with Compose v2 and jq. It only renders the configuration (docker compose config); it starts nothing.
 #
 # Checks:
-#   1. infrastructure.yml has a mailpit service on a pinned axllent/mailpit:vX.Y.Z image, the one the integration test
+#   1. infrastructure.yml has a mailpit service on a axllent/mailpit:vX.Y.Z@sha256:<digest> image (pinned by digest, ADR 004), the one the integration test
 #      uses (tests/IdentityService.IntegrationTests/Mail/SmtpPasswordResetMailSenderTests.cs), in no profile, so the
 #      light stack can mail a link too
 #   2. mailpit publishes its web page on 127.0.0.1:${MAILPIT_HOST_PORT:-8025}, has a healthcheck, and publishes no
@@ -51,11 +51,11 @@ if [[ -z $mailpit ]]; then
   fail "the light stack (no profile) has no mailpit service"
 else
   image=$(jq -r '.image // ""' <<<"$mailpit")
-  test_image=$(grep -oE 'axllent/mailpit:v[0-9]+\.[0-9]+\.[0-9]+' "$MAIL_TEST" | head -1 || true)
-  if [[ $image =~ ^axllent/mailpit:v[0-9]+\.[0-9]+\.[0-9]+$ && $image == "$test_image" ]]; then
+  test_image=$(grep -oE 'axllent/mailpit:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}' "$MAIL_TEST" | head -1 || true)
+  if [[ $image =~ ^axllent/mailpit:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ && $image == "$test_image" ]]; then
     ok "mailpit runs $image, the integration test's image, in no profile"
   else
-    fail "mailpit's image is '${image:-<none>}', wanted a pinned axllent/mailpit:vX.Y.Z equal to the test's '${test_image:-<none>}'"
+    fail "mailpit's image is '${image:-<none>}', wanted axllent/mailpit:vX.Y.Z@sha256:<digest> equal to the test's '${test_image:-<none>}'"
   fi
 
   # 2. Its ports and healthcheck.

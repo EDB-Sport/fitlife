@@ -26,6 +26,9 @@ internal sealed class FakeTrainingClient : ITrainingClient
     /// <summary>The member's own PT-forløb (#1331).</summary>
     public IReadOnlyList<TrainingProgramResponse> MyPrograms { get; set; } = [];
 
+    /// <summary>The file <see cref="GetMyTrainingDataExportAsync"/> answers with (#1114).</summary>
+    public byte[] Export { get; set; } = [];
+
     public ClientResult<int?> StartAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public ClientResult<int?> AddSessionAnswer { get; set; } = ClientResult.Ok<int?>(null);
@@ -140,5 +143,15 @@ internal sealed class FakeTrainingClient : ITrainingClient
 
         RecordedHealthData.Add((memberId, sessionId, data));
         return Task.FromResult(HealthDataAnswer);
+    }
+
+    public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<byte[]>(Failure);
+        }
+
+        return Task.FromResult(Export);
     }
 }

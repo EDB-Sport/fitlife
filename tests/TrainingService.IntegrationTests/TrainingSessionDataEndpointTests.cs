@@ -10,7 +10,7 @@ namespace TrainingService.IntegrationTests;
 /// <summary>
 /// The Træner writes a træningspas's træningsdata and helbredsdata on <c>/training-programs/{memberId}/sessions/{sessionId}/...</c>
 /// (#1113): only on their own PT-forløb, and helbredsdata only while the member's Samtykke to them is given. The helbredsdata
-/// are in no list: a trainer reads them only through the logged read of #1112.
+/// are in no trainer's list: a trainer reads them only through the logged read of #1112; the member sees them on their own (#1114).
 /// </summary>
 public sealed class TrainingSessionDataEndpointTests
 {
@@ -121,7 +121,7 @@ public sealed class TrainingSessionDataEndpointTests
     }
 
     [Test]
-    public async Task WriteHealthData_WithTheMembersSamtykke_Returns204AndNoListShowsIt()
+    public async Task WriteHealthData_WithTheMembersSamtykke_Returns204AndOnlyTheMembersOwnListShowsIt()
     {
         // Arrange
         var trainerId = Guid.NewGuid();
@@ -136,14 +136,14 @@ public sealed class TrainingSessionDataEndpointTests
         string trainersList = await trainer.GetStringAsync(new Uri("/training-programs", UriKind.Relative)).ConfigureAwait(false);
         string membersList = await member.GetStringAsync(new Uri("/training-programs/mine", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: stored on the træningspas, and read only through the logged read (#1112)
+        // Assert: stored on the træningspas; a trainer reads them only through the logged read (#1112), the member on their own list (#1114)
         TrainingProgram stored = await StoredAsync(memberId, trainerId).ConfigureAwait(false);
         Assert.Multiple(() =>
         {
             Assert.That(written.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That(stored.Sessions.Single().HealthData, Is.EqualTo(HealthData.Of(142, 81.5m)));
             Assert.That(trainersList, Does.Not.Contain("142").And.Not.Contain("81.5"));
-            Assert.That(membersList, Does.Not.Contain("142").And.Not.Contain("81.5"));
+            Assert.That(membersList, Does.Contain("142").And.Contain("81.5"));
         });
     }
 

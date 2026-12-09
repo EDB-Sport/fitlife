@@ -15,9 +15,10 @@ public sealed class TrainingSessionDataTests
     private static readonly DateTimeOffset Now = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
 
     private static readonly TrainingData SquatsAndNotes =
-        TrainingData.Of([new Exercise("Squat", Sets: 3, Repetitions: 8, Load: 60m)], "Dybere i bunden næste gang")!;
+        TrainingData.Of([new Exercise("Squat", Sets: 3, Repetitions: 8, Load: 60m)], "Dybere i bunden næste gang")
+        ?? throw new InvalidOperationException("A complete exercise is træningsdata.");
 
-    private static readonly HealthData PulseAndWeight = HealthData.Of(pulse: 142, weight: 81.5m)!;
+    private static readonly HealthData PulseAndWeight = HealthData.Of(pulse: 142, weight: 81.5m) ?? throw new InvalidOperationException("A pulse and a weight are helbredsdata.");
 
     [Test]
     public void RecordTrainingData_ByItsTrainer_IsOnTheTrainingSession()
@@ -183,7 +184,7 @@ public sealed class TrainingSessionDataTests
     public void TrainingDataOf_AnExerciseWithoutLoad_IsTrainingData()
     {
         // Act: a load of 0 is an exercise with the body's own weight
-        TrainingData? data = TrainingData.Of([new Exercise("Armstrækninger", 3, 12, 0m)], notes: null);
+        var data = TrainingData.Of([new Exercise("Armstrækninger", 3, 12, 0m)], notes: null);
 
         // Assert
         Assert.That(data?.Exercises.Single().Name, Is.EqualTo("Armstrækninger"));

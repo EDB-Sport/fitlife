@@ -49,4 +49,25 @@ public interface ITrainingClient
     /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
     /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
     Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken);
+
+    /// <summary>The logged-in Træner writes what was trained on a træningspas of their PT-forløb with the member (#1113).</summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="data">The træningsdata; they replace what was written before.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
+    Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The logged-in Træner writes the member's helbredsdata on a træningspas (#1113). Without the member's Samtykke Training answers
+    /// 403 <c>ConsentNotGiven</c>, which is a problem here, not a failure.
+    /// </summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="data">The helbredsdata; they replace what was written before.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Ok, or a problem with Training's <c>code</c>.</returns>
+    /// <exception cref="TrainingUnavailableException">Training can't be reached, or answered something else.</exception>
+    Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken);
 }

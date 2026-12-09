@@ -137,7 +137,7 @@ public sealed class TrainingSessionDataEndpointTests
         string membersList = await member.GetStringAsync(new Uri("/training-programs/mine", UriKind.Relative)).ConfigureAwait(false);
 
         // Assert: stored on the træningspas, and read only through the logged read (#1112)
-        TrainingProgram stored = (await _factory.Programs.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false))!;
+        TrainingProgram stored = await StoredAsync(memberId, trainerId).ConfigureAwait(false);
         Assert.Multiple(() =>
         {
             Assert.That(written.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
@@ -160,7 +160,7 @@ public sealed class TrainingSessionDataEndpointTests
         using HttpResponseMessage written = await trainer.PutAsJsonAsync(HealthDataUri(memberId, sessionId), PulseAndWeight).ConfigureAwait(false);
 
         // Assert
-        TrainingProgram stored = (await _factory.Programs.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false))!;
+        TrainingProgram stored = await StoredAsync(memberId, trainerId).ConfigureAwait(false);
         string? code = await Code(written).ConfigureAwait(false);
         Assert.Multiple(() =>
         {
@@ -226,6 +226,12 @@ public sealed class TrainingSessionDataEndpointTests
             .ConfigureAwait(false);
         using JsonDocument body = await Json(added).ConfigureAwait(false);
         return body.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task<TrainingProgram> StoredAsync(Guid memberId, Guid trainerId)
+    {
+        TrainingProgram? stored = await _factory.Programs.FindAsync(memberId, trainerId, CancellationToken.None).ConfigureAwait(false);
+        return stored ?? throw new InvalidOperationException("The trainer started the PT-forløb, so it is stored.");
     }
 
     private static async Task<JsonDocument> Json(HttpResponseMessage response)

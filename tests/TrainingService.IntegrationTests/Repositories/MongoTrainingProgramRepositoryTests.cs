@@ -42,8 +42,9 @@ public sealed class MongoTrainingProgramRepositoryTests
         var program = TrainingProgram.Start(Guid.NewGuid(), Guid.NewGuid(), Now);
         var sessionId = Guid.NewGuid();
         program.AddSession(sessionId, program.TrainerId, Now.AddDays(1));
-        TrainingData trainingData = TrainingData.Of([new Exercise("Squat", 3, 8, 62.5m), new Exercise("Armstrækninger", 2, 12, 0m)], "Godt pas")!;
-        HealthData healthData = HealthData.Of(pulse: 138, weight: null)!;
+        TrainingData trainingData = TrainingData.Of([new Exercise("Squat", 3, 8, 62.5m), new Exercise("Armstrækninger", 2, 12, 0m)], "Godt pas")
+            ?? throw new InvalidOperationException("Two complete exercises are træningsdata.");
+        HealthData healthData = HealthData.Of(pulse: 138, weight: null) ?? throw new InvalidOperationException("A pulse is helbredsdata.");
         program.RecordTrainingData(sessionId, program.TrainerId, trainingData);
         program.RecordHealthData(sessionId, program.TrainerId, healthData, Consent.Give(program.MemberId, program.TrainerId, Now));
 

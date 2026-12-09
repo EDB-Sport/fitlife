@@ -37,4 +37,10 @@ public static class PortalRoutes
 
     /// <summary>The member's own page's address before #1104; it redirects to <see cref="MyHold"/>, so old links work.</summary>
     public const string MyHoldBefore = "/mine-bookinger";
+
+    /// <summary>The member's own PT-forløb with their træningsdata and helbredsdata (#1331, #1114).</summary>
+    public const string MyTrainingPrograms = "/mine-pt-forloeb";
+
+    /// <summary>Downloads the member's export of all their træningsdata and helbredsdata as a file (#1114).</summary>
+    public const string MyTrainingDataExport = MyTrainingPrograms + "/eksport";
 }

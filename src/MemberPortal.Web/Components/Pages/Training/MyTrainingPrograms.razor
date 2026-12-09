@@ -11,9 +11,19 @@
         <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
     }
 
+    @if (Export == MyTrainingDataExport.Failed)
+    {
+        <Alert Kind="AlertKind.Error">@TrainingTexts.ExportUnavailable</Alert>
+    }
+
     @if (Programs is { Count: 0 })
     {
         <EmptyState Text="@TrainingTexts.NoTrainingPrograms" />
+    }
+
+    @if (Programs is { Count: > 0 })
+    {
+        <p><a class="training-data-export btn btn-outline-primary" href="@PortalRoutes.MyTrainingDataExport" download>@TrainingTexts.ExportLink</a></p>
     }
 
     @foreach (TrainingProgramResponse program in Programs ?? [])
@@ -27,10 +37,10 @@
                 }
                 else
                 {
-                    <ul>
+                    <ul class="list-unstyled">
                         @foreach (TrainingSessionResponse session in program.Sessions)
                         {
-                            <li><time>@DanishDateTimeFormat.Format(session.Start.DateTime)</time></li>
+                            <MyTrainingSession Session="session" />
                         }
                     </ul>
                 }

@@ -30,4 +30,21 @@ public partial class MyNotifications(INotificationClient notificationClient)
             ErrorSentence = NotificationTexts.Unavailable;
         }
     }
+
+    // Who sent it, when the member's personlige træner wrote it (#1118); nothing for one about an event
+    private static RenderFragment Sender(NotificationResponse entry)
+    {
+        if (entry.SentBy is null)
+        {
+            return static _ => { };
+        }
+
+        return static builder =>
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "notification-sender label");
+            builder.AddContent(2, NotificationTexts.FromYourTrainer);
+            builder.CloseElement();
+        };
+    }
 }

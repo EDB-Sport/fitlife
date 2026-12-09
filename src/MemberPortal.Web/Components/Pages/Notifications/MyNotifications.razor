@@ -24,6 +24,7 @@
                 {
                     <li class="list-group-item">
                         <time><DanishDateTime Value="@entry.OccurredAt.DateTime" /></time>
+                        @Sender(entry)
                         <span class="notification-text">@entry.Text</span>
                     </li>
                 }

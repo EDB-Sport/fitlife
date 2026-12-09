@@ -349,4 +349,65 @@ public static class StaffTexts
             _ => ErrorSentences.Generic,
         };
     }
+
+    /// <summary>The heading of the form for a Træner's own Notifikation (#1118).</summary>
+    public const string SendNotificationHeading = "Send en notifikation";
+
+    /// <summary>The label of the form's recipient.</summary>
+    public const string NotificationRecipientLabel = "Til";
+
+    /// <summary>The recipient that is every active member of the Træner.</summary>
+    public const string AllActiveMembers = "Alle aktive medlemmer";
+
+    /// <summary>The label of the form's text.</summary>
+    public const string NotificationTextLabel = "Tekst";
+
+    /// <summary>The form's button.</summary>
+    public const string SendNotification = "Send notifikation";
+
+    /// <summary>The form without a text.</summary>
+    public const string NotificationTextMissing = "Skriv en tekst.";
+
+    /// <summary>A text over Notification's limit.</summary>
+    public const string NotificationTextTooLong = "Teksten må højst være 500 tegn.";
+
+    /// <summary>A member who has no PT-forløb with the Træner.</summary>
+    public const string NotificationNotYourMember = "Du kan kun sende til dine egne medlemmer.";
+
+    /// <summary>Sent to all, with no active member.</summary>
+    public const string NotificationNoActiveMembers = "Du har ingen aktive medlemmer at sende til.";
+
+    /// <summary>The sender of a Notifikation about one of FitLife's own events, in the Notifikationslog (#1118).</summary>
+    public const string SentByFitLife = "FitLife";
+
+    /// <summary>The sender of a trainer's Notifikation whose account the page doesn't list.</summary>
+    public const string SentByATrainer = "En personlig træner";
+
+    /// <summary>The confirmation, with how many members got the Notifikation.</summary>
+    /// <param name="members">How many members it went to.</param>
+    /// <returns>The sentence.</returns>
+    public static string NotificationSent(int members)
+    {
+        if (members == 1)
+        {
+            return "Notifikationen er sendt til 1 medlem.";
+        }
+
+        return $"Notifikationen er sendt til {members} medlemmer.";
+    }
+
+    /// <summary>The sentence for Notification's refusal of a trainer's Notifikation (#1118).</summary>
+    /// <param name="code">The problem details' <c>code</c>.</param>
+    /// <returns>The sentence; the generic one for an unknown code or Training being unavailable.</returns>
+    public static string ForNotificationCode(string? code)
+    {
+        return code switch
+        {
+            "TextMissing" => NotificationTextMissing,
+            "TextTooLong" => NotificationTextTooLong,
+            "NotYourMember" => NotificationNotYourMember,
+            "NoActiveMembers" => NotificationNoActiveMembers,
+            _ => ErrorSentences.Generic,
+        };
+    }
 }

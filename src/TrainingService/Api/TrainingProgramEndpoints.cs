@@ -39,7 +39,7 @@ public static class TrainingProgramEndpoints
             .RequireAuthorization(FitLifePolicies.TraenerOrAdmin)
             .WithTags(Tag)
             .WithName("ListTrainersTrainingPrograms")
-            .WithSummary("The PT-forløb of the Træner behind the token, the first started first")
+            .WithSummary("The PT-forløb of the Træner behind the token, the first started first, each active or former")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         app.MapPost("/training-programs/{memberId:guid}/sessions", AddSession)
@@ -86,7 +86,7 @@ public static class TrainingProgramEndpoints
     }
 
     private static async Task<Results<Created<TrainingProgramResponse>, ProblemHttpResult>> Start(
-        StartTrainingProgramRequest request, ClaimsPrincipal user, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        StartTrainingProgramRequest request, ClaimsPrincipal user, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
         (TrainingProgramOutcome outcome, TrainingProgram? program) = await handler.StartAsync(Trainer(user), request.MemberId, cancellationToken).ConfigureAwait(false);
         if (program is null)
@@ -94,14 +94,15 @@ public static class TrainingProgramEndpoints
             return Problem(outcome);
         }
 
-        return TypedResults.Created($"/training-programs/{program.MemberId}", TrainingProgramResponse.Of(program));
+        return TypedResults.Created($"/training-programs/{program.MemberId}", TrainingProgramResponse.Of(program, time.GetUtcNow()));
     }
 
     private static async Task<Ok<IReadOnlyList<TrainingProgramResponse>>> ListForTrainer(
-        ClaimsPrincipal user, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        ClaimsPrincipal user, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
+        DateTimeOffset now = time.GetUtcNow();
         IReadOnlyList<TrainingProgram> programs = await handler.ListForTrainerAsync(Trainer(user), cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. programs.Select(TrainingProgramResponse.Of)]);
+        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. programs.Select(program => TrainingProgramResponse.Of(program, now))]);
     }
 
     private static async Task<Results<Created<TrainingSessionResponse>, ProblemHttpResult>> AddSession(
@@ -122,7 +123,7 @@ public static class TrainingProgramEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<TrainingProgramResponse>>, ProblemHttpResult>> ListMine(
-        ClaimsPrincipal user, HttpContext http, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        ClaimsPrincipal user, HttpContext http, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(user.GetAccountId(), out Guid accountId))
         {
@@ -136,7 +137,7 @@ public static class TrainingProgramEndpoints
             return MemberProblem(ConsentOutcome.MembershipUnavailable);
         }
 
-        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. mine.Items.Select(TrainingProgramResponse.ForMember)]);
+        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. mine.Items.Select(program => TrainingProgramResponse.ForMember(program, time.GetUtcNow()))]);
     }
 
     // A file to keep: the browser saves it under this name instead of showing it
@@ -156,7 +157,7 @@ public static class TrainingProgramEndpoints
         }
 
         http.Response.Headers.ContentDisposition = "attachment; filename=\"fitlife-traeningsdata.json\"";
-        return TypedResults.Ok(new TrainingDataExportResponse(export.MemberId, export.ExportedAt, [.. export.Programs.Select(TrainingProgramResponse.ForMember)]));
+        return TypedResults.Ok(new TrainingDataExportResponse(export.MemberId, export.ExportedAt, [.. export.Programs.Select(program => TrainingProgramResponse.ForMember(program, export.ExportedAt))]));
     }
 
     // The member's token, without the Bearer prefix, which Membership gets unchanged

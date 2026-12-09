@@ -163,6 +163,6 @@ public sealed class StaffTrainingSessionDataTests : BunitContext
     private static TrainingProgramResponse Program(TrainingData? trainingData)
     {
         return new TrainingProgramResponse(
-            AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(SessionId, SessionStart, trainingData)]);
+            AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(SessionId, SessionStart, trainingData)], Active: true);
     }
 }

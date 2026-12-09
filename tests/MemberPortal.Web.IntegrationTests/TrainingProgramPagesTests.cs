@@ -84,7 +84,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
     public async Task StaffPage_TilfoejTraeningspas_WithTheFieldsTheBrowserSends_AddsItAtTheEnteredTime()
     {
         // Arrange: a PT-forløb with Anna, so the form is on the page
-        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [])];
+        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
 
         // Act
@@ -107,7 +107,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
     public async Task MemberPage_AsAMember_ShowsTheirPtForloeb()
     {
         // Arrange
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [])];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
 
         // Act

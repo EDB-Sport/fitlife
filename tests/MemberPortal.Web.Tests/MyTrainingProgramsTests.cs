@@ -41,7 +41,8 @@ public sealed class MyTrainingProgramsTests : BunitContext
                 [
                     new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero)),
                     new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero)),
-                ]),
+                ],
+                Active: true),
         ];
 
         // Act
@@ -60,7 +61,7 @@ public sealed class MyTrainingProgramsTests : BunitContext
     public void AProgramWithoutTrainingSessions_SaysSo()
     {
         // Arrange
-        _training.MyPrograms = [new TrainingProgramResponse(Guid.NewGuid(), Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [])];
+        _training.MyPrograms = [new TrainingProgramResponse(Guid.NewGuid(), Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
 
         // Act
         IRenderedComponent<MyTrainingPrograms> cut = Render<MyTrainingPrograms>();
@@ -226,6 +227,7 @@ public sealed class MyTrainingProgramsTests : BunitContext
             Guid.NewGuid(),
             Guid.NewGuid(),
             new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero),
-            [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), trainingData, healthData)]);
+            [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), trainingData, healthData)],
+            Active: true);
     }
 }

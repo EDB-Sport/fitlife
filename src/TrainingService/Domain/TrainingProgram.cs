@@ -6,6 +6,9 @@ namespace TrainingService.Domain;
 /// </summary>
 public sealed class TrainingProgram
 {
+    /// <summary>How long a PT-forløb stays active after it started or after its last træningspas (#1115).</summary>
+    public static readonly TimeSpan ActiveFor = TimeSpan.FromDays(28);
+
     private readonly List<TrainingSession> _sessions;
 
     private TrainingProgram(Guid memberId, Guid trainerId, DateTimeOffset startedAt, IEnumerable<TrainingSession> sessions, int version)
@@ -79,6 +82,18 @@ public sealed class TrainingProgram
 
         _sessions.Add(new TrainingSession(sessionId, start));
         return AddSessionResult.Added;
+    }
+
+    /// <summary>
+    /// Whether the PT-forløb is active (#1115): it started, or has a træningspas, less than four weeks (<see cref="ActiveFor"/>)
+    /// before now, or later, so a coming træningspas keeps it active. Otherwise the member is one of the trainer's former members.
+    /// </summary>
+    /// <param name="now">Now.</param>
+    /// <returns>True when active, false when former.</returns>
+    public bool IsActive(DateTimeOffset now)
+    {
+        DateTimeOffset latest = _sessions.Select(session => session.Start).Append(StartedAt).Max();
+        return latest > now - ActiveFor;
     }
 
     /// <summary>Writes what was trained on a træningspas (#1113); it replaces what was written before. Only the PT-forløb's trainer may.</summary>

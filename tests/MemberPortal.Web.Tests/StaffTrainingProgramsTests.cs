@@ -12,7 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;
 
-/// <summary><c>/personale/pt-forloeb</c>: a Træner starts a PT-forløb with a member and adds træningspas to it (#1331).</summary>
+/// <summary>
+/// <c>/personale/pt-forloeb</c>: a Træner starts a PT-forløb with a member and adds træningspas to it (#1331), and sees their
+/// members in two lists, active and former, each linking to the member's PT-forløb (#1115).
+/// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StaffTrainingProgramsTests : BunitContext
 {
@@ -20,9 +23,14 @@ public sealed class StaffTrainingProgramsTests : BunitContext
     private static readonly Guid AnnaAccount = new("aaaaaaaa-1111-4111-8111-111111111111");
     private static readonly Guid AnnaMember = new("aaaaaaaa-2222-4222-8222-222222222222");
     private static readonly TrainingProgramResponse AnnasProgram = new(
-        AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))]);
+        AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))], Active: true);
+
+    private static readonly Guid BoMember = new("bbbbbbbb-2222-4222-8222-222222222222");
+    private static readonly TrainingProgramResponse BosProgram = new(BoMember, Louise, new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero), [], Active: false);
 
     private static readonly string[] AnnasSession = ["10-12-2026 17:00"];
+    private static readonly string[] OnlyAnna = ["Anna Hansen"];
+    private static readonly string[] OnlyBo = ["Bo Berg"];
     private static readonly string[] ChooseOrAnna = [StaffTexts.ChooseMember, "anna@fitlife.test"];
 
     private readonly FakeTrainingClient _training = new();
@@ -213,5 +221,60 @@ public sealed class StaffTrainingProgramsTests : BunitContext
 
         // Assert
         Assert.That(cut.Find(".alert").TextContent, Does.Contain(ErrorSentences.Generic));
+    }
+
+    [Test]
+    public void WithActiveAndFormerPrograms_ListsTheMembersInTwoLists()
+    {
+        // Arrange
+        _training.Programs = [AnnasProgram, BosProgram];
+        _membership.Names[BoMember] = "Bo Berg";
+
+        // Act
+        IRenderedComponent<StaffTrainingPrograms> cut = Render<StaffTrainingPrograms>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#active-members h2").TextContent, Is.EqualTo(StaffTexts.ActiveMembersHeading));
+            Assert.That(cut.FindAll("#active-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(OnlyAnna));
+            Assert.That(cut.Find("#former-members h2").TextContent, Is.EqualTo(StaffTexts.FormerMembersHeading));
+            Assert.That(cut.FindAll("#former-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(OnlyBo));
+        });
+    }
+
+    [Test]
+    public void AMemberInTheList_LinksToTheirProgramWithItsTrainingSessions()
+    {
+        // Arrange
+        _training.Programs = [AnnasProgram];
+
+        // Act
+        IRenderedComponent<StaffTrainingPrograms> cut = Render<StaffTrainingPrograms>();
+
+        // Assert
+        string? target = cut.Find("#active-members a").GetAttribute("href");
+        Assert.Multiple(() =>
+        {
+            Assert.That(target, Is.EqualTo($"#pt-forloeb-{AnnaMember}"));
+            Assert.That(cut.FindAll($"{target} li").Select(session => session.TextContent.Trim()), Is.EqualTo(AnnasSession));
+        });
+    }
+
+    [Test]
+    public void WithOnlyActivePrograms_SaysThereAreNoFormerMembers()
+    {
+        // Arrange
+        _training.Programs = [AnnasProgram];
+
+        // Act
+        IRenderedComponent<StaffTrainingPrograms> cut = Render<StaffTrainingPrograms>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.FindAll("#former-members li"), Is.Empty);
+            Assert.That(cut.Find("#former-members").TextContent, Does.Contain(StaffTexts.NoFormerMembers));
+        });
     }
 }

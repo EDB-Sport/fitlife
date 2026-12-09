@@ -324,6 +324,18 @@ public static class StaffTexts
     /// <summary>Shown under a PT-forløb without træningspas.</summary>
     public const string NoTrainingSessions = "Ingen træningspas endnu.";
 
+    /// <summary>The heading of the Træner's members with an active PT-forløb (#1115).</summary>
+    public const string ActiveMembersHeading = "Aktive medlemmer";
+
+    /// <summary>The heading of the Træner's members whose PT-forløb is no longer active (#1115).</summary>
+    public const string FormerMembersHeading = "Tidligere medlemmer";
+
+    /// <summary>Shown when the Træner has no member with an active PT-forløb.</summary>
+    public const string NoActiveMembers = "Ingen aktive medlemmer.";
+
+    /// <summary>Shown when the Træner has no former member.</summary>
+    public const string NoFormerMembers = "Ingen tidligere medlemmer.";
+
     /// <summary>The sentence for a code Training answers about a PT-forløb (#1331); an unknown code gives the generic sentence.</summary>
     /// <param name="code">Training's <c>code</c>.</param>
     /// <returns>The sentence.</returns>

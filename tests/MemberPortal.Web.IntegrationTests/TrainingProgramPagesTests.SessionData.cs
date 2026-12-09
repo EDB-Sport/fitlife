@@ -68,6 +68,7 @@ public sealed partial class TrainingProgramPagesTests
             AnnaMember,
             Guid.NewGuid(),
             new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero),
-            [new TrainingSessionResponse(AnnasSession, new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))]);
+            [new TrainingSessionResponse(AnnasSession, new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))],
+            Active: true);
     }
 }

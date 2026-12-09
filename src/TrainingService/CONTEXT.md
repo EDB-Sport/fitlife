@@ -60,6 +60,7 @@ Words from other contexts that we do **not** use here:
 | 10 | Only the PT-forløb's trainer writes a træningspas's træningsdata and helbredsdata (#1113) | `TrainingProgram.RecordTrainingData`, `TrainingProgram.RecordHealthData` | `TrainingSessionDataTests.RecordTrainingData_ByAnotherTrainer_IsRefusedAndNothingIsRecorded`, `TrainingSessionDataTests.RecordHealthData_ByAnotherTrainerWithTheirOwnSamtykke_IsRefused` |
 | 11 | No helbredsdata are written without the member's Samtykke, given now, to the trainer who writes (#1113) | `TrainingProgram.RecordHealthData` | `TrainingSessionDataTests.RecordHealthData_WithoutASamtykke_IsRefusedAndNothingIsRecorded`, `TrainingSessionDataTests.RecordHealthData_AfterTheSamtykkeIsWithdrawn_IsRefused`, `TrainingSessionDataTests.RecordHealthData_WithASamtykkeToAnotherTrainerOrFromAnotherMember_IsRefused` |
 | 12 | Træningsdata have a complete exercise (a name, at least one set and repetition, no negative load) or a note; helbredsdata have a pulse or a weight, each above 0 (#1113) | `TrainingData.Of`, `HealthData.Of` | `TrainingSessionDataTests.TrainingDataOf_AnExerciseWithoutANameOrWithoutSetsOrRepetitionsOrWithANegativeLoad_IsNone`, `TrainingSessionDataTests.HealthDataOf_NoValueOrAValueThatIsNotPositive_IsNone` |
+| 13 | A PT-forløb is active while it started, or has a træningspas, less than four weeks (28 days) before now or later, so a coming træningspas keeps it active; otherwise its member is one of the trainer's former members (#1115, the rule decided in its PR) | `TrainingProgram.IsActive` | `TrainingProgramActiveTests.IsActive_WithTheLastTrainingSessionFourWeeksAgo_IsFormer`, `TrainingProgramActiveTests.IsActive_StartedLongAgoWithAComingTrainingSession_IsActive` |
 
 ## Commands, queries and events
 
@@ -69,7 +70,7 @@ Words from other contexts that we do **not** use here:
 | List own ledige tider (#1110) | `GET /available-times/mine` | Træner, Admin | Upcoming ones only: a time that has ended is left out |
 | Remove a ledig tid (#1110) | `DELETE /available-times/{id}` | Træner, Admin: the token's own calendar | Invariant 4 |
 | Start a PT-forløb (#1331) | `POST /training-programs` | Træner, Admin: as its trainer | Invariant 8 |
-| List own PT-forløb (#1331) | `GET /training-programs` | Træner, Admin | Only the token's own |
+| List own PT-forløb (#1331) | `GET /training-programs` | Træner, Admin | Only the token's own; each says whether it is active (`active`, invariant 13, #1115) |
 | Add a træningspas (#1331) | `POST /training-programs/{memberId}/sessions` | Træner, Admin: to their own PT-forløb with the member | Invariant 9 |
 | List the member's PT-forløb (#1331) | `GET /training-programs/mine` | Medlem: the member behind the token, from Membership | – |
 | Write a træningspas's træningsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/training-data` | Træner, Admin: on their own PT-forløb with the member | Invariants 10, 12 |

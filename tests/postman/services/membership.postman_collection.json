@@ -24,7 +24,7 @@
           "    const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));",
           "    const to = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0));",
           "    // The last day of the 4th month, one past the longest pause (#1275)",
-          "    const tooLongTo = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 4, 0));",
+          "    const tooLongTo = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 5, 0));",
           "    pm.collectionVariables.set(\"pauseFrom\", format(from));",
           "    pm.collectionVariables.set(\"pauseTo\", format(to));",
           "    pm.collectionVariables.set(\"pauseTooLongTo\", format(tooLongTo));",

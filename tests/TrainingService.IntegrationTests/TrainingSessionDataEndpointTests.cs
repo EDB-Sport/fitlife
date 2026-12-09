@@ -123,8 +123,8 @@ public sealed class TrainingSessionDataEndpointTests
     [Test]
     public async Task WriteHealthData_WithTheMembersSamtykke_Returns204AndOnlyTheMembersOwnListShowsIt()
     {
-        // Arrange
-        var trainerId = Guid.NewGuid();
+        // Arrange: the trainer's id holds the pulse's digits, so a check of the raw JSON would see them in the id (#1356)
+        Guid trainerId = AnIdContaining("142");
         (Guid memberAccountId, Guid memberId) = AMember();
         using HttpClient trainer = ClientWith(trainerId, FitLifeRoles.Traener);
         using HttpClient member = ClientWith(memberAccountId, FitLifeRoles.Medlem);
@@ -243,6 +243,13 @@ public sealed class TrainingSessionDataEndpointTests
     {
         using JsonDocument body = await Json(response).ConfigureAwait(false);
         return body.RootElement.GetProperty("code").GetString();
+    }
+
+    // A random id that ends in the given digits, so it shows up in any list that holds it
+    private static Guid AnIdContaining(string digits)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        return Guid.ParseExact(id[..^digits.Length] + digits, "N");
     }
 
     private (Guid AccountId, Guid MemberId) AMember()

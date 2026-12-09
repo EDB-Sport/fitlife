@@ -123,8 +123,8 @@ public sealed class TrainingSessionDataEndpointTests
     [Test]
     public async Task WriteHealthData_WithTheMembersSamtykke_Returns204AndOnlyTheMembersOwnListShowsIt()
     {
-        // Arrange
-        var trainerId = Guid.NewGuid();
+        // Arrange: the trainer's id holds the pulse's digits, so a check of the raw JSON would see them in the id (#1356)
+        Guid trainerId = AnIdContaining("142");
         (Guid memberAccountId, Guid memberId) = AMember();
         using HttpClient trainer = ClientWith(trainerId, FitLifeRoles.Traener);
         using HttpClient member = ClientWith(memberAccountId, FitLifeRoles.Medlem);
@@ -136,14 +136,25 @@ public sealed class TrainingSessionDataEndpointTests
         string trainersList = await trainer.GetStringAsync(new Uri("/training-programs", UriKind.Relative)).ConfigureAwait(false);
         string membersList = await member.GetStringAsync(new Uri("/training-programs/mine", UriKind.Relative)).ConfigureAwait(false);
 
-        // Assert: stored on the træningspas; a trainer reads them only through the logged read (#1112), the member on their own list (#1114)
+        // Assert: stored on the træningspas; a trainer reads them only through the logged read (#1112), the member on their own list (#1114).
+        // The lists are read by their healthData field, not as text, as the ids are random and may hold the same digits (#1356)
         TrainingProgram stored = await StoredAsync(memberId, trainerId).ConfigureAwait(false);
+        using var trainersJson = JsonDocument.Parse(trainersList);
+        using var membersJson = JsonDocument.Parse(membersList);
+        JsonElement trainersHealthData = HealthDataOf(trainersJson, sessionId);
+        JsonElement membersHealthData = HealthDataOf(membersJson, sessionId);
         Assert.Multiple(() =>
         {
             Assert.That(written.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That(stored.Sessions.Single().HealthData, Is.EqualTo(HealthData.Of(142, 81.5m)));
-            Assert.That(trainersList, Does.Not.Contain("142").And.Not.Contain("81.5"));
-            Assert.That(membersList, Does.Contain("142").And.Contain("81.5"));
+            Assert.That(trainersHealthData.ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(trainersList, Does.Not.Contain("81.5"));
+            Assert.That(membersHealthData.ValueKind, Is.EqualTo(JsonValueKind.Object));
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(membersHealthData.GetProperty("pulse").GetInt32(), Is.EqualTo(142));
+            Assert.That(membersHealthData.GetProperty("weight").GetDecimal(), Is.EqualTo(81.5m));
         });
     }
 
@@ -243,6 +254,22 @@ public sealed class TrainingSessionDataEndpointTests
     {
         using JsonDocument body = await Json(response).ConfigureAwait(false);
         return body.RootElement.GetProperty("code").GetString();
+    }
+
+    // The healthData field of the træningspas in a list of PT-forløb, as the list answers it
+    private static JsonElement HealthDataOf(JsonDocument programs, Guid sessionId)
+    {
+        JsonElement session = programs.RootElement.EnumerateArray()
+            .SelectMany(program => program.GetProperty("sessions").EnumerateArray())
+            .Single(candidate => candidate.GetProperty("id").GetGuid() == sessionId);
+        return session.GetProperty("healthData");
+    }
+
+    // A random id that ends in the given digits, so it shows up in any list that holds it
+    private static Guid AnIdContaining(string digits)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        return Guid.ParseExact(id[..^digits.Length] + digits, "N");
     }
 
     private (Guid AccountId, Guid MemberId) AMember()

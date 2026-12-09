@@ -1,0 +1,56 @@
+@using MemberPortal.Web.Clients.Training
+
+<li class="training-session mb-3">
+    <h3 class="h5"><time>@DanishDateTimeFormat.Format(Session.Start.DateTime)</time></h3>
+    @if (Session.TrainingData is null && Session.HealthData is null)
+    {
+        <p>@TrainingTexts.NoDataYet</p>
+    }
+
+    @if (Session.TrainingData is { Exercises.Count: > 0 } training)
+    {
+        <table class="exercises table table-sm">
+            <caption>@TrainingTexts.Exercises</caption>
+            <thead>
+                <tr>
+                    <th scope="col">@TrainingTexts.Exercise</th>
+                    <th scope="col">@TrainingTexts.Sets</th>
+                    <th scope="col">@TrainingTexts.Repetitions</th>
+                    <th scope="col">@TrainingTexts.Load</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (Exercise exercise in training.Exercises)
+                {
+                    <tr>
+                        <td>@exercise.Name</td>
+                        <td>@exercise.Sets</td>
+                        <td>@exercise.Repetitions</td>
+                        <td>@Kilograms(exercise.Load)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (Session.TrainingData?.Notes is { Length: > 0 } notes)
+    {
+        <p class="training-notes">@TrainingTexts.Notes: @notes</p>
+    }
+
+    @if (Session.HealthData is { } health)
+    {
+        <dl class="health-data">
+            @if (health.Pulse is { } pulse)
+            {
+                <dt>@TrainingTexts.Pulse</dt>
+                <dd>@pulse slag i minuttet</dd>
+            }
+            @if (health.Weight is { } weight)
+            {
+                <dt>@TrainingTexts.Weight</dt>
+                <dd>@Kilograms(weight)</dd>
+            }
+        </dl>
+    }
+</li>

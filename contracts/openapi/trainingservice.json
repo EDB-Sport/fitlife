@@ -683,7 +683,7 @@
         "tags": [
           "TrainingPrograms"
         ],
-        "summary": "The PT-forløb of the member behind the token, with their træningspas",
+        "summary": "The PT-forløb of the member behind the token, with their træningspas and its træningsdata and helbredsdata",
         "operationId": "ListMyTrainingPrograms",
         "responses": {
           "200": {
@@ -704,6 +704,90 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipUnavailable"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/training-programs/mine/export": {
+      "get": {
+        "tags": [
+          "TrainingPrograms"
+        ],
+        "summary": "All the træningsdata and helbredsdata of the member behind the token, as a JSON file; logged as a read of their helbredsdata",
+        "operationId": "ExportMyTrainingData",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingDataExportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NotAMember"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           },
           "503": {
             "description": "Service Unavailable",
@@ -1632,6 +1716,36 @@
         },
         "description": "A member's helbredsdata, as the trainer with their Samtykke reads them (#1112). The entries come with #1113."
       },
+      "HealthDataValuesResponse": {
+        "required": [
+          "pulse",
+          "weight"
+        ],
+        "type": "object",
+        "properties": {
+          "pulse": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The pulse in beats per minute, or null.",
+            "format": "int32"
+          },
+          "weight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The weight in kilograms, or null.",
+            "format": "double"
+          }
+        },
+        "description": "The helbredsdata on a træningspas, as the member sees them on their own list and export (#1114)."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -1741,6 +1855,34 @@
         },
         "description": "The trainer starts a PT-forløb with this member (#1331)."
       },
+      "TrainingDataExportResponse": {
+        "required": [
+          "memberId",
+          "exportedAt",
+          "trainingPrograms"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "The member.",
+            "format": "uuid"
+          },
+          "exportedAt": {
+            "type": "string",
+            "description": "When the export was made; the read is logged with this time.",
+            "format": "date-time"
+          },
+          "trainingPrograms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingProgramResponse"
+            },
+            "description": "The member's PT-forløb, the first started first, each træningspas with its data."
+          }
+        },
+        "description": "The member's export of all their træningsdata and helbredsdata (#1114): every PT-forløb with its træningspas, as JSON, to keep\nor take to another app."
+      },
       "TrainingDataResponse": {
         "required": [
           "exercises",
@@ -1803,7 +1945,8 @@
         "required": [
           "id",
           "start",
-          "trainingData"
+          "trainingData",
+          "healthData"
         ],
         "type": "object",
         "properties": {
@@ -1827,9 +1970,20 @@
                 "$ref": "#/components/schemas/TrainingDataResponse"
               }
             ]
+          },
+          "healthData": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The member's helbredsdata, only in the member's own list and export; otherwise null.",
+                "$ref": "#/components/schemas/HealthDataValuesResponse"
+              }
+            ]
           }
         },
-        "description": "A træningspas in a PT-forløb (#1331), with its træningsdata once written (#1113). Its helbredsdata are never in it: a trainer\nreads them only through the logged read of `GET /members/{memberId}/health-data` (#1112)."
+        "description": "A træningspas in a PT-forløb (#1331), with its træningsdata once written (#1113). Its helbredsdata are only in the member's\nown list and export (#1114): a trainer reads them only through the logged read of `GET /members/{memberId}/health-data` (#1112)."
       }
     },
     "securitySchemes": {

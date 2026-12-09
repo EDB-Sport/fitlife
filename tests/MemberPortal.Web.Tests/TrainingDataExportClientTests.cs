@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Training;
 using Microsoft.Extensions.Configuration;

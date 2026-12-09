@@ -19,6 +19,9 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     // The statuses Training says no with, each with a code (contracts/openapi/trainingservice.json). A 403 has none: the token has no role Træner or Admin
     private static readonly HashSet<HttpStatusCode> RejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
+    // Writing helbredsdata (#1113) also says no with 403 ConsentNotGiven, when the member gave the Træner no Samtykke
+    private static readonly HashSet<HttpStatusCode> HealthDataRejectionStatuses = [.. RejectionStatuses, HttpStatusCode.Forbidden];
+
     /// <inheritdoc />
     public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
     {
@@ -52,6 +55,26 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     }
 
     /// <inheritdoc />
+    public async Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ProgramsPath}/{memberId}/sessions/{sessionId}/training-data", UriKind.Relative))
+        {
+            Content = JsonContent.Create(data),
+        };
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ProgramsPath}/{memberId}/sessions/{sessionId}/health-data", UriKind.Relative))
+        {
+            Content = JsonContent.Create(data),
+        };
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken, HealthDataRejectionStatuses).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResult<int?>> AddAvailableTimeAsync(AddAvailableTimeRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(AvailableTimesPath, UriKind.Relative)) { Content = JsonContent.Create(request) };
@@ -66,7 +89,8 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     }
 
     // The accepted status is ok, a rejection status with a code a problem. Anything else, a 403 among them, is a TrainingUnavailableException
-    private async Task<ClientResult<int?>> SendAsync(HttpRequestMessage message, HttpStatusCode accepted, CancellationToken cancellationToken)
+    private async Task<ClientResult<int?>> SendAsync(
+        HttpRequestMessage message, HttpStatusCode accepted, CancellationToken cancellationToken, HashSet<HttpStatusCode>? rejections = null)
     {
         try
         {
@@ -76,7 +100,7 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
                 return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
-            if (RejectionStatuses.Contains(response.StatusCode))
+            if ((rejections ?? RejectionStatuses).Contains(response.StatusCode))
             {
                 return ClientResult.Problem<int?>(response.StatusCode, await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false));
             }

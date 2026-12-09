@@ -739,6 +739,299 @@
         ]
       }
     },
+    "/training-programs/{memberId}/sessions/{sessionId}/training-data": {
+      "put": {
+        "tags": [
+          "TrainingPrograms"
+        ],
+        "summary": "The Træner behind the token writes what was trained on a træningspas of their PT-forløb with the member",
+        "operationId": "RecordTrainingData",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The træningspas.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTrainingDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "TrainingDataInvalid"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ProgramNotFound",
+                            "SessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/training-programs/{memberId}/sessions/{sessionId}/health-data": {
+      "put": {
+        "tags": [
+          "TrainingPrograms"
+        ],
+        "summary": "The Træner behind the token writes the member's helbredsdata on a træningspas; only while the member's Samtykke to them is given",
+        "operationId": "RecordHealthData",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The træningspas.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordHealthDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "HealthDataInvalid"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ConsentNotGiven"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ProgramNotFound",
+                            "SessionNotFound"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/available-times/mine": {
       "get": {
         "tags": [
@@ -1210,6 +1503,95 @@
         },
         "description": "A Samtykke the member has given (#1112)."
       },
+      "ExerciseRequest": {
+        "required": [
+          "name",
+          "sets",
+          "repetitions",
+          "load"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exercise."
+          },
+          "sets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many sets, at least 1.",
+            "format": "int32"
+          },
+          "repetitions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many repetitions in each set, at least 1.",
+            "format": "int32"
+          },
+          "load": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The load in kilograms, 0 or more.",
+            "format": "double"
+          }
+        },
+        "description": "One exercise of the træningsdata (#1113)."
+      },
+      "ExerciseResponse": {
+        "required": [
+          "name",
+          "sets",
+          "repetitions",
+          "load"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The exercise."
+          },
+          "sets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many sets.",
+            "format": "int32"
+          },
+          "repetitions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many repetitions in each set.",
+            "format": "int32"
+          },
+          "load": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The load in kilograms; 0 for the body's own weight.",
+            "format": "double"
+          }
+        },
+        "description": "One exercise of the træningsdata (#1113)."
+      },
       "HealthDataReadResponse": {
         "required": [
           "readBy",
@@ -1288,6 +1670,63 @@
           }
         }
       },
+      "RecordHealthDataRequest": {
+        "required": [
+          "pulse",
+          "weight"
+        ],
+        "type": "object",
+        "properties": {
+          "pulse": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The pulse in beats per minute.",
+            "format": "int32"
+          },
+          "weight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The weight in kilograms.",
+            "format": "double"
+          }
+        },
+        "description": "The member's helbredsdata on a træningspas, as the trainer writes them (#1113). At least one, each above 0."
+      },
+      "RecordTrainingDataRequest": {
+        "required": [
+          "exercises",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ExerciseRequest"
+            },
+            "description": "The exercises, in order; none is fine when there are notes."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The trainer's notes."
+          }
+        },
+        "description": "What was trained on a træningspas, as the trainer writes it (#1113)."
+      },
       "StartTrainingProgramRequest": {
         "required": [
           "memberId"
@@ -1301,6 +1740,30 @@
           }
         },
         "description": "The trainer starts a PT-forløb with this member (#1331)."
+      },
+      "TrainingDataResponse": {
+        "required": [
+          "exercises",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseResponse"
+            },
+            "description": "The exercises, in the order the trainer wrote them."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The trainer's notes, or null."
+          }
+        },
+        "description": "The træningsdata of a træningspas (#1113)."
       },
       "TrainingProgramResponse": {
         "required": [
@@ -1344,7 +1807,8 @@
       "TrainingSessionResponse": {
         "required": [
           "id",
-          "start"
+          "start",
+          "trainingData"
         ],
         "type": "object",
         "properties": {
@@ -1357,9 +1821,20 @@
             "type": "string",
             "description": "When it starts.",
             "format": "date-time"
+          },
+          "trainingData": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was trained, or null until the trainer writes it.",
+                "$ref": "#/components/schemas/TrainingDataResponse"
+              }
+            ]
           }
         },
-        "description": "A træningspas in a PT-forløb (#1331)."
+        "description": "A træningspas in a PT-forløb (#1331), with its træningsdata once written (#1113). Its helbredsdata are never in it: a trainer\nreads them only through the logged read of `GET /members/{memberId}/health-data` (#1112)."
       }
     },
     "securitySchemes": {

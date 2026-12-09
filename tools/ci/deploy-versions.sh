@@ -23,6 +23,7 @@ identityservice     IDENTITY_IMAGE_TAG     INPUT_IDENTITY_TAG
 memberportal        UI_IMAGE_TAG           INPUT_UI_TAG
 notificationservice NOTIFICATION_IMAGE_TAG INPUT_NOTIFICATION_TAG
 mcpserver           MCP_IMAGE_TAG          INPUT_MCP_TAG
+trainingservice     TRAINING_IMAGE_TAG     INPUT_TRAINING_TAG
 '
 # The images that are left out of the group while they have no release.
 OPTIONAL=" memberportal "

@@ -144,25 +144,26 @@ public partial class StaffTrainingPrograms(ITrainingClient trainingClient, IIden
     }
 
     // The confirmation when Training did what was asked, then the list again; otherwise the code's sentence
-    private async Task SendAsync(Func<Task<ClientResult<int?>>> call, string confirmation)
+    private async Task<bool> SendAsync(Func<Task<ClientResult<int?>>> call, string confirmation, Func<string, string>? sentenceFor = null)
     {
         try
         {
             ClientResult<int?> answer = await call().ConfigureAwait(false);
             if (!answer.IsOk)
             {
-                ErrorSentence = StaffTexts.ForTrainingProgramCode(answer.Code);
-                return;
+                ErrorSentence = (sentenceFor ?? StaffTexts.ForTrainingProgramCode)(answer.Code);
+                return false;
             }
         }
         catch (TrainingUnavailableException)
         {
             ErrorSentence = ErrorSentences.Generic;
-            return;
+            return false;
         }
 
         ConfirmationSentence = confirmation;
         await LoadAsync().ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>The field of the form that starts a PT-forløb: a member's account is needed.</summary>

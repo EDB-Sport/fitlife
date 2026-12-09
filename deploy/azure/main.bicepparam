@@ -17,6 +17,7 @@ param bookingDbPassword = readEnvironmentVariable('BOOKING_DB_PASSWORD')
 param membershipDbPassword = readEnvironmentVariable('MEMBERSHIP_DB_PASSWORD')
 param identityDbPassword = readEnvironmentVariable('IDENTITY_DB_PASSWORD')
 param notificationDbPassword = readEnvironmentVariable('NOTIFICATION_DB_PASSWORD')
+param trainingDbPassword = readEnvironmentVariable('TRAINING_DB_PASSWORD')
 param rabbitmqPassword = readEnvironmentVariable('RABBITMQ_PASSWORD')
 param vaultRootToken = readEnvironmentVariable('VAULT_DEV_ROOT_TOKEN')
 param jwtSigningKey = readEnvironmentVariable('JWT_SIGNING_KEY')
@@ -53,6 +54,12 @@ param services = [
     context: 'notification'
     image: 'albertarnason/notificationservice'
     imageTag: readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', '0.1.0')
+  }
+  {
+    // TrainingService (#1341), container training-svc: personal training with a Træner, on /api/training/
+    context: 'training'
+    image: 'albertarnason/trainingservice'
+    imageTag: readEnvironmentVariable('TRAINING_IMAGE_TAG', '0.1.0')
   }
   {
     // The MCP server (#555), container mcp-server: a channel with no database and no secret, on /mcp

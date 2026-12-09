@@ -105,7 +105,7 @@ public sealed class MongoTrainingProgramRepository(IMongoDatabase database) : IT
                 MemberId = program.MemberId,
                 TrainerId = program.TrainerId,
                 StartedAt = program.StartedAt.UtcDateTime,
-                Sessions = [.. program.Sessions.Select(session => new TrainingSessionDocument { Id = session.Id, Start = session.Start.UtcDateTime })],
+                Sessions = [.. program.Sessions.Select(TrainingSessionDocument.From)],
                 Version = version,
             };
         }
@@ -116,22 +116,97 @@ public sealed class MongoTrainingProgramRepository(IMongoDatabase database) : IT
                 MemberId,
                 TrainerId,
                 Utc(StartedAt),
-                Sessions.Select(session => new TrainingSession(session.Id, Utc(session.Start))),
+                Sessions.Select(session => session.ToSession()),
                 Version);
         }
 
-        private static DateTimeOffset Utc(DateTime time)
+        internal static DateTimeOffset Utc(DateTime time)
         {
             return new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc));
         }
     }
 
-    /// <summary>A træningspas as stored inside its PT-forløb.</summary>
+    /// <summary>A træningspas as stored inside its PT-forløb, with its træningsdata and helbredsdata once written (#1113).</summary>
     private sealed class TrainingSessionDocument
     {
         [BsonGuidRepresentation(GuidRepresentation.Standard)]
         public Guid Id { get; init; }
 
         public DateTime Start { get; init; }
+
+        [BsonIgnoreIfNull]
+        public TrainingDataDocument? TrainingData { get; init; }
+
+        [BsonIgnoreIfNull]
+        public HealthDataDocument? HealthData { get; init; }
+
+        public static TrainingSessionDocument From(TrainingSession session)
+        {
+            TrainingDataDocument? trainingData = null;
+            if (session.TrainingData is { } data)
+            {
+                trainingData = new TrainingDataDocument { Exercises = [.. data.Exercises.Select(ExerciseDocument.From)], Notes = data.Notes };
+            }
+
+            HealthDataDocument? healthData = null;
+            if (session.HealthData is { } health)
+            {
+                healthData = new HealthDataDocument { Pulse = health.Pulse, Weight = health.Weight };
+            }
+
+            return new TrainingSessionDocument { Id = session.Id, Start = session.Start.UtcDateTime, TrainingData = trainingData, HealthData = healthData };
+        }
+
+        public TrainingSession ToSession()
+        {
+            return new TrainingSession(
+                Id,
+                TrainingProgramDocument.Utc(Start),
+                TrainingData is null ? null : Domain.TrainingData.Of([.. TrainingData.Exercises.Select(exercise => exercise.ToExercise())], TrainingData.Notes),
+                HealthData is null ? null : new HealthData(HealthData.Pulse, HealthData.Weight));
+        }
+    }
+
+    /// <summary>Træningsdata as stored.</summary>
+    private sealed class TrainingDataDocument
+    {
+        public List<ExerciseDocument> Exercises { get; init; } = [];
+
+        [BsonIgnoreIfNull]
+        public string? Notes { get; init; }
+    }
+
+    /// <summary>One exercise as stored; the load is a BSON decimal, so 62.5 kg stays 62.5.</summary>
+    private sealed class ExerciseDocument
+    {
+        public string Name { get; init; } = string.Empty;
+
+        public int Sets { get; init; }
+
+        public int Repetitions { get; init; }
+
+        [BsonRepresentation(BsonType.Decimal128)]
+        public decimal Load { get; init; }
+
+        public static ExerciseDocument From(Exercise exercise)
+        {
+            return new ExerciseDocument { Name = exercise.Name, Sets = exercise.Sets, Repetitions = exercise.Repetitions, Load = exercise.Load };
+        }
+
+        public Exercise ToExercise()
+        {
+            return new Exercise(Name, Sets, Repetitions, Load);
+        }
+    }
+
+    /// <summary>Helbredsdata as stored.</summary>
+    private sealed class HealthDataDocument
+    {
+        [BsonIgnoreIfNull]
+        public int? Pulse { get; init; }
+
+        [BsonIgnoreIfNull]
+        [BsonRepresentation(BsonType.Decimal128)]
+        public decimal? Weight { get; init; }
     }
 }

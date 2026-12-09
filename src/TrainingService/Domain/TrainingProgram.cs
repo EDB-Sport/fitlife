@@ -95,4 +95,57 @@ public sealed class TrainingProgram
         DateTimeOffset latest = _sessions.Select(session => session.Start).Append(StartedAt).Max();
         return latest > now - ActiveFor;
     }
+
+    /// <summary>Writes what was trained on a træningspas (#1113); it replaces what was written before. Only the PT-forløb's trainer may.</summary>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="trainerId">The account that writes.</param>
+    /// <param name="trainingData">The træningsdata.</param>
+    /// <returns>Whether they were written, or why not.</returns>
+    public RecordDataResult RecordTrainingData(Guid sessionId, Guid trainerId, TrainingData trainingData)
+    {
+        ArgumentNullException.ThrowIfNull(trainingData);
+        return Record(sessionId, trainerId, session => session with { TrainingData = trainingData });
+    }
+
+    /// <summary>
+    /// Writes the member's helbredsdata on a træningspas (#1113); they replace what was written before. Only the PT-forløb's trainer
+    /// may, and only while the member's Samtykke to that trainer is given.
+    /// </summary>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="trainerId">The account that writes.</param>
+    /// <param name="healthData">The helbredsdata.</param>
+    /// <param name="consent">The member's Samtykke to the trainer, or null when there is none.</param>
+    /// <returns>Whether they were written, or why not.</returns>
+    public RecordDataResult RecordHealthData(Guid sessionId, Guid trainerId, HealthData healthData, Consent? consent)
+    {
+        ArgumentNullException.ThrowIfNull(healthData);
+        if (trainerId != TrainerId)
+        {
+            return RecordDataResult.NotTheTrainer;
+        }
+
+        if (consent is null || consent.MemberId != MemberId || !consent.LetsRead(trainerId))
+        {
+            return RecordDataResult.ConsentNotGiven;
+        }
+
+        return Record(sessionId, trainerId, session => session with { HealthData = healthData });
+    }
+
+    private RecordDataResult Record(Guid sessionId, Guid trainerId, Func<TrainingSession, TrainingSession> write)
+    {
+        if (trainerId != TrainerId)
+        {
+            return RecordDataResult.NotTheTrainer;
+        }
+
+        int index = _sessions.FindIndex(session => session.Id == sessionId);
+        if (index < 0)
+        {
+            return RecordDataResult.SessionNotFound;
+        }
+
+        _sessions[index] = write(_sessions[index]);
+        return RecordDataResult.Recorded;
+    }
 }

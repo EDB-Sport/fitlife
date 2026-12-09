@@ -20,7 +20,7 @@ namespace MemberPortal.Web.IntegrationTests;
 /// </summary>
 [TestFixture]
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // a new portal and cookie jar per test
-public sealed class TrainingProgramPagesTests : IDisposable
+public sealed partial class TrainingProgramPagesTests : IDisposable
 {
     private const string Password = "hemmelig-adgangskode";
     private const string StaffPage = "/personale/pt-forloeb";
@@ -249,6 +249,10 @@ public sealed class TrainingProgramPagesTests : IDisposable
 
         public List<(Guid MemberId, DateTimeOffset Start)> AddedSessions { get; } = [];
 
+        public List<(Guid MemberId, Guid SessionId, TrainingData Data)> RecordedTrainingData { get; } = [];
+
+        public List<(Guid MemberId, Guid SessionId, HealthData Data)> RecordedHealthData { get; } = [];
+
         public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
         {
             Calls++;
@@ -270,6 +274,18 @@ public sealed class TrainingProgramPagesTests : IDisposable
         public Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
         {
             AddedSessions.Add((memberId, start));
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+        {
+            RecordedTrainingData.Add((memberId, sessionId, data));
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+        {
+            RecordedHealthData.Add((memberId, sessionId, data));
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 

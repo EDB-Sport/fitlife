@@ -20,4 +20,16 @@ public enum TrainingProgramOutcome
 
     /// <summary>Another request changed the PT-forløb at the same time.</summary>
     ConcurrentChange,
+
+    /// <summary>The trainer's PT-forløb with the member has no such træningspas (#1113).</summary>
+    SessionNotFound,
+
+    /// <summary>An exercise lacks a name, a set or a repetition, has a negative load, or there is neither an exercise nor a note (#1113).</summary>
+    TrainingDataInvalid,
+
+    /// <summary>There is neither a pulse nor a weight, or one is not above 0 (#1113).</summary>
+    HealthDataInvalid,
+
+    /// <summary>The member has not given the trainer their Samtykke now, so no helbredsdata are written (#1113).</summary>
+    ConsentNotGiven,
 }

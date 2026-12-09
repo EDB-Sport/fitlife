@@ -16,6 +16,7 @@ The full rows, with the names to avoid, are in `GLOSSARY.md`.
 | PT-forløb | One member's series of training sessions with one personlig træner, with follow-up | `TrainingProgram` |
 | Træningspas | One training session in a PT-forløb: a ledig tid a member got, and what was trained | `TrainingSession` |
 | Træningsdata | What was trained on a træningspas: exercises, sets, loads, notes (#1113) | `TrainingData` |
+| Øvelse | One exercise in the træningsdata: name, sets, repetitions and load in kilograms (#1113) | `Exercise` |
 | Helbredsdata | Health data on a træningspas, e.g. pulse and weight; shared only with Samtykke (#1112, #1113) | `HealthData` |
 | Samtykke | A member's permission to share their helbredsdata with one personlig træner, named by the trainer's account id (#1112). It can be withdrawn and given again | `Consent` |
 | Læsning af helbredsdata | One read of a member's helbredsdata: who read them and when, logged for the member (#1112) | `HealthDataRead` |
@@ -56,6 +57,9 @@ Words from other contexts that we do **not** use here:
 | 7 | A withdrawal stands until the member gives it again; giving it while it is given keeps its time and saves nothing, and a save on a copy read before another request's save is refused with 409 `ConcurrentChange` (#1112) | `Consent.Withdraw`, `Consent.GiveAgain`, `MongoConsentRepository.SaveAsync` (version) | `ConsentTests.Withdraw_AConsentWithdrawnBefore_ChangesNothing`, `ConsentTests.GiveAgain_WhileGiven_KeepsWhenItWasGiven`, `MongoConsentRepositoryTests.SaveAsync_ACopyReadBeforeAWithdrawal_ThrowsAndTheWithdrawalStands` |
 | 8 | A PT-forløb is one member's, with one trainer; there is one per member and trainer (#1331) | `TrainingProgram.Start`, and the store's key | `TrainingProgramTests.Start_WithoutAMemberOrATrainer_IsRefused`, `MongoTrainingProgramRepositoryTests.SaveAsync_ASecondNewProgramForTheSameMemberAndTrainer_IsAConflict` |
 | 9 | Only the PT-forløb's trainer adds a træningspas (#1331) | `TrainingProgram.AddSession` | `TrainingProgramTests.AddSession_ByAnotherTrainer_IsRefusedAndNothingIsAdded` |
+| 10 | Only the PT-forløb's trainer writes a træningspas's træningsdata and helbredsdata (#1113) | `TrainingProgram.RecordTrainingData`, `TrainingProgram.RecordHealthData` | `TrainingSessionDataTests.RecordTrainingData_ByAnotherTrainer_IsRefusedAndNothingIsRecorded`, `TrainingSessionDataTests.RecordHealthData_ByAnotherTrainerWithTheirOwnSamtykke_IsRefused` |
+| 11 | No helbredsdata are written without the member's Samtykke, given now, to the trainer who writes (#1113) | `TrainingProgram.RecordHealthData` | `TrainingSessionDataTests.RecordHealthData_WithoutASamtykke_IsRefusedAndNothingIsRecorded`, `TrainingSessionDataTests.RecordHealthData_AfterTheSamtykkeIsWithdrawn_IsRefused`, `TrainingSessionDataTests.RecordHealthData_WithASamtykkeToAnotherTrainerOrFromAnotherMember_IsRefused` |
+| 12 | Træningsdata have a complete exercise (a name, at least one set and repetition, no negative load) or a note; helbredsdata have a pulse or a weight, each above 0 (#1113) | `TrainingData.Of`, `HealthData.Of` | `TrainingSessionDataTests.TrainingDataOf_AnExerciseWithoutANameOrWithoutSetsOrRepetitionsOrWithANegativeLoad_IsNone`, `TrainingSessionDataTests.HealthDataOf_NoValueOrAValueThatIsNotPositive_IsNone` |
 
 ## Commands, queries and events
 
@@ -68,9 +72,11 @@ Words from other contexts that we do **not** use here:
 | List own PT-forløb (#1331) | `GET /training-programs` | Træner, Admin | Only the token's own |
 | Add a træningspas (#1331) | `POST /training-programs/{memberId}/sessions` | Træner, Admin: to their own PT-forløb with the member | Invariant 9 |
 | List the member's PT-forløb (#1331) | `GET /training-programs/mine` | Medlem: the member behind the token, from Membership | – |
+| Write a træningspas's træningsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/training-data` | Træner, Admin: on their own PT-forløb with the member | Invariants 10, 12 |
+| Write a træningspas's helbredsdata (#1113) | `PUT /training-programs/{memberId}/sessions/{sessionId}/health-data` | Træner, Admin: on their own PT-forløb, with the member's Samtykke to them | Invariants 10 to 12. The lists of PT-forløb carry the træningsdata, never the helbredsdata |
 
 - Samtykke commands (#1112, `MyConsentsHandler`): give a Samtykke to a trainer, withdraw it. Queries: the member's given Samtykke, the member's log of helbredsdata reads.
-- A trainer's read of a member's helbredsdata (`ReadHealthDataHandler`, #1112): refused without the Samtykke, logged with it. The helbredsdata themselves come with #1113.
+- A trainer's read of a member's helbredsdata (`ReadHealthDataHandler`, #1112): refused without the Samtykke, logged with it. The helbredsdata themselves are written with #1113 (above); what the read returns, and the member's own view, is #1114.
 
 No events yet. Events go into `docs/domain/CONTEXT-MAP.md` section 5 when they are built (#1116 publishes the first).
 

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5d0a5f0e-7c1b-4c55-9a3e-6a1f2b8c9d40",
     "name": "FitLife Identity",
-    "description": "API tests of the Identity service through the gateway: a person creates an account, logs in and changes the password, and each wrong input gets the agreed answer. Needs baseUrl, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account, so every run uses a new e-mail address.",
+    "description": "API tests of the Identity service through the gateway: a person creates an account, logs in, changes the password and sets a new one with a Nulstillingslink read from Mailpit, and each wrong input gets the agreed answer. Needs baseUrl, mailpitUrl, traenerEmail and traenerPassword from an environment in tests/postman/environments/. Nothing is removed: no endpoint deletes an account, so every run uses a new e-mail address.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -69,6 +69,16 @@
     },
     {
       "key": "unknownAccountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mailId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resetToken",
       "value": "",
       "type": "string"
     }
@@ -1237,6 +1247,342 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}-new\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Forgotten password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 202\", function () {",
+              "    pm.response.to.have.status(202);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/password-reset",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "password-reset"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Find the Nulstillingslink mail in Mailpit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// password-reset answers 202 before PasswordResetBackgroundService sends the mail (#1097),",
+              "// so this request asks again, at most 10 times, one second apart.",
+              "const tries = Number(pm.collectionVariables.get(\"resetMailTries\") || 0) + 1;",
+              "const found = pm.response.json().messages || [];",
+              "if (found.length === 0 && tries < 10) {",
+              "    pm.collectionVariables.set(\"resetMailTries\", tries);",
+              "    setTimeout(function () {}, 1000);",
+              "    pm.execution.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "    pm.collectionVariables.unset(\"resetMailTries\");",
+              "    pm.test(\"Exactly one mail went to the account's address\", function () {",
+              "        const messages = pm.response.json().messages;",
+              "        pm.expect(messages).to.have.lengthOf(1);",
+              "        pm.expect(messages[0].Subject).to.eql(\"Nulstil din adgangskode\");",
+              "        pm.collectionVariables.set(\"mailId\", messages[0].ID);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{mailpitUrl}}/api/v1/search?query=to:{{accountEmail}}",
+          "host": [
+            "{{mailpitUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "to:{{accountEmail}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read the Nulstillingslink",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"The mail has a link with a token\", function () {",
+              "    const link = pm.response.json().Text.match(/\\?token=(\\S+)/);",
+              "    pm.expect(link, \"a link with ?token= in the mail\").to.not.be.null;",
+              "    pm.collectionVariables.set(\"resetToken\", decodeURIComponent(link[1]));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{mailpitUrl}}/api/v1/message/{{mailId}}",
+          "host": [
+            "{{mailpitUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "message",
+            "{{mailId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Forgotten password: unknown e-mail, the same answer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 202, as for an address with an account\", function () {",
+              "    pm.response.to.have.status(202);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/password-reset",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "password-reset"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{unknownEmail}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set a new password: unknown link",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Body is a problem with the code UnknownLink\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().code).to.eql(\"UnknownLink\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/password-reset/confirm",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "password-reset",
+            "confirm"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"not-a-link-{{$guid}}\",\n  \"newPassword\": \"{{accountPassword}}-reset\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set a new password with the Nulstillingslink",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/password-reset/confirm",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "password-reset",
+            "confirm"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{accountPassword}}-reset\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set a new password: the link was used",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Body is a problem with the code LinkAlreadyUsed\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    pm.expect(pm.response.json().code).to.eql(\"LinkAlreadyUsed\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/password-reset/confirm",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "password-reset",
+            "confirm"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{accountPassword}}-again\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Log in with the password the link set",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}-reset\"\n}"
         }
       }
     }

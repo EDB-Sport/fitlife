@@ -20,8 +20,8 @@ to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 15: MongoDB, RabbitMQ, Vault, Mailpit, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (12 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
@@ -87,6 +87,7 @@ docker compose up -d --wait
 | Grafana | http://localhost:8080/grafana/, user and password `GRAFANA_ADMIN_*` from `.env` |
 | Loki | http://localhost:3100 (`/ready`, push and query API), for services run outside compose |
 | Mock server | http://localhost:8090 (`MOCK_SERVER_HOST_PORT`), the stand-in for the payment provider and account registration (below) |
+| Mailpit | http://localhost:8025 (`MAILPIT_HOST_PORT`), the mail the stack sent, e.g. a Nulstillingslink (below) |
 
 Stop, keeping the data:
 
@@ -208,6 +209,14 @@ Which mock each environment uses:
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.
 
+## Mailpit: the stack's e-mail
+
+Identity sends a Nulstillingslink ("Glemt adgangskode", `POST /api/identity/password-reset`, #1097) by e-mail. In compose
+it goes to Mailpit (`mailpit` in `infrastructure.yml`), a local mail catcher, over SMTP on the compose network
+(`Smtp__*` on `identity-svc` in `services.yml`), so nothing leaves the machine and no provider or secret is needed.
+Read it at http://localhost:8025 (`MAILPIT_HOST_PORT`). The link points at the stack's gateway. Azure sends through
+the real provider instead (ADR 012, `docs/adr/012-mail-provider.md`). `mail-catcher.test.sh` checks the wiring.
+
 ## Passwords
 
 `.env` (git-ignored) holds every password; the compose files hold none. `.env.example` has made-up values, which CI uses as they are. Change them in your own `.env`. In Azure the passwords are secure Bicep parameters instead (section 9a).
@@ -266,7 +275,7 @@ mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=boo
 - `/mcp` reaches the MCP server (the `mcp-server` container, #213) with the path unchanged.
 - Every other path goes to the member portal (Blazor UI, the `member-portal` container) unchanged, with WebSocket upgrade for Blazor's SignalR connection. Open the member portal at http://localhost:8080/. Running it with `dotnet run` instead, it reaches the stack's APIs through `Gateway:BaseUrl` (`http://localhost:8080` in `appsettings.Development.json`).
 - A route whose service isn't running answers 502; the gateway itself still starts.
-- Log-in (`POST /api/identity/tokens`) and the password change (`PUT /api/identity/accounts/me/password`, #1195, the same zone), each also with a trailing slash or in any letter case (#1261), are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
+- Log-in (`POST /api/identity/tokens`), the password change (`PUT /api/identity/accounts/me/password`, #1195) and the password reset (`POST /api/identity/password-reset` and `POST /api/identity/password-reset/confirm`, #1097), all in the same zone, each also with a trailing slash or in any letter case (#1261), are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
 - The gateway passes on the caller's `X-Correlation-ID`, or sets a new one, and returns it in the response (section 7).
 - `/grafana/` reaches Grafana (`GRAFANA_URL`) with the path unchanged, since Grafana serves itself under `/grafana/`. WebSocket upgrades are passed on (Grafana Live).
 

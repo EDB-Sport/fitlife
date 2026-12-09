@@ -610,6 +610,11 @@ LEFT_OUT = {
     # #1008: the GC heap cap is sized for the local mem_limit of 256m, so overlapping stacks can't grow into the
     # host's RAM; the group sizes its own containers (dotnetContainer, 0.5 GB), so it doesn't deploy the local cap
     "DOTNET_GCHeapHardLimit": "caps the GC heap under the local compose mem_limit (256m, #1008); the group sizes its own containers (dotnetContainer), so the local cap isn't deployed",
+    "Smtp__Host": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
+    "Smtp__Port": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
+    "Smtp__Security": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
+    "Smtp__From": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
+    "PasswordReset__LinkPage": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}

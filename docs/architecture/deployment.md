@@ -30,6 +30,7 @@ node "Docker host: compose project fitlife" {
     queue "rabbitmq\nexchange fitlife.events" as rabbitmq
     rectangle "vault\ndev mode, secret/<name>-svc" as vault
     rectangle "mock-server\nWireMock: the payment provider's\nstand-in (#279)" as mockserver
+    rectangle "mailpit\nlocal mail catcher (ADR 012),\nweb inbox on host port 8025" as mailpit
   }
 
   package "monitoring.yml" {
@@ -54,6 +55,7 @@ portal --> gateway : HTTP to the services' APIs\n(Gateway:BaseUrl)
 mcp --> gateway : HTTP /api/booking/\n(class schedule)
 booking --> membership : HTTP: is the member active?\n(account id → MemberId)
 membership --> mockserver : HTTP: charge the fee\n(anticorruption layer,\nPaymentProvider:BaseUrl, #279)
+identity --> mailpit : SMTP port 1025: the Nulstillingslink mail\n(Smtp:Host, #1097)
 
 booking ..> rabbitmq : event: ReservationMade, ...\n(publish, #192, #242)
 membership ..> rabbitmq : event: MembershipPaused, ...\n(publish, #251)

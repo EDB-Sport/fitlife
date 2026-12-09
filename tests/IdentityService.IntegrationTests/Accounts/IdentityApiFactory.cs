@@ -9,7 +9,10 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace IdentityService.IntegrationTests.Accounts;
 
-/// <summary>The app with an in-memory <see cref="IAccountRepository"/>, and every log line of every level captured.</summary>
+/// <summary>
+/// The app with an in-memory <see cref="IAccountRepository"/> and <see cref="IPasswordResetLinkRepository"/>, a recording
+/// <see cref="IPasswordResetMailSender"/>, and every log line of every level captured.
+/// </summary>
 internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
 {
     private readonly IAccountRepository? _replacement;
@@ -28,6 +31,12 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
 
     /// <summary>The accounts the app has stored.</summary>
     public InMemoryAccountRepository Repository { get; } = new();
+
+    /// <summary>The Nulstillingslinks the app has stored.</summary>
+    public InMemoryPasswordResetLinkRepository Links { get; } = new();
+
+    /// <summary>The mails the app has "sent".</summary>
+    public RecordingPasswordResetMailSender Mail { get; } = new();
 
     /// <summary>The app's clock.</summary>
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero));
@@ -50,6 +59,8 @@ internal sealed class IdentityApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(_replacement ?? Repository);
+            services.AddSingleton<IPasswordResetLinkRepository>(Links);
+            services.AddSingleton<IPasswordResetMailSender>(Mail);
             services.AddSingleton<ILoggerProvider>(Logs);
             services.AddSingleton<TimeProvider>(Time);
         });

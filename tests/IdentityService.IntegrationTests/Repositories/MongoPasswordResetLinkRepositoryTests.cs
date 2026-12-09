@@ -117,16 +117,16 @@ public sealed class MongoPasswordResetLinkRepositoryTests
         // Arrange: two requests read the same unused link, then both use it.
         IPasswordResetLinkRepository repository = await RepositoryAsync().ConfigureAwait(false);
         await repository.AddAsync(PasswordResetLink.Create(Guid.NewGuid(), Token, Now), CancellationToken.None).ConfigureAwait(false);
-        PasswordResetLink? first = await repository.FindByTokenHashAsync(PasswordResetLink.HashToken(Token), CancellationToken.None).ConfigureAwait(false);
-        PasswordResetLink? second = await repository.FindByTokenHashAsync(PasswordResetLink.HashToken(Token), CancellationToken.None).ConfigureAwait(false);
-        Assume.That(first, Is.Not.Null);
-        Assume.That(second, Is.Not.Null);
-        first?.Use(Now.AddMinutes(5));
-        second?.Use(Now.AddMinutes(6));
-        await repository.SaveUsedAsync(first ?? throw new AssertionException("first"), CancellationToken.None).ConfigureAwait(false);
+        PasswordResetLink first = await repository.FindByTokenHashAsync(PasswordResetLink.HashToken(Token), CancellationToken.None).ConfigureAwait(false)
+            ?? throw new AssertionException("The first request found no link.");
+        PasswordResetLink second = await repository.FindByTokenHashAsync(PasswordResetLink.HashToken(Token), CancellationToken.None).ConfigureAwait(false)
+            ?? throw new AssertionException("The second request found no link.");
+        first.Use(Now.AddMinutes(5));
+        second.Use(Now.AddMinutes(6));
+        await repository.SaveUsedAsync(first, CancellationToken.None).ConfigureAwait(false);
 
         // Act
-        bool saved = await repository.SaveUsedAsync(second ?? throw new AssertionException("second"), CancellationToken.None).ConfigureAwait(false);
+        bool saved = await repository.SaveUsedAsync(second, CancellationToken.None).ConfigureAwait(false);
 
         // Assert
         PasswordResetLink? found = await repository.FindByTokenHashAsync(PasswordResetLink.HashToken(Token), CancellationToken.None).ConfigureAwait(false);

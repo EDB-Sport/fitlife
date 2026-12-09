@@ -278,4 +278,63 @@ public static class StaffTexts
 
     /// <summary>Membership's 404 for the chosen account: it hasn't joined.</summary>
     public const string NotAMember = "Kontoen er ikke medlem, så den har ingen notifikationer.";
+
+    /// <summary>The heading of <c>/personale/pt-forloeb</c> (#1331).</summary>
+    public const string TrainingProgramsHeading = "PT-forløb";
+
+    /// <summary>Shown when the Træner has started no PT-forløb.</summary>
+    public const string NoTrainingPrograms = "Du har ikke startet noget PT-forløb endnu.";
+
+    /// <summary>Shown when Training can't list the PT-forløb.</summary>
+    public const string TrainingProgramsUnavailable = "Vi kan ikke hente dine PT-forløb lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that starts a PT-forløb.</summary>
+    public const string StartTrainingProgramHeading = "Start et PT-forløb";
+
+    /// <summary>The button that starts a PT-forløb.</summary>
+    public const string StartTrainingProgram = "Start PT-forløb";
+
+    /// <summary>Shown when a PT-forløb was started.</summary>
+    public const string TrainingProgramStarted = "PT-forløbet er startet.";
+
+    /// <summary>Shown when the Træner already has a PT-forløb with the member (409 <c>ProgramAlreadyStarted</c>).</summary>
+    public const string TrainingProgramAlreadyStarted = "Du har allerede et PT-forløb med medlemmet.";
+
+    /// <summary>Shown when the chosen account has no membership, so there is no member to start a PT-forløb with.</summary>
+    public const string ProgramMemberNotAMember = "Kontoen er ikke medlem, så du kan ikke starte et PT-forløb med den.";
+
+    /// <summary>The heading of the form that adds a træningspas.</summary>
+    public const string AddTrainingSessionHeading = "Tilføj et træningspas";
+
+    /// <summary>The label of the PT-forløb to add a træningspas to.</summary>
+    public const string TrainingProgramLabel = "PT-forløb";
+
+    /// <summary>The first choice in the list of PT-forløb.</summary>
+    public const string ChooseTrainingProgram = "Vælg et PT-forløb";
+
+    /// <summary>Shown when no PT-forløb is chosen.</summary>
+    public const string TrainingProgramRequired = "Vælg et PT-forløb.";
+
+    /// <summary>The button that adds a træningspas.</summary>
+    public const string AddTrainingSession = "Tilføj træningspas";
+
+    /// <summary>Shown when a træningspas was added.</summary>
+    public const string TrainingSessionAdded = "Træningspasset er tilføjet.";
+
+    /// <summary>Shown under a PT-forløb without træningspas.</summary>
+    public const string NoTrainingSessions = "Ingen træningspas endnu.";
+
+    /// <summary>The sentence for a code Training answers about a PT-forløb (#1331); an unknown code gives the generic sentence.</summary>
+    /// <param name="code">Training's <c>code</c>.</param>
+    /// <returns>The sentence.</returns>
+    public static string ForTrainingProgramCode(string code)
+    {
+        return code switch
+        {
+            "ProgramAlreadyStarted" => TrainingProgramAlreadyStarted,
+            "ProgramNotFound" => "Du har ikke længere det PT-forløb.",
+            "ConcurrentChange" => "PT-forløbet blev ændret samtidig. Prøv igen.",
+            _ => ErrorSentences.Generic,
+        };
+    }
 }

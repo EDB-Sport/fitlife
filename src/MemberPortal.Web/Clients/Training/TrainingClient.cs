@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace MemberPortal.Web.Clients.Training;
 
 /// <summary>
-/// A Træner's ledige tider in Training (#1110), reached through the gateway's route <c>api/training</c>, over a typed client. A
+/// A Træner's ledige tider (#1110) and PT-forløb (#1331) in Training, reached through the gateway's route <c>api/training</c>, over a typed client. A
 /// rejection is a <see cref="ClientResult{T}"/> problem with Training's <c>code</c>; every other failure becomes a
 /// <see cref="TrainingUnavailableException"/>.
 /// </summary>
@@ -14,38 +14,41 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
 {
     private const string AvailableTimesPath = "api/training/available-times";
 
+    private const string ProgramsPath = "api/training/training-programs";
+
     // The statuses Training says no with, each with a code (contracts/openapi/trainingservice.json). A 403 has none: the token has no role Træner or Admin
     private static readonly HashSet<HttpStatusCode> RejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
     {
-        AvailableTimeResponse[]? times;
-        try
-        {
-            times = await http.GetFromJsonAsync<AvailableTimeResponse[]>(new Uri($"{AvailableTimesPath}/mine", UriKind.Relative), cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException exception)
-        {
-            // No connection, or an error status (GetFromJsonAsync checks it)
-            throw new TrainingUnavailableException("Training can't be reached, or answered an error.", exception);
-        }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            // HttpClient's timeout. The caller's own cancellation passes on untouched
-            throw new TrainingUnavailableException("Training didn't answer in time.", exception);
-        }
-        catch (JsonException exception)
-        {
-            throw new TrainingUnavailableException("Training's answer isn't a list of ledige tider.", exception);
-        }
+        return GetListAsync<AvailableTimeResponse>($"{AvailableTimesPath}/mine", "ledige tider", cancellationToken);
+    }
 
-        if (times is null)
-        {
-            throw new TrainingUnavailableException("Training's answer is empty.");
-        }
+    /// <inheritdoc />
+    public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
+    {
+        return GetListAsync<TrainingProgramResponse>(ProgramsPath, "PT-forløb", cancellationToken);
+    }
 
-        return times;
+    /// <inheritdoc />
+    public Task<IReadOnlyList<TrainingProgramResponse>> GetMyTrainingProgramsAsync(CancellationToken cancellationToken)
+    {
+        return GetListAsync<TrainingProgramResponse>($"{ProgramsPath}/mine", "PT-forløb", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> StartTrainingProgramAsync(Guid memberId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(ProgramsPath, UriKind.Relative)) { Content = JsonContent.Create(new { memberId }) };
+        return await SendAsync(message, HttpStatusCode.Created, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri($"{ProgramsPath}/{memberId}/sessions", UriKind.Relative)) { Content = JsonContent.Create(new { start }) };
+        return await SendAsync(message, HttpStatusCode.Created, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -89,5 +92,36 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
             // HttpClient's timeout. The caller's own cancellation passes on untouched
             throw new TrainingUnavailableException("Training didn't answer in time.", exception);
         }
+    }
+
+    // A list Training answers with 200; anything else, an empty or unreadable answer among them, is a TrainingUnavailableException
+    private async Task<IReadOnlyList<T>> GetListAsync<T>(string path, string what, CancellationToken cancellationToken)
+    {
+        T[]? items;
+        try
+        {
+            items = await http.GetFromJsonAsync<T[]>(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            // No connection, or an error status (GetFromJsonAsync checks it)
+            throw new TrainingUnavailableException("Training can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new TrainingUnavailableException("Training didn't answer in time.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new TrainingUnavailableException($"Training's answer isn't a list of {what}.", exception);
+        }
+
+        if (items is null)
+        {
+            throw new TrainingUnavailableException("Training's answer is empty.");
+        }
+
+        return items;
     }
 }

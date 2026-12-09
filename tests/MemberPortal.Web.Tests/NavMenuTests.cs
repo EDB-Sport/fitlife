@@ -11,7 +11,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mit medlemskab", "Mine beskeder"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mine PT-forløb", "Mit medlemskab", "Mine beskeder"];
 
     public NavMenuTests()
     {
@@ -390,6 +390,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("a[href=\"personale/hold\"]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_ForStaff_ShowsPtForloeb()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/pt-forloeb\"]").TextContent.Trim(), Is.EqualTo("PT-forløb"));
     }
 
     [Test]

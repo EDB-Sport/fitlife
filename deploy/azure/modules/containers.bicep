@@ -1,6 +1,6 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
-//   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//   internet --443--> caddy --:80--> nginx --:5001..5004, :5006--> service --> mongodb :27017, rabbitmq :5672, vault :8200
 //                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
 //                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
@@ -103,6 +103,10 @@ param notificationDbPassword string
 
 @description('See main.bicep.')
 @secure()
+param trainingDbPassword string
+
+@description('See main.bicep.')
+@secure()
 param rabbitmqPassword string
 
 @description('See main.bicep.')
@@ -142,6 +146,7 @@ var servicePorts = {
   identity: 5003
   notification: 5004
   mcp: 5005
+  training: 5006
 }
 // The container of each entry of services: its name in deploy/compose/services.yml.
 var containerNames = {
@@ -150,6 +155,7 @@ var containerNames = {
   identity: 'identity-svc'
   notification: 'notification-svc'
   mcp: 'mcp-server'
+  training: 'training-svc'
 }
 var uiPort = 5101
 var mongoPort = 27017
@@ -256,6 +262,12 @@ var serviceSettings = {
       value: 'http://127.0.0.1:${servicePorts.membership}'
     }
   ]
+  training: [
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is, for the member's Samtykke (#1112)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+  ]
   mcp: [
     {
       // It reads Booking's class schedule through the gateway (#214): Nginx in the group (compose: http://gateway:80)
@@ -277,7 +289,7 @@ var liveEndpointServices = ['booking', 'membership', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
-var serviceDatabases = 'booking membership identity notification'
+var serviceDatabases = 'booking membership identity notification training'
 
 var fqdn = '${dnsNameLabel}.${location}.azurecontainer.io'
 
@@ -418,10 +430,8 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.notification}'
         }
         {
-          // TrainingService (#1109) isn't deployed to Azure yet: the gateway template needs the name, and nothing listens on
-          // port 1, so /api/training/ answers 502 until it is
           name: 'TRAINING_URL'
-          value: 'http://127.0.0.1:1'
+          value: 'http://127.0.0.1:${servicePorts.training}'
         }
         {
           name: 'MCP_SERVER_URL'
@@ -527,6 +537,10 @@ var containerDefinitions = [
         {
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
+        }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
         }
       ]
       volumeMounts: [
@@ -638,6 +652,10 @@ var containerDefinitions = [
         {
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
+        }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
         }
       ]
       volumeMounts: [

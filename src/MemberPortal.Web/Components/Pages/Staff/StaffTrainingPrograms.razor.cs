@@ -106,6 +106,10 @@ public partial class StaffTrainingPrograms(ITrainingClient trainingClient, IIden
         return [.. (Programs ?? []).Where(program => program.Active == active).Select(program => program.MemberId)];
     }
 
+    // Each member of the Træner's PT-forløb with their name, for the form for a Notifikation (#1118)
+    private IReadOnlyList<(Guid MemberId, string Name)> TrainersMembers =>
+        [.. (Programs ?? []).Select(program => (program.MemberId, MemberName(program.MemberId)))];
+
     private string MemberName(Guid memberId)
     {
         return Names.GetValueOrDefault(memberId) ?? StaffTexts.MemberWithoutName;

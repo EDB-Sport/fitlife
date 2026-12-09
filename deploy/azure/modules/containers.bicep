@@ -261,6 +261,10 @@ var serviceSettings = {
       name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
       value: 'http://127.0.0.1:${servicePorts.membership}'
     }
+    {
+      name: 'Training__BaseUrl' // who a personlig træner's members are, for their own Notifikation (#1118)
+      value: 'http://127.0.0.1:${servicePorts.training}'
+    }
   ]
   training: [
     {

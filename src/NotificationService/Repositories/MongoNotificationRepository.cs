@@ -70,6 +70,8 @@ public sealed class MongoNotificationRepository(IMongoDatabase database) : INoti
         {
             map.AutoMap();
             map.MapMember(notification => notification.OccurredAt).SetSerializer(new DateTimeOffsetSerializer(BsonType.DateTime));
+            // Only a trainer's own Notifikation has a sender (#1118): the others are stored, and read, without the field
+            map.MapMember(notification => notification.SentBy).SetDefaultValue((string?)null).SetIgnoreIfNull(true);
         });
         return database.GetCollection<Notification>("notifications");
     }

@@ -86,12 +86,13 @@ server {
         proxy_pass $training_upstream;
     }
 
-    # Log-in (POST /tokens, #235) and the password change (PUT /accounts/me/password, #1195, which checks the current
-    # password), limited per client address (limit_req_zone above), in the same zone: one budget of guesses per client
-    # address for both. Otherwise routed as /api/identity/ is. No proxy_set_header here: it would drop the server-level ones.
+    # Log-in (POST /tokens, #235), the password change (PUT /accounts/me/password, #1195, which checks the current
+    # password) and the password reset (POST /password-reset, which sends a mail, and POST /password-reset/confirm, which
+    # takes a token, #1097), limited per client address (limit_req_zone above), in the same zone: one budget per client
+    # address for all of them. Otherwise routed as /api/identity/ is. No proxy_set_header here: it would drop the server-level ones.
     # A case-insensitive regex with an optional trailing slash, because Identity's routing accepts both (#1261).
     # A regex location wins over the /api/identity/ prefix. proxy_pass has no URI part, so the rewritten path is passed.
-    location ~* ^/api/identity/(tokens|accounts/me/password)/?$ {
+    location ~* ^/api/identity/(tokens|accounts/me/password|password-reset|password-reset/confirm)/?$ {
         limit_req zone=login burst=${LOGIN_RATE_BURST} nodelay;
         set $identity_upstream ${IDENTITY_URL};
         rewrite ^/api/identity/(.*)$ /$1 break;

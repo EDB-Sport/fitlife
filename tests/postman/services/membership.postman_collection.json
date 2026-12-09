@@ -23,8 +23,11 @@
           "    const today = new Date();",
           "    const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));",
           "    const to = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0));",
+          "    // The last day of the 4th month, one past the longest pause (#1275)",
+          "    const tooLongTo = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 4, 0));",
           "    pm.collectionVariables.set(\"pauseFrom\", format(from));",
           "    pm.collectionVariables.set(\"pauseTo\", format(to));",
+          "    pm.collectionVariables.set(\"pauseTooLongTo\", format(tooLongTo));",
           "}"
         ]
       }
@@ -63,6 +66,11 @@
     },
     {
       "key": "pauseTo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pauseTooLongTo",
       "value": "",
       "type": "string"
     },
@@ -890,6 +898,55 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"from\": \"{{pauseTo}}\",\n  \"to\": \"{{pauseFrom}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Pause: too long",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is PauseTooLong\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"PauseTooLong\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "pause"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"from\": \"{{pauseFrom}}\",\n  \"to\": \"{{pauseTooLongTo}}\"\n}"
         }
       }
     },

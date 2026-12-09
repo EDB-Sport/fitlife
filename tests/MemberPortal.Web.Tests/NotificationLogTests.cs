@@ -179,4 +179,31 @@ public sealed class NotificationLogTests : BunitContext
         Assert.That(cut.Find("[role=alert]").TextContent.Trim(), Is.EqualTo(ErrorSentences.Generic));
         Assert.That(VisibleText.Of(cut.Markup), Does.Not.Contain("500"));
     }
+
+    [Test]
+    public void NotificationLog_ShowsWhoSentEachNotification()
+    {
+        // Arrange: one from FitLife's own events, and one a personlig træner wrote (#1118), which carries the trainer's account
+        AddAuthorization().SetAuthorized("admin@fitlife.test").SetPolicies(FitLifePolicies.TraenerOrAdmin);
+        _notifications.Entries =
+        [
+            new NotificationResponse(
+                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), BoAccount.ToString()),
+            new NotificationResponse(
+                "notification-1", "member-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero)),
+        ];
+        IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
+
+        // Act
+        cut.Find("#account-id").Change(AnnaAccount.ToString());
+        cut.Find("form.notification-log-form").Submit();
+
+        // Assert: the trainer by their e-mail address, the event by FitLife
+        IElement[] rows = [.. cut.FindAll("table.notification-log tbody tr")];
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows[0].QuerySelector(".notification-sender")?.TextContent, Is.EqualTo("bo@fitlife.test"));
+            Assert.That(rows[1].QuerySelector(".notification-sender")?.TextContent, Is.EqualTo(StaffTexts.SentByFitLife));
+        });
+    }
 }

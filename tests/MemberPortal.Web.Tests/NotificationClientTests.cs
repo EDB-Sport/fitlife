@@ -188,6 +188,97 @@ public sealed class NotificationClientTests
     }
 
     [Test]
+    public async Task GetMineAsync_ANotificationFromATrainer_ReadsWhoSentIt()
+    {
+        // Arrange: a Notifikation a personlig træner sent (#1118) carries the trainer's account id
+        using var gateway = new StubGateway(
+            HttpStatusCode.OK,
+            """[{"id":"trainer-notification:1:member-1","memberId":"member-1","kind":"TrainerNotification","text":"Husk vand.","occurredAt":"2026-12-09T09:00:00+00:00","sentBy":"5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"}]""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        IReadOnlyList<NotificationResponse> notifications = await GetMine(services).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(notifications.Single().SentBy, Is.EqualTo("5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"));
+    }
+
+    [Test]
+    public async Task SendFromTrainerAsync_PostsTheMemberAndTheTextThroughTheGateway()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, TwoNotifications);
+        using ServiceProvider services = Services(gateway);
+        var anna = Guid.Parse("7d0f6c1a-2b3c-4d5e-8f90-a1b2c3d4e5f6");
+
+        // Act
+        ClientResult<int> result = await services.GetRequiredService<INotificationClient>()
+            .SendFromTrainerAsync(anna, "Husk vand.", CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: ok, with the number of members it went to
+        using var sent = JsonDocument.Parse(gateway.Body ?? "{}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(gateway.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(gateway.Uri, Is.EqualTo(new Uri("https://gateway.test/api/notification/notifications/from-trainer")));
+            Assert.That(sent.RootElement.GetProperty("memberId").GetGuid(), Is.EqualTo(anna));
+            Assert.That(sent.RootElement.GetProperty("text").GetString(), Is.EqualTo("Husk vand."));
+            Assert.That(result.IsOk, Is.True);
+            Assert.That(result.Value, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task SendFromTrainerAsync_ToAll_SendsNoMember()
+    {
+        // Arrange
+        using var gateway = new StubGateway(HttpStatusCode.OK, "[]");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        await services.GetRequiredService<INotificationClient>().SendFromTrainerAsync(memberId: null, "Lukket fredag.", CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        using var sent = JsonDocument.Parse(gateway.Body ?? "{}");
+        Assert.That(sent.RootElement.TryGetProperty("memberId", out JsonElement member) && member.ValueKind != JsonValueKind.Null, Is.False);
+    }
+
+    [TestCase(HttpStatusCode.BadRequest, "NotYourMember")]
+    [TestCase(HttpStatusCode.BadRequest, "TextTooLong")]
+    [TestCase(HttpStatusCode.ServiceUnavailable, "TrainingUnavailable")]
+    public async Task SendFromTrainerAsync_OnARefusal_ReturnsTheProblemWithItsCode(HttpStatusCode status, string code)
+    {
+        // Arrange
+        using var gateway = new StubGateway(status, $$"""{"status":{{(int)status}},"code":"{{code}}"}""");
+        using ServiceProvider services = Services(gateway);
+
+        // Act
+        ClientResult<int> result = await services.GetRequiredService<INotificationClient>()
+            .SendFromTrainerAsync(Guid.NewGuid(), "Hej.", CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsOk, Is.False);
+            Assert.That(result.Code, Is.EqualTo(code));
+        });
+    }
+
+    [TestCase(HttpStatusCode.Forbidden)]
+    [TestCase(HttpStatusCode.InternalServerError)]
+    public async Task SendFromTrainerAsync_OnAnyOtherAnswer_ThrowsNotificationUnavailable(HttpStatusCode status)
+    {
+        // Arrange
+        using var gateway = new StubGateway(status, "{}");
+        using ServiceProvider services = Services(gateway);
+
+        // Act & Assert
+        await Assert.ThatAsync(
+            () => services.GetRequiredService<INotificationClient>().SendFromTrainerAsync(Guid.NewGuid(), "Hej.", CancellationToken.None),
+            Throws.TypeOf<NotificationUnavailableException>()).ConfigureAwait(false);
+    }
+
+    [Test]
     public void NotificationResponse_HasTheFieldsOfNotificationsContract()
     {
         // Arrange
@@ -268,9 +359,16 @@ public sealed class NotificationClientTests
 
         public string? Authorization { get; private set; }
 
+        public string? Body { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Method = request.Method;
+            if (request.Content is not null)
+            {
+                Body = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             Uri = request.RequestUri;
             Authorization = request.Headers.Authorization?.ToString();
             if (_failure is not null)

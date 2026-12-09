@@ -108,6 +108,9 @@ public static class ErrorSentences
     /// <summary>Membership's <c>PauseEndsInsideAMonth</c> (#1108).</summary>
     public const string PauseEndsInsideAMonth = "Pausen skal slutte den sidste dag i en måned.";
 
+    /// <summary>Membership's <c>PauseTooLong</c>: a pause covers at most 3 whole months in a row (#1275).</summary>
+    public const string PauseTooLong = "Pausen kan højst vare 3 måneder.";
+
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
@@ -164,6 +167,7 @@ public static class ErrorSentences
             "PauseStartsThisMonth" => PauseStartsThisMonth,
             "PauseStartsInsideAMonth" => PauseStartsInsideAMonth,
             "PauseEndsInsideAMonth" => PauseEndsInsideAMonth,
+            "PauseTooLong" => PauseTooLong,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             "StaffMembershipKept" => StaffMembershipKept,

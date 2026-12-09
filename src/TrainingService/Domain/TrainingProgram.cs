@@ -6,6 +6,9 @@ namespace TrainingService.Domain;
 /// </summary>
 public sealed class TrainingProgram
 {
+    /// <summary>How long a PT-forløb stays active after it started or after its last træningspas (#1115).</summary>
+    public static readonly TimeSpan ActiveFor = TimeSpan.FromDays(28);
+
     private readonly List<TrainingSession> _sessions;
 
     private TrainingProgram(Guid memberId, Guid trainerId, DateTimeOffset startedAt, IEnumerable<TrainingSession> sessions, int version)
@@ -79,5 +82,70 @@ public sealed class TrainingProgram
 
         _sessions.Add(new TrainingSession(sessionId, start));
         return AddSessionResult.Added;
+    }
+
+    /// <summary>
+    /// Whether the PT-forløb is active (#1115): it started, or has a træningspas, less than four weeks (<see cref="ActiveFor"/>)
+    /// before now, or later, so a coming træningspas keeps it active. Otherwise the member is one of the trainer's former members.
+    /// </summary>
+    /// <param name="now">Now.</param>
+    /// <returns>True when active, false when former.</returns>
+    public bool IsActive(DateTimeOffset now)
+    {
+        DateTimeOffset latest = _sessions.Select(session => session.Start).Append(StartedAt).Max();
+        return latest > now - ActiveFor;
+    }
+
+    /// <summary>Writes what was trained on a træningspas (#1113); it replaces what was written before. Only the PT-forløb's trainer may.</summary>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="trainerId">The account that writes.</param>
+    /// <param name="trainingData">The træningsdata.</param>
+    /// <returns>Whether they were written, or why not.</returns>
+    public RecordDataResult RecordTrainingData(Guid sessionId, Guid trainerId, TrainingData trainingData)
+    {
+        ArgumentNullException.ThrowIfNull(trainingData);
+        return Record(sessionId, trainerId, session => session with { TrainingData = trainingData });
+    }
+
+    /// <summary>
+    /// Writes the member's helbredsdata on a træningspas (#1113); they replace what was written before. Only the PT-forløb's trainer
+    /// may, and only while the member's Samtykke to that trainer is given.
+    /// </summary>
+    /// <param name="sessionId">The træningspas.</param>
+    /// <param name="trainerId">The account that writes.</param>
+    /// <param name="healthData">The helbredsdata.</param>
+    /// <param name="consent">The member's Samtykke to the trainer, or null when there is none.</param>
+    /// <returns>Whether they were written, or why not.</returns>
+    public RecordDataResult RecordHealthData(Guid sessionId, Guid trainerId, HealthData healthData, Consent? consent)
+    {
+        ArgumentNullException.ThrowIfNull(healthData);
+        if (trainerId != TrainerId)
+        {
+            return RecordDataResult.NotTheTrainer;
+        }
+
+        if (consent is null || consent.MemberId != MemberId || !consent.LetsRead(trainerId))
+        {
+            return RecordDataResult.ConsentNotGiven;
+        }
+
+        return Record(sessionId, trainerId, session => session with { HealthData = healthData });
+    }
+
+    private RecordDataResult Record(Guid sessionId, Guid trainerId, Func<TrainingSession, TrainingSession> write)
+    {
+        if (trainerId != TrainerId)
+        {
+            return RecordDataResult.NotTheTrainer;
+        }
+
+        int index = _sessions.FindIndex(session => session.Id == sessionId);
+        if (index < 0)
+        {
+            return RecordDataResult.SessionNotFound;
+        }
+
+        _sessions[index] = write(_sessions[index]);
+        return RecordDataResult.Recorded;
     }
 }

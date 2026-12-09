@@ -24,6 +24,9 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     // The statuses Training says no with, each with a code (contracts/openapi/trainingservice.json). A 403 has none: the token has no role Træner or Admin
     private static readonly HashSet<HttpStatusCode> RejectionStatuses = [HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.Conflict];
 
+    // Writing helbredsdata (#1113) also says no with 403 ConsentNotGiven, when the member gave the Træner no Samtykke
+    private static readonly HashSet<HttpStatusCode> HealthDataRejectionStatuses = [.. RejectionStatuses, HttpStatusCode.Forbidden];
+
     /// <inheritdoc />
     public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
     {
@@ -70,6 +73,16 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     }
 
     /// <inheritdoc />
+    public async Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ProgramsPath}/{memberId}/sessions/{sessionId}/training-data", UriKind.Relative))
+        {
+            Content = JsonContent.Create(data),
+        };
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<ClientResult<int?>> WithdrawConsentAsync(Guid trainerId, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri($"{ConsentsPath}/{trainerId}", UriKind.Relative));
@@ -80,6 +93,40 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
     public Task<IReadOnlyList<HealthDataReadResponse>> GetMyHealthDataReadsAsync(CancellationToken cancellationToken)
     {
         return GetListAsync<HealthDataReadResponse>(HealthDataReadsPath, "læsninger af helbredsdata", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri($"{ProgramsPath}/{memberId}/sessions/{sessionId}/health-data", UriKind.Relative))
+        {
+            Content = JsonContent.Create(data),
+        };
+        return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken, HealthDataRejectionStatuses).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri($"{ProgramsPath}/mine/export", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new TrainingUnavailableException($"Training answered {(int)response.StatusCode}.");
+            }
+
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new TrainingUnavailableException("Training can't be reached.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // HttpClient's timeout. The caller's own cancellation passes on untouched
+            throw new TrainingUnavailableException("Training didn't answer in time.", exception);
+        }
     }
 
     /// <inheritdoc />
@@ -96,9 +143,11 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
         return await SendAsync(message, HttpStatusCode.NoContent, cancellationToken).ConfigureAwait(false);
     }
 
-    // The accepted status is ok, a rejection status a problem with its code. A 503 is a problem only when it carries a code (the
-    // Samtykke's MembershipUnavailable); without one it is Training being down. Anything else, a 403 among them, is unavailable
-    private async Task<ClientResult<int?>> SendAsync(HttpRequestMessage message, HttpStatusCode accepted, CancellationToken cancellationToken)
+    // The accepted status is ok; a rejection status, or one the caller adds such as a 403, is a problem with its code. A 503 is a
+    // problem only when it carries a code (the Samtykke's MembershipUnavailable); without one it is Training being down.
+    // Anything else, a 403 among them, is unavailable
+    private async Task<ClientResult<int?>> SendAsync(
+        HttpRequestMessage message, HttpStatusCode accepted, CancellationToken cancellationToken, HashSet<HttpStatusCode>? rejections = null)
     {
         try
         {
@@ -108,7 +157,7 @@ public sealed class TrainingClient(HttpClient http) : ITrainingClient
                 return ClientResult.Ok<int?>(null, response.StatusCode);
             }
 
-            if (RejectionStatuses.Contains(response.StatusCode) || response.StatusCode == HttpStatusCode.ServiceUnavailable)
+            if ((rejections ?? RejectionStatuses).Contains(response.StatusCode) || response.StatusCode == HttpStatusCode.ServiceUnavailable)
             {
                 string code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
                 if (RejectionStatuses.Contains(response.StatusCode) || code.Length > 0)

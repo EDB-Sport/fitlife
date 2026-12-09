@@ -222,6 +222,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development # Scalar and the OpenAPI document exist only in Development (#717), and so does the developer error page; Azure leaves it unset, so it runs Production
       Loki__Url: http://loki:3100 # monitoring.yml; Loki:App is notification-svc in appsettings.json
       Membership__BaseUrl: http://membership-svc:8080 # who the member behind an account is, for GET /notifications/mine (#1028)
+      Training__BaseUrl: http://training-svc:8080 # who a personlig træner's members are, for POST /notifications/from-trainer (#1118)
       # Secrets from Vault (#259): secret/notification-svc (Vault:Path in appsettings.json) holds MongoDb:Password,
       # RabbitMq:Username and RabbitMq:Password. The service waits for Vault and the seed job itself (Vault:WaitSeconds).
     # No depends_on, so this group still starts on its own: the consumer keeps trying until RabbitMQ answers.

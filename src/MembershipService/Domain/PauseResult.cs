@@ -23,4 +23,7 @@ public enum PauseResult
 
     /// <summary>The pause doesn't end on the last day of a month: a pause covers whole calendar months (#1108).</summary>
     PauseEndsInsideAMonth = 6,
+
+    /// <summary>The pause covers more than 3 whole months in a row: PauseTooLong (#1275, decided in #1125).</summary>
+    PauseTooLong = 7,
 }

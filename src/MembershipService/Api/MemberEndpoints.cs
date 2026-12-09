@@ -29,6 +29,7 @@ public static class MemberEndpoints
         nameof(PauseResult.PauseStartsThisMonth),
         nameof(PauseResult.PauseStartsInsideAMonth),
         nameof(PauseResult.PauseEndsInsideAMonth),
+        nameof(PauseResult.PauseTooLong),
         ConcurrentChangeExceptionHandler.Code,
     ];
 
@@ -63,7 +64,7 @@ public static class MemberEndpoints
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), nameof(PayMembershipResult.PaymentInProgress), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
-            .WithSummary("Pauses the membership of the account in the token for whole calendar months, from the 1st of next month at the earliest: from the 1st of a month to the last day of a month, both included")
+            .WithSummary("Pauses the membership of the account in the token for whole calendar months, at most 3 in a row, from the 1st of next month at the earliest: from the 1st of a month to the last day of a month, both included")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, PauseCodes));
         members.MapDelete("/me/pause", EndPause)

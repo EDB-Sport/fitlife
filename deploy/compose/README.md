@@ -195,7 +195,7 @@ The `mock-server` container (WireMock, in `infrastructure.yml`) stands in for th
 
 **A member in Betaling mangler (#901).** Membership forwards a request's `x-mock-response-name` to the payment mock, only in compose (`PaymentProvider__ForwardMockResponseName`). On http://localhost:8080/bliv-medlem, tick "Lokal test: afvis den første betaling" (shown only with `DevTools__Enabled`). The first fee gets the mock's `charge-declined` example, so the membership starts in Betaling mangler. "Betal nu" on Mit medlemskab then pays with the approved example, and the membership becomes Aktiv.
 
-The mappings in `mock-server/mappings/` are made from the collections. Don't edit them by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
+The mappings in `mock-server/mappings/` are made from the collections, except `alert-webhook.json`: that one is hand-written as the answer to the alert acceptance check's webhook (#1151). Don't edit the generated ones by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
 
 Which mock each environment uses:
 
@@ -301,11 +301,15 @@ Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioni
 |---|---|
 | `datasources/loki.yml` | The Loki datasource, uid `loki`. Its URL is `LOKI_URL` on the Grafana container: `http://loki:3100` here, `http://127.0.0.1:3100` in Azure. |
 | `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId; below them the request panels (#976). |
-| `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to Grafana's default contact point until the team picks a channel. |
+| `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to the group's e-mail contact point (`contact-points.yml`), one message per alert group per 4 hours (`notification-policies.yml`). |
 | `alerting/latency.yml` | One rule: Booking's p95 latency over 2 seconds for 5 minutes (#976). |
 | `alerting/server-errors.yml` | One rule per API service (Booking, Identity, Membership, Notification): more than 5 % of its answers in 5 minutes were 5xx, for 5 minutes, and only with at least 20 requests in the window (#1149). It sees what error lines miss, such as a 503 because another service is down. It can't see a service that gets no requests, or one that is stopped and so logs nothing: Azure's liveness probes restart those, and in compose `docker compose ps` shows them. |
+| `alerting/contact-points.yml` | The group's receivers (#1151): `group-email`, e-mail to the addresses in `ALERT_EMAIL_ADDRESSES`, and `alert-mock`, the webhook that the acceptance check's test alert is routed to. |
+| `alerting/notification-policies.yml` | Every alert goes to `group-email`, one message per alert group per 4 hours; an alert labelled `severity=test` goes to `alert-mock` (#1151). |
 
 Provisioned dashboards and rules can't be saved from the Grafana UI. To change one, edit it in the UI, export the JSON (dashboard: Share → Export; rule: More → Export), put it in the file and open a PR. Grafana reloads dashboards within 30 seconds; datasources and alert rules on restart (`docker compose restart grafana`).
+
+**Alerts go to the group's e-mail (#1151).** The group chose e-mail to the members' own addresses. Put your own address, or several comma-separated, in `ALERT_EMAIL_ADDRESSES` in your own `.env` (never committed); `.env.example` leaves it empty. Without it the stack still starts and alerts show only in Grafana: `monitoring.yml` gives Grafana the reserved, never-resolving address `alerts-not-configured@fitlife.invalid`, and compose has no SMTP server configured, so no mail leaves the machine. The notification policy sends one message per alert group per 4 hours (course M9.01), so an alert that keeps firing doesn't mail the group all day. `alert-mock` and its route exist for the acceptance check: it creates an always-firing rule labelled `severity=test`, and `alert-receiver.test.sh` checks that one such test alert reaches the compose `mock-server`.
 
 Follow one request: the gateway returns its `X-Correlation-ID` in every response. Paste it into the CorrelationId box on the FitLife logs dashboard to see the request's lines from every service.
 

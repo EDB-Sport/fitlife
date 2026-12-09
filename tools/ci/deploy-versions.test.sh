@@ -2,8 +2,8 @@
 # Tests for tools/ci/deploy-versions.sh (issue #371): which image versions .github/workflows/deploy.yml deploys.
 # It runs the script in a throwaway repo with release tags, as deploy.yml does, so it needs no GitHub and no Azure.
 #   1. each image gets the version of its newest <prefix>/vX.Y.Z tag, and the prefixes are the ones of services.sh
-#   2. a service without a release is refused, NotificationService (#554) and the MCP server (#555) too; the member
-#      portal (#198) is left out
+#   2. a service without a release is refused, NotificationService (#554), the MCP server (#555) and TrainingService
+#      (#1341) too; the member portal (#198) is left out
 #   3. a run by hand can name versions (the rollback); an empty one means the newest release
 #   4. anything but X.Y.Z is refused: latest, a typo, a pre-release tag
 # Needs only git. Usage: tools/ci/deploy-versions.test.sh
@@ -24,7 +24,7 @@ new_repo() {
   mkdir -p "$repo/tools/ci"
   cp "$here/deploy-versions.sh" "$here/services.sh" "$repo/tools/ci/" 2>/dev/null
   local name tag
-  for name in BookingService MembershipService IdentityService NotificationService McpServer MemberPortal.Web; do
+  for name in BookingService MembershipService IdentityService NotificationService McpServer TrainingService MemberPortal.Web; do
     mkdir -p "$repo/src/$name"
     printf '<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <Version>0.0.1</Version>\n  </PropertyGroup>\n</Project>\n' >"$repo/src/$name/$name.csproj"
   done
@@ -66,14 +66,15 @@ fail_log() {
 }
 
 # expect_deploy <description> <booking> <membership> <identity> <ui or empty> <NotificationService> <MCP server>
+#   <TrainingService>
 expect_deploy() {
   local description=$1 want
   want=$(printf '%s\n' "BOOKING_IMAGE_TAG=$2" "MEMBERSHIP_IMAGE_TAG=$3" "IDENTITY_IMAGE_TAG=$4" \
-    ${5:+"UI_IMAGE_TAG=$5"} "NOTIFICATION_IMAGE_TAG=$6" "MCP_IMAGE_TAG=$7" | sort)
+    ${5:+"UI_IMAGE_TAG=$5"} "NOTIFICATION_IMAGE_TAG=$6" "MCP_IMAGE_TAG=$7" "TRAINING_IMAGE_TAG=$8" | sort)
   if [[ $status -eq 0 && "$(sort "$env_file")" == "$want" ]] && grep -qx "ui_tag=$5" "$outputs"; then
     pass "$description"
   else
-    fail_log "$description: expected $2 $3 $4, member portal '$5', NotificationService $6 and MCP server $7, got exit $status, $(tr '\n' ' ' <"$env_file")" "$log"
+    fail_log "$description: expected $2 $3 $4, member portal '$5', NotificationService $6, MCP server $7 and TrainingService $8, got exit $status, $(tr '\n' ' ' <"$env_file")" "$log"
   fi
 }
 
@@ -86,34 +87,40 @@ expect_refused() {
   fi
 }
 
-all_released=(bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0)
+all_released=(bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0
+  trainingservice/v0.1.0)
 
 # 1. After a release: the newest tags.
 new_repo "${all_released[@]}"
 run_script
-expect_deploy "five services, no member portal release: only the services" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0
+expect_deploy "six services, no member portal release: only the services" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0 0.1.0
 
-new_repo "${all_released[@]}" memberportal/v0.3.0 + bookingservice/v0.2.0 + identityservice/v1.0.0 notificationservice/v0.2.0 mcpserver/v0.4.0
+new_repo "${all_released[@]}" memberportal/v0.3.0 + bookingservice/v0.2.0 + identityservice/v1.0.0 notificationservice/v0.2.0 mcpserver/v0.4.0 \
+  trainingservice/v0.5.0
 run_script
-expect_deploy "every image gets its own newest tag in the history" 0.2.0 0.1.0 1.0.0 0.3.0 0.2.0 0.4.0
+expect_deploy "every image gets its own newest tag in the history" 0.2.0 0.1.0 1.0.0 0.3.0 0.2.0 0.4.0 0.5.0
 
 new_repo "${all_released[@]}"
 add_service OtherService otherservice/v0.9.0
 run_script
-expect_deploy "a service that is not in the group is left alone" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0
+expect_deploy "a service that is not in the group is left alone" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0 0.1.0
 
 # 2. A service without a release.
-new_repo bookingservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0 memberportal/v0.3.0
+new_repo bookingservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0 trainingservice/v0.1.0 memberportal/v0.3.0
 run_script
 expect_refused "a service without a release tag is refused, and named" membershipservice
 
-new_repo bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 mcpserver/v0.1.0 memberportal/v0.3.0
+new_repo bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 mcpserver/v0.1.0 trainingservice/v0.1.0 memberportal/v0.3.0
 run_script
 expect_refused "NotificationService without a release tag is refused like the other services" notificationservice
 
-new_repo bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 memberportal/v0.3.0
+new_repo bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 trainingservice/v0.1.0 memberportal/v0.3.0
 run_script
 expect_refused "the MCP server without a release tag is refused like the services" mcpserver
+
+new_repo bookingservice/v0.1.0 membershipservice/v0.1.0 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0 memberportal/v0.3.0
+run_script
+expect_refused "TrainingService without a release tag is refused like the other services" trainingservice
 
 new_repo "${all_released[@]}"
 rm -r "$repo/src/IdentityService"
@@ -125,28 +132,32 @@ expect_refused "a service that services.sh doesn't know is refused, and named" i
 # 3. A run by hand.
 new_repo "${all_released[@]}" memberportal/v0.3.0
 run_script INPUT_MEMBERSHIP_TAG=0.0.9
-expect_deploy "by hand, one version typed in: that one, the newest release of the rest" 0.1.0 0.0.9 0.1.0 0.3.0 0.1.0 0.1.0
+expect_deploy "by hand, one version typed in: that one, the newest release of the rest" 0.1.0 0.0.9 0.1.0 0.3.0 0.1.0 0.1.0 0.1.0
 
 new_repo "${all_released[@]}" memberportal/v0.3.0
 run_script INPUT_BOOKING_TAG=0.0.5 INPUT_MEMBERSHIP_TAG=0.0.6 INPUT_IDENTITY_TAG=0.0.7 INPUT_UI_TAG=0.0.8 \
-  INPUT_NOTIFICATION_TAG=0.0.4 INPUT_MCP_TAG=0.0.3
-expect_deploy "by hand, every version typed in: the rollback" 0.0.5 0.0.6 0.0.7 0.0.8 0.0.4 0.0.3
+  INPUT_NOTIFICATION_TAG=0.0.4 INPUT_MCP_TAG=0.0.3 INPUT_TRAINING_TAG=0.0.2
+expect_deploy "by hand, every version typed in: the rollback" 0.0.5 0.0.6 0.0.7 0.0.8 0.0.4 0.0.3 0.0.2
 
 new_repo bookingservice/v0.1.0 identityservice/v0.1.0
-run_script INPUT_MEMBERSHIP_TAG=0.1.0 INPUT_NOTIFICATION_TAG=0.1.0 INPUT_MCP_TAG=0.1.0
-expect_deploy "by hand, a service without a release tag can be named" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0
+run_script INPUT_MEMBERSHIP_TAG=0.1.0 INPUT_NOTIFICATION_TAG=0.1.0 INPUT_MCP_TAG=0.1.0 INPUT_TRAINING_TAG=0.1.0
+expect_deploy "by hand, a service without a release tag can be named" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0 0.1.0
 
 new_repo "${all_released[@]}" + notificationservice/v0.2.0
 run_script INPUT_NOTIFICATION_TAG=
-expect_deploy "by hand, an empty NotificationService version: the released one" 0.1.0 0.1.0 0.1.0 "" 0.2.0 0.1.0
+expect_deploy "by hand, an empty NotificationService version: the released one" 0.1.0 0.1.0 0.1.0 "" 0.2.0 0.1.0 0.1.0
 
 new_repo "${all_released[@]}"
 run_script INPUT_NOTIFICATION_TAG=0.3.0
-expect_deploy "by hand, a NotificationService version typed in: that one" 0.1.0 0.1.0 0.1.0 "" 0.3.0 0.1.0
+expect_deploy "by hand, a NotificationService version typed in: that one" 0.1.0 0.1.0 0.1.0 "" 0.3.0 0.1.0 0.1.0
 
 new_repo "${all_released[@]}"
 run_script INPUT_MCP_TAG=0.2.0
-expect_deploy "by hand, an MCP server version typed in: that one" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.2.0
+expect_deploy "by hand, an MCP server version typed in: that one" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.2.0 0.1.0
+
+new_repo "${all_released[@]}"
+run_script INPUT_TRAINING_TAG=0.0.9
+expect_deploy "by hand, a TrainingService version typed in: that one (the rollback)" 0.1.0 0.1.0 0.1.0 "" 0.1.0 0.1.0 0.0.9
 
 # 4. Released versions only.
 new_repo "${all_released[@]}"
@@ -169,7 +180,12 @@ new_repo "${all_released[@]}"
 run_script INPUT_MCP_TAG=latest
 expect_refused "by hand, latest is refused for the MCP server" mcpserver
 
-new_repo bookingservice/v0.1.0 membershipservice/v0.2.0-rc1 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0
+new_repo "${all_released[@]}"
+run_script INPUT_TRAINING_TAG=latest
+expect_refused "by hand, latest is refused for TrainingService" trainingservice
+
+new_repo bookingservice/v0.1.0 membershipservice/v0.2.0-rc1 identityservice/v0.1.0 notificationservice/v0.1.0 mcpserver/v0.1.0 \
+  trainingservice/v0.1.0
 run_script
 expect_refused "a pre-release tag is refused" membershipservice
 

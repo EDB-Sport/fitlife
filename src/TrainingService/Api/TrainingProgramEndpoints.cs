@@ -17,7 +17,7 @@ public static class TrainingProgramEndpoints
 
     /// <summary>
     /// Maps <c>POST</c> and <c>GET /training-programs</c> and <c>POST /training-programs/{memberId}/sessions</c> for Træner and
-    /// Admin, and <c>GET /training-programs/mine</c> for Medlem (docs/domain/ACCESS.md).
+    /// Admin, and <c>GET /training-programs/mine</c> and <c>GET /training-programs/mine/export</c> for Medlem (docs/domain/ACCESS.md).
     /// </summary>
     /// <param name="app">The routes.</param>
     /// <returns>The routes.</returns>
@@ -39,7 +39,7 @@ public static class TrainingProgramEndpoints
             .RequireAuthorization(FitLifePolicies.TraenerOrAdmin)
             .WithTags(Tag)
             .WithName("ListTrainersTrainingPrograms")
-            .WithSummary("The PT-forløb of the Træner behind the token, the first started first")
+            .WithSummary("The PT-forløb of the Træner behind the token, the first started first, each active or former")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         app.MapPost("/training-programs/{memberId:guid}/sessions", AddSession)
@@ -66,16 +66,27 @@ public static class TrainingProgramEndpoints
             .RequireAuthorization(FitLifePolicies.Medlem)
             .WithTags(Tag)
             .WithName("ListMyTrainingPrograms")
-            .WithSummary("The PT-forløb of the member behind the token, with their træningspas")
+            .WithSummary("The PT-forløb of the member behind the token, with their træningspas and its træningsdata and helbredsdata")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(ConsentOutcome.MembershipUnavailable)));
+        app.MapGet("/training-programs/mine/export", ExportMine)
+            .RequireAuthorization(FitLifePolicies.Medlem)
+            .WithTags(Tag)
+            .WithName("ExportMyTrainingData")
+            .WithSummary("All the træningsdata and helbredsdata of the member behind the token, as a JSON file; logged as a read of their helbredsdata")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status404NotFound, nameof(ConsentOutcome.NotAMember)))
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(ConsentOutcome.MembershipUnavailable)));
         return app;
     }
 
     private static async Task<Results<Created<TrainingProgramResponse>, ProblemHttpResult>> Start(
-        StartTrainingProgramRequest request, ClaimsPrincipal user, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        StartTrainingProgramRequest request, ClaimsPrincipal user, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
         (TrainingProgramOutcome outcome, TrainingProgram? program) = await handler.StartAsync(Trainer(user), request.MemberId, cancellationToken).ConfigureAwait(false);
         if (program is null)
@@ -83,14 +94,15 @@ public static class TrainingProgramEndpoints
             return Problem(outcome);
         }
 
-        return TypedResults.Created($"/training-programs/{program.MemberId}", TrainingProgramResponse.Of(program));
+        return TypedResults.Created($"/training-programs/{program.MemberId}", TrainingProgramResponse.Of(program, time.GetUtcNow()));
     }
 
     private static async Task<Ok<IReadOnlyList<TrainingProgramResponse>>> ListForTrainer(
-        ClaimsPrincipal user, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        ClaimsPrincipal user, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
+        DateTimeOffset now = time.GetUtcNow();
         IReadOnlyList<TrainingProgram> programs = await handler.ListForTrainerAsync(Trainer(user), cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. programs.Select(TrainingProgramResponse.Of)]);
+        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. programs.Select(program => TrainingProgramResponse.Of(program, now))]);
     }
 
     private static async Task<Results<Created<TrainingSessionResponse>, ProblemHttpResult>> AddSession(
@@ -111,24 +123,57 @@ public static class TrainingProgramEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<TrainingProgramResponse>>, ProblemHttpResult>> ListMine(
-        ClaimsPrincipal user, HttpContext http, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+        ClaimsPrincipal user, HttpContext http, TrainingProgramsHandler handler, TimeProvider time, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(user.GetAccountId(), out Guid accountId))
         {
             return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([]);
         }
 
-        var account = new MemberAccount(accountId, http.Request.Headers.Authorization.ToString()["Bearer ".Length..]);
+        var account = new MemberAccount(accountId, BearerToken(http));
         MemberList<TrainingProgram> mine = await handler.ListMineAsync(account, cancellationToken).ConfigureAwait(false);
         if (mine.IsMembershipUnavailable)
         {
-            return TypedResults.Problem(
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Membership didn't answer. Try again.",
-                extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = nameof(ConsentOutcome.MembershipUnavailable) });
+            return MemberProblem(ConsentOutcome.MembershipUnavailable);
         }
 
-        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. mine.Items.Select(TrainingProgramResponse.Of)]);
+        return TypedResults.Ok<IReadOnlyList<TrainingProgramResponse>>([.. mine.Items.Select(program => TrainingProgramResponse.ForMember(program, time.GetUtcNow()))]);
+    }
+
+    // A file to keep: the browser saves it under this name instead of showing it
+    private static async Task<Results<Ok<TrainingDataExportResponse>, ProblemHttpResult>> ExportMine(
+        ClaimsPrincipal user, HttpContext http, TrainingProgramsHandler handler, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(user.GetAccountId(), out Guid accountId))
+        {
+            return MemberProblem(ConsentOutcome.NotAMember);
+        }
+
+        (ConsentOutcome outcome, TrainingDataExport? export) = await handler.ExportMineAsync(new MemberAccount(accountId, BearerToken(http)), cancellationToken)
+            .ConfigureAwait(false);
+        if (export is null)
+        {
+            return MemberProblem(outcome);
+        }
+
+        http.Response.Headers.ContentDisposition = "attachment; filename=\"fitlife-traeningsdata.json\"";
+        return TypedResults.Ok(new TrainingDataExportResponse(export.MemberId, export.ExportedAt, [.. export.Programs.Select(program => TrainingProgramResponse.ForMember(program, export.ExportedAt))]));
+    }
+
+    // The member's token, without the Bearer prefix, which Membership gets unchanged
+    private static string BearerToken(HttpContext http)
+    {
+        return http.Request.Headers.Authorization.ToString()["Bearer ".Length..];
+    }
+
+    private static ProblemHttpResult MemberProblem(ConsentOutcome outcome)
+    {
+        (int status, string title) = outcome switch
+        {
+            ConsentOutcome.NotAMember => (StatusCodes.Status404NotFound, "The account is not a member."),
+            _ => (StatusCodes.Status503ServiceUnavailable, "Membership didn't answer. Try again."),
+        };
+        return TrainingProblems.Typed(status, title, outcome.ToString());
     }
 
     // The trainer is the token's account. A staff token always has one; an unreadable id matches no PT-forløb

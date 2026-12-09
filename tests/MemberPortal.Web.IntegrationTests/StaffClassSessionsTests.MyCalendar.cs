@@ -158,5 +158,20 @@ public partial class StaffClassSessionsTests
         {
             throw new NotSupportedException("The calendar withdraws no Samtykke (#1327).");
         }
+
+        public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar writes no træningsdata (#1113).");
+        }
+
+        public Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar writes no helbredsdata (#1113).");
+        }
+
+        public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The calendar exports no træningsdata (#1114).");
+        }
     }
 }

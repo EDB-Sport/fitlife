@@ -5,4 +5,5 @@ namespace MemberPortal.Web.Clients.Training;
 /// <param name="TrainerId">The personlige træner's account id.</param>
 /// <param name="StartedAt">When the trainer started it.</param>
 /// <param name="Sessions">Its træningspas, by start.</param>
-public sealed record TrainingProgramResponse(Guid MemberId, Guid TrainerId, DateTimeOffset StartedAt, IReadOnlyList<TrainingSessionResponse> Sessions);
+/// <param name="Active">Whether it is active, so the Træner sees the member among their active members, not the former ones (#1115).</param>
+public sealed record TrainingProgramResponse(Guid MemberId, Guid TrainerId, DateTimeOffset StartedAt, IReadOnlyList<TrainingSessionResponse> Sessions, bool Active);

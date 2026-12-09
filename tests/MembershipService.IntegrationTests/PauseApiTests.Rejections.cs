@@ -38,6 +38,21 @@ public sealed partial class PauseApiTests
     }
 
     [Test]
+    public async Task Pause_ForFourWholeMonths_Returns409WithItsCode()
+    {
+        // Arrange
+        using HttpClient client = await JoinedClient().ConfigureAwait(false);
+
+        // Act
+        using HttpResponseMessage response = await Pause(client, Iso(NextMonth), Iso(LastDayOf(NextMonth.AddMonths(3)))).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using JsonDocument body = await Body(response).ConfigureAwait(false);
+        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo("PauseTooLong"));
+    }
+
+    [Test]
     public async Task Pause_EndingOnItsStart_Returns409WithItsCode()
     {
         // Arrange

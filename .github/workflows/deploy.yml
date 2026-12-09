@@ -43,6 +43,10 @@ on:
         description: Version of the MCP server image (X.Y.Z). Empty means the newest mcpserver/v* release
         required: false
         type: string
+      training_tag:
+        description: Version of the TrainingService image (X.Y.Z). Empty means the newest trainingservice/v* release
+        required: false
+        type: string
       subscription_id:
         description: Azure subscription id. Empty means the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS
         required: false
@@ -108,9 +112,10 @@ jobs:
           INPUT_UI_TAG: ${{ inputs.ui_tag }}
           INPUT_NOTIFICATION_TAG: ${{ inputs.notification_tag }}
           INPUT_MCP_TAG: ${{ inputs.mcp_tag }}
+          INPUT_TRAINING_TAG: ${{ inputs.training_tag }}
         # The newest <prefix>/vX.Y.Z tag of each image on the released commit's history, or the version typed in
         # by hand. Only X.Y.Z. It sets BOOKING_IMAGE_TAG, MEMBERSHIP_IMAGE_TAG, IDENTITY_IMAGE_TAG,
-        # NOTIFICATION_IMAGE_TAG, MCP_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
+        # NOTIFICATION_IMAGE_TAG, MCP_IMAGE_TAG, TRAINING_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
         # main.bicepparam reads them. Tested by deploy-versions.test.sh.
         run: tools/ci/deploy-versions.sh
 
@@ -154,6 +159,7 @@ jobs:
           MEMBERSHIP_DB_PASSWORD: ${{ secrets.MEMBERSHIP_DB_PASSWORD }}
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           NOTIFICATION_DB_PASSWORD: ${{ secrets.NOTIFICATION_DB_PASSWORD }}
+          TRAINING_DB_PASSWORD: ${{ secrets.TRAINING_DB_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
@@ -177,6 +183,7 @@ jobs:
           MEMBERSHIP_DB_PASSWORD: ${{ secrets.MEMBERSHIP_DB_PASSWORD }}
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           NOTIFICATION_DB_PASSWORD: ${{ secrets.NOTIFICATION_DB_PASSWORD }}
+          TRAINING_DB_PASSWORD: ${{ secrets.TRAINING_DB_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}

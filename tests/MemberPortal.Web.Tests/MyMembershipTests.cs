@@ -362,6 +362,7 @@ public sealed partial class MyMembershipTests : BunitContext
     [TestCase("PauseStartsThisMonth", "Pausen kan tidligst starte den 1. i næste måned.")]
     [TestCase("PauseStartsInsideAMonth", "Pausen skal starte den 1. i en måned.")]
     [TestCase("PauseEndsInsideAMonth", "Pausen skal slutte den sidste dag i en måned.")]
+    [TestCase("PauseTooLong", "Pausen kan højst vare 3 måneder.")]
     [TestCase("MembershipNotActive", "Dit medlemskab er ikke aktivt.")]
     public void MyMembership_WhenThePauseIsRejected_ShowsTheSentenceForTheCode(string code, string sentence)
     {

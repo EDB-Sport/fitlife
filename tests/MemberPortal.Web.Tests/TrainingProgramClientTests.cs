@@ -16,7 +16,7 @@ public sealed class TrainingProgramClientTests
     private static readonly DateTimeOffset Start = new(2026, 12, 10, 17, 0, 0, TimeSpan.Zero);
 
     private static readonly string Programs = $$"""
-        [{"memberId":"{{MemberId}}","trainerId":"{{TrainerId}}","startedAt":"2026-12-05T10:00:00+00:00","sessions":[{"id":"{{SessionId}}","start":"2026-12-10T17:00:00+00:00"}]}]
+        [{"memberId":"{{MemberId}}","trainerId":"{{TrainerId}}","startedAt":"2026-12-05T10:00:00+00:00","sessions":[{"id":"{{SessionId}}","start":"2026-12-10T17:00:00+00:00"}],"active":true}]
         """;
 
     [TestCase("training-programs")]
@@ -46,6 +46,7 @@ public sealed class TrainingProgramClientTests
             Assert.That(gateway.Uris, Is.EqualTo(new[] { new Uri($"https://gateway.test/api/training/{path}") }));
             Assert.That((program.MemberId, program.TrainerId), Is.EqualTo((MemberId, TrainerId)));
             Assert.That(program.Sessions, Is.EqualTo(new[] { new TrainingSessionResponse(SessionId, Start) }));
+            Assert.That(program.Active, Is.True);
         });
     }
 

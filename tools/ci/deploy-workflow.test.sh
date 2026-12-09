@@ -35,7 +35,7 @@ check(set(deploy_on) == {"workflow_dispatch", "workflow_call"},
       "deploy.yml is started only on request: workflow_dispatch (a person or an agent with gh workflow run), or "
       "called by the milestone acceptance run (#694); no push, schedule or workflow_run (#651)")
 dispatch_inputs = (deploy_on.get("workflow_dispatch") or {}).get("inputs") or {}
-version_inputs = ["booking_tag", "membership_tag", "identity_tag", "ui_tag", "notification_tag", "mcp_tag"]
+version_inputs = ["booking_tag", "membership_tag", "identity_tag", "ui_tag", "notification_tag", "mcp_tag", "training_tag"]
 check(all(name in dispatch_inputs for name in version_inputs) and "service_tag" not in dispatch_inputs,
       "a manual deploy can still name the version of each image (the rollback): " + ", ".join(version_inputs))
 check(all(not (dispatch_inputs.get(name) or {}).get("required") for name in version_inputs),

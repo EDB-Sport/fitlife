@@ -283,7 +283,8 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
     /// <summary>
     /// The fields of the pause form (#1108): the first month, and how many whole months, at least one and at most
-    /// <see cref="MaxPauseMonths"/>, so the last day never leaves the calendar.
+    /// <see cref="MaxPauseMonths"/>, the longest pause Membership keeps (#1275), so a number past the calendar never
+    /// reaches the date arithmetic.
     /// </summary>
     internal sealed class PauseForm
     {
@@ -292,10 +293,10 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
 
         [Required(ErrorMessage = MembershipTexts.PauseMonthsRequired)]
         [Range(1, int.MaxValue, ErrorMessage = MembershipTexts.PauseAtLeastOneMonth)]
-        [AtMost(MaxPauseMonths, ErrorMessage = MembershipTexts.PauseAtMostTwelveMonths)]
+        [AtMost(MaxPauseMonths, ErrorMessage = MembershipTexts.PauseAtMostThreeMonths)]
         public int? Months { get; set; }
 
-        // The form's own limit, as many months as the list of first months offers; Membership's rule may be stricter (#1275)
-        private const int MaxPauseMonths = 12;
+        // The longest pause Membership keeps, 3 whole months in a row (#1275, decided in #1125)
+        private const int MaxPauseMonths = 3;
     }
 }

@@ -22,8 +22,9 @@ public sealed class MembershipTextsTests
         {
             Assert.That(MembershipTexts.Paused, Is.EqualTo("Dit medlemskab er sat på pause."));
             Assert.That(MembershipTexts.PauseEnded, Is.EqualTo("Din pause er afsluttet."));
-            Assert.That(MembershipTexts.PauseFromRequired, Is.EqualTo("Vælg den første dag i pausen."));
-            Assert.That(MembershipTexts.PauseToRequired, Is.EqualTo("Vælg den sidste dag i pausen."));
+            Assert.That(MembershipTexts.PauseFromMonthRequired, Is.EqualTo("Vælg den første måned i pausen."));
+            Assert.That(MembershipTexts.PauseMonthsRequired, Is.EqualTo("Skriv, hvor mange måneder pausen varer."));
+            Assert.That(MembershipTexts.PauseAtLeastOneMonth, Is.EqualTo("Pausen skal vare mindst én måned."));
         });
     }
 

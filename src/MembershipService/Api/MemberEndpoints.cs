@@ -20,6 +20,18 @@ public static class MemberEndpoints
     // Joining works without a body. Without this, a request with no content type matches the 404 fallback instead of the route
     private static readonly AcceptsMetadata AnyContentType = new([], typeof(JoinRequest), isOptional: true);
 
+    // Every PauseResult but Paused, and a lost concurrent save
+    private static readonly string[] PauseCodes =
+    [
+        nameof(PauseResult.MembershipNotActive),
+        nameof(PauseResult.PauseStartsInThePast),
+        nameof(PauseResult.PauseEndsBeforeItStarts),
+        nameof(PauseResult.PauseStartsThisMonth),
+        nameof(PauseResult.PauseStartsInsideAMonth),
+        nameof(PauseResult.PauseEndsInsideAMonth),
+        ConcurrentChangeExceptionHandler.Code,
+    ];
+
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
     /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
@@ -51,14 +63,9 @@ public static class MemberEndpoints
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), nameof(PayMembershipResult.PaymentInProgress), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
-            .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
+            .WithSummary("Pauses the membership of the account in the token for whole calendar months, from the 1st of next month at the earliest: from the 1st of a month to the last day of a month, both included")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(
-                StatusCodes.Status409Conflict,
-                nameof(PauseResult.MembershipNotActive),
-                nameof(PauseResult.PauseStartsInThePast),
-                nameof(PauseResult.PauseEndsBeforeItStarts),
-                ConcurrentChangeExceptionHandler.Code));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, PauseCodes));
         members.MapDelete("/me/pause", EndPause)
             .WithName("EndMyPause")
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")

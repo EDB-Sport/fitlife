@@ -50,6 +50,8 @@ try
     builder.Services.AddScoped<ChangePasswordHandler>(); // a logged-in person changes their own password (#1195)
     builder.Services.AddSingleton<IPasswordResetMailSender, SmtpPasswordResetMailSender>(); // reads Smtp:* when it sends (ADR 012)
     builder.Services.AddScoped<CreatePasswordResetLinkHandler>(); // Glemt adgangskode mails a Nulstillingslink (#1097)
+    builder.Services.AddSingleton<PendingPasswordResets>(); // the answer doesn't wait for the mail (#1097)
+    builder.Services.AddHostedService<PasswordResetBackgroundService>(); // makes and mails the link after the answer
     builder.Services.AddScoped<ResetPasswordHandler>(); // the link sets a new password once (#1097)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<TokenWriter>(); // reads Jwt:SigningKey when it writes a token, so the app starts without one

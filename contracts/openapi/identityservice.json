@@ -482,9 +482,9 @@
         "tags": [
           "PasswordReset"
         ],
-        "summary": "Mails a Nulstillingslink, valid for one hour, when an account has the address. The answer is the same whether or not one\nhas, so nobody can find out who is a member.",
+        "summary": "Mails a Nulstillingslink, valid for one hour, when an account has the address. The answer is the same whether or not one\nhas, and it doesn't wait for the mail, so nobody can find out who is a member from what it says or how long it takes.",
         "requestBody": {
-          "description": "Stops the request.",
+          "description": "The e-mail address.",
           "content": {
             "application/json": {
               "schema": {

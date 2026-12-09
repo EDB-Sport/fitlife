@@ -31,8 +31,9 @@ public sealed class PasswordResetApiTests
         // Act
         using HttpResponseMessage response = await client.PostAsJsonAsync(PasswordReset, new { email = Email }).ConfigureAwait(false);
 
-        // Assert
+        // Assert: the mail is sent after the answer
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        await factory.Mail.WaitForMailsAsync(1).ConfigureAwait(false);
         Assert.That(factory.Mail.Mails.Select(mail => mail.Email), Is.EqualTo(new[] { Email }));
         Assert.That(factory.Links.Links.Single().TokenHash, Is.EqualTo(PasswordResetLink.HashToken(factory.Mail.Mails.Single().Token)));
     }
@@ -40,18 +41,41 @@ public sealed class PasswordResetApiTests
     [Test]
     public async Task PostPasswordReset_ForAnAddressWithoutAnAccount_AnswersTheSameAndMailsNothing()
     {
-        // Arrange: the answer for an address with an account, to compare with
+        // Arrange
         using var factory = new IdentityApiFactory();
         using HttpClient client = await ClientWithAccountAsync(factory).ConfigureAwait(false);
-        using HttpResponseMessage known = await client.PostAsJsonAsync(PasswordReset, new { email = Email }).ConfigureAwait(false);
 
-        // Act
+        // Act: the address without an account first; the one with an account, to compare with, is handled after it (in order)
         using HttpResponseMessage unknown = await client.PostAsJsonAsync(PasswordReset, new { email = "nobody@fitlife.example" }).ConfigureAwait(false);
+        using HttpResponseMessage known = await client.PostAsJsonAsync(PasswordReset, new { email = Email }).ConfigureAwait(false);
+        await factory.Mail.WaitForMailsAsync(1).ConfigureAwait(false);
 
         // Assert: nobody can tell from the answer who is a member
         Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
         Assert.That(await unknown.Content.ReadAsStringAsync().ConfigureAwait(false), Is.EqualTo(await known.Content.ReadAsStringAsync().ConfigureAwait(false)));
-        Assert.That(factory.Mail.Mails, Has.Count.EqualTo(1), "Only the address with an account gets a mail.");
+        Assert.That(factory.Mail.Mails.Select(mail => mail.Email), Is.EqualTo(new[] { Email }), "Only the address with an account gets a mail.");
+    }
+
+    [Test]
+    public async Task PostPasswordReset_WhileTheMailServerHoldsTheMail_Returns202WithoutWaitingForIt()
+    {
+        // Arrange: a mail server that doesn't answer; an answer that waited for it would take longer only for a member
+        using var factory = new IdentityApiFactory();
+        using HttpClient client = await ClientWithAccountAsync(factory).ConfigureAwait(false);
+        factory.Mail.Hold();
+        try
+        {
+            // Act
+            using HttpResponseMessage response = await client.PostAsJsonAsync(PasswordReset, new { email = Email }).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+
+            // Assert
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+            Assert.That(factory.Mail.Mails, Is.Empty, "The mail is still held.");
+        }
+        finally
+        {
+            factory.Mail.Release();
+        }
     }
 
     [Test]
@@ -152,9 +176,9 @@ public sealed class PasswordResetApiTests
         using HttpClient client = await ClientWithAccountAsync(factory).ConfigureAwait(false);
         int linesBefore = factory.Logs.Lines.Count();
 
-        // Act: a link is mailed and used, and a request for an address without an account
-        string token = await MailedTokenAsync(factory, client).ConfigureAwait(false);
+        // Act: a request for an address without an account, and a link mailed (handled after it, in order) and used
         using HttpResponseMessage unknown = await client.PostAsJsonAsync(PasswordReset, new { email = "nobody@fitlife.example" }).ConfigureAwait(false);
+        string token = await MailedTokenAsync(factory, client).ConfigureAwait(false);
         using HttpResponseMessage confirmed = await client.PostAsJsonAsync(Confirm, new { token, newPassword = NewPassword }).ConfigureAwait(false);
 
         // Assert
@@ -176,8 +200,10 @@ public sealed class PasswordResetApiTests
 
     private static async Task<string> MailedTokenAsync(IdentityApiFactory factory, HttpClient client)
     {
+        int mailsBefore = factory.Mail.Mails.Count;
         using HttpResponseMessage response = await client.PostAsJsonAsync(PasswordReset, new { email = Email }).ConfigureAwait(false);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        await factory.Mail.WaitForMailsAsync(mailsBefore + 1).ConfigureAwait(false);
         return factory.Mail.Mails.Last().Token;
     }
 

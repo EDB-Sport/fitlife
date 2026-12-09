@@ -150,6 +150,11 @@ public sealed class MyNotificationsTests : IDisposable
             ];
             return Task.FromResult(entries);
         }
+
+        public Task<ClientResult<int>> SendFromTrainerAsync(Guid? memberId, string text, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The member's own page sends nothing.");
+        }
     }
 
     private sealed class PortalFactory : WebApplicationFactory<Program>

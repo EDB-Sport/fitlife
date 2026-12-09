@@ -3,6 +3,7 @@ using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Clients.Notification;
 using MemberPortal.Web.Clients.Training;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,7 +21,7 @@ namespace MemberPortal.Web.IntegrationTests;
 /// </summary>
 [TestFixture]
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // a new portal and cookie jar per test
-public sealed class TrainingProgramPagesTests : IDisposable
+public sealed partial class TrainingProgramPagesTests : IDisposable
 {
     private const string Password = "hemmelig-adgangskode";
     private const string StaffPage = "/personale/pt-forloeb";
@@ -84,7 +85,7 @@ public sealed class TrainingProgramPagesTests : IDisposable
     public async Task StaffPage_TilfoejTraeningspas_WithTheFieldsTheBrowserSends_AddsItAtTheEnteredTime()
     {
         // Arrange: a PT-forløb with Anna, so the form is on the page
-        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [])];
+        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
 
         // Act
@@ -107,7 +108,7 @@ public sealed class TrainingProgramPagesTests : IDisposable
     public async Task MemberPage_AsAMember_ShowsTheirPtForloeb()
     {
         // Arrange
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [])];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
 
         // Act
@@ -249,6 +250,25 @@ public sealed class TrainingProgramPagesTests : IDisposable
 
         public List<(Guid MemberId, DateTimeOffset Start)> AddedSessions { get; } = [];
 
+        public List<(Guid MemberId, Guid SessionId, TrainingData Data)> RecordedTrainingData { get; } = [];
+
+        public List<(Guid MemberId, Guid SessionId, HealthData Data)> RecordedHealthData { get; } = [];
+
+        public byte[] Export { get; set; } = [];
+
+        public Exception? ExportFailure { get; set; }
+
+        public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (ExportFailure is not null)
+            {
+                return Task.FromException<byte[]>(ExportFailure);
+            }
+
+            return Task.FromResult(Export);
+        }
+
         public Task<IReadOnlyList<TrainingProgramResponse>> GetTrainersTrainingProgramsAsync(CancellationToken cancellationToken)
         {
             Calls++;
@@ -270,6 +290,18 @@ public sealed class TrainingProgramPagesTests : IDisposable
         public Task<ClientResult<int?>> AddTrainingSessionAsync(Guid memberId, DateTimeOffset start, CancellationToken cancellationToken)
         {
             AddedSessions.Add((memberId, start));
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+        {
+            RecordedTrainingData.Add((memberId, sessionId, data));
+            return Task.FromResult(ClientResult.Ok<int?>(null));
+        }
+
+        public Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+        {
+            RecordedHealthData.Add((memberId, sessionId, data));
             return Task.FromResult(ClientResult.Ok<int?>(null));
         }
 
@@ -297,6 +329,8 @@ public sealed class TrainingProgramPagesTests : IDisposable
 
         public FakeTraining Training { get; } = new();
 
+        public FakeNotification Notifications { get; } = new();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureTestServices(services =>
@@ -304,6 +338,7 @@ public sealed class TrainingProgramPagesTests : IDisposable
                 services.AddSingleton<IIdentityClient>(Identity);
                 services.AddSingleton<IMembershipClient>(Membership);
                 services.AddSingleton<ITrainingClient>(Training);
+                services.AddSingleton<INotificationClient>(Notifications);
             });
         }
     }

@@ -52,6 +52,7 @@ try
     builder.Services.AddScoped<MyConsentsHandler>();
     builder.Services.AddScoped<ReadHealthDataHandler>();
     builder.Services.AddScoped<TrainingProgramsHandler>();
+    builder.Services.AddScoped<TrainingSessionDataHandler>();
 
     WebApplication app = builder.Build();
 
@@ -78,6 +79,7 @@ try
 
     // A Træner's PT-forløb with a member, and its træningspas (#1331)
     app.MapTrainingProgramEndpoints();
+    app.MapTrainingSessionDataEndpoints();
 
     // A path with no endpoint answers 404, not 401 (#440)
     app.MapFitLifeNotFoundFallback();

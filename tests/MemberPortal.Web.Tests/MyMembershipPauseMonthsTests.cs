@@ -68,9 +68,10 @@ public sealed class MyMembershipPauseMonthsTests : BunitContext
         Assert.That(cut.Find(".validation-message").TextContent.Trim(), Is.EqualTo("Pausen skal vare mindst én måned."));
     }
 
+    [TestCase("4")]
     [TestCase("13")]
     [TestCase("99999")]
-    public void PauseForm_ForMoreThanTwelveMonths_ShowsTheMessageAndDoesNotAskMembership(string months)
+    public void PauseForm_ForMoreThanThreeMonths_ShowsTheMessageAndDoesNotAskMembership(string months)
     {
         // Arrange: a number so large that its last day would be past the year 9999 must not reach the date arithmetic
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
@@ -82,22 +83,21 @@ public sealed class MyMembershipPauseMonthsTests : BunitContext
 
         // Assert
         Assert.That(_membership.PauseRequest, Is.Null);
-        Assert.That(cut.Find(".validation-message").TextContent.Trim(), Is.EqualTo("Pausen kan højst vare 12 måneder."));
+        Assert.That(cut.Find(".validation-message").TextContent.Trim(), Is.EqualTo("Pausen kan højst vare 3 måneder."));
     }
 
     [Test]
-    public void PauseForm_ForTwelveMonths_SendsTheLastDayOfTheTwelfthMonth()
+    public void PauseForm_OffersAtMostThreeMonthsInTheNumberOfMonthsField()
     {
-        // Arrange
+        // Act: the field itself is limited to the longest pause Membership keeps (#1275)
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
-        cut.Find("#pause-from-month").Change("2026-12-01");
-        cut.Find("#pause-months").Change("12");
-
-        // Act
-        cut.Find("form.pause").Submit();
 
         // Assert
-        Assert.That(_membership.PauseRequest, Is.EqualTo(new PauseRequest(new DateOnly(2026, 12, 1), new DateOnly(2027, 11, 30))));
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#pause-months").GetAttribute("min"), Is.EqualTo("1"));
+            Assert.That(cut.Find("#pause-months").GetAttribute("max"), Is.EqualTo("3"));
+        });
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

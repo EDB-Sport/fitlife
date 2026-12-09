@@ -12,8 +12,27 @@ namespace NotificationService.Models;
 /// <param name="Kind">The event it is about, by name, e.g. <c>ReservationMade</c>.</param>
 /// <param name="Text">What the member is told.</param>
 /// <param name="OccurredAt">When it was sent.</param>
-public sealed record Notification(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt)
+/// <param name="SentBy">The account id of the personlig træner who wrote it (#1118); null for one about an event.</param>
+public sealed record Notification(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt, string? SentBy = null)
 {
+    /// <summary>The kind of a Notifikation a personlig træner writes to their member (#1118).</summary>
+    public const string TrainerNotificationKind = "TrainerNotification";
+
+    /// <summary>The most characters a trainer's text may have (#1118).</summary>
+    public const int TrainerTextMaxLength = 500;
+
+    /// <summary>A Notifikation a personlig træner wrote to one of their members (#1118).</summary>
+    /// <param name="sendingId">One id per send, shared by every member it went to: one notification per member and send.</param>
+    /// <param name="trainerAccountId">The trainer who wrote it.</param>
+    /// <param name="memberId">The member it is for.</param>
+    /// <param name="text">The trainer's text, as written.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member, which says who sent it.</returns>
+    public static Notification FromTrainer(Guid sendingId, Guid trainerAccountId, Guid memberId, string text, DateTimeOffset occurredAt)
+    {
+        return new Notification($"trainer-notification:{sendingId}:{memberId}", memberId.ToString(), TrainerNotificationKind, text, occurredAt, trainerAccountId.ToString());
+    }
+
     /// <summary>Whether it is about one of Booking's events: all that a Træner reads of a member's Notifikationslog (#1278).</summary>
     /// <returns>True for a reservation, a cancelled reservation, and a cancelled or changed class session.</returns>
     public bool IsFromBooking()

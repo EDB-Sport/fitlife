@@ -22,4 +22,15 @@ public interface INotificationClient
     /// <returns>The member's notifications, in Notification's order, newest first.</returns>
     /// <exception cref="NotificationUnavailableException">Notification answered an error, a body that isn't a list, or nothing.</exception>
     Task<IReadOnlyList<NotificationResponse>> GetMineAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A personlig træner's own Notifikation (#1118): <c>POST api/notification/notifications/from-trainer</c> with the
+    /// cookie's token, to one of the trainer's members, or to all their active members.
+    /// </summary>
+    /// <param name="memberId">The member, or null for all the trainer's active members.</param>
+    /// <param name="text">The trainer's text.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>Ok with how many members got it, or a problem with Notification's <c>code</c>.</returns>
+    /// <exception cref="NotificationUnavailableException">Notification can't be reached, or answered something else.</exception>
+    Task<ClientResult<int>> SendFromTrainerAsync(Guid? memberId, string text, CancellationToken cancellationToken);
 }

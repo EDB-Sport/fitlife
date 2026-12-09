@@ -26,6 +26,9 @@ internal sealed class FakeTrainingClient : ITrainingClient
     /// <summary>The member's own PT-forløb (#1331).</summary>
     public IReadOnlyList<TrainingProgramResponse> MyPrograms { get; set; } = [];
 
+    /// <summary>The file <see cref="GetMyTrainingDataExportAsync"/> answers with (#1114).</summary>
+    public byte[] Export { get; set; } = [];
+
     public ClientResult<int?> StartAnswer { get; set; } = ClientResult.Ok<int?>(null);
 
     public ClientResult<int?> AddSessionAnswer { get; set; } = ClientResult.Ok<int?>(null);
@@ -35,6 +38,16 @@ internal sealed class FakeTrainingClient : ITrainingClient
 
     /// <summary>The træningspas the page added: the member's PT-forløb and the start.</summary>
     public List<(Guid MemberId, DateTimeOffset Start)> AddedSessions { get; } = [];
+
+    public ClientResult<int?> TrainingDataAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    public ClientResult<int?> HealthDataAnswer { get; set; } = ClientResult.Ok<int?>(null);
+
+    /// <summary>The træningsdata the page wrote (#1113): the member's PT-forløb, the træningspas and the data.</summary>
+    public List<(Guid MemberId, Guid SessionId, TrainingData Data)> RecordedTrainingData { get; } = [];
+
+    /// <summary>The helbredsdata the page wrote (#1113).</summary>
+    public List<(Guid MemberId, Guid SessionId, HealthData Data)> RecordedHealthData { get; } = [];
 
     public Task<IReadOnlyList<AvailableTimeResponse>> GetMyAvailableTimesAsync(CancellationToken cancellationToken)
     {
@@ -108,5 +121,37 @@ internal sealed class FakeTrainingClient : ITrainingClient
 
         AddedSessions.Add((memberId, start));
         return Task.FromResult(AddSessionAnswer);
+    }
+
+    public Task<ClientResult<int?>> RecordTrainingDataAsync(Guid memberId, Guid sessionId, TrainingData data, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        RecordedTrainingData.Add((memberId, sessionId, data));
+        return Task.FromResult(TrainingDataAnswer);
+    }
+
+    public Task<ClientResult<int?>> RecordHealthDataAsync(Guid memberId, Guid sessionId, HealthData data, CancellationToken cancellationToken)
+    {
+        if (PostFailure is not null)
+        {
+            return Task.FromException<ClientResult<int?>>(PostFailure);
+        }
+
+        RecordedHealthData.Add((memberId, sessionId, data));
+        return Task.FromResult(HealthDataAnswer);
+    }
+
+    public Task<byte[]> GetMyTrainingDataExportAsync(CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<byte[]>(Failure);
+        }
+
+        return Task.FromResult(Export);
     }
 }

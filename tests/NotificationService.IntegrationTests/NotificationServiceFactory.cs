@@ -19,6 +19,9 @@ public sealed class NotificationServiceFactory(ILoggerProvider? logs = null) : W
     /// <summary>Gets what Membership answers; <c>GET /notifications/mine</c> asks it who the token's account is (#1028).</summary>
     internal FakeMembershipClient Membership { get; } = new();
 
+    /// <summary>Gets what Training answers; <c>POST /notifications/from-trainer</c> asks it who the trainer's members are (#1118).</summary>
+    internal FakeTrainingClient Training { get; } = new();
+
     /// <summary>
     /// Waits until the service consumes every event it subscribes to, as /health requires (#647). Start the host first, e.g. with
     /// <c>CreateClient()</c>.
@@ -62,7 +65,12 @@ public sealed class NotificationServiceFactory(ILoggerProvider? logs = null) : W
             .UseSetting("MongoDb:AuthSource", "admin");
 
         // Membership is not part of this stack: the fake answers the lookup behind GET /notifications/mine (#1028)
-        builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<IMembershipClient>(Membership)));
+        // Training is not part of it either: the fake answers who a trainer's members are, for POST /notifications/from-trainer (#1118)
+        builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IMembershipClient>(Membership));
+            services.Replace(ServiceDescriptor.Singleton<ITrainingClient>(Training));
+        });
         if (logs is not null)
         {
             builder.ConfigureServices(services => services.AddSingleton(logs));

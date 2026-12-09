@@ -35,6 +35,32 @@ public sealed class MongoTrainingProgramRepositoryTests
     }
 
     [Test]
+    public async Task SaveAsync_ATrainingSessionWithItsTrainingDataAndHealthData_IsFoundWithBoth()
+    {
+        // Arrange (#1113)
+        var programs = new MongoTrainingProgramRepository(MongoDbFixture.NewDatabase());
+        var program = TrainingProgram.Start(Guid.NewGuid(), Guid.NewGuid(), Now);
+        var sessionId = Guid.NewGuid();
+        program.AddSession(sessionId, program.TrainerId, Now.AddDays(1));
+        TrainingData trainingData = TrainingData.Of([new Exercise("Squat", 3, 8, 62.5m), new Exercise("Armstrækninger", 2, 12, 0m)], "Godt pas")
+            ?? throw new InvalidOperationException("Two complete exercises are træningsdata.");
+        HealthData healthData = HealthData.Of(pulse: 138, weight: null) ?? throw new InvalidOperationException("A pulse is helbredsdata.");
+        program.RecordTrainingData(sessionId, program.TrainerId, trainingData);
+        program.RecordHealthData(sessionId, program.TrainerId, healthData, Consent.Give(program.MemberId, program.TrainerId, Now));
+
+        // Act
+        await programs.SaveAsync(program, CancellationToken.None).ConfigureAwait(false);
+        TrainingProgram found = await Read(programs, program).ConfigureAwait(false);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(found.Sessions.Single().TrainingData, Is.EqualTo(trainingData));
+            Assert.That(found.Sessions.Single().HealthData, Is.EqualTo(healthData));
+        });
+    }
+
+    [Test]
     public async Task SaveAsync_ASecondNewProgramForTheSameMemberAndTrainer_IsAConflict()
     {
         // Arrange

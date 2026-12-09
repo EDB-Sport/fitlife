@@ -159,6 +159,9 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
         /// <summary>Missing in a document stored before #946: then null, no payment in progress.</summary>
         public DateTimeOffset? PaymentStartedAt { get; init; }
 
+        /// <summary>Missing in a document stored before #1335: then null, and a token without a staff role ends it as before (#1162).</summary>
+        public DateTimeOffset? StaffSince { get; init; }
+
         /// <summary>Raised by each save (#945); missing in a document stored before, which reads as 0.</summary>
         public int Version { get; init; }
 
@@ -186,6 +189,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 PaymentMissingSince = membership.PaymentMissingSince,
                 PaymentDeadlineAnnounced = membership.PaymentDeadlineAnnounced,
                 PaymentStartedAt = membership.PaymentStartedAt,
+                StaffSince = membership.StaffSince,
             };
         }
 
@@ -202,6 +206,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             membership.RestoreLastTrainingDay(LastTrainingDay);
             membership.RestorePaymentDeadline(PaymentMissingSince, PaymentDeadlineAnnounced);
             membership.RestorePaymentStarted(PaymentStartedAt);
+            membership.RestoreStaffSince(StaffSince);
             membership.Version = Version;
             return membership;
         }

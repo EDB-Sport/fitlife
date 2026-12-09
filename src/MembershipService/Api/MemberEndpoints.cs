@@ -323,8 +323,8 @@ public static class MemberEndpoints
 
     // Staff are always members, free of charge (#1140): the first time a Træner or Admin looks up their own membership, they get
     // a Personalemedlemskab, so they never have to join through Bliv medlem. An account that is a member already keeps its own.
-    // An account whose token holds neither role any more loses the Personalemedlemskab that day (#1162). Only ever with the
-    // account's own token: staff looking up another account change nothing
+    // An account whose token holds neither role any more loses the Personalemedlemskab that day (#1162), unless the token was
+    // written before it started (#1335). Only ever with the account's own token: staff looking up another account change nothing
     private static async Task FollowTheStaffRoleAsync(ClaimsPrincipal user, StaffRoleFollowers staffRole, CancellationToken cancellationToken)
     {
         if (IsStaff(user))
@@ -333,7 +333,7 @@ public static class MemberEndpoints
             return;
         }
 
-        await staffRole.EndStaffMembership.HandleAsync(user.GetAccountId(), cancellationToken).ConfigureAwait(false);
+        await staffRole.EndStaffMembership.HandleAsync(user.GetAccountId(), TokenIssuedAt.Read(user), cancellationToken).ConfigureAwait(false);
     }
 
     // The pause period is named while it is running or still to come, so Booking can refuse a class session inside it (#536)

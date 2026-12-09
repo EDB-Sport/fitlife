@@ -13,7 +13,8 @@ namespace MemberPortal.Web.Components.Pages.Staff;
 /// The staff page <c>/personale/pt-forloeb</c> (#1331): the Træner's own PT-forløb in Training, each with its træningspas, a
 /// form that starts one with a member and a form that adds a træningspas. The member is chosen by e-mail address as on
 /// <see cref="NotificationLog"/> (#894): Identity lists the accounts and Membership maps the chosen one to its member id. The
-/// times are entered and shown as on the other staff pages (<see cref="StaffTime"/>).
+/// times are entered and shown as on the other staff pages (<see cref="StaffTime"/>). Above them the Træner's members are in
+/// two lists, active and former as Training says (#1115), each linking to the member's PT-forløb on the page.
 /// </summary>
 /// <param name="trainingClient">Training, through the gateway, with the cookie's token.</param>
 /// <param name="identityClient">Identity, for the accounts with the role Medlem.</param>
@@ -24,6 +25,13 @@ public partial class StaffTrainingPrograms(ITrainingClient trainingClient, IIden
     private const string StartFormName = "start-pt-forloeb";
 
     private const string SessionFormName = "tilfoej-traeningspas";
+
+    // The two lists of members (#1115): the active ones first, then the former
+    private static readonly (string Id, string Heading, string Empty, bool Active)[] MemberLists =
+    [
+        ("active-members", StaffTexts.ActiveMembersHeading, StaffTexts.NoActiveMembers, true),
+        ("former-members", StaffTexts.FormerMembersHeading, StaffTexts.NoFormerMembers, false),
+    ];
 
     [SupplyParameterFromForm(FormName = StartFormName, Name = nameof(StartFields))]
     private StartForm? StartFormValues { get; set; }
@@ -84,6 +92,12 @@ public partial class StaffTrainingPrograms(ITrainingClient trainingClient, IIden
             // The list still works: each member is then shown without a name
             Names = new Dictionary<Guid, string>();
         }
+    }
+
+    // The id of a member's PT-forløb on the page, which the lists link to
+    private static string ProgramAnchor(Guid memberId)
+    {
+        return $"pt-forloeb-{memberId}";
     }
 
     private string MemberName(Guid memberId)

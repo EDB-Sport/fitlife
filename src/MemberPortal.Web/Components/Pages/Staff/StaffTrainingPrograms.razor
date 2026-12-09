@@ -69,9 +69,35 @@
         </section>
     }
 
+    @if (Programs is { Count: > 0 })
+    {
+        @foreach ((string id, string heading, string empty, bool active) in MemberLists)
+        {
+            IReadOnlyList<Guid> members = [.. Programs.Where(program => program.Active == active).Select(program => program.MemberId)];
+            <section id="@id" class="card mb-4">
+                <div class="card-body">
+                    <h2>@heading</h2>
+                    @if (members.Count == 0)
+                    {
+                        <p>@empty</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (Guid memberId in members)
+                            {
+                                <li><a href="#@ProgramAnchor(memberId)">@MemberName(memberId)</a></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        }
+    }
+
     @foreach (TrainingProgramResponse program in Programs ?? [])
     {
-        <section class="training-program card mb-3">
+        <section id="@ProgramAnchor(program.MemberId)" class="training-program card mb-3">
             <div class="card-body">
                 <h2>@MemberName(program.MemberId)</h2>
                 @if (program.Sessions.Count == 0)

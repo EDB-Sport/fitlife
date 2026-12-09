@@ -39,7 +39,7 @@ public sealed class TrainingProgramActiveEndpointTests
         using HttpResponseMessage listed = await trainer.GetAsync(ProgramsUri).ConfigureAwait(false);
 
         // Assert
-        using JsonDocument body = JsonDocument.Parse(await listed.Content.ReadAsStringAsync().ConfigureAwait(false));
+        using var body = JsonDocument.Parse(await listed.Content.ReadAsStringAsync().ConfigureAwait(false));
         var active = body.RootElement.EnumerateArray()
             .ToDictionary(program => program.GetProperty("memberId").GetGuid(), program => program.GetProperty("active").GetBoolean());
         Assert.That(active, Is.EquivalentTo(new Dictionary<Guid, bool> { [newMember] = true, [formerMember] = false }));

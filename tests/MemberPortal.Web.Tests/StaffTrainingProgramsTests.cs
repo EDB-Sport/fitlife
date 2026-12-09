@@ -29,6 +29,8 @@ public sealed class StaffTrainingProgramsTests : BunitContext
     private static readonly TrainingProgramResponse BosProgram = new(BoMember, Louise, new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero), [], Active: false);
 
     private static readonly string[] AnnasSession = ["10-12-2026 17:00"];
+    private static readonly string[] OnlyAnna = ["Anna Hansen"];
+    private static readonly string[] OnlyBo = ["Bo Berg"];
     private static readonly string[] ChooseOrAnna = [StaffTexts.ChooseMember, "anna@fitlife.test"];
 
     private readonly FakeTrainingClient _training = new();
@@ -235,9 +237,9 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find("#active-members h2").TextContent, Is.EqualTo(StaffTexts.ActiveMembersHeading));
-            Assert.That(cut.FindAll("#active-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(new[] { "Anna Hansen" }));
+            Assert.That(cut.FindAll("#active-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(OnlyAnna));
             Assert.That(cut.Find("#former-members h2").TextContent, Is.EqualTo(StaffTexts.FormerMembersHeading));
-            Assert.That(cut.FindAll("#former-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(new[] { "Bo Berg" }));
+            Assert.That(cut.FindAll("#former-members li").Select(member => member.TextContent.Trim()), Is.EqualTo(OnlyBo));
         });
     }
 
@@ -251,7 +253,7 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         IRenderedComponent<StaffTrainingPrograms> cut = Render<StaffTrainingPrograms>();
 
         // Assert
-        string target = cut.Find("#active-members a").GetAttribute("href")!;
+        string? target = cut.Find("#active-members a").GetAttribute("href");
         Assert.Multiple(() =>
         {
             Assert.That(target, Is.EqualTo($"#pt-forloeb-{AnnaMember}"));

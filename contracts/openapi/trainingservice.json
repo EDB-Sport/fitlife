@@ -517,7 +517,7 @@
         "tags": [
           "TrainingPrograms"
         ],
-        "summary": "The PT-forløb of the Træner behind the token, the first started first",
+        "summary": "The PT-forløb of the Træner behind the token, the first started first, each active or former",
         "operationId": "ListTrainersTrainingPrograms",
         "responses": {
           "200": {
@@ -1307,7 +1307,8 @@
           "memberId",
           "trainerId",
           "startedAt",
-          "sessions"
+          "sessions",
+          "active"
         ],
         "type": "object",
         "properties": {
@@ -1332,9 +1333,13 @@
               "$ref": "#/components/schemas/TrainingSessionResponse"
             },
             "description": "Its træningspas, by start."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether it is active: started, or with a træningspas, less than four weeks ago or later; otherwise former (#1115)."
           }
         },
-        "description": "A PT-forløb with its træningspas, by start (#1331)."
+        "description": "A PT-forløb with its træningspas, by start (#1331), and whether it is active (#1115)."
       },
       "TrainingSessionResponse": {
         "required": [

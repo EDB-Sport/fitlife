@@ -1,6 +1,7 @@
 using Bunit;
 using MemberPortal.Web.Clients.Identity;
 using MemberPortal.Web.Components.Pages.Account;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MemberPortal.Web.Tests;
@@ -24,6 +25,46 @@ public sealed class LogInTests : BunitContext
         Assert.That(cut.Find("label[for=password]").TextContent, Is.EqualTo("Adgangskode"));
         Assert.That(cut.Find("#password").GetAttribute("type"), Is.EqualTo("password"));
         Assert.That(cut.Find("button[type=submit]").TextContent, Is.EqualTo("Log ind"));
+    }
+
+    [Test]
+    public void LogIn_LinksToGlemtAdgangskode()
+    {
+        // Arrange (#1098)
+        Services.AddSingleton<IIdentityClient>(new FakeIdentityClient(token: null));
+
+        // Act
+        IRenderedComponent<LogIn> cut = Render<LogIn>();
+
+        // Assert
+        Assert.That(cut.Find("a[href='/glemt-adgangskode']").TextContent, Is.EqualTo("Glemt adgangskode?"));
+    }
+
+    [Test]
+    public void LogIn_AfterANewPasswordWasSet_SaysSoAsAStatus()
+    {
+        // Arrange (#1098: /nulstil-adgangskode sends the person here)
+        Services.AddSingleton<IIdentityClient>(new FakeIdentityClient(token: null));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/log-ind?nulstillet=true");
+
+        // Act
+        IRenderedComponent<LogIn> cut = Render<LogIn>();
+
+        // Assert
+        Assert.That(cut.Find("[role=status]").TextContent.Trim(), Is.EqualTo("Din adgangskode er nulstillet. Log ind med den nye."));
+    }
+
+    [Test]
+    public void LogIn_OpenedPlainly_ShowsNoStatus()
+    {
+        // Arrange
+        Services.AddSingleton<IIdentityClient>(new FakeIdentityClient(token: null));
+
+        // Act
+        IRenderedComponent<LogIn> cut = Render<LogIn>();
+
+        // Assert
+        Assert.That(cut.FindAll("[role=status]"), Is.Empty);
     }
 
     [Test]

@@ -26,7 +26,7 @@ param dockerHubToken string
 @description('A service of the group.')
 type service = {
   @description('Its bounded context, which Nginx routes /api/<context>/ to, or mcp: the MCP server, which Nginx routes /mcp to.')
-  context: 'booking' | 'membership' | 'identity' | 'notification' | 'mcp'
+  context: 'booking' | 'membership' | 'identity' | 'notification' | 'training' | 'mcp'
 
   @description('Its Docker Hub repository, without a tag, e.g. albertarnason/bookingservice.')
   image: string
@@ -109,6 +109,11 @@ param identityDbPassword string
 @secure()
 @minLength(1)
 param notificationDbPassword string
+
+@description('Password of the MongoDB user training-svc, which can reach only the training database.')
+@secure()
+@minLength(1)
+param trainingDbPassword string
 
 @description('RabbitMQ password of rabbitmqUsername.')
 @secure()
@@ -209,6 +214,7 @@ module containers 'modules/containers.bicep' = {
     membershipDbPassword: membershipDbPassword
     identityDbPassword: identityDbPassword
     notificationDbPassword: notificationDbPassword
+    trainingDbPassword: trainingDbPassword
     rabbitmqPassword: rabbitmqPassword
     vaultRootToken: vaultRootToken
     jwtSigningKey: jwtSigningKey

@@ -23,6 +23,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
 
     private const string MyMembershipPath = "api/membership/members/me";
 
+    private const string FirstFeePath = "api/membership/members/first-fee";
+
     // The payment mock's declined example (tests/postman/mocks/payment-provider.mock.postman_collection.json) and the header
     // it is picked by; Membership forwards the header only in compose (#901)
     private const string MockResponseNameHeader = "x-mock-response-name";
@@ -30,6 +32,8 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     private const string DeclinedChargeExample = "charge-declined";
 
     private const string AccountIsAlreadyAMemberCode = "AccountIsAlreadyAMember";
+
+    private const string EndedMembershipOwesFeeCode = "EndedMembershipOwesFee";
 
     private const string PaymentPath = "api/membership/members/me/payment";
 
@@ -58,10 +62,18 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Conflict
-                && string.Equals(await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false), AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
+            if (response.StatusCode == HttpStatusCode.Conflict)
             {
-                return JoinMembershipAnswer.AlreadyAMember;
+                string? code = await ProblemDetailsReader.ReadCodeAsync(response, cancellationToken).ConfigureAwait(false);
+                if (string.Equals(code, AccountIsAlreadyAMemberCode, StringComparison.Ordinal))
+                {
+                    return JoinMembershipAnswer.AlreadyAMember;
+                }
+
+                if (string.Equals(code, EndedMembershipOwesFeeCode, StringComparison.Ordinal))
+                {
+                    return JoinMembershipAnswer.EndedMembershipOwesFee;
+                }
             }
 
             response.EnsureSuccessStatusCode();
@@ -108,6 +120,27 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
         }
 
         return request;
+    }
+
+    /// <inheritdoc />
+    public async Task<FirstFeeResponse?> GetFirstFeeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri(FirstFeePath, UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return await response.Content.ReadFromJsonAsync<FirstFeeResponse>(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is JsonException or HttpRequestException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // Only a sentence on /bliv-medlem depends on it: the form works without
+            return null;
+        }
     }
 
     /// <inheritdoc />
@@ -249,18 +282,25 @@ public sealed class MembershipClient(HttpClient http) : IMembershipClient
     public async Task<ClientResult<MyMembershipResponse>> PauseAsync(PauseRequest request, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(PausePath, UriKind.Relative)) { Content = JsonContent.Create(request) };
-        return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<ClientResult<MyMembershipResponse>> EndPauseAsync(CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(PausePath, UriKind.Relative));
-        return await SendPauseAsync(message, cancellationToken).ConfigureAwait(false);
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
-    // Both pause calls answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
-    private async Task<ClientResult<MyMembershipResponse>> SendPauseAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(CancellationPath, UriKind.Relative));
+        return await SendMembershipChangeAsync(message, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The pause calls and taking a cancellation back answer the same way: 200 with the membership, 409 with a code, 400 or 404 without one
+    private async Task<ClientResult<MyMembershipResponse>> SendMembershipChangeAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try
         {

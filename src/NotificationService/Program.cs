@@ -40,6 +40,7 @@ try
 
     // The member behind the token's account (#1028), for GET /notifications/mine
     builder.Services.AddMembershipClient();
+    builder.Services.AddScoped<GetDeliveryLogQueryHandler>();
     builder.Services.AddScoped<GetMyNotificationsQueryHandler>();
 
     // ReservationMade from Booking (#191): one notification per reservation, stored so a redelivery is skipped
@@ -61,6 +62,8 @@ try
     builder.Services.AddEventConsumer<MembershipPaused>("notification");
     builder.Services.AddScoped<IEventSubscriber<MembershipCancelled>, MembershipCancelledSubscriber>();
     builder.Services.AddEventConsumer<MembershipCancelled>("notification");
+    builder.Services.AddScoped<IEventSubscriber<MembershipCancellationWithdrawn>, MembershipCancellationWithdrawnSubscriber>();
+    builder.Services.AddEventConsumer<MembershipCancellationWithdrawn>("notification");
     builder.Services.AddScoped<IEventSubscriber<PaymentFailed>, PaymentFailedSubscriber>();
     builder.Services.AddEventConsumer<PaymentFailed>("notification");
 

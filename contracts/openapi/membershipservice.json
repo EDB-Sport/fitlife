@@ -5,6 +5,27 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/members/first-fee": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "What the first fee at Indmeldelse costs today, pro rata for the days left of the month, and the monthly fee after it",
+        "operationId": "GetFirstFee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstFeeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/members/names": {
       "get": {
         "tags": [
@@ -194,7 +215,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "AccountIsAlreadyAMember"
+                            "AccountIsAlreadyAMember",
+                            "EndedMembershipOwesFee"
                           ],
                           "type": "string",
                           "description": "What went wrong, for a client to switch on. The title is for a person and may change."
@@ -334,7 +356,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "Pauses the membership of the account in the token from one day to another, both included",
+        "summary": "Pauses the membership of the account in the token for whole calendar months, from the 1st of next month at the earliest: from the 1st of a month to the last day of a month, both included",
         "operationId": "PauseMyMembership",
         "requestBody": {
           "content": {
@@ -390,6 +412,9 @@
                             "MembershipNotActive",
                             "PauseStartsInThePast",
                             "PauseEndsBeforeItStarts",
+                            "PauseStartsThisMonth",
+                            "PauseStartsInsideAMonth",
+                            "PauseEndsInsideAMonth",
                             "ConcurrentChange"
                           ],
                           "type": "string",
@@ -510,11 +535,92 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Takes back the cancellation of the membership of the account in the token, up to and including the last training day: it is Aktiv again, or Betaling mangler when a fee is owed",
+        "operationId": "WithdrawMyCancellation",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoCancellationToWithdraw",
+                            "LastTrainingDayPassed",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
   "components": {
     "schemas": {
+      "FirstFeeResponse": {
+        "required": [
+          "firstFeeDkk",
+          "monthlyFeeDkk"
+        ],
+        "type": "object",
+        "properties": {
+          "firstFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The first fee for a member who joins today, pro rata for the days left of the month, in Danish kroner.",
+            "format": "double"
+          },
+          "monthlyFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The full monthly fee charged on the 1st of each month after it (Opkrævning), in Danish kroner.",
+            "format": "double"
+          }
+        },
+        "description": "What joining costs today (#1294): the first fee at Indmeldelse, and the monthly fee after it."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {

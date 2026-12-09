@@ -252,7 +252,7 @@ public sealed class OpenPersonalTrainingTests : BunitContext
         Assert.Multiple(() =>
         {
             Assert.That(row.TextContent, Does.Contain("Anna Holm"));
-            Assert.That(row.QuerySelector(".chip")?.TextContent, Is.EqualTo("Booket"));
+            Assert.That(row.QuerySelector(".chip")?.TextContent, Is.EqualTo("Tilmeldt"));
             Assert.That(row.QuerySelector("button"), Is.Null);
         });
     }

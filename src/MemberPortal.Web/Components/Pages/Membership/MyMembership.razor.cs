@@ -23,6 +23,13 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private const string PaymentMissing = "PaymentMissing";
     private const string Active = "Active";
     private const string Paused = "Paused";
+    private const string Ended = "Ended";
+
+    // How many months the pause form offers to start in (#1108)
+    private const int MonthsOffered = 12;
+
+    private static readonly string[] DanishMonthNames =
+        ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 
     private MyMembershipResponse? Membership { get; set; }
 
@@ -37,6 +44,9 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     // the two forms: both must be in the render tree on the POST that submits one, because static SSR builds a new
     // component instance for every request.
     private bool IsConfirmingCancellation { get; set; }
+
+    // True after "Træk opsigelsen tilbage", until it is confirmed (#1292), as IsConfirmingCancellation
+    private bool IsConfirmingWithdrawal { get; set; }
 
     // Set from the posted form, whose inputs are named after PauseFields (#892); null on a GET, and then PauseFields makes an empty one
     [SupplyParameterFromForm(FormName = "pause", Name = nameof(PauseFields))]
@@ -84,6 +94,11 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private static string Status(MyMembershipResponse membership)
     {
         return MembershipStatusText.InDanish(membership.MembershipStatus);
+    }
+
+    private static bool HasEnded(MyMembershipResponse membership)
+    {
+        return string.Equals(membership.MembershipStatus, Ended, StringComparison.Ordinal);
     }
 
     private static bool CanPay(MyMembershipResponse membership)
@@ -149,20 +164,37 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         return membership.PausedFrom is not null || string.Equals(membership.MembershipStatus, Paused, StringComparison.Ordinal);
     }
 
-    // "Sæt på pause": the form's validation has checked that both days are filled in, and nothing else
+    // The months the form offers (#1108): from next month, on the UTC date as Membership's today, for a year. Membership checks the rule
+    private IEnumerable<DateOnly> PauseMonths()
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        return Enumerable.Range(0, MonthsOffered).Select(nextMonth.AddMonths);
+    }
+
+    // A month as Danes say it, e.g. "december 2026"; not from a culture, the runtime image has none
+    private static string MonthText(DateOnly month)
+    {
+        return $"{DanishMonthNames[month.Month - 1]} {month.Year.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    // "Sæt på pause": whole months, from the 1st of the chosen month to the last day of the last month (#1108). The form's
+    // validation has checked that both fields are filled in and that there is at least one month, and nothing else
     private async Task PauseAsync()
     {
-        var request = new PauseRequest(PauseFields.From.GetValueOrDefault(), PauseFields.To.GetValueOrDefault());
-        await ShowPauseAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
+        DateOnly from = PauseFields.FromMonth.GetValueOrDefault();
+        var request = new PauseRequest(from, from.AddMonths(PauseFields.Months.GetValueOrDefault()).AddDays(-1));
+        await ShowMembershipAnswerAsync(() => membershipClient.PauseAsync(request, CancellationToken.None), MembershipTexts.Paused).ConfigureAwait(false);
     }
 
     private async Task EndPauseAsync()
     {
-        await ShowPauseAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
+        await ShowMembershipAnswerAsync(() => membershipClient.EndPauseAsync(CancellationToken.None), MembershipTexts.PauseEnded).ConfigureAwait(false);
     }
 
-    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was
-    private async Task ShowPauseAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
+    // The membership from the answer and the confirmation, or the code's sentence and the membership as it was: a pause,
+    // its end and taking a cancellation back all answer with the membership
+    private async Task ShowMembershipAnswerAsync(Func<Task<ClientResult<MyMembershipResponse>>> call, string confirmation)
     {
         ClientResult<MyMembershipResponse> answer;
         try
@@ -227,18 +259,43 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
         }
     }
 
+    // Opsagt, or a Betaling mangler that was cancelled, until the last training day: Afsluttet can't take it back (#1292)
+    private static bool CanWithdrawCancellation(MyMembershipResponse membership)
+    {
+        return membership.LastTrainingDay is not null && !HasEnded(membership);
+    }
+
+    // "Træk opsigelsen tilbage": only opens the confirmation, so one click never changes the membership
+    private void OpenWithdrawal()
+    {
+        IsConfirmingWithdrawal = true;
+    }
+
+    private async Task WithdrawCancellationAsync()
+    {
+        await ShowMembershipAnswerAsync(() => membershipClient.WithdrawCancellationAsync(CancellationToken.None), MembershipTexts.CancellationWithdrawn).ConfigureAwait(false);
+    }
+
     private static string CancelledSentence(DateOnly lastTrainingDay)
     {
         return MembershipTexts.Cancelled(Day(lastTrainingDay));
     }
 
-    /// <summary>The fields of the pause form: both days must be filled in.</summary>
+    /// <summary>
+    /// The fields of the pause form (#1108): the first month, and how many whole months, at least one and at most
+    /// <see cref="MaxPauseMonths"/>, so the last day never leaves the calendar.
+    /// </summary>
     internal sealed class PauseForm
     {
-        [Required(ErrorMessage = MembershipTexts.PauseFromRequired)]
-        public DateOnly? From { get; set; }
+        [Required(ErrorMessage = MembershipTexts.PauseFromMonthRequired)]
+        public DateOnly? FromMonth { get; set; }
 
-        [Required(ErrorMessage = MembershipTexts.PauseToRequired)]
-        public DateOnly? To { get; set; }
+        [Required(ErrorMessage = MembershipTexts.PauseMonthsRequired)]
+        [Range(1, int.MaxValue, ErrorMessage = MembershipTexts.PauseAtLeastOneMonth)]
+        [AtMost(MaxPauseMonths, ErrorMessage = MembershipTexts.PauseAtMostTwelveMonths)]
+        public int? Months { get; set; }
+
+        // The form's own limit, as many months as the list of first months offers; Membership's rule may be stricter (#1275)
+        private const int MaxPauseMonths = 12;
     }
 }

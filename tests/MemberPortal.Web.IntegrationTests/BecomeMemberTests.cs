@@ -108,7 +108,7 @@ public sealed class BecomeMemberTests : IDisposable
         Assert.That(PortalForms.SetCookie(response, PortalForms.AuthenticationCookie), Is.Not.Null);
         // Razor encodes å and ø, so the test reads the page as a browser shows it
         string page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(page, Does.Contain("Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt."));
         Assert.That(page, Does.Contain("<a href=\"/mit-medlemskab\""), "The page has no way to pay the missing fee (#1099).");
         Assert.That(page, Does.Not.Contain("<form"));
     }
@@ -270,6 +270,11 @@ public sealed class BecomeMemberTests : IDisposable
         {
             throw new NotSupportedException("Becoming a member cancels nothing.");
         }
+
+        public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Becoming a member takes no cancellation back.");
+        }
     }
 
     /// <summary>A member without reservations: the dashboard after joining.</summary>
@@ -295,7 +300,7 @@ public sealed class BecomeMemberTests : IDisposable
             throw new NotSupportedException("Becoming a member leaves no waitlist.");
         }
 
-        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<ClassSessionResponse>> GetClassSessionsAsync(DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Becoming a member lists no class sessions.");
         }

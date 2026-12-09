@@ -1,4 +1,5 @@
 @page "/mit-medlemskab"
+@using System.Globalization
 
 <PageTitle>Mit medlemskab - FitLife Digital</PageTitle>
 
@@ -64,16 +65,18 @@
                     <h2 class="h4 pause-heading mt-0">Pause</h2>
                     <EditForm Model="PauseFields" FormName="pause" OnValidSubmit="PauseAsync" method="post" class="pause card card-body mb-4">
                         <DataAnnotationsValidator />
-                        <div class="mb-3">
-                            <label for="pause-from" class="form-label">Pause fra</label>
-                            <InputDate id="pause-from" class="form-control" @bind-Value="PauseFields.From" />
-                            <ValidationMessage For="() => PauseFields.From" />
-                        </div>
-                        <div class="mb-3">
-                            <label for="pause-to" class="form-label">Pause til</label>
-                            <InputDate id="pause-to" class="form-control" @bind-Value="PauseFields.To" />
-                            <ValidationMessage For="() => PauseFields.To" />
-                        </div>
+                        <FormField Id="pause-from-month" Label="Pause fra måned" For="() => PauseFields.FromMonth">
+                            <InputSelect id="pause-from-month" class="form-select" @bind-Value="PauseFields.FromMonth">
+                                <option value="">Vælg måned</option>
+                                @foreach (DateOnly month in PauseMonths())
+                                {
+                                    <option value="@month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@MonthText(month)</option>
+                                }
+                            </InputSelect>
+                        </FormField>
+                        <FormField Id="pause-months" Label="Antal måneder" For="() => PauseFields.Months">
+                            <InputNumber id="pause-months" class="form-control" min="1" @bind-Value="PauseFields.Months" />
+                        </FormField>
                         <button type="submit" class="btn btn-primary">Sæt på pause</button>
                     </EditForm>
                 }
@@ -86,7 +89,29 @@
                     </form>
                 }
 
+                @if (HasEnded(Membership))
+                {
+                    @* Afsluttet: the account joins again, as the same member (#1041) *@
+                    <p class="join-again"><a href="/bliv-medlem">@MembershipTexts.JoinAgain</a></p>
+                }
                 <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
+
+                @if (CanWithdrawCancellation(Membership))
+                {
+                    @* As the cancellation below: both forms are always rendered while it can be taken back (#1292) *@
+                    <div class="withdraw-confirmation" hidden="@(!IsConfirmingWithdrawal)">
+                        <p>@MembershipTexts.WithdrawCancellationQuestion</p>
+                        <form class="confirm-withdraw-cancellation mb-3" method="post" @formname="bekraeft-traek-opsigelse-tilbage" @onsubmit="WithdrawCancellationAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-primary">Bekræft</button>
+                        </form>
+                        <a href="/mit-medlemskab">Fortryd</a>
+                    </div>
+                    <form class="withdraw-cancellation mb-3" method="post" @formname="traek-opsigelse-tilbage" @onsubmit="OpenWithdrawal" hidden="@IsConfirmingWithdrawal">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-secondary">Træk opsigelsen tilbage</button>
+                    </form>
+                }
 
                 @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
                 @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))

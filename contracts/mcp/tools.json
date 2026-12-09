@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "cancel_reservation",
-      "description": "Cancels the logged-in member's reservation on a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.",
+      "description": "Cancels the logged-in member's reservation on a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do and names the class session (class type, centre, start in Danish time), so the member can confirm it. Needs the member's login; only a member can use it.",
       "inputs": [
         "classSessionId",
         "confirm"
@@ -11,7 +11,7 @@
     },
     {
       "name": "join_waitlist",
-      "description": "Puts the logged-in member on the waitlist of a full class session and answers the position. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.",
+      "description": "Puts the logged-in member on the waitlist of a full class session and answers the position. Nothing is sent until it is called with confirm: true; without it, it says what it would do and names the class session (class type, centre, start in Danish time), so the member can confirm it. Needs the member's login; only a member can use it.",
       "inputs": [
         "classSessionId",
         "confirm"
@@ -20,7 +20,7 @@
     },
     {
       "name": "leave_waitlist",
-      "description": "Takes the logged-in member off the waitlist of a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.",
+      "description": "Takes the logged-in member off the waitlist of a class session. Nothing is sent until it is called with confirm: true; without it, it says what it would do and names the class session (class type, centre, start in Danish time), so the member can confirm it. Needs the member's login; only a member can use it.",
       "inputs": [
         "classSessionId",
         "confirm"
@@ -29,10 +29,12 @@
     },
     {
       "name": "list_class_sessions",
-      "description": "Lists the upcoming class sessions of a centre and a class type, or of all of them, with names and free seats. A cancelled class session has no free seats. Needs no login.",
+      "description": "Lists the upcoming class sessions of a window of days, of a centre and a class type, or of all of them, with names and free seats. Without from and to it answers today and the next 27 days. A cancelled class session has no free seats. Needs no login.",
       "inputs": [
         "centerId",
-        "classTypeId"
+        "classTypeId",
+        "from",
+        "to"
       ],
       "scope": null
     },
@@ -44,7 +46,7 @@
     },
     {
       "name": "reserve_seat",
-      "description": "Reserves a seat on a class session for the logged-in member. Nothing is sent until it is called with confirm: true; without it, it says what it would do. Needs the member's login; only a member can use it.",
+      "description": "Reserves a seat on a class session for the logged-in member. Nothing is sent until it is called with confirm: true; without it, it says what it would do and names the class session (class type, centre, start in Danish time), so the member can confirm it. Needs the member's login; only a member can use it.",
       "inputs": [
         "classSessionId",
         "confirm"

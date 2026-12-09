@@ -14,18 +14,31 @@ namespace NotificationService.Models;
 /// <param name="OccurredAt">When it was sent.</param>
 public sealed record Notification(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt)
 {
-    /// <summary>The confirmation of a reservation.</summary>
+    /// <summary>Whether it is about one of Booking's events: all that a Træner reads of a member's Notifikationslog (#1278).</summary>
+    /// <returns>True for a reservation, a cancelled reservation, and a cancelled or changed class session.</returns>
+    public bool IsFromBooking()
+    {
+        return Kind is nameof(ReservationMade) or nameof(ReservationCancelled) or nameof(ClassSessionCancelled) or nameof(ClassSessionChanged);
+    }
+
+    /// <summary>
+    /// The confirmation of a reservation. A Ventelisteplads gets its own text, so the member knows they got a seat without
+    /// booking now and can give it on (#1298, decided in #1066); the kind is the same.
+    /// </summary>
     /// <param name="reservationMade">The event from Booking.</param>
     /// <param name="occurredAt">When it is sent.</param>
     /// <returns>The notification to the member who got the seat.</returns>
     public static Notification For(ReservationMade reservationMade, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(reservationMade);
+        string start = StartText(reservationMade.StartTime);
         return new Notification(
             $"{ReservationMade.RoutingKey}:{reservationMade.ReservationId}",
             reservationMade.MemberId,
             nameof(ReservationMade),
-            $"Din booking på holdet den {StartText(reservationMade.StartTime)} er bekræftet.",
+            reservationMade.IsFromWaitlist
+                ? $"Du har fået en plads fra ventelisten på holdet den {start}. Kan du ikke komme, så afmeld dig, så pladsen går videre."
+                : $"Din booking på holdet den {start} er bekræftet.",
             occurredAt);
     }
 
@@ -105,12 +118,30 @@ public sealed record Notification(string Id, string MemberId, string Kind, strin
     public static Notification For(MembershipCancelled membershipCancelled, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(membershipCancelled);
-        // The schema's key is the member and the last training day: a member who joins again and cancels again gets a new notification (#1041, #1059), while a redelivery of the same event carries the same day
+        // The schema's key is the member and when the member cancelled: a member who joins again (#1041, #1059), or takes it back and cancels again in the same month (#1289), gets a new notification, while a redelivery of the same event carries the same moment; as UTC, so one instant gives one id
         return new Notification(
-            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}:{membershipCancelled.LastTrainingDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            $"{MembershipCancelled.RoutingKey}:{membershipCancelled.MemberId}:{membershipCancelled.CancelledAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}",
             membershipCancelled.MemberId,
             nameof(MembershipCancelled),
             $"Dit medlemskab er opsagt. Din sidste træningsdag er {DayText(membershipCancelled.LastTrainingDay)}.",
+            occurredAt);
+    }
+
+    /// <summary>The notice of an Opsigelse trukket tilbage: the membership continues, with no last training day (#1291).</summary>
+    /// <param name="withdrawn">The event from Membership.</param>
+    /// <param name="occurredAt">When it is sent.</param>
+    /// <returns>The notification to the member who took the cancellation back.</returns>
+    public static Notification For(MembershipCancellationWithdrawn withdrawn, DateTimeOffset occurredAt)
+    {
+        ArgumentNullException.ThrowIfNull(withdrawn);
+        // The schema's key is the member and when the cancellation was taken back: taking back again after a new cancellation,
+        // with the same last training day, is a new notification, while a redelivery carries the same moment; as UTC, so one
+        // instant gives one id
+        return new Notification(
+            $"{MembershipCancellationWithdrawn.RoutingKey}:{withdrawn.MemberId}:{withdrawn.WithdrawnAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}",
+            withdrawn.MemberId,
+            nameof(MembershipCancellationWithdrawn),
+            "Din opsigelse er trukket tilbage. Dit medlemskab fortsætter.",
             occurredAt);
     }
 

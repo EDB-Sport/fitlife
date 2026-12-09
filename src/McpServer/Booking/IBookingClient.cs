@@ -6,13 +6,26 @@ namespace McpServer.Booking;
 /// </summary>
 public interface IBookingClient
 {
-    /// <summary>Asks for the upcoming class sessions of a centre and a class type, or of all of them, in the order Booking answers them.</summary>
+    /// <summary>Asks for the upcoming class sessions of a window of days, of a centre and a class type, or of all of them, in the order Booking answers them.</summary>
     /// <param name="centerId">The centre; <see langword="null"/> for every centre.</param>
     /// <param name="classTypeId">The class type; <see langword="null"/> for every class type.</param>
+    /// <param name="from">The window's first day; <see langword="null"/> leaves it to Booking, which answers today.</param>
+    /// <param name="until">The window's last day; <see langword="null"/> leaves it to Booking, which answers 27 days after the first.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The class sessions Booking answers, none changed.</returns>
     /// <exception cref="BookingUnavailableException">Booking answered an error, an answer that can't be read, or didn't answer at all.</exception>
-    Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(
+        Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One class session by its id, with <c>GET /class-sessions/{id}</c> (#1293), open as the class schedule. The confirmation step
+    /// names it with this.
+    /// </summary>
+    /// <param name="classSessionId">The class session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The class session, or <see langword="null"/> on a 404: Booking has no such class session.</returns>
+    /// <exception cref="BookingUnavailableException">Booking answered another error, an answer that can't be read, or didn't answer at all.</exception>
+    Task<ClassSession?> GetClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken);
 
     /// <summary>The member's upcoming reservations and waitlist entries, with <c>GET /reservations/mine</c> (#265, #704).</summary>
     /// <param name="authorization">The caller's <c>Authorization</c> header, sent on unchanged; <see langword="null"/> sends none.</param>

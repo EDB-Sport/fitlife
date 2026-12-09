@@ -48,6 +48,9 @@ try
     // The class schedule at /hold reads Booking without a log-in (#205)
     builder.Services.AddBookingClient();
 
+    // A Træner's calendar of ledige tider (#1110)
+    builder.Services.AddTrainingClient();
+
     WebApplication app = builder.Build();
 
     // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set
@@ -108,6 +111,10 @@ try
     app.MapFitLifeHealthChecks(typeof(Program).Assembly);
 
     app.MapLogOut();
+
+    // The member's page moved to /mine-hold (#1104): the old address redirects, query string and all, so old links and
+    // bookmarks keep working. The page itself no longer answers the old address, so the two can't both match it.
+    app.MapGet(PortalRoutes.MyHoldBefore, (HttpContext context) => Results.LocalRedirect(PortalRoutes.MyHold + context.Request.QueryString.Value));
 
     // The smoke collection's report that `docker compose run --rm newman` writes (#724). Under /status, so the
     // DevTools guard above answers 404 for it where the setting is off

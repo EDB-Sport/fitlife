@@ -22,10 +22,11 @@ public sealed class ClassScheduleBookingTests : BunitContext
     public ClassScheduleBookingTests()
     {
         Services.AddSingleton<IBookingClient>(_booking);
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Test]
-    public void ClassSchedule_WhenLoggedInWithFreeSeats_ShowsBook()
+    public void ClassSchedule_WhenLoggedInWithFreeSeats_ShowsTilmeld()
     {
         // Arrange
         LoggedIn();
@@ -35,13 +36,13 @@ public sealed class ClassScheduleBookingTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Buttons(cut), Is.EqualTo("Book"));
+        Assert.That(Buttons(cut), Is.EqualTo("Tilmeld"));
     }
 
     [Test]
     public void ClassSchedule_TwoRows_EachButtonNamesItsRowInVisuallyHiddenText()
     {
-        // Arrange: two class sessions with a free seat, so each row has a "Book"
+        // Arrange: two class sessions with a free seat, so each row has a "Tilmeld"
         LoggedIn();
         ClassSessionResponse second = Session(freeSeats: 2) with { ClassTypeName = "Yoga", StartTime = Start.AddHours(2) };
         _booking.ClassSessions = [Session(freeSeats: 3), second];
@@ -53,9 +54,9 @@ public sealed class ClassScheduleBookingTests : BunitContext
         IReadOnlyList<IElement> buttons = cut.FindAll("form.book button");
         Assert.Multiple(() =>
         {
-            Assert.That(AccessibleName.Of(buttons[0]), Is.EqualTo("Book Spinning 01-12-2026 17:30"));
-            Assert.That(AccessibleName.Of(buttons[1]), Is.EqualTo("Book Yoga 01-12-2026 19:30"));
-            Assert.That(buttons[0].FirstChild?.TextContent, Is.EqualTo("Book"), "the visible text comes first");
+            Assert.That(AccessibleName.Of(buttons[0]), Is.EqualTo("Tilmeld Spinning 01-12-2026 17:30"));
+            Assert.That(AccessibleName.Of(buttons[1]), Is.EqualTo("Tilmeld Yoga 01-12-2026 19:30"));
+            Assert.That(buttons[0].FirstChild?.TextContent, Is.EqualTo("Tilmeld"), "the visible text comes first");
         });
     }
 
@@ -129,7 +130,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
     }
 
     [Test]
-    public void ClassSchedule_WhenTheMemberHoldsAnotherClassSession_StillShowsBookAndSkrivPaaVenteliste()
+    public void ClassSchedule_WhenTheMemberHoldsAnotherClassSession_StillShowsTilmeldAndSkrivPaaVenteliste()
     {
         // Arrange (#1049)
         LoggedIn();
@@ -141,7 +142,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Buttons(cut), Is.EqualTo("Book | Skriv på venteliste"));
+        Assert.That(Buttons(cut), Is.EqualTo("Tilmeld | Skriv på venteliste"));
     }
 
     [Test]
@@ -156,7 +157,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Buttons(cut), Is.EqualTo("Book"));
+        Assert.That(Buttons(cut), Is.EqualTo("Tilmeld"));
     }
 
     [Test]
@@ -201,7 +202,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
         IElement link = cut.Find("a.log-in-to-book");
         Assert.Multiple(() =>
         {
-            Assert.That((link.TextContent.Trim(), link.GetAttribute("href")), Is.EqualTo(("Log ind for at booke", "/log-ind")));
+            Assert.That((link.TextContent.Trim(), link.GetAttribute("href")), Is.EqualTo(("Log ind for at tilmelde dig", "/log-ind")));
             Assert.That(cut.FindAll("table button"), Is.Empty);
         });
     }
@@ -283,7 +284,7 @@ public sealed class ClassScheduleBookingTests : BunitContext
     [TestCase("MembershipNotActive", "Dit medlemskab er ikke aktivt.")]
     [TestCase("MembershipUnavailable", "Vi kan ikke tjekke dit medlemskab lige nu. Prøv igen om lidt.")]
     [TestCase("ClassSessionNotFound", "Holdet findes ikke længere.")]
-    [TestCase("TooFarAhead", "Du kan tidligst booke 4 uger før holdet starter.")]
+    [TestCase("TooFarAhead", "Du kan tidligst tilmelde dig 4 uger før holdet starter.")]
     [TestCase("ConcurrentChange", "Holdet blev ændret imens. Prøv igen.")]
     [TestCase("NoSuchCode", "Det lykkedes ikke. Prøv igen om lidt.")]
     public void ClassSchedule_WhenBookIsRejected_ShowsTheSentenceForTheCode(string code, string sentence)

@@ -60,6 +60,12 @@ public class CalculatorTests
 }
 EOF
   echo 'public static class Clock { public static int Ticks() => 1; }' > "$repo/libs/Clock.cs"
+  # A LIST_CMD that records each call, so a case can tell whether check 3 listed the tests (#1223).
+  cat > "$repo/list-marked.sh" <<'EOF'
+#!/usr/bin/env bash
+[ -z "${LIST_MARKER:-}" ] || echo listed >> "$LIST_MARKER"
+exec bash run-tests.sh --list-tests "$@"
+EOF
   commit "$repo" "base"
   echo "$repo"
 }
@@ -143,6 +149,23 @@ echo 'public static class Clock { public static int Ticks() => 2; }' > "$repo/li
 echo '// a test that passes on base' >> "$repo/tests/CalculatorTests.cs"
 commit "$repo" "libs change with a test that doesn't depend on it"
 expect_tdd "a libs/ change whose tests also pass on base fails check 4" fail "$repo" "also pass without the production change" "" "$prod_dirs"
+
+# 1c. .razor markup under src/ is production code (#1276): a markup change needs a test, like a .cs change.
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+commit "$repo" "change markup without a test"
+expect_tdd "a .razor change without a test fails check 1 (#1276)" fail "$repo" "no test under tests/ was added or changed"
+repo=$(fixture)
+echo '<p>Hej</p>' > "$repo/src/Greeting.razor"
+cat >> "$repo/tests/CalculatorTests.cs" <<'EOF2'
+public class GreetingTests
+{
+    [Test] // needs: Hej
+    public void Greeting_ShowsHej() { }
+}
+EOF2
+commit "$repo" "markup with its test"
+expect_tdd "a .razor change with a test that is red on base passes (#1276)" pass "$repo"
 
 # 2. Refactor PRs (METHODOLOGY section 8)
 expect_tdd "refactor PR with the refactor label passes" pass "$(refactor_pr)" "" refactor
@@ -307,7 +330,8 @@ expect_tdd "compile error from missing production code is red" pass "$repo"
 
 # 4c. Annotations (issue #133). setup-dotnet's csc problem matcher turns a line like
 # "File.cs(1,1): error CS0103: ..." into an ##[error] annotation. The base run is expected to fail to
-# compile, so its output must not match; the head run's must, and the real failure goes to the summary.
+# compile, so its output must not match, and the real failure goes to the summary. The head is never run here
+# (#1225): its compile errors are the required `test` job's annotations.
 csc_line='^[^[:space:]].*\([0-9]+(,[0-9]+)*\): +(error|warning) +[A-Za-z]+[0-9]+:'
 run_check() { # run_check <repo> [summary file]: the check's output in $out
   out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" GITHUB_STEP_SUMMARY="${2:-}" "$check" 2>&1)
@@ -329,12 +353,11 @@ annotation "the base run's output is still in the log" grep -qF "| Calc.cs(1,1):
 
 repo=$(feature_pr)
 compile_error_runner "$repo"
-echo 'public static class Minus { }' > "$repo/src/Subtractor.cs" # head still lacks Subtract
+echo 'public static class Subtract { }' > "$repo/libs/Subtract.cs" # a library already has the word, so base is green
 git -C "$repo" add -A && git -C "$repo" commit --quiet --amend --no-edit
 summary="$tmp_root/summary.md"
 run_check "$repo" "$summary"
-annotation "compile errors of the head run stay annotations" grep -qE "$csc_line" <<<"$out"
-annotation "the real failure goes to the job summary" grep -qF "the tests fail with the change" "$summary"
+annotation "the real failure goes to the job summary" grep -qF "the PR's tests also pass without the production change" "$summary"
 
 # 4d. Label events (issue #136). A label other than "refactor" doesn't change what tdd-check checks, so the
 # check reports the last completed tdd-check result on the PR's head commit again, read with `gh api`, and
@@ -366,7 +389,8 @@ label_event() { # label_event <description> <pass|fail> <repo> <action> <label> 
   failures=$((failures + 1))
 }
 marked() { # marked <repo>: the fixture's runner also leaves suite-ran behind, so a case can tell whether the suite ran
-  printf '%s\n' 'touch suite-ran' 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
+  # An absolute path: the suite runs only in the base copy, a worktree elsewhere (#1225).
+  printf '%s\n' "touch '$1/suite-ran'" 'exec bash run-tests.sh "$@"' > "$1/run-tests-marked.sh"
   git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
   echo "$1"
 }
@@ -470,7 +494,9 @@ expect_tdd "a // comment added under libs/ passes without a test" pass "$(libs_c
 # a project the PR added or removed has no DLL on that side. Every list run is counted in $lists
 # (<repo>.lists); the PR side is listed first, then the base.
 # project_pr <drop> [PR change] [hide header] [fail listing]: the base gets the runner and a second project
-# (ClockTests), the PR adds pr.marker and runs <PR change> (default: a README line).
+# (ClockTests), the PR adds pr.marker and runs <PR change> (default: tests_note).
+# tests_note changes tests/ClockTests.cs, so the PR touches TEST_DIR and check 3 lists the tests (#1223).
+tests_note='echo "// a note" >> "$repo/tests/ClockTests.cs"'
 project_pr() {
   local repo runner hide=${3:-false} fail_listing=${4:-false}; repo=$(fixture)
   runner=$(tail -n +2 "$repo/run-tests.sh")
@@ -518,7 +544,7 @@ RUNNER
   printf 'public class ClockTests\n{\n    [Test]\n    public void Ticks_IsOne() { }\n}\n' > "$repo/tests/ClockTests.cs"
   commit "$repo" "runner with projects"
   touch "$repo/pr.marker"
-  eval "${2:-echo docs >> \"\$repo/README.md\"}"
+  eval "${2:-$tests_note}"
   commit "$repo" "pr"
   echo "$repo"
 }
@@ -544,24 +570,24 @@ expect_tdd "a deleted test project removes tests" \
 # like removed tests. Each side now also lists the projects the other side's list names, so its cases are
 # counted where its header was lost.
 expect_tdd "a project whose header the PR's list run lost is not a removed test (#1207)" \
-  pass "$(project_pr false '' '[ -f pr.marker ]')"
+  pass "$(project_pr false "$tests_note" '[ -f pr.marker ]')"
 expect_tdd "a project whose header the base's list run lost is not a removed test (#1207)" \
-  pass "$(project_pr false '' '[ ! -f pr.marker ]')"
+  pass "$(project_pr false "$tests_note" '[ ! -f pr.marker ]')"
 # When the per-project sums differ, both sides' counts are printed, so the log shows which project is missing.
 repo=$(project_pr false 'edit "$repo/tests/CalculatorTests.cs" "/TestCase(2, 3)/d"')
 expect_tdd "differing per-project sums print the base's counts (#1207)" fail "$repo" "  CalculatorTests 3"
 expect_tdd "differing per-project sums print the PR's counts (#1207)" fail "$repo" "  CalculatorTests 2"
 # A project that neither list names is caught by the per-project sum against each side's own full list.
 expect_tdd "a project both list runs lost their header for is an incomplete list (#1207)" \
-  fail "$(project_pr false '' 'true')" "the test list is incomplete"
+  fail "$(project_pr false "$tests_note" 'true')" "the test list is incomplete"
 # A project that only the other side's list names is skipped only when its DLL is missing on this side, which
 # means the PR added or removed the project. When the DLL exists, a listing error fails the count, and a
 # project that lists no case is recorded as 0 so it fails as an incomplete list rather than vanishing (#1207).
 expect_tdd "a project that only the other side names and cannot be listed is not skipped (#1207)" \
-  fail "$(project_pr '[ ! -f pr.marker ]' '' '[ ! -f pr.marker ]' '[ ! -f pr.marker ]')" \
+  fail "$(project_pr '[ ! -f pr.marker ]' "$tests_note" '[ ! -f pr.marker ]' '[ ! -f pr.marker ]')" \
   "could not be listed on its own"
 expect_tdd "a project that only the other side names and lists no case is an incomplete list (#1207)" \
-  fail "$(project_pr '[ ! -f pr.marker ]' '' '[ ! -f pr.marker ]')" \
+  fail "$(project_pr '[ ! -f pr.marker ]' "$tests_note" '[ ! -f pr.marker ]')" \
   "CalculatorTests listed 0 cases on base and 3 in the PR"
 
 # 4d. The red-on-base worktree is removed on exit and on interrupt (#479).
@@ -577,12 +603,100 @@ repo=$(feature_pr)
 expect_tdd "a finished check leaves no worktree" pass "$repo"
 if [ "$(worktrees_left "$repo")" -eq 1 ]; then echo "PASS  a finished check leaves no worktree (list)"; else echo "FAIL  a finished check leaves no worktree (list)"; git -C "$repo" worktree list | sed 's/^/      /'; failures=$((failures + 1)); fi
 
+# 4f. Check 3 (no test removed) lists the tests only when the PR changes a file under TEST_DIR (#1223): a test
+# case can only be removed through a file under TEST_DIR, so every other PR skips both list runs.
+# expect_tdd_listing <description> <pass|fail> <repo> <ran|not-ran> [text the output must contain]:
+# like expect_tdd, with a LIST_CMD that records each call in <repo>.list-ran.
+expect_tdd_listing() {
+  local out status marker="$3.list-ran" listed=not-ran
+  rm -f "$marker"
+  out=$(cd "$3" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" LIST_CMD="bash list-marked.sh" \
+    LIST_MARKER="$marker" "$check" 2>&1)
+  status=$?
+  [ ! -f "$marker" ] || listed=ran
+  if { [ "$2" = pass ] && [ "$status" -eq 0 ]; } || { [ "$2" = fail ] && [ "$status" -ne 0 ] && grep -qF -- "${5:-}" <<<"$out"; }; then
+    if [ "$listed" = "$4" ]; then
+      pass "$1"
+    else
+      fail "$1: expected the listing to be $4, but it was $listed"
+    fi
+  else
+    fail "$1: expected $2${5:+ with '$5'}, got exit $status"
+    echo "$out" | sed 's/^/      /'
+  fi
+}
+
+repo=$(fixture)
+echo 'more docs' >> "$repo/README.md"
+commit "$repo" "docs only"
+expect_tdd_listing "a docs-only PR passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(comment_pr '// Stryker disable once Boolean')
+expect_tdd_listing "a comment-only production change passes and never lists the tests (#1223)" pass "$repo" not-ran
+
+repo=$(fixture)
+echo 'public static class Subtractor { public static int Subtract(int a, int b) => a - b; }' > "$repo/src/Subtractor.cs"
+commit "$repo" "production code without a test"
+expect_tdd_listing "production code without a test fails check 1 and never lists the tests (#1223)" \
+  fail "$repo" not-ran "no test under tests/ was added or changed"
+
+repo=$(fixture)
+cat > "$repo/tests/MoreTests.cs" <<'EOF'
+public class MoreTests
+{
+    [Test]
+    public void More() { }
+}
+EOF
+commit "$repo" "add a test file"
+expect_tdd_listing "an added test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+echo '// a note' >> "$repo/tests/CalculatorTests.cs"
+commit "$repo" "modify a test file"
+expect_tdd_listing "a modified test file still lists the tests (#1223)" pass "$repo" ran
+
+repo=$(fixture)
+git -C "$repo" rm --quiet tests/CalculatorTests.cs
+commit "$repo" "delete the test file"
+expect_tdd_listing "a deleted test file still lists the tests and fails check 3 (#1223)" fail "$repo" ran "removes tests"
+
+repo=$(fixture)
+git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
+commit "$repo" "move the test file"
+expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
+
+# 4g. Check 4 runs the suite only on base (#1225): the required `test` job already proves the head green, so
+# tdd-check runs TEST_CMD once, in the base copy, and never in the PR's own checkout.
+# head_runs <repo>: how many TEST_CMD runs had the PR's checkout as their directory, and how many in all.
+head_runs() {
+  local calls="$1.test-runs" status
+  rm -f "$calls"
+  printf '%s\n' 'pwd -P >> "$TEST_RUNS"' 'exec bash run-tests.sh "$@"' > "$1/run-tests-counted.sh"
+  git -C "$1" add -A && git -C "$1" commit --quiet --amend --no-edit
+  out=$(cd "$1" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests-counted.sh" LIST_CMD="bash run-tests.sh --list-tests" \
+    TEST_RUNS="$calls" "$check" 2>&1)
+  status=$?
+  head_count=$(grep -cxF "$(cd "$1" && pwd -P)" "$calls" 2>/dev/null)
+  all_count=$(grep -c . "$calls" 2>/dev/null)
+  return "$status"
+}
+repo=$(feature_pr)
+if head_runs "$repo" && [ "${head_count:-0}" -eq 0 ] && [ "${all_count:-0}" -eq 1 ]; then
+  pass "a feature PR runs the tests once, on base, never on the head (#1225)"
+else
+  fail "a feature PR runs the tests once, on base, never on the head (#1225): ${head_count:-0} run(s) on the head, ${all_count:-0} in all"
+  echo "$out" | sed 's/^/      /'
+fi
+# A refactoring PR keeps its own green run: "refactor PR with a red suite fails" (section 2) still holds.
+
 # 5. The workflow (finding 1 and 3)
 wf() { grep -qE "$2" "$workflow" && echo "PASS  $1" || { echo "FAIL  $1: '$2' not in $workflow"; failures=$((failures + 1)); }; }
 wf "workflow re-runs on label changes" 'types: \[opened, synchronize, reopened, labeled, unlabeled\]'
 wf "workflow takes BASE_SHA from the merge commit's first parent" 'BASE_SHA=\$\(git rev-parse HEAD\^1\)'
 wf "workflow passes the PR's labels" 'PR_LABELS: \$\{\{ join\(github\.event\.pull_request\.labels\.\*\.name, '"','"'\) \}\}'
 wf "workflow treats libs/ as production code (issue #379)" "SRC_DIR: 'src/ libs/'( #.*)?$"
+wf "workflow treats .razor under src/ and libs/ as production code (#1276)" "SRC_FILE_REGEX: '[\\][.][(]cs[|]razor[)][\$]'( #.*)?$"
 wf "workflow checks tools/Analyzers (issue #49): SRC_DIR" 'SRC_DIR: tools/Analyzers/Team\.Analyzers/$'
 wf "workflow checks tools/Analyzers (issue #49): TEST_DIR" 'TEST_DIR: tools/Analyzers/Team\.Analyzers\.Tests/$'
 wf "workflow passes the event and its label (issue #136)" 'EVENT_LABEL: \$\{\{ github\.event\.label\.name \}\}'

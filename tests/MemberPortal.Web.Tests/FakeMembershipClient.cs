@@ -33,7 +33,21 @@ internal sealed class FakeMembershipClient : IMembershipClient
 
     public int CancelCalls { get; private set; }
 
+    public ClientResult<MyMembershipResponse> WithdrawCancellationAnswer { get; set; } = ClientResult.Problem<MyMembershipResponse>(HttpStatusCode.NotFound, string.Empty);
+
+    public Exception? WithdrawCancellationFailure { get; set; }
+
+    public int WithdrawCancellationCalls { get; private set; }
+
     public int Calls { get; private set; }
+
+    /// <summary>What the first fee costs today (#1294); null is Membership not answering.</summary>
+    public FirstFeeResponse? FirstFee { get; set; }
+
+    public Task<FirstFeeResponse?> GetFirstFeeAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult(FirstFee);
+    }
 
     /// <summary>The member id of each account that has joined; any other account answers null, as Membership's 404.</summary>
     public Dictionary<Guid, Guid> MemberIds { get; } = [];
@@ -127,5 +141,16 @@ internal sealed class FakeMembershipClient : IMembershipClient
         }
 
         return Task.FromResult(CancellationAnswer);
+    }
+
+    public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+    {
+        WithdrawCancellationCalls++;
+        if (WithdrawCancellationFailure is not null)
+        {
+            return Task.FromException<ClientResult<MyMembershipResponse>>(WithdrawCancellationFailure);
+        }
+
+        return Task.FromResult(WithdrawCancellationAnswer);
     }
 }

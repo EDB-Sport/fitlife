@@ -293,6 +293,12 @@ public sealed class ClassSessionSeederTests
             return Task.FromResult<IReadOnlyList<ClassSession>>([.. _stored.Values.Where(classSession => classSession.StartTime > startsAfter)]);
         }
 
+        public Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+            Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The seeder reads no window.");
+        }
+
         public Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             return Task.FromResult(Get(id));

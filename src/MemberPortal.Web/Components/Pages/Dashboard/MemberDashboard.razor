@@ -48,7 +48,7 @@
         </div>
 
         <section class="dashboard-reservations">
-            <h2 class="h4">Mine næste bookinger</h2>
+            <h2 class="h4">Mine næste hold</h2>
             @if (ReservationsErrorSentence is not null)
             {
                 <Alert Kind="AlertKind.Error">@ReservationsErrorSentence</Alert>
@@ -66,12 +66,12 @@
                         <li class="list-group-item">
                             <time><DanishDateTime Value="@reservation.StartsAt.DateTime" /></time>
                             <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
-                            <span class="chip chip-booked">Booket</span>
+                            <span class="chip chip-booked">Tilmeldt</span>
                         </li>
                     }
                 </ul>
             }
-            <a href="/mine-bookinger">Mine bookinger</a>
+            <a href="/mine-hold">Mine hold</a>
         </section>
     }
 </div>

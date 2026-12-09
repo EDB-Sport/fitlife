@@ -24,8 +24,11 @@ public static class ErrorSentences
     /// <summary>Membership's 409 on joining: the account is already a member.</summary>
     public const string AlreadyAMember = "Du er allerede medlem.";
 
+    /// <summary>Membership's 409 <c>EndedMembershipOwesFee</c> on joining again: the ended membership still owes a fee (#1309).</summary>
+    public const string EndedMembershipOwesFee = "Dit tidligere medlemskab skylder stadig betaling. Betal på Mit medlemskab, før du melder dig ind igen.";
+
     /// <summary>Membership's 201 with <c>PaymentMissing</c>: the person is a member, but the first fee isn't paid (#546).</summary>
-    public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt.";
+    public const string JoinedButPaymentMissing = "Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt.";
 
     /// <summary>Booking's <c>ClassSessionFull</c> (#207).</summary>
     public const string ClassSessionFull = "Holdet er fuldt. Du kan skrive dig på ventelisten.";
@@ -46,7 +49,7 @@ public static class ErrorSentences
     public const string ClassSessionStarted = "Holdet er startet.";
 
     /// <summary>Booking's <c>TooFarAhead</c>: a reservation opens 4 weeks before the start (#540).</summary>
-    public const string TooFarAhead = "Du kan tidligst booke 4 uger før holdet starter.";
+    public const string TooFarAhead = "Du kan tidligst tilmelde dig 4 uger før holdet starter.";
 
     /// <summary>Booking's <c>ClassSessionCancelled</c> (#540).</summary>
     public const string ClassSessionCancelled = "Holdet er aflyst.";
@@ -55,7 +58,7 @@ public static class ErrorSentences
     public const string WaitlistClosed = "Ventelisten lukker 2 timer før start.";
 
     /// <summary>Booking's <c>ClassSessionNotFull</c>: there is a free seat, so there is no waitlist to join (#540).</summary>
-    public const string ClassSessionNotFull = "Der er en ledig plads. Book den i stedet.";
+    public const string ClassSessionNotFull = "Der er en ledig plads. Tilmeld dig den i stedet.";
 
     /// <summary>Booking's <c>MemberAlreadyOnWaitlist</c> (#540).</summary>
     public const string MemberAlreadyOnWaitlist = "Du står allerede på ventelisten.";
@@ -96,6 +99,15 @@ public static class ErrorSentences
     /// <summary>Membership's <c>PauseEndsBeforeItStarts</c> (#211).</summary>
     public const string PauseEndsBeforeItStarts = "Pausen skal slutte efter den dag, den starter.";
 
+    /// <summary>Membership's <c>PauseStartsThisMonth</c> (#1108).</summary>
+    public const string PauseStartsThisMonth = "Pausen kan tidligst starte den 1. i næste måned.";
+
+    /// <summary>Membership's <c>PauseStartsInsideAMonth</c> (#1108).</summary>
+    public const string PauseStartsInsideAMonth = "Pausen skal starte den 1. i en måned.";
+
+    /// <summary>Membership's <c>PauseEndsInsideAMonth</c> (#1108).</summary>
+    public const string PauseEndsInsideAMonth = "Pausen skal slutte den sidste dag i en måned.";
+
     /// <summary>Membership's <c>NoPauseToEnd</c> (#211).</summary>
     public const string NoPauseToEnd = "Du har ingen pause at afslutte.";
 
@@ -104,6 +116,12 @@ public static class ErrorSentences
 
     /// <summary>Membership's <c>StaffMembershipKept</c>: staff keep their membership while they hold the role (#1140).</summary>
     public const string StaffMembershipKept = "Som personale beholder du dit medlemskab, så det kan ikke opsiges.";
+
+    /// <summary>Membership's <c>NoCancellationToWithdraw</c>: the membership isn't cancelled, so there is nothing to take back (#1289).</summary>
+    public const string NoCancellationToWithdraw = "Dit medlemskab er ikke opsagt, så der er ingen opsigelse at trække tilbage.";
+
+    /// <summary>Membership's <c>LastTrainingDayPassed</c>: the last training day has passed and the membership has ended (#1289).</summary>
+    public const string LastTrainingDayPassed = "Din sidste træningsdag er passeret, så opsigelsen kan ikke trækkes tilbage.";
 
     /// <summary>Identity's 409 on taking the role Træner: it is the account's only role (#741).</summary>
     public const string TraenerIsTheOnlyRole = "Træner er kontoens eneste rolle, og en konto har altid mindst én rolle.";
@@ -123,6 +141,7 @@ public static class ErrorSentences
             "MemberAlreadyHasReservation" => MemberAlreadyHasReservation,
             "MembershipNotActive" => MembershipNotActive,
             "AccountIsAlreadyAMember" => AlreadyAMember,
+            "EndedMembershipOwesFee" => EndedMembershipOwesFee,
             "MembershipUnavailable" => MembershipUnavailable,
             "ClassSessionNotFound" => ClassSessionNotFound,
             "ClassSessionStarted" => ClassSessionStarted,
@@ -142,9 +161,14 @@ public static class ErrorSentences
             "PaymentInProgress" => PaymentInProgress,
             "PauseStartsInThePast" => PauseStartsInThePast,
             "PauseEndsBeforeItStarts" => PauseEndsBeforeItStarts,
+            "PauseStartsThisMonth" => PauseStartsThisMonth,
+            "PauseStartsInsideAMonth" => PauseStartsInsideAMonth,
+            "PauseEndsInsideAMonth" => PauseEndsInsideAMonth,
             "NoPauseToEnd" => NoPauseToEnd,
             "MembershipAlreadyCancelled" => MembershipAlreadyCancelled,
             "StaffMembershipKept" => StaffMembershipKept,
+            "NoCancellationToWithdraw" => NoCancellationToWithdraw,
+            "LastTrainingDayPassed" => LastTrainingDayPassed,
             _ => Generic,
         };
     }

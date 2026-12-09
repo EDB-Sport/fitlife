@@ -85,16 +85,19 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
     public async Task<IReadOnlyList<Guid>> ListMemberIdsAsync(CancellationToken cancellationToken)
     {
         await MemberIdIndexAsync().ConfigureAwait(false);
-        return await _memberships.Find(FilterDefinition<MembershipDocument>.Empty)
-            .Project(membership => membership.MemberId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // A member who joined again has an ended and a new membership (#1041): listed once
+        using IAsyncCursor<Guid> memberIds = await _memberships.DistinctAsync(
+            membership => membership.MemberId, FilterDefinition<MembershipDocument>.Empty, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await memberIds.ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<Membership?> FindByMemberIdAsync(Guid memberId, CancellationToken cancellationToken)
     {
+        // The newest membership is the current one, after Afsluttet and joining again (#1041)
         await MemberIdIndexAsync().ConfigureAwait(false);
         MembershipDocument? document = await _memberships.Find(membership => membership.MemberId == memberId)
+            .SortByDescending(membership => membership.StartDate)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return document?.ToMembership();
     }
@@ -156,6 +159,9 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
         /// <summary>Missing in a document stored before #946: then null, no payment in progress.</summary>
         public DateTimeOffset? PaymentStartedAt { get; init; }
 
+        /// <summary>Missing in a document stored before #1335: then null, and a token without a staff role ends it as before (#1162).</summary>
+        public DateTimeOffset? StaffSince { get; init; }
+
         /// <summary>Raised by each save (#945); missing in a document stored before, which reads as 0.</summary>
         public int Version { get; init; }
 
@@ -183,6 +189,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
                 PaymentMissingSince = membership.PaymentMissingSince,
                 PaymentDeadlineAnnounced = membership.PaymentDeadlineAnnounced,
                 PaymentStartedAt = membership.PaymentStartedAt,
+                StaffSince = membership.StaffSince,
             };
         }
 
@@ -199,6 +206,7 @@ public sealed class MongoMembershipRepository(IMongoDatabase database) : IMember
             membership.RestoreLastTrainingDay(LastTrainingDay);
             membership.RestorePaymentDeadline(PaymentMissingSince, PaymentDeadlineAnnounced);
             membership.RestorePaymentStarted(PaymentStartedAt);
+            membership.RestoreStaffSince(StaffSince);
             membership.Version = Version;
             return membership;
         }

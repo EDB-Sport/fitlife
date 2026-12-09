@@ -1,7 +1,7 @@
 @using MemberPortal.Web.Clients.Booking
 
 @* Browser tests tell repeated rows apart by data-testid (#941); the id is the details link's anchor (#1105) *@
-<tr class="class-session" id="@RowId" data-testid="class-session-@Session.Id">
+<tr class="class-session row-target" id="@RowId" data-testid="class-session-@Session.Id">
     <td class="time">@Time</td>
     <td class="class-type">@Session.ClassTypeName</td>
     <td class="center">@Session.CenterName</td>
@@ -21,15 +21,17 @@
             @FreeSeats
         }
     </td>
-    @* The row opens without a script (#1105): the link is a page request, so it works with a mouse and with Enter *@
+    @* The row opens without a script (#1105): the link is a page request, so it works with a mouse and with Enter. Its
+       ::after covers the whole row, so a click anywhere on the row follows it (#1321) *@
     <td class="details-toggle">
-        <a class="show-details" href="@DetailsHref" aria-expanded="@(IsExpanded ? "true" : "false")" aria-controls="@(IsExpanded ? DetailsId : null)">
+        <a class="show-details row-link" href="@DetailsHref" aria-expanded="@(IsExpanded ? "true" : "false")" aria-controls="@(IsExpanded ? DetailsId : null)">
             <RowLabel Text="@ToggleText" Row="@RowText" />
         </a>
     </td>
     @if (IsLoggedIn)
     {
-        <td class="actions">
+        @* Above the row's link, so Tilmeld and "Skriv på venteliste" only do what they say (#1321) *@
+        <td class="actions above-row-link">
             @if (HoldsSeat)
             {
                 <span class="holds-seat">@HoldsSeatText</span>
@@ -41,7 +43,7 @@
                 <AntiforgeryToken />
                 @if (CanBook)
                 {
-                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Book" Row="@RowText" /></button>
+                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Tilmeld" Row="@RowText" /></button>
                 }
             </form>
             <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">

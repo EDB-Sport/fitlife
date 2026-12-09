@@ -11,7 +11,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine bookinger", "Mit medlemskab", "Mine beskeder"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mine PT-forløb", "Mit medlemskab", "Mine beskeder"];
 
     public NavMenuTests()
     {
@@ -179,7 +179,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineBookinger()
+    public void NavMenu_WhenLoggedOut_ShowsLogIndAndBlivMedlemAndNotMineHold()
     {
         // Arrange
         AddAuthorization();
@@ -190,7 +190,7 @@ public sealed class NavMenuTests : BunitContext
         // Assert
         Assert.That(cut.Find("a[href=log-ind]").TextContent.Trim(), Is.EqualTo("Log ind"));
         Assert.That(cut.Find("a[href=bliv-medlem]").TextContent.Trim(), Is.EqualTo("Bliv medlem"));
-        Assert.That(cut.FindAll("a[href=mine-bookinger]"), Is.Empty);
+        Assert.That(cut.FindAll("a[href=mine-hold]"), Is.Empty);
     }
 
     [Test]
@@ -208,7 +208,7 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
-    public void NavMenu_WhenLoggedIn_ShowsMineBookinger()
+    public void NavMenu_WhenLoggedIn_ShowsMineHold()
     {
         // Arrange: the link is hidden by log-in state only, never by role (decision O14)
         AddAuthorization().SetAuthorized("medlem@fitlife.test");
@@ -217,7 +217,7 @@ public sealed class NavMenuTests : BunitContext
         IRenderedComponent<NavMenu> cut = Render<NavMenu>();
 
         // Assert
-        Assert.That(cut.Find("a[href=mine-bookinger]").TextContent.Trim(), Is.EqualTo("Mine bookinger"));
+        Assert.That(cut.Find("a[href=mine-hold]").TextContent.Trim(), Is.EqualTo("Mine hold"));
     }
 
     [Test]
@@ -367,6 +367,19 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_ForStaff_ShowsMinKalender()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/kalender\"]").TextContent.Trim(), Is.EqualTo("Min kalender"));
+    }
+
+    [Test]
     public void NavMenu_ForAMember_HasNoPlanlaegHold()
     {
         // Arrange
@@ -377,6 +390,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("a[href=\"personale/hold\"]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_ForStaff_ShowsPtForloeb()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/pt-forloeb\"]").TextContent.Trim(), Is.EqualTo("PT-forløb"));
     }
 
     [Test]

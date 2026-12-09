@@ -19,7 +19,7 @@ public sealed class PauseTests : TracedPageTest
 
     private static string Origin => BrowserTestGate.BaseAddress.GetLeftPart(UriPartial.Authority);
 
-    /// <summary>Sæt på pause with two dates shows the pause period; Afslut pause takes it away again.</summary>
+    /// <summary>Sæt på pause for one month shows the pause period; Afslut pause takes it away again.</summary>
     /// <returns>A task that completes when the pause is ended.</returns>
     [Test]
     public async Task PauseAndEndPause_AtMitMedlemskab_ShowsThePausePeriodAndTakesItAway()
@@ -27,19 +27,20 @@ public sealed class PauseTests : TracedPageTest
         using var seed = new ApiSeed(BrowserTestGate.BaseAddress);
         SeededMember member = await seed.RegisterMemberAsync().ConfigureAwait(false);
 
-        // A pause can't start in the past: from tomorrow, for a week
-        DateOnly from = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(1);
-        DateOnly to = from.AddDays(6);
+        // A pause covers whole months, from next month at the earliest (#1108): all of next month
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        DateOnly from = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        DateOnly to = from.AddMonths(1).AddDays(-1);
         string period = $"Pause fra {Day(from)} til {Day(to)}";
         try
         {
             // Arrange
-            await LogInAsync(member).ConfigureAwait(false);
+            await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
             await Page.GotoAsync($"{Origin}/mit-medlemskab").ConfigureAwait(false);
 
             // Act: Sæt på pause
-            await Page.GetByLabel("Pause fra").FillAsync(from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
-            await Page.GetByLabel("Pause til").FillAsync(to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            await Page.GetByLabel("Pause fra måned").SelectOptionAsync(from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            await Page.GetByLabel("Antal måneder").FillAsync("1").ConfigureAwait(false);
             await Page.GetByRole(AriaRole.Button, new() { Name = "Sæt på pause", Exact = true }).ClickAsync().ConfigureAwait(false);
 
             // Assert: the paused state
@@ -73,15 +74,5 @@ public sealed class PauseTests : TracedPageTest
     private ILocator EndPauseButton()
     {
         return Page.GetByRole(AriaRole.Button, new() { Name = "Afslut pause", Exact = true });
-    }
-
-    // Fills in /log-ind and waits for the logged-in menu
-    private async Task LogInAsync(SeededMember member)
-    {
-        await Page.GotoAsync($"{Origin}/log-ind").ConfigureAwait(false);
-        await Page.GetByLabel("E-mail").FillAsync(member.Email).ConfigureAwait(false);
-        await Page.GetByLabel("Adgangskode").FillAsync(member.Password).ConfigureAwait(false);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Log ind", Exact = true }).ClickAsync().ConfigureAwait(false);
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Log ud", Exact = true })).ToBeVisibleAsync().ConfigureAwait(false);
     }
 }

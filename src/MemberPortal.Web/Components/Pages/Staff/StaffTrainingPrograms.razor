@@ -1,0 +1,93 @@
+@page "/personale/pt-forloeb"
+@using MemberPortal.Web.Clients.Identity
+@using MemberPortal.Web.Clients.Training
+
+<PageTitle>PT-forløb - FitLife Digital</PageTitle>
+
+<div class="container py-4" style="max-width: 48rem;">
+    <PageHeading Text="@StaffTexts.TrainingProgramsHeading" />
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2>@StaffTexts.StartTrainingProgramHeading</h2>
+            <EditForm Model="StartFields" FormName="@StartFormName" OnValidSubmit="StartAsync" method="post" class="start-program">
+                <DataAnnotationsValidator />
+                <FormField Id="program-member" Label="@StaffTexts.MemberLabel" For="() => StartFields.AccountId">
+                    <InputSelect id="program-member" class="form-select" @bind-Value="StartFields.AccountId">
+                        <option value="">@StaffTexts.ChooseMember</option>
+                        @foreach (AccountResponse member in Members)
+                        {
+                            <option value="@member.Id">@member.Email</option>
+                        }
+                    </InputSelect>
+                </FormField>
+                <button type="submit" class="btn btn-primary">@StaffTexts.StartTrainingProgram</button>
+            </EditForm>
+        </div>
+    </section>
+
+    @if (Programs is { Count: 0 })
+    {
+        <EmptyState Text="@StaffTexts.NoTrainingPrograms" />
+    }
+
+    @if (Programs is { Count: > 0 })
+    {
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2>@StaffTexts.AddTrainingSessionHeading</h2>
+                <EditForm Model="SessionFields" FormName="@SessionFormName" OnValidSubmit="AddSessionAsync" method="post" class="add-session">
+                    <DataAnnotationsValidator />
+                    <FormField Id="session-program" Label="@StaffTexts.TrainingProgramLabel" For="() => SessionFields.MemberId">
+                        <InputSelect id="session-program" class="form-select" @bind-Value="SessionFields.MemberId">
+                            <option value="">@StaffTexts.ChooseTrainingProgram</option>
+                            @foreach (Guid memberId in Programs.Select(program => program.MemberId))
+                            {
+                                <option value="@memberId">@MemberName(memberId)</option>
+                            }
+                        </InputSelect>
+                    </FormField>
+                    <FormField Id="session-day" Label="Dag" For="() => SessionFields.Day">
+                        <InputDate id="session-day" class="form-control" @bind-Value="SessionFields.Day" />
+                    </FormField>
+                    <FormField Id="session-from" Label="Fra" For="() => SessionFields.From">
+                        <InputDate id="session-from" Type="InputDateType.Time" class="form-control" @bind-Value="SessionFields.From" />
+                    </FormField>
+                    <button type="submit" class="btn btn-primary">@StaffTexts.AddTrainingSession</button>
+                </EditForm>
+            </div>
+        </section>
+    }
+
+    @foreach (TrainingProgramResponse program in Programs ?? [])
+    {
+        <section class="training-program card mb-3">
+            <div class="card-body">
+                <h2>@MemberName(program.MemberId)</h2>
+                @if (program.Sessions.Count == 0)
+                {
+                    <p>@StaffTexts.NoTrainingSessions</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (TrainingSessionResponse session in program.Sessions)
+                        {
+                            <li><time>@StaffTime.InDanish(session.Start)</time></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>

@@ -35,6 +35,9 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
+      # A PR that changes no code restores nothing, and the cache's post step above fails on a missing folder (#1302).
+      - run: mkdir -p "$HOME/.nuget/packages"
+
       - name: tdd-check
         # The checked-out merge commit's first parent is the exact base it was built from;
         # the base sha in the pull_request event can lag behind it.
@@ -48,7 +51,7 @@ jobs:
           TEST_CMD: dotnet test -c Release --blame-hang-timeout 5m --blame-hang-dump-type none
           SRC_DIR: 'src/ libs/' # libs/ is production code too (issue #379)
           TEST_DIR: tests/
-          SRC_FILE_REGEX: '\.cs$'
+          SRC_FILE_REGEX: '\.(cs|razor)$' # Blazor markup is production code too (#1276)
           TEST_FILE_REGEX: '\.cs$'
           SKIP_MARKERS: '[[,][[:space:]]*(Ignore|Explicit)\b|\bIgnoreReason\b|Assert\.(Ignore|Inconclusive)|\bAssume\.'
 

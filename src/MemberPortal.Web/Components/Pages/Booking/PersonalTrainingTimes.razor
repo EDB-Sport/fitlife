@@ -6,7 +6,7 @@
 <div class="container py-4">
     <PageHeading Text="@Heading" />
 
-    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; "Book" posts it
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so it always is; "Tilmeld" posts it
        to the page's own address, which holds the chosen time *@
     <form id="@BookFormName" class="book" method="post" @formname="@BookFormName" @onsubmit="BookAsync">
         <AntiforgeryToken />
@@ -14,7 +14,7 @@
 
     @if (IsBooked)
     {
-        <Alert Kind="AlertKind.Success">@BookedSentence <a href="/mine-bookinger">Se dine bookinger</a></Alert>
+        <Alert Kind="AlertKind.Success">@BookedSentence <a href="/mine-hold">Se dine hold</a></Alert>
     }
 
     @if (ErrorSentence is not null)
@@ -99,11 +99,11 @@
                     <p class="chosen-what">@DanishDateTimeFormat.FormatDate(ShownDay), @Chosen.DurationMinutes minutter<br />@Chosen.InstructorName, @Chosen.CenterName</p>
                     @if (IsLoggedIn)
                     {
-                        <button type="submit" form="@BookFormName" class="btn btn-light">Book</button>
+                        <button type="submit" form="@BookFormName" class="btn btn-light">Tilmeld</button>
                     }
                     else
                     {
-                        <a class="btn btn-light" href="/log-ind">Log ind for at booke</a>
+                        <a class="btn btn-light" href="/log-ind">Log ind for at tilmelde dig</a>
                     }
                 }
             </aside>

@@ -62,7 +62,7 @@ public sealed class MyMembershipTests : IDisposable
     }
 
     [Test]
-    public async Task MyMembership_SaetPaaPause_SendsTheTwoDaysAndShowsTheAnswer()
+    public async Task MyMembership_SaetPaaPause_SendsTheWholeMonthAndShowsTheAnswer()
     {
         // Arrange
         _factory.Membership.Status = "Active";
@@ -70,8 +70,8 @@ public sealed class MyMembershipTests : IDisposable
         string page = await _client.GetStringAsync(new Uri("/mit-medlemskab", UriKind.Relative)).ConfigureAwait(false);
         Dictionary<string, string> fields = PortalForms.HiddenFields(page);
         fields["_handler"] = "pause";
-        fields[PortalForms.FieldName(page, "pause", "pause-from")] = "2026-12-01";
-        fields[PortalForms.FieldName(page, "pause", "pause-to")] = "2026-12-31";
+        fields[PortalForms.FieldName(page, "pause", "pause-from-month")] = "2026-12-01";
+        fields[PortalForms.FieldName(page, "pause", "pause-months")] = "1";
 
         // Act
         using var form = new FormUrlEncodedContent(fields);
@@ -206,6 +206,11 @@ public sealed class MyMembershipTests : IDisposable
             CancelCalls++;
             Status = "Cancelled";
             return Task.FromResult(ClientResult.Ok(CancelledLastTrainingDay));
+        }
+
+        public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("These page tests don't take a cancellation back; MyMembershipWithdrawCancellationTests do.");
         }
 
         private static MyMembershipResponse Membership(string status)

@@ -2,11 +2,12 @@ using IdentityService.Application;
 
 namespace IdentityService.Tests.Application;
 
-/// <summary>The password is never logged (TEAM003), also not through the command's ToString() (#234).</summary>
+/// <summary>MVC logs an action's arguments with ToString() (at Debug), so the command prints neither the e-mail address nor the
+/// password: both are personal data (#1283, before that #234).</summary>
 public sealed class CreateAccountCommandTests
 {
     [Test]
-    public void ToString_HasTheEmailButNotThePassword()
+    public void ToString_HasNeitherTheEmailNorThePassword()
     {
         // Arrange
         var command = new CreateAccountCommand("anna@fitlife.example", "made-up-password-1");
@@ -15,6 +16,6 @@ public sealed class CreateAccountCommandTests
         string text = command.ToString();
 
         // Assert
-        Assert.That(text, Is.EqualTo("CreateAccountCommand { Email = anna@fitlife.example }"));
+        Assert.That(text, Is.EqualTo("CreateAccountCommand { }"));
     }
 }

@@ -33,7 +33,7 @@ public static class StaffTexts
     public const string CapacityUnderOne = "Pladser skal være mindst 1.";
 
     /// <summary>Booking's <c>CapacityUnderReservations</c>: fewer seats than reservations.</summary>
-    public const string CapacityUnderReservations = "Der er flere bookinger end pladser. Vælg mindst lige så mange pladser, som der er bookinger.";
+    public const string CapacityUnderReservations = "Der er flere tilmeldinger end pladser. Vælg mindst lige så mange pladser, som der er tilmeldinger.";
 
     /// <summary>Booking's 204 on cancelling.</summary>
     public const string Cancelled = "Holdet er aflyst.";
@@ -106,25 +106,25 @@ public static class StaffTexts
     }
 
     /// <summary>Opens the list of who is on a class session (#1024).</summary>
-    public const string ShowParticipants = "Vis bookinger";
+    public const string ShowParticipants = "Vis tilmeldinger";
 
     /// <summary>Closes the list of who is on a class session.</summary>
-    public const string HideParticipants = "Skjul bookinger";
+    public const string HideParticipants = "Skjul tilmeldinger";
 
     /// <summary>The heading over the members with a reservation.</summary>
-    public const string ReservationsHeading = "Bookinger";
+    public const string ReservationsHeading = "Tilmeldinger";
 
     /// <summary>The heading over the waitlist.</summary>
     public const string WaitlistHeading = "Venteliste";
 
     /// <summary>Shown when nobody has a reservation.</summary>
-    public const string NoReservations = "Ingen har booket endnu.";
+    public const string NoReservations = "Ingen er tilmeldt endnu.";
 
     /// <summary>Shown for a member who joined before names were kept.</summary>
     public const string MemberWithoutName = "Medlem uden navn";
 
     /// <summary>Shown when Booking or Membership can't be read for the list.</summary>
-    public const string ParticipantsUnavailable = "Vi kan ikke hente bookingerne lige nu. Prøv igen om lidt.";
+    public const string ParticipantsUnavailable = "Vi kan ikke hente tilmeldingerne lige nu. Prøv igen om lidt.";
 
     /// <summary>The schedule form's list of Træner accounts, only for an Admin (#1143).</summary>
     public const string InstructorAccountLabel = "Trænerens konto";
@@ -163,7 +163,7 @@ public static class StaffTexts
     public const string FreeTime = "Ledig";
 
     /// <summary>The chip on a time a member has booked.</summary>
-    public const string BookedTime = "Booket";
+    public const string BookedTime = "Tilmeldt";
 
     /// <summary>The button that removes a free time.</summary>
     public const string RemoveTime = "Fjern";
@@ -173,6 +173,65 @@ public static class StaffTexts
 
     /// <summary>Stands in for Booking's <c>code</c> when Booking gave no answer. Never shown.</summary>
     internal const string UnavailableCode = "Unavailable";
+
+    /// <summary>The heading of <c>/personale/kalender</c> (#1110).</summary>
+    public const string CalendarHeading = "Min kalender";
+
+    /// <summary>Shown when the Træner has no upcoming ledig tid.</summary>
+    public const string NoAvailableTimes = "Du har ingen ledige tider endnu.";
+
+    /// <summary>Shown when Training can't be read for the calendar.</summary>
+    public const string CalendarUnavailable = "Vi kan ikke hente din kalender lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that adds a ledig tid.</summary>
+    public const string AddAvailableTimeHeading = "Læg en ledig tid i kalenderen";
+
+    /// <summary>The form's button.</summary>
+    public const string AddAvailableTime = "Læg i kalenderen";
+
+    /// <summary>Training's 201 on adding a ledig tid.</summary>
+    public const string AvailableTimeAdded = "Tiden er lagt i kalenderen.";
+
+    /// <summary>The row text a screen reader reads after "Fjern", and the chip on a ledig tid nobody has picked.</summary>
+    public const string AvailableTimeRow = "Ledig tid";
+
+    /// <summary>The chip on a ledig tid a member has picked.</summary>
+    public const string PickedTime = "Valgt";
+
+    /// <summary>Training's <c>StartNotInTheFuture</c>.</summary>
+    public const string AvailableTimeNotInTheFuture = "Tiden skal ligge efter nu.";
+
+    /// <summary>Training's <c>DurationOverLimit</c> and <c>DurationUnderOneMinute</c>, and the form's own check.</summary>
+    public const string AvailableTimeLength = "Længden skal være fra 1 til 240 minutter.";
+
+    /// <summary>Training's <c>OverlapsAnotherTime</c>.</summary>
+    public const string AvailableTimeOverlaps = "Du har allerede en tid, der overlapper. Vælg et andet tidspunkt.";
+
+    /// <summary>Training's <c>ConcurrentChange</c>.</summary>
+    public const string CalendarConcurrentChange = "Kalenderen blev ændret samtidig. Prøv igen.";
+
+    /// <summary>Training's <c>TimePicked</c>: a member has picked the time since the page was shown.</summary>
+    public const string AvailableTimePicked = "En medlem har valgt tiden, så den kan ikke fjernes.";
+
+    /// <summary>Training's <c>TimeNotFound</c>.</summary>
+    public const string AvailableTimeNotFound = "Tiden findes ikke længere.";
+
+    /// <summary>The sentence for Training's <c>code</c> on adding or removing a ledig tid, never its text.</summary>
+    /// <param name="code">The <c>code</c>, or empty when the answer had none.</param>
+    /// <returns>The code's sentence, or <see cref="ErrorSentences.Generic"/> for a code the portal has no sentence for.</returns>
+    public static string ForCalendarCode(string code)
+    {
+        return code switch
+        {
+            "StartNotInTheFuture" => AvailableTimeNotInTheFuture,
+            "DurationUnderOneMinute" or "DurationOverLimit" => AvailableTimeLength,
+            "OverlapsAnotherTime" => AvailableTimeOverlaps,
+            "ConcurrentChange" => CalendarConcurrentChange,
+            "TimePicked" => AvailableTimePicked,
+            "TimeNotFound" => AvailableTimeNotFound,
+            _ => ErrorSentences.Generic,
+        };
+    }
 
     /// <summary>The sentence for Booking's <c>code</c> on opening a time.</summary>
     /// <param name="code">The <c>code</c>, empty when the answer had none, or <see cref="UnavailableCode"/>.</param>
@@ -219,4 +278,63 @@ public static class StaffTexts
 
     /// <summary>Membership's 404 for the chosen account: it hasn't joined.</summary>
     public const string NotAMember = "Kontoen er ikke medlem, så den har ingen notifikationer.";
+
+    /// <summary>The heading of <c>/personale/pt-forloeb</c> (#1331).</summary>
+    public const string TrainingProgramsHeading = "PT-forløb";
+
+    /// <summary>Shown when the Træner has started no PT-forløb.</summary>
+    public const string NoTrainingPrograms = "Du har ikke startet noget PT-forløb endnu.";
+
+    /// <summary>Shown when Training can't list the PT-forløb.</summary>
+    public const string TrainingProgramsUnavailable = "Vi kan ikke hente dine PT-forløb lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that starts a PT-forløb.</summary>
+    public const string StartTrainingProgramHeading = "Start et PT-forløb";
+
+    /// <summary>The button that starts a PT-forløb.</summary>
+    public const string StartTrainingProgram = "Start PT-forløb";
+
+    /// <summary>Shown when a PT-forløb was started.</summary>
+    public const string TrainingProgramStarted = "PT-forløbet er startet.";
+
+    /// <summary>Shown when the Træner already has a PT-forløb with the member (409 <c>ProgramAlreadyStarted</c>).</summary>
+    public const string TrainingProgramAlreadyStarted = "Du har allerede et PT-forløb med medlemmet.";
+
+    /// <summary>Shown when the chosen account has no membership, so there is no member to start a PT-forløb with.</summary>
+    public const string ProgramMemberNotAMember = "Kontoen er ikke medlem, så du kan ikke starte et PT-forløb med den.";
+
+    /// <summary>The heading of the form that adds a træningspas.</summary>
+    public const string AddTrainingSessionHeading = "Tilføj et træningspas";
+
+    /// <summary>The label of the PT-forløb to add a træningspas to.</summary>
+    public const string TrainingProgramLabel = "PT-forløb";
+
+    /// <summary>The first choice in the list of PT-forløb.</summary>
+    public const string ChooseTrainingProgram = "Vælg et PT-forløb";
+
+    /// <summary>Shown when no PT-forløb is chosen.</summary>
+    public const string TrainingProgramRequired = "Vælg et PT-forløb.";
+
+    /// <summary>The button that adds a træningspas.</summary>
+    public const string AddTrainingSession = "Tilføj træningspas";
+
+    /// <summary>Shown when a træningspas was added.</summary>
+    public const string TrainingSessionAdded = "Træningspasset er tilføjet.";
+
+    /// <summary>Shown under a PT-forløb without træningspas.</summary>
+    public const string NoTrainingSessions = "Ingen træningspas endnu.";
+
+    /// <summary>The sentence for a code Training answers about a PT-forløb (#1331); an unknown code gives the generic sentence.</summary>
+    /// <param name="code">Training's <c>code</c>.</param>
+    /// <returns>The sentence.</returns>
+    public static string ForTrainingProgramCode(string code)
+    {
+        return code switch
+        {
+            "ProgramAlreadyStarted" => TrainingProgramAlreadyStarted,
+            "ProgramNotFound" => "Du har ikke længere det PT-forløb.",
+            "ConcurrentChange" => "PT-forløbet blev ændret samtidig. Prøv igen.",
+            _ => ErrorSentences.Generic,
+        };
+    }
 }

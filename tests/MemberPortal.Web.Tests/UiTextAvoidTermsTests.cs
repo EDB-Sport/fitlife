@@ -7,6 +7,8 @@ namespace MemberPortal.Web.Tests;
 /// </summary>
 public sealed class UiTextAvoidTermsTests
 {
+    private static readonly string[] AllButTheGlossaryTerm = ["Fixture.razor:2: \"PT\"", "Fixture.razor:3: \"PT\""];
+
     [Test]
     public void AvoidTermCheck_ReadsTheAvoidColumnOfTheTermsTable()
     {
@@ -16,8 +18,8 @@ public sealed class UiTextAvoidTermsTests
         // Act
         IReadOnlyList<string> terms = AvoidTermCheck.AvoidTerms(glossary);
 
-        // Assert: Medlem's "Kunde" and "Customer", Booking's "Tilmelding"; Booking's own name is not one
-        Assert.That(terms, Does.Contain("Kunde").And.Contain("Customer").And.Contain("Tilmelding"));
+        // Assert: Medlem's "Kunde" and "Customer", Booking's "Signup"; Booking's own name is not one (#1104)
+        Assert.That(terms, Does.Contain("Kunde").And.Contain("Customer").And.Contain("Signup"));
         Assert.That(terms, Does.Not.Contain("Booking"));
     }
 
@@ -32,6 +34,32 @@ public sealed class UiTextAvoidTermsTests
 
         // Assert
         Assert.That(findings, Has.Count.EqualTo(1).And.Contains("Fixture.razor:3: \"Kunde\""));
+    }
+
+    [Test]
+    public void AvoidTermCheck_OnAnAvoidTermInsideAGlossaryTerm_FindsItEverywhereElse()
+    {
+        // Arrange: "PT" is avoided for Personlig træner, but "PT-forløb" is a glossary term of its own, also with an ending (#1331); "PT-hold" is not
+        const string razor = "<h1>Mine PT-forløb, PT-forløbet</h1>\n<p>Din PT ringer.</p>\n<p>Et PT-hold.</p>\n";
+
+        // Act
+        IReadOnlyList<string> findings = AvoidTermCheck.Findings("Fixture.razor", razor, ["PT"], ["PT-forløb"]);
+
+        // Assert
+        Assert.That(findings, Is.EqualTo(AllButTheGlossaryTerm));
+    }
+
+    [Test]
+    public void AvoidTermCheck_ReadsTheGlossarysOwnTerms()
+    {
+        // Arrange
+        string glossary = File.ReadAllText(Path.Combine(AvoidTermCheck.RepositoryRoot(), "GLOSSARY.md"));
+
+        // Act
+        IReadOnlyList<string> terms = AvoidTermCheck.GlossaryTerms(glossary);
+
+        // Assert
+        Assert.That(terms, Does.Contain("PT-forløb").And.Contain("Medlem"));
     }
 
     [Test]

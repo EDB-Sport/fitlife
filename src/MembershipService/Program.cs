@@ -54,9 +54,11 @@ try
     builder.Services.AddPendingEvents(builder.Configuration);
     builder.Services.AddScoped<MembershipFee>();
     builder.Services.AddScoped<JoinMembershipHandler>();
+    builder.Services.AddScoped<EndStaffMembershipHandler>();
     builder.Services.AddScoped<PauseMembershipHandler>();
     builder.Services.AddScoped<EndPauseHandler>();
     builder.Services.AddScoped<CancelMembershipHandler>();
+    builder.Services.AddScoped<WithdrawCancellationHandler>();
     builder.Services.AddScoped<PayMembershipHandler>();
     builder.Services.AddScoped<ChargeMonthlyFeeHandler>();
     builder.Services.AddProblemDetails();

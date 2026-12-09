@@ -1,10 +1,11 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace McpServer.Booking;
 
 /// <summary>
-/// Booking's class schedule (<c>GET class-sessions</c>), the member's own reservations (<c>GET reservations/mine</c>, #704), and the
+/// Booking's class schedule (<c>GET class-sessions</c>), one class session (<c>GET class-sessions/{id}</c>, #1293), the member's own reservations (<c>GET reservations/mine</c>, #704), and the
 /// member's reserve, cancel, join and leave the waitlist (#705), reached
 /// through the gateway's route <c>api/booking</c> (#213), over a typed client. A member's call carries the caller's own token and gives a
 /// rejection back with its status and <c>code</c>; every other failure becomes a <see cref="BookingUnavailableException"/>.
@@ -22,25 +23,10 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
     private const int FirstServerError = 500;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(Guid? centerId, Guid? classTypeId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ClassSession>> GetClassSessionsAsync(
+        Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until, CancellationToken cancellationToken)
     {
-        var query = new List<string>(2);
-        if (centerId is Guid center)
-        {
-            query.Add($"centerId={center}");
-        }
-
-        if (classTypeId is Guid classType)
-        {
-            query.Add($"classTypeId={classType}");
-        }
-
-        string path = ClassSessionsPath;
-        if (query.Count > 0)
-        {
-            path = $"{ClassSessionsPath}?{string.Join("&", query)}";
-        }
-
+        string path = PathOf(centerId, classTypeId, from, until);
         ClassSession[]? sessions;
         try
         {
@@ -73,6 +59,71 @@ public sealed class BookingClient(HttpClient http) : IBookingClient
         }
 
         return sessions;
+    }
+
+    /// <inheritdoc />
+    public async Task<ClassSession?> GetClassSessionAsync(Guid classSessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(new Uri($"{ClassSessionsPath}/{classSessionId}", UriKind.Relative), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<ClassSession>(cancellationToken).ConfigureAwait(false)
+                ?? throw new BookingUnavailableException("Booking's answer is empty.");
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new BookingUnavailableException("Booking can't be reached, or answered an error.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new BookingUnavailableException("Booking didn't answer in time.", exception);
+        }
+        catch (IOException exception)
+        {
+            throw new BookingUnavailableException("The connection to Booking ended before the answer was read.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new BookingUnavailableException("Booking's answer can't be read.", exception);
+        }
+    }
+
+    // The class schedule's path with the filters and the window it is asked for; Booking applies its defaults for what is left out
+    private static string PathOf(Guid? centerId, Guid? classTypeId, DateOnly? from, DateOnly? until)
+    {
+        var query = new List<string>(4);
+        if (centerId is Guid center)
+        {
+            query.Add($"centerId={center}");
+        }
+
+        if (classTypeId is Guid classType)
+        {
+            query.Add($"classTypeId={classType}");
+        }
+
+        if (from is DateOnly firstDay)
+        {
+            query.Add($"from={firstDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (until is DateOnly lastDay)
+        {
+            query.Add($"to={lastDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (query.Count == 0)
+        {
+            return ClassSessionsPath;
+        }
+
+        return $"{ClassSessionsPath}?{string.Join("&", query)}";
     }
 
     /// <inheritdoc />

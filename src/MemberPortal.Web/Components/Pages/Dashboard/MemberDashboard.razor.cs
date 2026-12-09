@@ -5,7 +5,7 @@ namespace MemberPortal.Web.Components.Pages.Dashboard;
 
 /// <summary>
 /// The logged-in member's front page (#735): the membership's status as on <c>/mit-medlemskab</c>, the first three
-/// reservations and links to <c>/hold</c>, <c>/mine-bookinger</c> and <c>/mit-medlemskab</c>. <see cref="Home"/> shows it
+/// reservations and links to <c>/hold</c>, <c>/mine-hold</c> and <c>/mit-medlemskab</c>. <see cref="Home"/> shows it
 /// in place of the home page when someone is logged in. A failed read shows its own sentence, and the other part still
 /// shows. An account that isn't a member (Booking answers 403, or Membership has no membership) sees only
 /// <see cref="NotAMemberSentence"/> (decision O14). It renders statically, like the pages it summarises.
@@ -17,16 +17,16 @@ public partial class MemberDashboard(IMembershipClient membershipClient, IBookin
     /// <summary>Shown alone when the account is not a member: Booking answers 403, or Membership has no membership.</summary>
     public const string NotAMemberSentence = "Du skal være medlem.";
 
-    /// <summary>Shown under "Mine næste bookinger" when there are none.</summary>
-    public const string NoReservationsSentence = "Du har ingen bookinger.";
+    /// <summary>Shown under "Mine næste hold" when there are none.</summary>
+    public const string NoReservationsSentence = "Du er ikke tilmeldt nogen hold.";
 
     /// <summary>Shown when the membership can't be fetched.</summary>
     public const string MembershipUnavailableSentence = "Vi kan ikke hente dit medlemskab lige nu. Prøv igen om lidt.";
 
     /// <summary>Shown when the reservations can't be fetched.</summary>
-    public const string ReservationsUnavailableSentence = "Vi kan ikke hente dine bookinger lige nu. Prøv igen om lidt.";
+    public const string ReservationsUnavailableSentence = "Vi kan ikke hente dine hold lige nu. Prøv igen om lidt.";
 
-    // How many reservations the dashboard shows; the rest are on /mine-bookinger
+    // How many reservations the dashboard shows; the rest are on /mine-hold
     private const int ShownReservations = 3;
 
     private MyMembershipResponse? Membership { get; set; }

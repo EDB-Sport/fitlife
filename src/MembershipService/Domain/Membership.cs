@@ -1,7 +1,7 @@
 namespace MembershipService.Domain;
 
 /// <summary>Medlemskab: a member's agreement with FitLife. Refers to its <see cref="Member"/> by id only.</summary>
-public sealed class Membership
+public sealed partial class Membership
 {
     /// <summary>How many days after payment went missing the payment deadline passes (#754, option 1).</summary>
     public const int PaymentDeadlineDays = 7;
@@ -55,8 +55,9 @@ public sealed class Membership
     public DateOnly? LastTrainingDay { get; private set; }
 
     /// <summary>
-    /// The monthly fees a cancelled membership still owes, one for each declined charge (#920); 0 unless the stored status is
-    /// <see cref="MembershipStatus.Cancelled"/>, as Betaling mangler says itself that a fee is owed.
+    /// The monthly fees a cancelled membership still owes, one for each declined charge (#920). Betaling mangler says itself that
+    /// one fee is owed, so for <see cref="MembershipStatus.PaymentMissing"/> these are the fees owed on top of it, kept when a
+    /// cancellation is taken back (#1289); 0 for Aktiv.
     /// </summary>
     public int OwedFees { get; private set; }
 
@@ -68,6 +69,13 @@ public sealed class Membership
 
     /// <summary>When a payment of a missing fee started (Betaling i gang, #946); null when none is in progress.</summary>
     public DateTimeOffset? PaymentStartedAt { get; private set; }
+
+    /// <summary>
+    /// When the Personalemedlemskab last started (#1335): <see cref="StartForStaff"/>, <see cref="BecomeStaff"/>, also when a
+    /// staff role is given back. A token written before it doesn't end it (<see cref="EndStaffMembership"/>). Null for a
+    /// Standard membership, and for a Personalemedlemskab stored before #1335.
+    /// </summary>
+    public DateTimeOffset? StaffSince { get; private set; }
 
     /// <summary>
     /// Betalingsfrist (#1023): the day <see cref="PaymentDeadlinePassed"/> becomes true, <see cref="PaymentDeadlineDays"/> days after
@@ -85,6 +93,21 @@ public sealed class Membership
     public bool IsActive => Status == MembershipStatus.Active;
 
     /// <summary>
+    /// The first fee at Indmeldelse (#1294, Lucas's decision in #1176): the share of the monthly fee for the days left of the
+    /// joining month, the joining day included, rounded to whole øre (half an øre up). Joining on the 1st pays the full fee;
+    /// the monthly charge on the 1st (Opkrævning) is always the full fee.
+    /// </summary>
+    /// <param name="monthlyFeeDkk">The monthly fee in Danish kroner.</param>
+    /// <param name="joiningDay">The day the member joins.</param>
+    /// <returns>The first fee in Danish kroner, with at most two decimals.</returns>
+    public static decimal FirstFee(decimal monthlyFeeDkk, DateOnly joiningDay)
+    {
+        int daysInMonth = DateTime.DaysInMonth(joiningDay.Year, joiningDay.Month);
+        int daysLeft = daysInMonth - joiningDay.Day + 1;
+        return decimal.Round(monthlyFeeDkk * daysLeft / daysInMonth, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
     /// A new membership starts the day the member joins, with Betaling mangler until the first fee is paid
     /// (<see cref="MarkPaid"/>), so an interrupted join never gives access without a paid fee (TO-BE-kontekst §8, UC5).
     /// </summary>
@@ -100,22 +123,29 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged.
+    /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged. It starts
+    /// today, the UTC date of <paramref name="now"/>, and saves <paramref name="now"/> as <see cref="StaffSince"/> (#1335).
     /// </summary>
     /// <param name="memberId">The member, an account with Træner or Admin.</param>
-    /// <param name="startDate">Today.</param>
+    /// <param name="now">Now.</param>
     /// <returns>The new membership.</returns>
-    public static Membership StartForStaff(Guid memberId, DateOnly startDate)
+    public static Membership StartForStaff(Guid memberId, DateTimeOffset now)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, startDate);
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            StaffSince = now,
+        };
     }
 
     /// <summary>
-    /// A member who is given Træner or Admin (#1140, review on #1142): the membership becomes the Personalemedlemskab. It is
-    /// Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
+    /// A member who is given Træner or Admin (#1140, review on #1142), or whose ended Personalemedlemskab gets a staff role back
+    /// (#1162): the membership becomes the Personalemedlemskab, started <paramref name="now"/> (<see cref="StaffSince"/>, #1335).
+    /// It is Aktiv from now, owes nothing, has no payment deadline and no last training day, and is never charged again.
     /// </summary>
-    public void BecomeStaff()
+    /// <param name="now">Now.</param>
+    public void BecomeStaff(DateTimeOffset now)
     {
+        StaffSince = now;
         Type = MembershipType.Staff;
         Status = MembershipStatus.Active;
         OwedFees = 0;
@@ -158,6 +188,17 @@ public sealed class Membership
         }
 
         return MembershipStatus.Active;
+    }
+
+    /// <summary>
+    /// Whether the membership is Afsluttet on a day: then the member may join again, with a new membership (#1041). Every
+    /// other status is already a member.
+    /// </summary>
+    /// <param name="day">The day, usually today.</param>
+    /// <returns>True when the status on that day is <see cref="MembershipStatus.Ended"/>.</returns>
+    public bool HasEndedOn(DateOnly day)
+    {
+        return StatusOn(day) == MembershipStatus.Ended;
     }
 
     /// <summary>Whether the membership gives access and the right to book on a day.</summary>
@@ -283,10 +324,12 @@ public sealed class Membership
 
     /// <summary>
     /// Pauses the membership from <paramref name="from"/> to <paramref name="to"/>, both included (UC6). There is one pause
-    /// period: a new one replaces one still to come. The rules are checked in the order of <see cref="PauseResult"/>.
+    /// period: a new one replaces one still to come. A pause covers whole calendar months, from the 1st of next month at the
+    /// earliest (#1108). The rules are checked in this order: not Aktiv, starts before today, starts this month, doesn't end
+    /// after it starts, starts on another day than the 1st, ends on another day than the last of a month.
     /// </summary>
     /// <param name="from">The first day of the pause.</param>
-    /// <param name="to">The last day of the pause, after <paramref name="from"/>.</param>
+    /// <param name="to">The last day of the pause, the last day of a month after <paramref name="from"/>.</param>
     /// <param name="today">Today.</param>
     /// <returns><see cref="PauseResult.Paused"/>, or why the pause was rejected.</returns>
     public PauseResult Pause(DateOnly from, DateOnly to, DateOnly today)
@@ -301,9 +344,24 @@ public sealed class Membership
             return PauseResult.PauseStartsInThePast;
         }
 
+        if (from.Year == today.Year && from.Month == today.Month)
+        {
+            return PauseResult.PauseStartsThisMonth;
+        }
+
         if (to <= from)
         {
             return PauseResult.PauseEndsBeforeItStarts;
+        }
+
+        if (from.Day != 1)
+        {
+            return PauseResult.PauseStartsInsideAMonth;
+        }
+
+        if (to.AddDays(1).Day != 1)
+        {
+            return PauseResult.PauseEndsInsideAMonth;
         }
 
         PausedFrom = from;
@@ -338,6 +396,44 @@ public sealed class Membership
     }
 
     /// <summary>
+    /// The account no longer holds Træner or Admin (#1162, Lucas's decision): the Personalemedlemskab ends that day, so it is
+    /// Afsluttet from <paramref name="today"/> and its last training day is the day before. The account keeps its log-in and
+    /// Medlem, and can join again. Any other membership, or one that has ended, is left as it is. So is one the token was
+    /// written before (#1335, <see cref="WrittenBeforeStaffSince"/>): a token keeps its roles for up to an hour (ADR 009).
+    /// </summary>
+    /// <param name="today">Today, the first day without a staff role.</param>
+    /// <param name="tokenIssuedAt">When the token without a staff role was written (its <c>iat</c>); null when it has none.</param>
+    /// <returns>True when the Personalemedlemskab was ended.</returns>
+    public bool EndStaffMembership(DateOnly today, DateTimeOffset? tokenIssuedAt)
+    {
+        if (Type != MembershipType.Staff || StatusOn(today) is MembershipStatus.Cancelled or MembershipStatus.Ended)
+        {
+            return false;
+        }
+
+        if (WrittenBeforeStaffSince(tokenIssuedAt))
+        {
+            return false;
+        }
+
+        LastTrainingDay = today.AddDays(-1);
+        PausedFrom = null;
+        PausedTo = null;
+        Status = MembershipStatus.Cancelled;
+        return true;
+    }
+
+    // The token's iat is whole seconds, so StaffSince is compared in whole seconds too: a token from the second the
+    // Personalemedlemskab started may be older, and is given the benefit of the doubt; one from the next second ends it. A
+    // token without iat, or a Personalemedlemskab stored without StaffSince, ends it as before #1335
+    private bool WrittenBeforeStaffSince(DateTimeOffset? tokenIssuedAt)
+    {
+        return tokenIssuedAt is { } issuedAt
+            && StaffSince is { } staffSince
+            && issuedAt.ToUnixTimeSeconds() <= staffSince.ToUnixTimeSeconds();
+    }
+
+    /// <summary>
     /// The member cancels the membership with one month's notice from the first day of the coming month (TO-BE-kontekst §8,
     /// UC8): the last training day is the last day of the month after <paramref name="today"/>'s month, and the membership is
     /// Opsagt until then. Aktiv, Pause and Betaling mangler can all be cancelled. The missing fee of Betaling mangler is
@@ -362,11 +458,53 @@ public sealed class Membership
         LastTrainingDay = new DateOnly(today.Year, today.Month, 1).AddMonths(2).AddDays(-1);
         if (Status == MembershipStatus.PaymentMissing)
         {
-            OwedFees = 1;
+            // Betaling mangler's own fee joins any owed on top of it (#1289)
+            OwedFees++;
         }
 
         Status = MembershipStatus.Cancelled;
         return CancelResult.Cancelled;
+    }
+
+    /// <summary>
+    /// The member takes back the cancellation (Opsigelse trukket tilbage, #1289, Lucas's decision in #1228, option 1): up to
+    /// and including the last training day, Opsagt is Aktiv again with no last training day. A membership that owes a fee
+    /// (<see cref="OwedFees"/>, as after cancelling Betaling mangler) is Betaling mangler again, with the day payment went
+    /// missing and so its payment deadline kept, and still owes the fees beyond the missing one; one that started owing while
+    /// Opsagt has had payment missing since today.
+    /// A pause period is kept.
+    /// </summary>
+    /// <param name="today">Today.</param>
+    /// <returns>
+    /// <see cref="WithdrawCancellationResult.CancellationWithdrawn"/>, or <see cref="WithdrawCancellationResult.NoCancellationToWithdraw"/>
+    /// when it isn't Opsagt, or <see cref="WithdrawCancellationResult.LastTrainingDayPassed"/> when it is Afsluttet.
+    /// </returns>
+    public WithdrawCancellationResult WithdrawCancellation(DateOnly today)
+    {
+        if (Status != MembershipStatus.Cancelled)
+        {
+            return WithdrawCancellationResult.NoCancellationToWithdraw;
+        }
+
+        if (StatusOn(today) == MembershipStatus.Ended)
+        {
+            return WithdrawCancellationResult.LastTrainingDayPassed;
+        }
+
+        LastTrainingDay = null;
+        if (OwedFees > 0)
+        {
+            // Betaling mangler owes one fee by itself; the others stay owed on top of it
+            OwedFees--;
+            PaymentMissingSince ??= today;
+            Status = MembershipStatus.PaymentMissing;
+        }
+        else
+        {
+            Status = MembershipStatus.Active;
+        }
+
+        return WithdrawCancellationResult.CancellationWithdrawn;
     }
 
     /// <summary>
@@ -400,7 +538,7 @@ public sealed class Membership
     }
 
     /// <summary>
-    /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18), and a cancelled membership owes
+    /// The member paid a missing fee: Betaling mangler becomes Aktiv (TO-BE-kontekst §8, UC18) once it owes no fee on top (#1289), and a cancelled membership owes
     /// one fee less, with nothing else changed, also after its last training day (#920); once it owes none, its payment deadline
     /// stops (#1174). When no fee is owed
     /// (<see cref="OwesFee"/>), nothing changes.
@@ -413,7 +551,12 @@ public sealed class Membership
             return PaymentResult.NothingIsOwed;
         }
 
-        if (Status == MembershipStatus.PaymentMissing)
+        if (Status == MembershipStatus.PaymentMissing && OwedFees > 0)
+        {
+            // A fee owed on top of the missing one (#1289): still Betaling mangler until the last is paid
+            OwedFees--;
+        }
+        else if (Status == MembershipStatus.PaymentMissing)
         {
             MarkPaid();
         }
@@ -425,72 +568,5 @@ public sealed class Membership
 
         PaymentStartedAt = null;
         return PaymentResult.Paid;
-    }
-
-    /// <summary>
-    /// Rebuilds a stored membership. A stored pause period is given back with <see cref="RestorePausePeriod"/>, a stored last
-    /// training day with <see cref="RestoreLastTrainingDay"/>, stored owed fees with <see cref="RestoreOwedFees"/>.
-    /// </summary>
-    /// <param name="id">The membership id.</param>
-    /// <param name="memberId">The member id.</param>
-    /// <param name="type">The kind of membership.</param>
-    /// <param name="status">The stored status.</param>
-    /// <param name="startDate">The start date.</param>
-    /// <returns>The membership.</returns>
-    public static Membership Restore(Guid id, Guid memberId, MembershipType type, MembershipStatus status, DateOnly startDate)
-    {
-        return new Membership(id, memberId, type, status, startDate);
-    }
-
-    /// <summary>Gives a restored membership back its stored monthly charge. Only the repository calls it.</summary>
-    /// <param name="lastCharge">The stored charge, or null.</param>
-    internal void RestoreLastCharge(MembershipCharge? lastCharge)
-    {
-        LastCharge = lastCharge;
-    }
-
-    /// <summary>Gives a restored membership back its stored <see cref="PaymentStartedAt"/> (#946). Only the repository calls it.</summary>
-    /// <param name="paymentStartedAt">The stored moment, or null.</param>
-    internal void RestorePaymentStarted(DateTimeOffset? paymentStartedAt)
-    {
-        PaymentStartedAt = paymentStartedAt;
-    }
-
-    /// <summary>Gives a restored membership back its stored <see cref="OwedFees"/>. Only the repository calls it.</summary>
-    /// <param name="owedFees">The stored number of fees.</param>
-    internal void RestoreOwedFees(int owedFees)
-    {
-        OwedFees = owedFees;
-    }
-
-    /// <summary>Gives a restored membership back its stored payment deadline state (#863). Only the repository calls it.</summary>
-    /// <param name="paymentMissingSince">The stored day payment went missing, or null.</param>
-    /// <param name="paymentDeadlineAnnounced">Whether the passed deadline was announced.</param>
-    internal void RestorePaymentDeadline(DateOnly? paymentMissingSince, bool paymentDeadlineAnnounced)
-    {
-        PaymentMissingSince = paymentMissingSince;
-        PaymentDeadlineAnnounced = paymentDeadlineAnnounced;
-    }
-
-    /// <summary>
-    /// Gives a restored membership back its stored pause period, without the rules of <see cref="Pause"/>: they were checked
-    /// when it was stored. Only the repository calls it, while it rebuilds a membership.
-    /// </summary>
-    /// <param name="pausedFrom">The stored first day, or null.</param>
-    /// <param name="pausedTo">The stored last day, or null.</param>
-    internal void RestorePausePeriod(DateOnly? pausedFrom, DateOnly? pausedTo)
-    {
-        PausedFrom = pausedFrom;
-        PausedTo = pausedTo;
-    }
-
-    /// <summary>
-    /// Gives a restored membership back its stored last training day, without the rules of <see cref="Cancel"/>: they were
-    /// checked when it was stored. Only the repository calls it, while it rebuilds a membership.
-    /// </summary>
-    /// <param name="lastTrainingDay">The stored last training day, or null.</param>
-    internal void RestoreLastTrainingDay(DateOnly? lastTrainingDay)
-    {
-        LastTrainingDay = lastTrainingDay;
     }
 }

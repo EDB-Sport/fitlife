@@ -85,6 +85,7 @@ public sealed class EventSchemaTests
             [ClassSessionChanged.RoutingKey] = EventSchema.Generate<ClassSessionChanged>(),
             [MembershipPaused.RoutingKey] = EventSchema.Generate<MembershipPaused>(),
             [MembershipCancelled.RoutingKey] = EventSchema.Generate<MembershipCancelled>(),
+            [MembershipCancellationWithdrawn.RoutingKey] = EventSchema.Generate<MembershipCancellationWithdrawn>(),
             [PaymentFailed.RoutingKey] = EventSchema.Generate<PaymentFailed>(),
             [PaymentDeadlinePassed.RoutingKey] = EventSchema.Generate<PaymentDeadlinePassed>(),
         }));

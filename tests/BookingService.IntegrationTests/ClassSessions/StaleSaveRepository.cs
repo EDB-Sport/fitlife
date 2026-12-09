@@ -11,6 +11,12 @@ internal sealed class StaleSaveRepository(IClassSessionRepository inner) : IClas
         return inner.ListAsync(centerId, startsAfter, cancellationToken);
     }
 
+    public Task<IReadOnlyList<ClassSession>> ListInWindowAsync(
+        Guid? centerId, Guid? classTypeId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        return inner.ListInWindowAsync(centerId, classTypeId, from, until, cancellationToken);
+    }
+
     public Task<ClassSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return inner.GetByIdAsync(id, cancellationToken);

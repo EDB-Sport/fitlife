@@ -48,9 +48,22 @@ import fnmatch, re, sys
 services_file, bicep_file, bicepparam_file, local_only_text = sys.argv[1:5]
 AZURE_NAME = {"gateway": "nginx"}
 
-# compose: service -> its keys under environment:
+# The top-level extension mappings `x-<name>: &<anchor>` hold the blocks the services merge in with `<<` (#1076).
+# anchor: name -> the keys of its mapping, one "  KEY: value" line each
+lines = open(services_file, encoding="utf-8").read().splitlines()
+anchors, anchor = {}, None
+for line in lines:
+    if m := re.match(r"^x-[A-Za-z0-9_-]+:\s*&([A-Za-z0-9_-]+)\s*$", line):
+        anchor = m.group(1)
+        anchors[anchor] = []
+    elif anchor and (m := re.match(r"^  ([A-Za-z0-9_]+):", line)):
+        anchors[anchor].append(m.group(1))
+    elif re.match(r"^[^ #]", line):
+        anchor = None
+
+# compose: service -> its keys under environment:, literal or merged in from an anchor with `<<: *a` or `<<: [*a, *b]`
 compose, service, in_env = {}, None, False
-for line in open(services_file, encoding="utf-8"):
+for line in lines:
     if m := re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line):
         service, in_env = m.group(1), False
         compose[service] = []
@@ -58,6 +71,9 @@ for line in open(services_file, encoding="utf-8"):
         in_env = True
     elif re.match(r"^    \S", line):
         in_env = False
+    elif in_env and service and (m := re.match(r"^      <<:\s*(.+)$", line)):
+        for name in re.findall(r"\*([A-Za-z0-9_-]+)", m.group(1)):
+            compose[service].extend(anchors.get(name, []))
     elif in_env and service and (m := re.match(r"^      ([A-Za-z0-9_]+):", line)):
         compose[service].append(m.group(1))
 

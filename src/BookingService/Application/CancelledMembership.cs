@@ -7,4 +7,8 @@ namespace BookingService.Application;
 /// </summary>
 /// <param name="MemberId">The member, by Membership's member id.</param>
 /// <param name="LastTrainingDay">The membership's last training day; it ends the day after.</param>
-public sealed record CancelledMembership(Guid MemberId, DateOnly LastTrainingDay);
+/// <param name="CancelledAt">
+/// When the member cancelled (#1289), so a withdrawal after it takes it back whichever event Booking handles first (#1290);
+/// null for one kept before that.
+/// </param>
+public sealed record CancelledMembership(Guid MemberId, DateOnly LastTrainingDay, DateTimeOffset? CancelledAt = null);

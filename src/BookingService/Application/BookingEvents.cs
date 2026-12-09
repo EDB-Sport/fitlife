@@ -38,7 +38,8 @@ public static class BookingEvents
     {
         ArgumentNullException.ThrowIfNull(classSession);
         Reservation reservation = classSession.Reservations.Single(seat => seat.MemberId == memberId);
-        return PendingEvent.For(new ReservationMadeEvent(reservation.Id.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime));
+        return PendingEvent.For(new ReservationMadeEvent(
+            reservation.Id.ToString(), classSession.Id.ToString(), memberId.ToString(), classSession.StartTime, reservation.IsFromWaitlist));
     }
 
     /// <summary><c>ReservationMade</c> for every seat the class session's domain events say a waitlist entry got.</summary>

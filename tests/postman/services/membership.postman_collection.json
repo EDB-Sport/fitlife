@@ -16,13 +16,13 @@
           "    pm.collectionVariables.set(\"accountEmail\", pm.variables.replaceIn(\"{{$guid}}@example.test\"));",
           "    pm.collectionVariables.set(\"accountPassword\", pm.variables.replaceIn(\"pw-{{$guid}}\"));",
           "}",
-          "// The pause dates: from tomorrow to a week later, yyyy-MM-dd. Made once, so both pause requests send the same days.",
+          "// The pause dates: the whole of next month (#1108), yyyy-MM-dd in UTC, as the service's today. Made once, so both pause requests send the same days.",
           "if (!pm.collectionVariables.get(\"pauseFrom\")) {",
           "    const pad = (n) => String(n).padStart(2, \"0\");",
-          "    const format = (date) => date.getFullYear() + \"-\" + pad(date.getMonth() + 1) + \"-\" + pad(date.getDate());",
+          "    const format = (date) => date.getUTCFullYear() + \"-\" + pad(date.getUTCMonth() + 1) + \"-\" + pad(date.getUTCDate());",
           "    const today = new Date();",
-          "    const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);",
-          "    const to = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);",
+          "    const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));",
+          "    const to = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0));",
           "    pm.collectionVariables.set(\"pauseFrom\", format(from));",
           "    pm.collectionVariables.set(\"pauseTo\", format(to));",
           "}"
@@ -1148,6 +1148,90 @@
             "membership",
             "members",
             "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Take back the cancellation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Body is the membership, no longer cancelled and with no last training day\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.membershipStatus).to.be.oneOf([\"Active\", \"PaymentMissing\"]);",
+              "    pm.expect(membership.lastTrainingDay).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "cancellation"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Take back the cancellation again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Code is NoCancellationToWithdraw\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoCancellationToWithdraw\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/cancellation",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "cancellation"
           ]
         }
       }

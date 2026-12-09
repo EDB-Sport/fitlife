@@ -121,4 +121,29 @@ public sealed class ClassSessionRepositoryTests
         // Assert
         Assert.That((cancelled?.IsCancelled, cancelled?.Reservations.Count), Is.EqualTo(((bool?)true, (int?)0)));
     }
+
+    [Test]
+    public async Task ListInWindowAsync_WithAClassType_ReturnsOnlyItsClassSessions()
+    {
+        // Arrange: the Holdtype filter is the query's, not the handler's (#1205)
+        using var factory = new BookingApiFactory(MongoDbContainerSetUp.ConnectionString, $"booking-{Guid.NewGuid():N}", new FakeTimeProvider(Now));
+        var centerId = Guid.NewGuid();
+        var yoga = Guid.NewGuid();
+        ClassSession wanted = ClassSessionAt(centerId, yoga, Now.AddDays(1));
+        await factory.AddAsync(wanted).ConfigureAwait(false);
+        await factory.AddAsync(ClassSessionAt(centerId, Guid.NewGuid(), Now.AddDays(1))).ConfigureAwait(false);
+        using IServiceScope scope = factory.Services.CreateScope();
+        IClassSessionRepository repository = scope.ServiceProvider.GetRequiredService<IClassSessionRepository>();
+
+        // Act
+        IReadOnlyList<ClassSession> classSessions = await repository.ListInWindowAsync(centerId, yoga, Now, Now.AddDays(2), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(classSessions.Select(classSession => classSession.Id), Is.EqualTo(new[] { wanted.Id }));
+    }
+
+    private static ClassSession ClassSessionAt(Guid centerId, Guid classTypeId, DateTimeOffset startTime)
+    {
+        return new ClassSession(Guid.NewGuid(), new Capacity(2), startTime, new ClassSessionDetails(centerId, classTypeId, new Instructor("Mette"), TimeSpan.FromMinutes(60)));
+    }
 }

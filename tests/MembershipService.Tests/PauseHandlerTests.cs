@@ -110,14 +110,15 @@ public sealed class PauseHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_TodayIsTheUtcDate_APauseFromTodayIsAccepted()
+    public async Task HandleAsync_TodayIsTheUtcDate_APauseFromTheNextUtcMonthIsAccepted()
     {
-        // Arrange: 23:30 UTC on 24 Nov is already 25 Nov in Denmark, but "today" is the UTC date
+        // Arrange: 23:30 UTC on 30 Nov is already 1 Dec in Denmark, but "today" is the UTC date, so December is next month
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero));
         var handler = new PauseMembershipHandler(_members.Object, _memberships.Object, _clock);
 
         // Act
         MembershipCommandResult<PauseResult> result = await handler.HandleAsync(
-            new PauseMembershipCommand(AccountId, Today, new DateOnly(2026, 12, 31)), CancellationToken.None);
+            new PauseMembershipCommand(AccountId, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), CancellationToken.None);
 
         // Assert
         Assert.That(result.Result, Is.EqualTo(PauseResult.Paused));

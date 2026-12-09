@@ -225,6 +225,11 @@ public sealed class NotificationLogTests : IDisposable
         {
             throw new NotSupportedException("The notification log only looks up a member id.");
         }
+
+        public Task<ClientResult<MyMembershipResponse>> WithdrawCancellationAsync(CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The notification log only looks up a member id.");
+        }
     }
 
     private sealed class PortalFactory : WebApplicationFactory<Program>

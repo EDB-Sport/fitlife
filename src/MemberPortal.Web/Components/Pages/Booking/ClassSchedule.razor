@@ -48,11 +48,21 @@
             <div class="col-auto mb-3">
                 <button type="submit" class="btn btn-primary">Vis</button>
             </div>
+            <input type="hidden" name="from" value="@PeriodFromValue" />
         </form>
+
+        <nav class="d-flex flex-wrap align-items-center gap-3 mb-4" aria-label="Vælg periode">
+            @if (HasPreviousPeriod)
+            {
+                <a class="btn btn-outline-secondary schedule-previous" href="@PreviousPeriodLink()" rel="prev">Forrige uge</a>
+            }
+            <p class="schedule-period mb-0">@PeriodLabel</p>
+            <a class="btn btn-outline-secondary schedule-next" href="@NextPeriodLink()" rel="next">Næste uge</a>
+        </nav>
 
         @if (!IsLoggedIn)
         {
-            <p><a class="log-in-to-book" href="/log-ind">Log ind for at booke</a></p>
+            <p><a class="log-in-to-book" href="/log-ind">Log ind for at tilmelde dig</a></p>
         }
 
         @if (Days.Count == 0)

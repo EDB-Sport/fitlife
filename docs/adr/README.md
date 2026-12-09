@@ -9,7 +9,7 @@ Planned first ADRs (step 1 of the setup plan, now history in `../legacy/`):
 | [001-monorepo](001-monorepo.md) | All services in one repo, instead of the course's one repo per service |
 | [002-azure-container-instances](002-azure-container-instances.md) | Production on Azure Container Instances, one container group |
 | [003-blazor-render-mode](003-blazor-render-mode.md) | Static and Interactive Server, not WebAssembly |
-| [004-pinned-image-versions](004-pinned-image-versions.md) | Pinned image versions instead of the course's `latest` (proposed) |
+| [004-pinned-image-versions](004-pinned-image-versions.md) | Pinned image versions instead of the course's `latest` |
 | [005-nunit](005-nunit.md) | NUnit (IT-arkitektur) instead of Agil udvikling's MSTest (proposed) |
 | [006-kanban-and-review-signoff](006-kanban-and-review-signoff.md) | Kanban flow with milestones instead of Scrum sprints, and review signoff instead of pair programming (proposed) |
 | [007-bounded-contexts](007-bounded-contexts.md) | The bounded contexts, and why the system is cut this way |

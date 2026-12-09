@@ -13,7 +13,7 @@ namespace MemberPortal.Web.Tests;
 /// tests, because the log-in needs the request's cookie.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class BecomeMemberTests : BunitContext
+public sealed partial class BecomeMemberTests : BunitContext
 {
     private readonly FakeIdentityClient _identity = new(new TokenResponse("header.payload.signature", new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
     private readonly FakeMembershipClient _membership = new();
@@ -41,6 +41,37 @@ public sealed class BecomeMemberTests : BunitContext
         Assert.That(cut.Find("label[for=email]").TextContent, Is.EqualTo("E-mail"));
         Assert.That(cut.Find("label[for=password]").TextContent, Is.EqualTo("Adgangskode"));
         Assert.That(cut.Find("#password").GetAttribute("type"), Is.EqualTo("password"));
+        Assert.That(cut.Find("button[type=submit]").TextContent, Is.EqualTo("Bliv medlem"));
+    }
+
+    [Test]
+    public void BecomeMember_SaysWhatTheFirstFeeCostsToday()
+    {
+        // Arrange: Membership's answer for a day with 7 of 30 days left (#1294)
+        AddAuthorization();
+        _membership.FirstFee = new FirstFeeResponse(81.67m, 350m);
+
+        // Act
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Assert
+        Assert.That(
+            cut.Find("#first-fee").TextContent,
+            Is.EqualTo("Melder du dig ind i dag, betaler du 81,67 kr. for resten af måneden. Derefter betaler du 350,00 kr. den 1. i hver måned."));
+    }
+
+    [Test]
+    public void BecomeMember_WhenMembershipDoesNotAnswerTheFirstFee_LeavesTheSentenceOut()
+    {
+        // Arrange
+        AddAuthorization();
+        _membership.FirstFee = null;
+
+        // Act
+        IRenderedComponent<BecomeMember> cut = Render<BecomeMember>();
+
+        // Assert: the form still works
+        Assert.That(cut.FindAll("#first-fee"), Is.Empty);
         Assert.That(cut.Find("button[type=submit]").TextContent, Is.EqualTo("Bliv medlem"));
     }
 
@@ -173,7 +204,7 @@ public sealed class BecomeMemberTests : BunitContext
         SubmitName(cut);
 
         // Assert: it stays on the page, with the sentence, a link to pay and no form (#1099)
-        Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er meldt ind, men betalingen mangler. Du kan ikke booke, før den er betalt."));
+        Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er meldt ind, men betalingen mangler. Du kan ikke tilmelde dig, før den er betalt."));
         Assert.That(cut.Find("a[href='/mit-medlemskab']").TextContent.Trim(), Is.EqualTo("Betal nu"));
         Assert.That(cut.FindAll("form"), Is.Empty);
         Assert.That(navigation.Uri, Is.EqualTo(navigation.BaseUri + "bliv-medlem"), "It left the page.");

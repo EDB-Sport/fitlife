@@ -73,7 +73,7 @@
     {
         @foreach ((string id, string heading, string empty, bool active) in MemberLists)
         {
-            IReadOnlyList<Guid> members = [.. Programs.Where(program => program.Active == active).Select(program => program.MemberId)];
+            IReadOnlyList<Guid> members = MembersWhoAre(active);
             <section id="@id" class="card mb-4">
                 <div class="card-body">
                     <h2>@heading</h2>

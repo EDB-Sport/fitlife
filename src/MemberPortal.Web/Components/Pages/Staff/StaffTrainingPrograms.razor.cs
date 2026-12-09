@@ -100,6 +100,12 @@ public partial class StaffTrainingPrograms(ITrainingClient trainingClient, IIden
         return $"pt-forloeb-{memberId}";
     }
 
+    // The members of the Træner's active, or former, PT-forløb
+    private IReadOnlyList<Guid> MembersWhoAre(bool active)
+    {
+        return [.. (Programs ?? []).Where(program => program.Active == active).Select(program => program.MemberId)];
+    }
+
     private string MemberName(Guid memberId)
     {
         return Names.GetValueOrDefault(memberId) ?? StaffTexts.MemberWithoutName;

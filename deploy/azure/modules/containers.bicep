@@ -755,6 +755,13 @@ var containerDefinitions = [
           name: 'LOKI_URL'
           value: 'http://127.0.0.1:${lokiPort}'
         }
+        {
+          // Read by grafana/provisioning/alerting/contact-points.yml (#1151). Azure has no address for the
+          // group yet (#1151: only if the group wants it there), so it gets the same reserved .invalid
+          // address as compose: the contact point provisions and alerts stay in Grafana.
+          name: 'ALERT_EMAIL_ADDRESSES'
+          value: 'alerts-not-configured@fitlife.invalid'
+        }
       ]
       volumeMounts: [
         {
@@ -913,8 +920,10 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         // that isn't here.
         name: 'grafana-alerting'
         secret: {
+          'contact-points.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/contact-points.yml')
           'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
           'latency.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/latency.yml')
+          'notification-policies.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/notification-policies.yml')
           'server-errors.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/server-errors.yml')
         }
       }

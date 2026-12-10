@@ -60,6 +60,8 @@ jobs:
           sudo cp ~/.cache/browser-tests-apt/*.deb /var/cache/apt/archives/ 2>/dev/null || true
       - name: browser-tests
         run: tools/ci/browser-tests.sh
+        env:
+          BROWSER_TESTS_CACHE_ONLY: 1 # TEMP #1380
       # Keep the .debs the run downloaded, so the next run installs them without the mirror; a failed flow keeps them too.
       - name: Keep the apt packages for the next run
         if: ${{ always() }}

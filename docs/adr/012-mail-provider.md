@@ -1,8 +1,8 @@
 # ADR 012: Identity sends e-mail over SMTP, through Mailpit in compose and a Gmail account in production
 
-- **Status:** proposed
+- **Status:** accepted (2026-12-09)
 - **Date:** 2026-12-03
-- **Deciders:** albertarnason; one more group member agrees in the review of #1097
+- **Deciders:** albertarnason; LucasTvilum (the Gmail decision on #1285, and approved PR #1347, which closed #1097)
 
 ## Context
 

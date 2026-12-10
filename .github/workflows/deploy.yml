@@ -167,6 +167,8 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           az deployment group what-if \
@@ -191,6 +193,8 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           set -euo pipefail

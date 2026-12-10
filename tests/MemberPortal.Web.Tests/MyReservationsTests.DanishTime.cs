@@ -22,4 +22,19 @@ public sealed partial class MyReservationsTests
         // Assert
         Assert.That(cut.Find(".reservations li time").TextContent, Is.EqualTo(shown));
     }
+
+    [TestCase("2026-12-01T17:00:00Z", "01-12-2026 18:00", TestName = "MyReservations_AWaitlistEntryStartingAt1700UtcInWinter_Shows1800")]
+    [TestCase("2027-06-01T17:00:00Z", "01-06-2027 19:00", TestName = "MyReservations_AWaitlistEntryStartingAt1700UtcInSummer_Shows1900")]
+    public void MyReservations_AWaitlistEntryStartInUtc_ShowsItInDanishTime(string utc, string shown)
+    {
+        // Arrange
+        _booking.MyReservations = new MyReservationsResponse(
+            [], [new MyWaitlistEntryResponse(Spinning, "Spinning", "Vejle", DateTimeOffset.Parse(utc, CultureInfo.InvariantCulture), 1)]);
+
+        // Act
+        IRenderedComponent<MyReservations> cut = Render<MyReservations>();
+
+        // Assert
+        Assert.That(cut.Find(".waitlist-entries li time").TextContent, Is.EqualTo(shown));
+    }
 }

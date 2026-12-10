@@ -1,0 +1,158 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": null
+        },
+        "nodes": [
+          {
+            "number": 40,
+            "state": "MERGED",
+            "mergedAt": "2026-11-23T19:22:47Z",
+            "headRefName": "feature/6-monitoring-stack",
+            "body": "Closes #61\nRefs #6\n\n**Builds on #37 and must merge after it.** This branch starts from `feature/16-local-compose-stack`, so until #37 is merged the diff also shows #37's commit. Only commit 6fadf80 is this PR; the merge commit brings in #37 with `develop` merged.\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-23T10:54:20Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 59,
+            "state": "MERGED",
+            "mergedAt": "2026-11-24T08:43:39Z",
+            "headRefName": "feature/12-code-style-rules",
+            "body": "Closes #12\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-23T14:48:47Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 97,
+            "state": "MERGED",
+            "mergedAt": "2026-11-24T08:38:50Z",
+            "headRefName": "feature/6-nlog-config",
+            "body": "Closes #6\n\n**Builds on #73 (#18) and must merge after it.** This branch starts from `feature/18-service-skeleton`, so until #73 is merged the diff also shows #73's two commits. Only the last two commits (`red:`/`green:` … `(#6)`) are this PR.\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-23T15:56:47Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 123,
+            "state": "MERGED",
+            "mergedAt": "2026-11-24T08:55:32Z",
+            "headRefName": "feature/29-team007-block-body",
+            "body": "Refs #12\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-11-24T08:49:06Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 984,
+            "state": "OPEN",
+            "mergedAt": null,
+            "headRefName": "feature/975-technical-reference-drift",
+            "body": "Closes #975\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-12-01T16:15:59Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 985,
+            "state": "OPEN",
+            "mergedAt": null,
+            "headRefName": "feature/937-api-seed",
+            "body": "Closes #937\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-12-01T15:42:43Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 987,
+            "state": "OPEN",
+            "mergedAt": null,
+            "headRefName": "feature/979-api-tests-membership-outage",
+            "body": "Closes #979\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-12-01T16:27:06Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 990,
+            "state": "OPEN",
+            "mergedAt": null,
+            "headRefName": "feature/977-mcp-scope-per-tool",
+            "body": "Closes #977\n\n",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-12-01T16:17:18Z"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 993,
+            "state": "OPEN",
+            "mergedAt": null,
+            "headRefName": "dependabot/docker_compose/deploy/compose/docker-compose-373c420550",
+            "body": "Bumps the docker-compose group in /deploy/compose with 1 update: node.",
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "authoredDate": "2026-12-01T17:45:59Z"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
-# Loads every dashboard JSON in fitlife/ into the FitLife folder. Change a dashboard by changing
-# its JSON in a PR; edits made in the Grafana UI can't be saved over a provisioned dashboard.
+# Loads every dashboard JSON in this folder into the FitLife folder (Grafana reads only the .json files here as
+# dashboards, and only the .yml files as providers). One flat folder, because Azure mounts each provisioning folder as a
+# secret volume, which holds files but no subfolders (#277). Change a dashboard by changing its JSON in a PR; edits made
+# in the Grafana UI can't be saved over a provisioned dashboard.
 apiVersion: 1
 
 providers:
@@ -10,4 +12,4 @@ providers:
     allowUiUpdates: false
     updateIntervalSeconds: 30
     options:
-      path: /etc/grafana/provisioning/dashboards/fitlife
+      path: /etc/grafana/provisioning/dashboards

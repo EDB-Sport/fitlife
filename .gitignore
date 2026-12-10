@@ -500,5 +500,12 @@ StrykerOutput/
 src/BuildCheck*/
 tests/BuildCheck*/
 
+# The status page's generated feature status (tools/dev/feature-status.sh, #723): never committed
+status/
+
 # Newman reports from tools/ci/api-tests.sh
 newman-reports/
+
+# MongoDB archives from tools/ops/mongodb-backup.sh (#1150): they hold member data and password hashes, wherever they are
+backups/
+*.archive.gz

@@ -1,0 +1,51 @@
+# Stops the production container group if it is left running (issue #651), so nothing in Azure stays up by accident:
+# in every subscription of the repository variable AZURE_SUBSCRIPTION_IDS that can still run resources (#918: Enabled,
+# Warned or PastDue), as a deploy can land in any Enabled one (#654) and it may turn Warned or PastDue later.
+# Every 12 hours, and by hand (Actions -> azure-sweep -> Run workflow, or `gh workflow run azure-sweep.yml`).
+# It does nothing while a deploy that finished less than 30 minutes ago is up: that deploy's own last step stops it.
+# The loop over the subscriptions is tools/ci/azure-sweep.sh (azure-sweep.test.sh), and the decision for each is
+# tools/ci/azure-stop-plan.sh (azure-stop-plan.test.sh); this workflow only reads and stops.
+#
+# It runs on the GitHub environment `azure-sweep`, not `production`: production waits for an approval on every job,
+# and a schedule runs on the default branch (develop), which production doesn't allow. The environment and its Azure
+# identity are set up by a person (deploy/azure/README.md, "Cost"), with the sweep role in each subscription.
+#
+# It never runs on a PR: tools/ci/azure-sweep-workflow.test.sh and actionlint (tools/ci/static-check.sh) are its proof.
+name: azure-sweep
+
+on:
+  schedule:
+    - cron: "17 */12 * * *" # 00:17 and 12:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+  CONTAINER_GROUP: fitlife
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    environment:
+      name: azure-sweep # no required reviewers: the sweep stops the group without a person
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true # the sweep sets each subscription in turn
+
+      # Each subscription and its decision are in the run log, one notice per subscription
+      - name: Stop the container group if it is left running
+        env:
+          AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+        run: tools/ci/azure-sweep.sh "$AZURE_SUBSCRIPTION_IDS" "$RESOURCE_GROUP" "$CONTAINER_GROUP"

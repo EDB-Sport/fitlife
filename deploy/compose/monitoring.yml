@@ -1,9 +1,13 @@
 # Monitoring group: Loki (log store) and Grafana (dashboards and alerts), section 7.
 # Image versions are pinned, never :latest. The Grafana admin password comes from .env.
 # Grafana is reached only through the gateway: http://localhost:8080/grafana/ (GATEWAY_PORT in .env).
+# Both are in the compose profile `full` (#1009): .env.example enables it, so a plain `docker compose up` starts
+# them as before; `COMPOSE_PROFILES= docker compose up` leaves them out (the light stack, README.md).
 services:
   loki:
     image: grafana/loki:3.6.22
+    mem_limit: 256m # #1008: the log store's own buffer and query memory stay under this
+    profiles: [full] # #1009: only the full stack; startup and requests never need Loki, only its logs
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ./loki/loki.yml:/etc/loki/loki.yml:ro
@@ -18,6 +22,8 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.1
+    mem_limit: 512m # #1008: startup with provisioning and plugins went over 256m on CI and the kernel killed it (exit 137); 512m leaves room
+    profiles: [full] # #1009: reached only through the gateway's /grafana/; a missing Grafana answers 502 there
     depends_on:
       - loki
     environment:
@@ -33,7 +39,7 @@ services:
       # Read by grafana/provisioning/datasources/loki.yml. In Azure: http://127.0.0.1:3100 (section 9a).
       LOKI_URL: http://loki:3100
     volumes:
-      # Datasource, dashboards and alert rules as code. Azure mounts the same folder from Azure Files.
+      # Datasource, dashboards and alert rules as code. Azure mounts the same files, one secret volume per folder (#277).
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     healthcheck:

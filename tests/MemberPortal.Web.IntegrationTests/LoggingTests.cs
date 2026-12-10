@@ -22,12 +22,15 @@ public sealed class LoggingTests
         using var logs = new CapturingLoggerProvider();
         using var app = new WebApplicationFactory<Program>();
         using WebApplicationFactory<Program> factory = WithCapturedLogs(app, logs);
+        // The version in the .csproj, read from the assembly it builds, so a release needs no test change (#1339)
+        string? version = typeof(Program).Assembly.GetName().Version?.ToString(3);
+        Assert.That(version, Is.Not.Null, "MemberPortal.Web has no assembly version.");
 
         // Act
         using HttpClient client = factory.CreateClient();
 
         // Assert
-        Assert.That(logs.Messages, Has.Some.Contains("MemberPortal.Web").And.Contains("0.1.0"));
+        Assert.That(logs.Messages, Has.Some.Contains("MemberPortal.Web").And.Contains(version));
     }
 
     [Test]

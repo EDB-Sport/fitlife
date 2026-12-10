@@ -2,6 +2,7 @@
 # Checks .github/dependabot.yml for the rules of issue #281: three ecosystems, monthly, one group each,
 # the .NET SDK image ignored, and a low open-pull-requests-limit (METHODOLOGY section 10).
 # Usage: tools/ci/dependabot.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
+. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
@@ -10,6 +11,16 @@ file=.github/dependabot.yml
 if [ ! -f "$file" ]; then
   echo "FAIL  $file does not exist"
   exit 1
+fi
+
+# Without PyYAML: skip on a laptop, fail in CI (CI=true on GitHub Actions), so ci-scripts never passes untested (#449)
+if ! python3 -I -c 'import yaml' 2>/dev/null; then
+  if [ "${CI:-}" = true ]; then
+    echo "FAIL  PyYAML is not installed, so this test can't run in CI (pip install pyyaml)"
+    exit 1
+  fi
+  echo "SKIP: PyYAML not installed (pip install pyyaml)"
+  exit 0
 fi
 
 python3 -I - "$file" <<'PY'
@@ -56,9 +67,14 @@ compose = (by_ecosystem.get("docker-compose") or [{}])[0]
 check("/src/*" in (docker.get("directories") or []), "docker covers /src/* (the Dockerfiles)")
 check("/deploy/compose" == compose.get("directory"), "docker-compose covers /deploy/compose")
 
-ignored = [i.get("dependency-name") for i in (docker.get("ignore") or [])]
-check("mcr.microsoft.com/dotnet/sdk" in ignored,
-      "docker ignores the .NET SDK image (ADR 004: global.json moves with it)")
+# Dependabot names an MCR image without the registry host ("dotnet/sdk", PR #287), so the ignore must too (#295).
+ignores = {i.get("dependency-name"): i for i in (docker.get("ignore") or [])}
+sdk = ignores.get("dotnet/sdk")
+check(sdk is not None and "update-types" not in sdk and "versions" not in sdk,
+      "docker ignores every update of the .NET SDK image, named dotnet/sdk (ADR 004: global.json moves with it)")
+aspnet = ignores.get("dotnet/aspnet") or {}
+check(aspnet.get("update-types") == ["version-update:semver-major"],
+      "docker ignores major updates of dotnet/aspnet, so the runtime stays on the app's .NET major (#295)")
 
 with open(path, encoding="utf-8") as f:
     text = f.read()
@@ -69,8 +85,5 @@ check("NuGet" in text and "packages.lock.json" in text,
 check("SDK" in text and "global.json" in text and "#" in text,
       "the file says why the SDK image is ignored, in a comment")
 
-if failures:
-    print(f"{len(failures)} case(s) failed.")
-    sys.exit(1)
-print("All Dependabot checks work.")
+sys.exit(1 if failures else 0)
 PY

@@ -1,0 +1,16 @@
+@* A row action's visible text, then the row it acts on in visually hidden text (#1123): a screen reader reads
+   "Tilmeld Spinning 03-12-2026 17:30", while the visible word stays first for voice control (WCAG 2.5.3, label in name). *@
+@Text<span class="visually-hidden">@HiddenRow</span>
+
+@code {
+    /// <summary>The visible text, such as <c>Tilmeld</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The row the action acts on, such as <c>Spinning 03-12-2026 17:30</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Row { get; set; } = string.Empty;
+
+    // The space is part of the hidden text: Razor drops one written straight after the opening tag
+    private string HiddenRow => " " + Row;
+}

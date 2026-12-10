@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MembershipCancelled",
+  "description": "Medlemskab opsagt: a member cancelled the membership with notice. Published by Membership, consumed by Booking and Notification: Booking frees the member's seats after the last training day, and Notification tells the member (docs/domain/CONTEXT-MAP.md section 5). The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "type": "object",
+  "properties": {
+    "memberId": {
+      "description": "The member whose membership is cancelled (MemberId). A member who joins again, or takes the cancellation back (#1289), can cancel again, also with the same lastTrainingDay, so consumers use it with cancelledAt to handle the same event only once.",
+      "type": "string",
+      "minLength": 1
+    },
+    "lastTrainingDay": {
+      "description": "The last day the member may train, a date without a time.",
+      "type": "string",
+      "format": "date"
+    },
+    "cancelledAt": {
+      "description": "When the membership was cancelled, with an offset.",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "memberId",
+    "lastTrainingDay",
+    "cancelledAt"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "memberId": "6741f0c2a9e1b3d4c5f6071a",
+      "lastTrainingDay": "2027-01-31",
+      "cancelledAt": "2026-12-04T09:30:00+00:00"
+    }
+  ]
+}

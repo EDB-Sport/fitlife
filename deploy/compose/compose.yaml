@@ -1,4 +1,6 @@
 # The local and CI stack. From this folder: `docker compose up -d --wait` starts every group.
+# The light stack leaves out the profile `full` (loki, grafana, mock-server): `COMPOSE_PROFILES= docker compose up -d --wait`.
+# .env.example enables the profile, so a plain `up` is still the full stack, as CI and tools/ci/api-tests.sh expect (#1009).
 # One group on its own: `docker compose -f infrastructure.yml up -d --wait`. See README.md.
 name: fitlife
 
@@ -6,3 +8,28 @@ include:
   - infrastructure.yml # MongoDB, RabbitMQ
   - services.yml       # Nginx gateway; the services join this group as they are built (#18)
   - monitoring.yml     # Loki, Grafana (#6)
+
+services:
+  newman:
+    # The smoke collection against this stack, on demand (#724): `docker compose run --rm newman`, from this folder,
+    # with the stack up. The profile keeps `docker compose up` from starting it. CI doesn't use it: tools/ci/api-tests.sh
+    # runs the same collection with the Newman it installs, so the collection never runs twice. Newman and htmlextra are
+    # CI's versions (.github/workflows/api-tests.yml); npx fetches them on each run.
+    image: node:26.13.1-alpine
+    mem_limit: 512m # #1008: Node's heap would otherwise grow into the host's RAM during a run
+    profiles: [newman]
+    volumes:
+      - ../../tests/postman:/etc/postman:ro
+      # The report on the host, named like CI's, in status/ (never committed), which member-portal already mounts
+      # read-only for the feature status file, so the status page can link it. Not newman-reports/: a folder that
+      # compose creates is root's on Linux, and tools/ci/api-tests.sh writes its reports there
+      - ../../status/newman:/reports
+    # baseUrl: localhost inside this container is the container itself, so the gateway on the compose network.
+    # skipSensitiveData leaves every request's and response's headers and bodies out of the report (#952): the status
+    # page serves it without a log-in, and they hold the run's password, its token and the bearer header
+    command: >-
+      npx --yes --package newman@6.2.3 --package newman-reporter-htmlextra@1.23.1
+      newman run /etc/postman/smoke/thin-slice.postman_collection.json
+      -e /etc/postman/environments/local.postman_environment.json
+      --env-var baseUrl=http://gateway:80
+      -r cli,htmlextra --reporter-htmlextra-export /reports/smoke-thin-slice.html --reporter-htmlextra-skipSensitiveData

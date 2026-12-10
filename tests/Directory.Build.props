@@ -1,6 +1,6 @@
 <Project>
   <!--
-    Test project conventions (docs/CSHARP_SETUP_TODO.md section 6, tests/README.md).
+    Test project conventions (docs/TECHNICAL_REFERENCE.md section 6, tests/README.md).
     MSBuild imports only the nearest Directory.Build.props, so pull in the root one first when it exists (issue #3).
   -->
   <PropertyGroup>
@@ -17,6 +17,8 @@
   <PropertyGroup Condition="'$(IsUnitTestProject)' == 'true' or '$(IsIntegrationTestProject)' == 'true'">
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
+    <!-- Environment for every test run, e.g. no logs sent to Loki (#394) -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <!-- Every test project gets NUnit and coverlet, so coverage is collected everywhere. Versions: Directory.Packages.props. -->

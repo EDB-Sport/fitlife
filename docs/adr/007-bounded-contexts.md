@@ -6,7 +6,7 @@
 
 ## Context
 
-The PoC must deliver "en eller flere centrale komponenter af FitLife Digital" as microservices [PB p. 10], and the IT-arkitektur report must explain the design process "fra målbillede til microservices (f.eks. jf. DDD)". "Why is the system cut this way?" is also a likely exam question (`DDD_PLAN.md` section 2).
+The PoC must deliver "en eller flere centrale komponenter af FitLife Digital" as microservices [PB p. 10], and the IT-arkitektur report must explain the design process "fra målbillede til microservices (f.eks. jf. DDD)". "Why is the system cut this way?" is also a likely exam question (METHODOLOGY section 11).
 
 Inputs: the case [PB p. 3–6], the group's simulated interviews [I1–I4], the target architecture from part 1, the TO-BE context document (version 2026-11-23) and the course method in *Læringsguide M4.01*. Source abbreviations are explained at the top of `docs/domain/CONTEXT-MAP.md`.
 
@@ -17,7 +17,7 @@ Forces:
 - The case's idea for FitLife Digital is to integrate "med eksisterende medlems- og økonomisystemer" [PB p. 5]. It is an idea from the innovation manager, not one of the tasks under "I skal" [PB p. 6], so we may choose otherwise if we argue it.
 - The case itself describes the 2012 system as part of the problem: "Der eksisterer ingen integration mellem systemerne" [PB p. 4], and management's SWOT lists outdated IT systems without integration and technical debt and security risks [PB p. 5].
 - The PoC must handle "brugernes identitet og adgang på en sikker måde" [PB p. 10] and test mocked services with Postman MockServer [PB p. 9].
-- Our own plan says to start with the core subdomain (`DDD_PLAN.md` step 4).
+- Our own plan says to start with the core subdomain (the DDD plan's step 4, kept as history in `docs/legacy/`).
 
 ## Decision
 
@@ -45,12 +45,13 @@ Forces:
 
 ## Consequences
 
-- Each context becomes one service in `src/<Service>/` with its own database and its own `CONTEXT.md` (DDD_PLAN step 3).
+- Each context becomes one service in `src/<Service>/` with its own database and its own `CONTEXT.md` (METHODOLOGY section 11.2 rule 1).
 - The cross-boundary events in context map section 5 each need a JSON Schema in `contracts/events/` before the services that use them are built.
 - The Postman MockServer requirement [PB p. 9] is met by mocking what is external. The mock in `tests/postman/mocks/` stands in for account registration until Identity exists; the payment provider gets its mock together with Membership.
 - In operation, the 2012 system keeps handling payment and key fobs [PB p. 4] until Membership and Access take over together, so a new member can always open the door. The order belongs to the transition in the target architecture (part 6); the PoC shows no transition.
 - The report must argue why booking is core (the local class with a known instructor, not the software) and why online classes are left out.
 - Moving a boundary later is its own issue with a new ADR that supersedes this one.
+- **Training is not built in the PoC** (#998). The PoC builds Booking, the other core subdomain, all the way through: its own service, contracts, events, compose, Azure and CI. Training (programmes, training sessions and notes, and consent with an access log for health data) follows the same pattern (`docs/ADDING_A_SERVICE.md`) in phase NEXT (context map section 3), and the TO-BE §5 rule that health data is read only with consent and every sensitive read is logged applies when it comes. A possible first step is to let a member book a session with their personal trainer through Booking, as a class session with Kapacitet 1. That would still be Booking, not the Training context, and it holds no health data, so it doesn't replace `TrainingService`. In the TO-BE-kontekst §10, "Træning-service og trænerportal" is a Should: the trainer portal exists as the staff pages of the member portal, and the Training service is the one Should the PoC leaves out, for this reason.
 
 ## Questions and answers
 
@@ -71,3 +72,4 @@ Answered by Jesper (2026-11-23 and 2026-11-24) and in the review of #33.
 | Q11 | Who owns sign-up? | Identity first: the person creates a `Konto`, then joins in Membership with the token. Other services get the `MemberId` from Membership by account id |
 | Q12 | "Samtykke" had two meanings | The membership status *Afventer samtykke* is left out of this version, so Samtykke only means consent to share health data |
 | – | Consent for health data | Part of the Training context and `TrainingService` (principle P4); minimal in the PoC, but described |
+| Q13 | Does the PoC build the Training service? | No (LucasTvilum on #998, 2026-12-02). Training is described, not built; see Consequences. Consent for health data comes with it in phase NEXT |

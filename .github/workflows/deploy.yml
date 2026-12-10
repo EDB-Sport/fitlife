@@ -1,48 +1,85 @@
-# Deploys production to Azure Container Instances with Bicep (docs/CSHARP_SETUP_TODO.md section 9a, issue #10).
+# Deploys production to Azure Container Instances with Bicep (docs/TECHNICAL_REFERENCE.md section 9a, issue #10).
 #
-# Runs after a successful release.yml on main, with the image versions that release tagged.
-# It can also be started by hand with explicit versions: that is the rollback, too
-# (run it again with the previous release's versions).
+# Only on request (#651): Actions -> deploy -> Run workflow from main, or `gh workflow run deploy.yml --ref main`
+# (an agent can start it too). Nothing starts it on its own: no push, no schedule, and release.yml no longer calls it
+# (owner's answer to #653). An empty version means the newest release of that image; a typed-in version is the
+# rollback (run it again with the previous release's versions).
+# The one caller is milestone-acceptance.yml (#694), itself started only on request: it gives the commit to deploy
+# and the end-to-end collections to run after the smoke test.
+#
+# A deploy never stays up: the job's last step stops the container group 30 minutes after the deploy started, also
+# when an earlier step failed. The stop is a step, not a job of its own, because every job on the `production`
+# environment waits for an approval. azure-sweep.yml stops anything left running every 12 hours.
 #
 # Every run waits for one approval on the GitHub environment `production`.
+# tools/ci/deploy-workflow.test.sh checks how it starts and how it ends.
 name: deploy
 
 on:
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
+    # An empty version means the newest <prefix>/v* release of that image (tools/ci/deploy-versions.sh).
     inputs:
-      service_tag:
-        description: Version of the thin-slice service image (X.Y.Z)
-        required: true
+      booking_tag:
+        description: Version of the Booking image (X.Y.Z). Empty means the newest bookingservice/v* release
+        required: false
+        type: string
+      membership_tag:
+        description: Version of the Membership image (X.Y.Z). Empty means the newest membershipservice/v* release
+        required: false
+        type: string
+      identity_tag:
+        description: Version of the Identity image (X.Y.Z). Empty means the newest identityservice/v* release
+        required: false
         type: string
       ui_tag:
         description: Version of the member portal image (X.Y.Z). Empty means the newest memberportal/v* release, or no portal while it has none
         required: false
         type: string
+      notification_tag:
+        description: Version of the NotificationService image (X.Y.Z). Empty means the newest notificationservice/v* release
+        required: false
+        type: string
+      mcp_tag:
+        description: Version of the MCP server image (X.Y.Z). Empty means the newest mcpserver/v* release
+        required: false
+        type: string
+      subscription_id:
+        description: Azure subscription id. Empty means the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS
+        required: false
+        type: string
+      resource_group:
+        description: Resource group. Empty means the repository variable AZURE_RESOURCE_GROUP
+        required: false
+        type: string
+  # Called by milestone-acceptance.yml (#694): the same job, approval and stop. No version input there: each image is
+  # the newest release in that commit's history.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to deploy
+        required: true
+        type: string
+      collections:
+        description: The collections in tests/postman/e2e to run after the smoke test, "all" or names
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-# One deploy at a time. A second one waits instead of cancelling a deploy halfway.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
-
 env:
-  RESOURCE_GROUP: rg-fitlife-prod
-  # Git tag prefixes of the released images (section 9: <prefix>/vX.Y.Z), the same names as the
-  # Docker Hub repositories in deploy/azure/main.bicepparam.
-  SERVICE_TAG_PREFIX: bookingservice
-  UI_TAG_PREFIX: memberportal
+  RESOURCE_GROUP: ${{ inputs.resource_group || vars.AZURE_RESOURCE_GROUP }}
+  CONTAINER_GROUP: fitlife
 
 jobs:
   deploy:
-    # A failed release deploys nothing.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # One deploy at a time. A second one waits instead of cancelling a deploy halfway.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    # The deploy itself (about 15 minutes at most) plus the 30 minutes the group is up before the last step stops it.
+    timeout-minutes: 50
     environment:
       name: production # required reviewers: the job waits here for one group member's approval
       url: ${{ steps.deploy.outputs.public_url }}
@@ -50,64 +87,61 @@ jobs:
       contents: read
       id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The 30 minutes count from here, once the approval has come (#651).
+      - name: Note when the deploy starts
+        id: started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The released commit, not whatever main points at by the time the approval comes.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # The commit a caller gives, else the one the run was started on, not whatever main points at by the time
+          # the approval comes.
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0 # the release tags are needed below
 
       - name: Choose image versions
         id: versions
         env:
-          INPUT_SERVICE_TAG: ${{ inputs.service_tag }}
+          INPUT_BOOKING_TAG: ${{ inputs.booking_tag }}
+          INPUT_MEMBERSHIP_TAG: ${{ inputs.membership_tag }}
+          INPUT_IDENTITY_TAG: ${{ inputs.identity_tag }}
           INPUT_UI_TAG: ${{ inputs.ui_tag }}
-        run: |
-          set -euo pipefail
-          # The newest <prefix>/vX.Y.Z tag on the released commit's history, without the prefix.
-          # Empty if there is none: the service then fails the check below, the member portal is left out (#198).
-          released_version() {
-            { git describe --tags --abbrev=0 --match "$1/v*" HEAD 2>/dev/null || true; } | sed "s|^$1/v||"
-          }
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            service_tag="$INPUT_SERVICE_TAG"
-            # Empty means the released member portal, so redeploying a service by hand keeps a live portal.
-            ui_tag="${INPUT_UI_TAG:-$(released_version "$UI_TAG_PREFIX")}"
-          else
-            service_tag="$(released_version "$SERVICE_TAG_PREFIX")"
-            ui_tag="$(released_version "$UI_TAG_PREFIX")"
-          fi
-          # Released versions only: this also rules out latest, develop and typos.
-          is_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
-          if ! is_version "$service_tag"; then
-            echo "::error::'$service_tag' is not a released version of $SERVICE_TAG_PREFIX (X.Y.Z)"
-            exit 1
-          fi
-          if [ -n "$ui_tag" ] && ! is_version "$ui_tag"; then
-            echo "::error::'$ui_tag' is not a released version of $UI_TAG_PREFIX (X.Y.Z)"
-            exit 1
-          fi
-          # main.bicepparam reads the versions from the environment. Without UI_IMAGE_TAG it leaves the
-          # member portal out, so the variable is set only when there is a version: a step's env: would set
-          # it to an empty string instead.
-          echo "SERVICE_IMAGE_TAG=$service_tag" >> "$GITHUB_ENV"
-          if [ -n "$ui_tag" ]; then
-            echo "Deploying $SERVICE_TAG_PREFIX $service_tag and $UI_TAG_PREFIX $ui_tag"
-            echo "UI_IMAGE_TAG=$ui_tag" >> "$GITHUB_ENV"
-          else
-            echo "Deploying $SERVICE_TAG_PREFIX $service_tag without $UI_TAG_PREFIX, which has no release yet"
-          fi
-          echo "service_tag=$service_tag" >> "$GITHUB_OUTPUT"
-          echo "ui_tag=$ui_tag" >> "$GITHUB_OUTPUT"
+          INPUT_NOTIFICATION_TAG: ${{ inputs.notification_tag }}
+          INPUT_MCP_TAG: ${{ inputs.mcp_tag }}
+        # The newest <prefix>/vX.Y.Z tag of each image on the released commit's history, or the version typed in
+        # by hand. Only X.Y.Z. It sets BOOKING_IMAGE_TAG, MEMBERSHIP_IMAGE_TAG, IDENTITY_IMAGE_TAG,
+        # NOTIFICATION_IMAGE_TAG, MCP_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
+        # main.bicepparam reads them. Tested by deploy-versions.test.sh.
+        run: tools/ci/deploy-versions.sh
 
       - name: Log in to Azure (OpenID Connect)
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true # the next step picks the subscription
+
+      # One identity has a role on every FitLife subscription (#654). The subscription input wins; otherwise the first
+      # Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS (a subscription whose credit is used up is
+      # Disabled). Tested by tools/ci/azure-subscription.test.sh.
+      - name: Choose the Azure subscription
+        env:
+          INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription_id }}
+          AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+        run: |
+          set -euo pipefail
+          subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
+          az account set --subscription "$subscription"
+          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP"
 
       - name: Pin the Bicep CLI
         run: az bicep install --version v0.49.2
+
+      # The mock that stands in for the payment provider (#762). Without its address the deploy goes on, but
+      # Membership can't charge there and the monthly charge stays off.
+      - name: Warn when there is no payment provider mock
+        if: vars.PAYMENT_PROVIDER_MOCK_URL == ''
+        run: echo "::warning title=No payment provider mock::The repository variable PAYMENT_PROVIDER_MOCK_URL is empty, so Membership gets no payment provider address and the monthly charge stays off. A join fails in this deploy (tests/postman/README.md)."
 
       # main.bicepparam reads these with readEnvironmentVariable(), and the image versions from the step
       # above. No secret appears on a command line.
@@ -123,6 +157,11 @@ jobs:
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
+          DEMO_MEDLEM_PASSWORD: ${{ secrets.DEMO_MEDLEM_PASSWORD }}
+          DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
+          DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -141,6 +180,11 @@ jobs:
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
+          DEMO_MEDLEM_PASSWORD: ${{ secrets.DEMO_MEDLEM_PASSWORD }}
+          DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
+          DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
         run: |
           set -euo pipefail
           outputs="$(az deployment group create \
@@ -150,43 +194,85 @@ jobs:
             --query properties.outputs \
             --output json)"
           echo "public_url=$(jq -r .publicUrl.value <<< "$outputs")" >> "$GITHUB_OUTPUT"
-          echo "service_base_path=$(jq -r .serviceBasePath.value <<< "$outputs")" >> "$GITHUB_OUTPUT"
 
       # Caddy asks Let's Encrypt for a certificate on the first start, which takes a moment.
+      # The wait is shared with azure-power.yml: tools/ci/wait-for-health.sh (#278).
       - name: Wait for HTTPS
         env:
           PUBLIC_URL: ${{ steps.deploy.outputs.public_url }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 10 "$PUBLIC_URL/health"; then
-              exit 0
-            fi
-            echo "Attempt $attempt: not ready yet"
-            sleep 10
-          done
-          echo "::error::$PUBLIC_URL/health did not answer over HTTPS within 5 minutes"
-          exit 1
+        run: tools/ci/wait-for-health.sh "$PUBLIC_URL"
 
       # A failure fails the deploy. The fix is to run this workflow by hand with the previous versions.
-      # The per-service collections and e2e/booking-flow join this step as they are written (section 9a).
+      # It runs smoke/thin-slice, then e2e/booking-flow (#944); the per-service collections join it as they are written
+      # (section 9a). Both log in as the Medlem demo account. Its password is written to a globals file here, not
+      # given with --env-var: on the command line it would show in the runner's process list.
       - name: Smoke test (Newman)
         env:
           PUBLIC_URL: ${{ steps.deploy.outputs.public_url }}
-          SERVICE_BASE_PATH: ${{ steps.deploy.outputs.service_base_path }}
           MEMBER_PORTAL: ${{ steps.versions.outputs.ui_tag != '' }}
+          DEMO_MEDLEM_PASSWORD: ${{ secrets.DEMO_MEDLEM_PASSWORD }}
         run: |
+          set -euo pipefail
+          umask 077
+          globals="$RUNNER_TEMP/smoke-globals.json"
+          jq -n '{values: [{key: "medlemPassword", value: env.DEMO_MEDLEM_PASSWORD, type: "secret", enabled: true}]}' > "$globals"
           npx --yes newman@6.2.3 run tests/postman/smoke/thin-slice.postman_collection.json \
             --environment tests/postman/environments/azure.postman_environment.json \
+            --globals "$globals" \
             --env-var "baseUrl=$PUBLIC_URL" \
-            --env-var "serviceBasePath=$SERVICE_BASE_PATH" \
             --env-var "memberPortal=$MEMBER_PORTAL" \
             --reporters cli,junit \
             --reporter-junit-export newman/thin-slice.xml
+          npx --yes newman@6.2.3 run tests/postman/e2e/booking-flow.postman_collection.json \
+            --environment tests/postman/environments/azure.postman_environment.json \
+            --globals "$globals" \
+            --env-var "baseUrl=$PUBLIC_URL" \
+            --reporters cli,junit \
+            --reporter-junit-export newman/booking-flow.xml
 
       - name: Upload the smoke test report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: newman-smoke
           path: newman/
           if-no-files-found: ignore
+
+      # Only in a milestone acceptance run (#694), and only after a green smoke test. The 30 minutes don't cut them
+      # off, since the stop comes after this step; its own limit keeps a hanging collection inside the job's.
+      - name: Milestone collections (Newman)
+        if: inputs.collections != ''
+        timeout-minutes: 10
+        env:
+          COLLECTIONS: ${{ inputs.collections }}
+          PUBLIC_URL: ${{ steps.deploy.outputs.public_url }}
+          DEMO_MEDLEM_PASSWORD: ${{ secrets.DEMO_MEDLEM_PASSWORD }}
+          DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
+          DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+        run: tools/ci/milestone-collections.sh
+
+      - name: Upload the milestone collections' reports
+        if: always() && inputs.collections != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: newman-e2e
+          path: newman/e2e-*.xml
+          if-no-files-found: ignore
+
+      # The last step (#651): the group stops 30 minutes after the deploy started, without a person, also when the
+      # deploy, the wait or the smoke test failed. The wait is tools/ci/azure-stop-plan.sh, tested on its own.
+      - name: Stop the container group 30 minutes after the deploy started
+        if: always()
+        env:
+          STARTED: ${{ steps.started.outputs.at }}
+        run: |
+          set -euo pipefail
+          wait="$(tools/ci/azure-stop-plan.sh wait "$STARTED" "$(date +%s)")"
+          echo "The container group $CONTAINER_GROUP stops in $wait seconds, 30 minutes after the deploy started."
+          sleep "$wait"
+          if az container show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP" --output none 2>/dev/null; then
+            az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"
+            echo "::notice title=Container group stopped::$RESOURCE_GROUP/$CONTAINER_GROUP stopped at $(date -u +%Y-%m-%dT%H:%M:%SZ), 30 minutes after the deploy started."
+          else
+            echo "::notice title=Nothing to stop::$RESOURCE_GROUP/$CONTAINER_GROUP doesn't exist or can't be read at $(date -u +%Y-%m-%dT%H:%M:%SZ), so nothing was stopped."
+          fi

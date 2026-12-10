@@ -2,6 +2,7 @@
 // The deploy workflow (.github/workflows/deploy.yml) sets the environment variables below:
 // the released image tags, and the Docker Hub pull credentials from GitHub Actions secrets.
 // Without DOCKERHUB_USERNAME, DOCKERHUB_PULL_TOKEN and the secrets below set, the file does not compile (on purpose).
+// PAYMENT_PROVIDER_MOCK_URL is optional (see below).
 using 'main.bicep'
 
 param location = 'switzerlandnorth'
@@ -19,11 +20,48 @@ param notificationDbPassword = readEnvironmentVariable('NOTIFICATION_DB_PASSWORD
 param rabbitmqPassword = readEnvironmentVariable('RABBITMQ_PASSWORD')
 param vaultRootToken = readEnvironmentVariable('VAULT_DEV_ROOT_TOKEN')
 param jwtSigningKey = readEnvironmentVariable('JWT_SIGNING_KEY')
+// The demo accounts' passwords (#371): GitHub secrets of the environment production, not the values of .env.example.
+param demoMedlemPassword = readEnvironmentVariable('DEMO_MEDLEM_PASSWORD')
+param demoTraenerPassword = readEnvironmentVariable('DEMO_TRAENER_PASSWORD')
+param demoAdminPassword = readEnvironmentVariable('DEMO_ADMIN_PASSWORD')
+// Grafana's admin password (#277): a GitHub secret of the environment production, not the value of .env.example.
+param grafanaAdminPassword = readEnvironmentVariable('GRAFANA_ADMIN_PASSWORD')
 
-// The thin slice: one service and the member portal. One image tag per service, never latest.
-param serviceContext = 'booking'
-param serviceImage = 'albertarnason/bookingservice'
-param serviceImageTag = readEnvironmentVariable('SERVICE_IMAGE_TAG', '0.1.0')
+// The mock that stands in for the payment provider (#762, tests/postman/README.md): the repository variable
+// PAYMENT_PROVIDER_MOCK_URL (deploy.yml). Without it Membership gets no address and the monthly charge stays off.
+param paymentProviderBaseUrl = readEnvironmentVariable('PAYMENT_PROVIDER_MOCK_URL', '')
+
+// The services in the group. One image tag per service, never latest: deploy.yml sets each from the newest
+// <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry.
+param services = [
+  {
+    context: 'booking'
+    image: 'albertarnason/bookingservice'
+    imageTag: readEnvironmentVariable('BOOKING_IMAGE_TAG', '0.1.0')
+  }
+  {
+    context: 'membership'
+    image: 'albertarnason/membershipservice'
+    imageTag: readEnvironmentVariable('MEMBERSHIP_IMAGE_TAG', '0.1.0')
+  }
+  {
+    context: 'identity'
+    image: 'albertarnason/identityservice'
+    imageTag: readEnvironmentVariable('IDENTITY_IMAGE_TAG', '0.1.0')
+  }
+  {
+    context: 'notification'
+    image: 'albertarnason/notificationservice'
+    imageTag: readEnvironmentVariable('NOTIFICATION_IMAGE_TAG', '0.1.0')
+  }
+  {
+    // The MCP server (#555), container mcp-server: a channel with no database and no secret, on /mcp
+    context: 'mcp'
+    image: 'albertarnason/mcpserver'
+    imageTag: readEnvironmentVariable('MCP_IMAGE_TAG', '0.1.0')
+  }
+]
+
 param uiImage = 'albertarnason/memberportal'
 param uiImageTag = readEnvironmentVariable('UI_IMAGE_TAG', '0.1.0')
 // No UI_IMAGE_TAG, no member portal: deploy.yml sets it only once the portal has a release (#198).

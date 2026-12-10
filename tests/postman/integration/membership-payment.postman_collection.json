@@ -1,0 +1,406 @@
+{
+  "info": {
+    "_postman_id": "5b1f0c7e-2d4a-4e8b-9a61-699000000001",
+    "name": "Integration: a member with a declined charge pays the missing fee (#699)",
+    "description": "Betaling mangler, and the member can pay (milestone v0.5.0, Done when 2): join with a declined charge, the membership is PaymentMissing without access, POST /members/me/payment, and it is Active again. Membership charges the payment provider's stand-in, the local mock server in compose (#279). Step 1 adds a WireMock mapping through its admin API that answers the next charge once with the mock's charge-declined example; the clean-up removes it. Every run uses a new account and its own scenario, so it can run twice on one stack. Needs baseUrl and paymentProviderMockUrl from environments/ci. Run by Newman in the api-tests job (tools/ci/api-tests.sh).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Set-up: create the account",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Resolve {{$guid}} once, so the e-mail and the account stay the same for the rest of the run.",
+              "pm.collectionVariables.set(\"accountEmail\", pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+              "pm.collectionVariables.set(\"accountPassword\", \"integration-test-password\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Keeps the new account's id\", function () {",
+              "    const account = pm.response.json();",
+              "    pm.expect(account.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.collectionVariables.set(\"accountId\", account.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set-up: log in as the new account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Keeps the access token\", function () {",
+              "    pm.expect(pm.response.json().accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"accountToken\", pm.response.json().accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"{{accountPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "1. Make the next charge fail: the mock's charge-declined example, once",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A scenario of this run only: the mapping answers one charge, the join's, then the mock's usual examples answer again.",
+              "// It sends the charge on to the mock with x-mock-response-name: charge-declined, so the answer is the saved example (402).",
+              "pm.collectionVariables.set(\"declineScenario\", \"membership-payment-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Keeps the mapping's id, to remove it at the end\", function () {",
+              "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.collectionVariables.set(\"declineMappingId\", pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{paymentProviderMockUrl}}/__admin/mappings",
+          "host": [
+            "{{paymentProviderMockUrl}}"
+          ],
+          "path": [
+            "__admin",
+            "mappings"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": 3,\n  \"scenarioName\": \"{{declineScenario}}\",\n  \"requiredScenarioState\": \"Started\",\n  \"newScenarioState\": \"Declined once\",\n  \"request\": {\n    \"method\": \"POST\",\n    \"urlPath\": \"/v1/charges\",\n    \"headers\": {\n      \"x-mock-response-name\": {\n        \"absent\": true\n      }\n    }\n  },\n  \"response\": {\n    \"proxyBaseUrl\": \"http://localhost:8080\",\n    \"additionalProxyRequestHeaders\": {\n      \"x-mock-response-name\": \"charge-declined\"\n    }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Join: the charge is declined",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"The new member's membership is PaymentMissing, without access\", function () {",
+              "    const member = pm.response.json();",
+              "    pm.expect(member.memberId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(member.membershipStatus).to.eql(\"PaymentMissing\");",
+              "    pm.expect(member.isActive).to.eql(false);",
+              "    pm.collectionVariables.set(\"memberId\", member.memberId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accountToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. My membership: PaymentMissing, without access",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The membership is PaymentMissing, without access\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.memberId).to.eql(pm.collectionVariables.get(\"memberId\"));",
+              "    pm.expect(membership.membershipStatus).to.eql(\"PaymentMissing\");",
+              "    pm.expect(membership.isActive).to.eql(false);",
+              "    pm.expect(membership.owesFee).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accountToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Pay the missing fee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The membership is Active, with access\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.memberId).to.eql(pm.collectionVariables.get(\"memberId\"));",
+              "    pm.expect(membership.membershipStatus).to.eql(\"Active\");",
+              "    pm.expect(membership.isActive).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accountToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me/payment",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me",
+            "payment"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. My membership: Active again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The membership is Active, with access\", function () {",
+              "    const membership = pm.response.json();",
+              "    pm.expect(membership.membershipStatus).to.eql(\"Active\");",
+              "    pm.expect(membership.isActive).to.eql(true);",
+              "    pm.expect(membership.owesFee).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accountToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Clean-up: remove the mapping of step 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{paymentProviderMockUrl}}/__admin/mappings/{{declineMappingId}}",
+          "host": [
+            "{{paymentProviderMockUrl}}"
+          ],
+          "path": [
+            "__admin",
+            "mappings",
+            "{{declineMappingId}}"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "accountEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declineScenario",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declineMappingId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

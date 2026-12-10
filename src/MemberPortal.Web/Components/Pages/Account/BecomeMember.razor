@@ -1,0 +1,68 @@
+@page "/bliv-medlem"
+@using MemberPortal.Web.Authentication
+
+<PageTitle>Bliv medlem - FitLife Digital</PageTitle>
+
+<div class="account-page container py-4">
+    <PageHeading Text="Bliv medlem" />
+
+    @if (AccountMadeButNotJoined)
+    {
+        @* The account exists, but the join didn't finish: the next step is a log-in (#1099) *@
+        <Alert Kind="AlertKind.Error">@ErrorSentences.AccountMadeButNotJoined</Alert>
+        <p><a href="@PortalAuthentication.LogInPath" class="btn btn-primary">Log ind</a></p>
+    }
+    else if (PaymentIsMissing)
+    {
+        <div class="alert alert-warning" role="status">@ErrorSentences.JoinedButPaymentMissing</div>
+        <p><a href="/mit-medlemskab" class="btn btn-primary">Betal nu</a></p>
+    }
+    else if (EndedMembershipOwesFee)
+    {
+        @* The Betal button on the ended membership pays the owed fee; then the member can join again (#1309) *@
+        <Alert Kind="AlertKind.Error">@ErrorSentences.EndedMembershipOwesFee</Alert>
+        <p><a href="/mit-medlemskab" class="btn btn-primary pay-first">Gå til Mit medlemskab</a></p>
+    }
+    else if (ShowLogInLink)
+    {
+        <Alert Kind="AlertKind.Error"><a href="@PortalAuthentication.LogInPath" class="alert-link">@ErrorSentence</a></Alert>
+    }
+    else if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (!PaymentIsMissing && !AccountMadeButNotJoined)
+    {
+        @if (FirstFee is not null)
+        {
+            <p id="first-fee">@AccountTexts.FirstFee(FirstFee.FirstFeeDkk, FirstFee.MonthlyFeeDkk)</p>
+        }
+        <div class="form-card">
+            <EditForm Model="Fields" FormName="bliv-medlem" OnValidSubmit="BecomeMemberAsync" method="post">
+                <DataAnnotationsValidator />
+                <FormField Id="name" Label="Navn" For="() => Fields.Name">
+                    <InputText id="name" class="form-control" autocomplete="name" @bind-Value="Fields.Name" />
+                </FormField>
+                @if (!IsLoggedIn)
+                {
+                    <FormField Id="email" Label="E-mail" For="() => Fields.Email">
+                        <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Fields.Email" />
+                    </FormField>
+                    <FormField Id="password" Label="Adgangskode" For="() => Fields.Password">
+                        @* The password is never written back into the page (#541): the input always renders empty, also after an invalid post *@
+                        <InputText id="password" type="password" class="form-control" autocomplete="new-password" Value="@string.Empty" ValueChanged="SetPassword" ValueExpression="() => Fields.Password" />
+                    </FormField>
+                }
+                @if (DevToolsEnabled)
+                {
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="decline-first-payment" class="form-check-input" @bind-Value="Fields.DeclineFirstPayment" />
+                        <label for="decline-first-payment" class="form-check-label">@AccountTexts.DeclineFirstPayment</label>
+                    </div>
+                }
+                <button type="submit" class="btn btn-primary">Bliv medlem</button>
+            </EditForm>
+        </div>
+    }
+</div>

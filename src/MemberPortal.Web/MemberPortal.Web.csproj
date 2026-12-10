@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The UI's own version (METHODOLOGY section 2.1), raised on a release branch; tagged memberportal/vX.Y.Z -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,12 +14,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared code: correlation ID middleware and handler (docs/CSHARP_SETUP_TODO.md section 7) -->
+    <!-- Shared code: correlation ID middleware and handler (docs/TECHNICAL_REFERENCE.md section 7) -->
     <ProjectReference Include="$(RepoRoot)libs/FitLife.Correlation/FitLife.Correlation.csproj" />
+    <!-- Shared code: /health's answer with the service's version, which the status page shows (#716) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Health/FitLife.Health.csproj" />
+    <!-- The role names, the token's claim names and the policy names (ADR 009), for the cookie's roles (#774) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Authentication/FitLife.Authentication.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The shared NLog config (docs/CSHARP_SETUP_TODO.md section 7) -->
+    <!-- The shared NLog config (docs/TECHNICAL_REFERENCE.md section 7) -->
     <Content Include="$(RepoRoot)libs/nlog.config" Link="nlog.config" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

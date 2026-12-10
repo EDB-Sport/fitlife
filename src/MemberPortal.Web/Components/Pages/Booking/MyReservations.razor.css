@@ -1,0 +1,34 @@
+/* Mine hold (#972, #1104): one group per day, the time first in the mono font, then what, the chip and the button */
+.reservation-day h3 {
+    margin: var(--space-3) 0 var(--space-1);
+    font-size: var(--text-label);
+}
+
+.reservations li,
+.waitlist-entries li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.reservations time {
+    min-width: 4em;
+    font-size: var(--text-heading);
+}
+
+.reservations .what,
+.waitlist-entries .what {
+    flex: 1;
+    min-width: 10em;
+}
+
+.waitlist-entries time {
+    color: var(--fitlife-muted);
+}
+
+/* The button stays at the right, also when the row wraps on a phone */
+.reservations .btn,
+.waitlist-entries .btn {
+    margin-left: auto;
+}

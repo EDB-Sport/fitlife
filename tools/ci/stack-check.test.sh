@@ -4,6 +4,7 @@
 # on one PR head. The branch names stand in for origin/<branch>: the script reads them with
 # DEVELOP_REF=develop and BRANCH_PREFIX="" here.
 # Usage: tools/ci/stack-check.test.sh   (exit code 0 = all cases pass)
+. "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
 
 check="$(cd "$(dirname "$0")" && pwd)/stack-check.sh"
@@ -39,20 +40,19 @@ run_check() {
   )
 }
 
-# expect <description> <pass|fail> [text the output must contain] -- <repo> <base> <head> <PR number> <open PRs>
-expect() {
+# expect_stack <description> <pass|fail> [text the output must contain] -- <repo> <base> <head> <PR number> <open PRs>
+expect_stack() {
   local description=$1 verdict=$2 text=$3 out status
   shift 4
   out=$(run_check "$@")
   status=$?
   if [ "$verdict" = pass ] && [ "$status" -eq 0 ]; then
-    echo "PASS  $description"
+    pass "$description"
   elif [ "$verdict" = fail ] && [ "$status" -eq 1 ] && grep -qF -- "$text" <<<"$out"; then
-    echo "PASS  $description"
+    pass "$description"
   else
-    echo "FAIL  $description: expected $verdict${text:+ with '$text'}, got exit $status"
+    fail "$description: expected $verdict${text:+ with '$text'}, got exit $status"
     sed 's/^/      /' <<<"$out"
-    failures=$((failures + 1))
   fi
 }
 
@@ -62,48 +62,48 @@ open_prs=$'10 feature/a\n11 feature/b'
 repo=$(fixture)
 git -C "$repo" checkout --quiet -b feature/a develop && commit "$repo" a
 git -C "$repo" checkout --quiet -b feature/b develop && commit "$repo" b
-expect "branch from develop passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
+expect_stack "branch from develop passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
 
 # 2. A branch built on another open PR's branch, base develop, fails and names the parent
 repo=$(fixture)
 git -C "$repo" checkout --quiet -b feature/a develop && commit "$repo" a
 git -C "$repo" checkout --quiet -b feature/b feature/a && commit "$repo" b
-expect "stacked on #10 with base develop fails: merge first" fail "merge #10 first" -- \
+expect_stack "stacked on #10 with base develop fails: merge first" fail "merge #10 first" -- \
   "$repo" develop feature/b 11 "$open_prs"
-expect "stacked on #10 with base develop fails: set the base" fail "set the base to feature/a" -- \
+expect_stack "stacked on #10 with base develop fails: set the base" fail "set the base to feature/a" -- \
   "$repo" develop feature/b 11 "$open_prs"
 
 # 3. The same branch with the parent's branch as the base passes
-expect "stacked branch with the parent as base passes" pass "" -- \
+expect_stack "stacked branch with the parent as base passes" pass "" -- \
   "$repo" feature/a feature/b 11 "$open_prs"
 
 # 4. The parent has merged into develop: its commits are on develop now, so it passes
 git -C "$repo" checkout --quiet develop && git -C "$repo" merge --quiet --no-ff feature/a -m "Merge #10"
-expect "parent merged into develop passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
+expect_stack "parent merged into develop passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
 
 # 5. The PR's own branch in the open list is not its own parent
 repo=$(fixture)
 git -C "$repo" checkout --quiet -b feature/a develop && commit "$repo" a
-expect "a PR is not its own parent" pass "" -- "$repo" develop feature/a 10 "$open_prs"
+expect_stack "a PR is not its own parent" pass "" -- "$repo" develop feature/a 10 "$open_prs"
 
 # 6. A PR with no open PRs around passes
-expect "no other open PRs passes" pass "" -- "$repo" develop feature/a 10 "10 feature/a"
+expect_stack "no other open PRs passes" pass "" -- "$repo" develop feature/a 10 "10 feature/a"
 
 # 7. The parent gets another commit after the child branched: the child still fails
 repo=$(fixture)
 git -C "$repo" checkout --quiet -b feature/a develop && commit "$repo" a
 git -C "$repo" checkout --quiet -b feature/b feature/a && commit "$repo" b
 git -C "$repo" checkout --quiet feature/a && commit "$repo" a2
-expect "stacked on a parent that moved still fails" fail "merge #10 first" -- \
+expect_stack "stacked on a parent that moved still fails" fail "merge #10 first" -- \
   "$repo" develop feature/b 11 "$open_prs"
 
 # 8. The bottom of the stack passes while its child is open, also after it moved
-expect "bottom of a stack passes with its child open" pass "" -- "$repo" develop feature/a 10 "$open_prs"
+expect_stack "bottom of a stack passes with its child open" pass "" -- "$repo" develop feature/a 10 "$open_prs"
 
 # 9. A parent that merged develop in after the child branched still fails the child
 git -C "$repo" checkout --quiet develop && commit "$repo" fix
 git -C "$repo" checkout --quiet feature/a && git -C "$repo" merge --quiet develop -m "Merge develop"
-expect "stacked on a parent that merged develop in still fails" fail "merge #10 first" -- \
+expect_stack "stacked on a parent that merged develop in still fails" fail "merge #10 first" -- \
   "$repo" develop feature/b 11 "$open_prs"
 
 # 10. Two PRs that only share commits already on develop don't flag each other
@@ -113,7 +113,7 @@ git -C "$repo" checkout --quiet -b feature/b develop && commit "$repo" b
 git -C "$repo" checkout --quiet develop && commit "$repo" later
 git -C "$repo" checkout --quiet feature/a && git -C "$repo" merge --quiet develop -m "Merge develop"
 git -C "$repo" checkout --quiet feature/b && git -C "$repo" merge --quiet develop -m "Merge develop"
-expect "siblings that both merged develop pass" pass "" -- "$repo" develop feature/b 11 "$open_prs"
+expect_stack "siblings that both merged develop pass" pass "" -- "$repo" develop feature/b 11 "$open_prs"
 
 # 11. Parent and child both merged the same newer develop commit: they have two merge bases,
 #     develop's commit and the parent's own commit. The parent's still counts.
@@ -123,14 +123,14 @@ git -C "$repo" checkout --quiet -b feature/b feature/a && commit "$repo" b
 git -C "$repo" checkout --quiet develop && commit "$repo" later
 git -C "$repo" checkout --quiet feature/a && git -C "$repo" merge --quiet develop -m "Merge develop"
 git -C "$repo" checkout --quiet feature/b && git -C "$repo" merge --quiet develop -m "Merge develop"
-expect "stacked, both merged the same develop commit, still fails" fail "merge #10 first" -- \
+expect_stack "stacked, both merged the same develop commit, still fails" fail "merge #10 first" -- \
   "$repo" develop feature/b 11 "$open_prs"
 
 # 12. The lower-numbered PR is built on this one (numbers reversed): this one is the bottom, passes
 repo=$(fixture)
 git -C "$repo" checkout --quiet -b feature/b develop && commit "$repo" b
 git -C "$repo" checkout --quiet -b feature/a feature/b && commit "$repo" a
-expect "bottom of a stack with the higher number passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
+expect_stack "bottom of a stack with the higher number passes" pass "" -- "$repo" develop feature/b 11 "$open_prs"
 
 # 12b. Numbers reversed, then develop merged into the bottom PR (issue #140, like #55 under #32): the
 #      bottom's head is no longer an ancestor of the other tip, but its own commits are all in it.
@@ -139,7 +139,7 @@ git -C "$repo" checkout --quiet -b feature/b develop && commit "$repo" b
 git -C "$repo" checkout --quiet -b feature/a feature/b && commit "$repo" a
 git -C "$repo" checkout --quiet develop && commit "$repo" later
 git -C "$repo" checkout --quiet feature/b && git -C "$repo" merge --quiet develop -m "Merge develop"
-expect "bottom of a reversed stack passes after develop is merged into it" pass "" -- \
+expect_stack "bottom of a reversed stack passes after develop is merged into it" pass "" -- \
   "$repo" develop feature/b 11 "$open_prs"
 
 # expect_without <description> <text the output must not contain> -- <repo> <base> <head> <PR number> <open PRs>
@@ -166,9 +166,9 @@ git -C "$repo" checkout --quiet -b feature/c develop && commit "$repo" c
 git -C "$repo" checkout --quiet -b feature/a feature/c && commit "$repo" a
 git -C "$repo" checkout --quiet -b feature/b feature/c && commit "$repo" b
 sibling_prs=$'9 feature/c\n10 feature/a\n11 feature/b'
-expect "sibling stack: the parent still gets base advice" fail "set the base to feature/c" -- \
+expect_stack "sibling stack: the parent still gets base advice" fail "set the base to feature/c" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
-expect "sibling stack: the sibling is named" fail "shares unmerged commits with #10" -- \
+expect_stack "sibling stack: the sibling is named" fail "shares unmerged commits with #10" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
 expect_without "sibling stack: no base advice for the sibling" "set the base to feature/a" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
@@ -176,9 +176,9 @@ expect_without "sibling stack: no base advice for the sibling" "set the base to 
 # 14. The same siblings after the parent moved on (PR #120 review, reason 1). The graph alone can't
 #     tell #9 from #10, so the lower number is the source, as for parents: #9 keeps its base advice.
 git -C "$repo" checkout --quiet feature/c && commit "$repo" c2
-expect "sibling stack, parent moved: the parent still gets base advice" fail "set the base to feature/c" -- \
+expect_stack "sibling stack, parent moved: the parent still gets base advice" fail "set the base to feature/c" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
-expect "sibling stack, parent moved: the sibling is named" fail "shares unmerged commits with #10" -- \
+expect_stack "sibling stack, parent moved: the sibling is named" fail "shares unmerged commits with #10" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
 expect_without "sibling stack, parent moved: no base advice for the sibling" "set the base to feature/a" -- \
   "$repo" develop feature/b 11 "$sibling_prs"
@@ -190,13 +190,59 @@ git -C "$repo" checkout --quiet -b feature/c develop && commit "$repo" c
 git -C "$repo" checkout --quiet -b feature/b feature/c && commit "$repo" b
 git -C "$repo" checkout --quiet -b feature/d feature/b && commit "$repo" d
 git -C "$repo" checkout --quiet feature/c && commit "$repo" c2
-expect "child of this PR open, parent moved: the parent still gets base advice" fail "set the base to feature/c" -- \
+expect_stack "child of this PR open, parent moved: the parent still gets base advice" fail "set the base to feature/c" -- \
   "$repo" develop feature/b 11 $'9 feature/c\n11 feature/b\n12 feature/d'
 
-echo
-if [ "$failures" -eq 0 ]; then
-  echo "stack-check behaves as specified."
-else
-  echo "$failures case(s) failed."
-fi
+# 16. The other PR targets main, not develop (issue #316, #313 vs #310): `main` is ahead of develop, a
+#     hotfix PR branched from main, and a release PR into develop that brings main's commits. The only
+#     history they share is on the hotfix's own base, so the hotfix isn't a parent. Open PR lines carry
+#     the base branch as a third field.
+repo=$(fixture)
+git -C "$repo" checkout --quiet -b main develop && commit "$repo" released
+git -C "$repo" checkout --quiet -b hotfix/x main && commit "$repo" fix1 && commit "$repo" fix2
+git -C "$repo" checkout --quiet -b release/y main && commit "$repo" release-note
+expect_stack "release PR passes when the other open PR is a hotfix into main" pass "" -- \
+  "$repo" develop release/y 13 $'10 hotfix/x main\n13 release/y develop'
+
+# 17. A real stack still fails when the other PR's base is given: #10 targets develop (third field).
+repo=$(fixture)
+git -C "$repo" checkout --quiet -b feature/a develop && commit "$repo" a
+git -C "$repo" checkout --quiet -b feature/b feature/a && commit "$repo" b
+expect_stack "stacked on #10 fails with its base given" fail "merge #10 first" -- \
+  "$repo" develop feature/b 11 $'10 feature/a develop\n11 feature/b develop'
+
+# 18. A hotfix's own commits inside a PR into develop still count: the PR is built on the hotfix.
+repo=$(fixture)
+git -C "$repo" checkout --quiet -b main develop && commit "$repo" released
+git -C "$repo" checkout --quiet -b hotfix/x main && commit "$repo" fix1
+git -C "$repo" checkout --quiet -b feature/c hotfix/x && commit "$repo" c
+expect_stack "a PR into develop built on a hotfix's own commits fails" fail "merge #10 first" -- \
+  "$repo" develop feature/c 11 $'10 hotfix/x main\n11 feature/c develop'
+
+# 19. A child PR's branch merged into its parent's branch with a merge commit instead of being
+#     retargeted to develop (issue #915, METHODOLOGY §2.1; #186 held #189/#193/#194/#195, #187 held
+#     #196). C's tip is in P's head and not on develop, and C's number is higher, so the parent kept
+#     passing. The check fails P and names C's number and branch.
+repo=$(fixture)
+git -C "$repo" checkout --quiet -b feature/p develop && commit "$repo" p
+git -C "$repo" checkout --quiet -b feature/c feature/p && commit "$repo" c
+git -C "$repo" checkout --quiet feature/p && git -C "$repo" merge --quiet --no-ff feature/c -m "Merge pull request #12 from feature/c"
+child_merged=$'10 feature/p develop\n12 feature/c develop'
+expect_stack "a child merged into the parent's branch fails, naming the child" fail "contains the commits of #12 (feature/c)" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
+# 20. The message says what to do: a child is not merged into its parent's branch; retarget it to
+#     develop after the parent merges (issue #915, METHODOLOGY §2.1).
+expect_stack "a child merged into the parent's branch: the rule is named" fail "a child is not merged into its parent's branch" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+expect_stack "a child merged into the parent's branch: retarget the child to develop" fail "Retarget #12 to develop after this PR merges" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
+# 21. The same child after it was merged into develop too: its commits are on develop, so it no
+#     longer counts, and the parent passes after merging develop into itself (issue #915).
+git -C "$repo" checkout --quiet develop && git -C "$repo" merge --quiet --no-ff feature/c -m "Merge #12 into develop"
+git -C "$repo" checkout --quiet feature/p && git -C "$repo" merge --quiet develop -m "Merge develop"
+expect_stack "a child whose commits reached develop no longer counts" pass "" -- \
+  "$repo" develop feature/p 10 "$child_merged"
+
 exit "$failures"

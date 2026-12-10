@@ -51,19 +51,19 @@ At most two subdomains are core: "hvis alt er core, er intet core" [M4.01 p. 5].
 
 ## 3. Bounded contexts
 
-One context = one service in `src/<Service>/` = one database. Each context gets its own `src/<Service>/CONTEXT.md` (DDD_PLAN step 3). Phase: NOW = the first phase; NEXT and LATER = later phases (from the TO-BE context document). The PoC starts with `BookingService`; each further service gets its own issue.
+One context = one service in `src/<Service>/` = one database. Each context gets its own `src/<Service>/CONTEXT.md` (METHODOLOGY section 11.1). Phase: NOW = the first phase; NEXT and LATER = later phases (from the TO-BE context document). The PoC starts with `BookingService`; each further service gets its own issue.
 
 | Context | Service | Subdomain(s) | Owns data about | Key terms (see `GLOSSARY.md`) | Phase |
 |---|---|---|---|---|---|
 | Booking | `BookingService` | Class scheduling and booking (core) | Centres, class types, class sessions, reservations, waitlist entries | Hold, Holdtype, Booking, Ventelisteplads, Instruktør | NOW |
-| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke | NEXT |
+| Training | `TrainingService` | Personal training (core); consent for health data | Programmes, training sessions, notes; consents and the access log for health data | PT-forløb, Træningspas, Personlig træner, Samtykke, Ledig tid, Træningsdata, Helbredsdata | NOW: the service runs since #1109; its features are the milestone v1.1.0 |
 | Membership | `MembershipService` | Membership administration | Members, memberships, membership types | Medlem, Medlemskab, Medlemstype | NOW |
 | Notification | `NotificationService` | Member communication | Notification preferences, sent notifications | Notifikation | NOW |
 | Identity | `IdentityService` | Identity and access | Accounts, roles | Konto, Rolle | NOW (minimal) |
 | Access | – | Access control | Key fobs, check-ins | Adgangsbrik, Check-in | NEXT |
 | Engagement | – | Engagement | Challenges, groups, points | – | LATER |
 
-**Not bounded contexts:** the member app and web, the trainer portal, the API gateway and the MCP server are channels or platform components. They hold no business rules and call the services above (principle PA3 in the TO-BE context document). The MCP server lets a member's AI assistant use our API. It is LATER in the target architecture; whether the PoC shows it is its own issue.
+**Not bounded contexts:** the member app and web, the trainer portal, the API gateway and the MCP server are channels or platform components. They hold no business rules and call the services above (principle PA3 in the TO-BE context document). The MCP server lets a member's AI assistant use our API. The PoC shows it as a small channel with fixed guardrails ([ADR 008](../adr/008-mcp-server-in-the-poc.md)).
 
 Other contexts refer to a member only by `MemberId`.
 
@@ -78,9 +78,9 @@ Patterns [M4.01 p. 10]: Customer–Supplier, Open Host Service, Anticorruption L
 | Upstream | Downstream | Pattern | How (REST / event) | Why this pattern |
 |---|---|---|---|---|
 | Finance system and payment provider | Membership | ACL | REST + callback. A Postman Mock Server in the PoC [PB p. 9] | External systems outside FitLife Digital. Their names and data model stay outside ours |
-| Identity | All services | Open Host Service | JWT with roles as claims [M10.03] | Every service checks the same token in the same way |
-| Membership | Booking; Access (NEXT) | Open Host Service | REST, when a reservation is made or a door asks: the caller sends the account id from the token, and the answer is the `MemberId` and whether the membership is active | Several contexts need the same answer. Synchronous, so nobody books on a membership that just ended (group choice, DDD_PLAN step 7) |
-| Membership | Booking | Customer–Supplier | Events: `MembershipPaused`, `MembershipCancelled` | Booking cancels future reservations without Membership knowing what a reservation is |
+| Identity | All services | Open Host Service | JWT with roles as claims [M10.03]. How it works: [ADR 009](../adr/009-log-in-and-roles.md). Which role may call what: [`ACCESS.md`](ACCESS.md) | Every service checks the same token in the same way |
+| Membership | Booking; Training (the member behind a Samtykke, #1112); Access (NEXT) | Open Host Service | REST, when a reservation is made or a door asks: the caller sends the account id from the token, and the answer is the `MemberId` and whether the membership is active | Several contexts need the same answer. Synchronous, so nobody books on a membership that just ended (group choice, step 7 of the DDD plan) |
+| Membership | Booking | Customer–Supplier | Events: `MembershipPaused`, `MembershipCancelled`, `MembershipCancellationWithdrawn` | Booking cancels future reservations without Membership knowing what a reservation is |
 | Booking | Notification | Customer–Supplier | Events | A reservation must not wait for a message to be sent. Notification follows what Booking publishes |
 | Membership | Notification | Customer–Supplier | Events | Same reason |
 | Messaging channels (SMS, e-mail, push) | Notification | ACL | Mocked or only logged in the PoC | External channels (P5). Their formats stay outside our model |
@@ -97,7 +97,7 @@ skinparam shadowing false
 
 package "FitLife Digital" {
   [Booking (core)] as B
-  [Training (core, NEXT)] as T
+  [Training (core)] as T
   [Membership] as M
   [Notification] as N
   [Identity] as I
@@ -124,18 +124,21 @@ Each event gets a JSON Schema in `contracts/events/` and is tested against it in
 
 | Event (past tense) | Danish name | Published by | Consumed by | What the consumer does | Schema |
 |---|---|---|---|---|---|
-| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist | `contracts/events/reservation-made.schema.json` |
+| `ReservationMade` | BookingOprettet | Booking | Notification | Confirms the reservation, also when it came from the waitlist (`isFromWaitlist`, #1297) | `contracts/events/reservation-made.schema.json` |
 | `ReservationCancelled` | BookingAfmeldt | Booking | Notification | Confirms the cancellation | `contracts/events/reservation-cancelled.schema.json` |
 | `ClassSessionCancelled` | HoldAflyst | Booking | Notification | Tells everyone reserved or waitlisted | `contracts/events/class-session-cancelled.schema.json` |
-| `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved; cancelling is free | `contracts/events/class-session-changed.schema.json` |
+| `ClassSessionChanged` | HoldÆndret | Booking | Notification | Tells everyone reserved (cancelling is free) or waitlisted (#1025) | `contracts/events/class-session-changed.schema.json` |
 | `MembershipPaused` | MedlemskabPauset | Membership | Booking, Notification | Booking cancels reservations and waitlist entries in the period, not as late cancellations | `contracts/events/membership-paused.schema.json` |
-| `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking cancels reservations after the last training day | `contracts/events/membership-cancelled.schema.json` |
+| `MembershipCancelled` | MedlemskabOpsagt | Membership | Booking, Notification | Booking keeps the member's seats, and once the last training day has passed (Afsluttet) cancels the reservations and waitlist entries after it (#913) | `contracts/events/membership-cancelled.schema.json` |
+| `MembershipCancellationWithdrawn` | OpsigelseTrukketTilbage | Membership | Booking, Notification | Booking forgets the cancellation, so it keeps the member's reservations and waitlist entries after that last training day, also when it handles the withdrawal before the cancellation (#1290); Notification tells the member the membership continues (#1291) | `contracts/events/membership-cancellation-withdrawn.schema.json` |
 | `PaymentFailed` | BetalingFejlet | Membership | Notification | Tells the member | `contracts/events/payment-failed.schema.json` |
+| `PaymentDeadlinePassed` | BetalingsfristOverskredet | Membership | Booking, Notification | Booking cancels the member's future reservations and waitlist entries, not as late cancellations; the membership is kept (#754, option 1). Notification tells the member (#1022) | `contracts/events/payment-deadline-passed.schema.json` |
 
-`SeatReleased` (PladsFrigivet) stays inside Booking: moving the first member off the waitlist is Booking's own rule, so it is not a contract between contexts. Training's events are added when Training is modelled (DDD_PLAN step 4).
+`SeatReleased` (PladsFrigivet) stays inside Booking: moving the first member off the waitlist is Booking's own rule, so it is not a contract between contexts. Training's events are added when Training is modelled (its tactical model, METHODOLOGY section 11).
 
 ## 6. Decisions
 
 | Decision | ADR |
 |---|---|
 | Why these bounded contexts | [`docs/adr/007-bounded-contexts.md`](../adr/007-bounded-contexts.md) |
+| The PoC shows the MCP server | [`docs/adr/008-mcp-server-in-the-poc.md`](../adr/008-mcp-server-in-the-poc.md) |

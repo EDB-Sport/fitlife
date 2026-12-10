@@ -1,0 +1,88 @@
+# Prepare release (issue #342, METHODOLOGY section 2.1, docs/TECHNICAL_REFERENCE.md section 9).
+#
+# A person starts it with the release number x.y.z and the bumps. It cuts release/x.y.z from develop, raises <Version>
+# in the .csproj of every service that changed since its last tag (tools/ci/prepare-release.sh: the same change rules
+# as the release gate, and MAJOR after a breaking API change), pushes the branch and opens the release PR into main,
+# whose body lists service -> old -> new version and the oasdiff result. The automation proposes; a person checks the
+# versions in that PR and approves it (section 3), and release-gate checks them again.
+#
+# It uses a token of the GitHub App fitlife-release-bot (#347), not GITHUB_TOKEN, so the required checks run on the
+# PR it opens. Needs the repository variable RELEASE_BOT_CLIENT_ID and the secret RELEASE_BOT_PRIVATE_KEY.
+# The commit changes only .csproj files, so the token has no workflows permission (it would need one to push a file
+# under .github/workflows/).
+name: prepare-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release number x.y.z (the branch is release/x.y.z)"
+        required: true
+        type: string
+      bump:
+        description: "Default bump for every changed service"
+        required: true
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+      bumps:
+        description: "Bumps per service, space-separated, e.g. bookingservice=major membershipservice=patch (optional)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # contents write pushes release/x.y.z, pull-requests write opens its PR; nothing more
+      - name: Release bot token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0 # the service tags are needed
+          token: ${{ steps.app-token.outputs.token }}
+      - name: Cut release/x.y.z and raise the versions
+        run: |
+          git switch -c "release/$RELEASE"
+          read -ra service_bumps <<<"$BUMPS"
+          tools/ci/prepare-release.sh "$RELEASE" "$BUMP" ${service_bumps[@]+"${service_bumps[@]}"} >"$RUNNER_TEMP/body.md"
+          git add -A
+          others=$(git diff --cached --name-only | grep -v '\.csproj$' || true)
+          if [ -n "$others" ]; then
+            echo "::error title=Prepare release::The release commit may change only .csproj files, not: $others"
+            exit 1
+          fi
+          # The author is the App's bot user, which pushes the commit (#1017). create-github-app-token gives its slug but
+          # not its user id, so the id comes from the API; a failed lookup stops the step before anything is committed.
+          bot_id=$(gh api "users/${BOT_SLUG}[bot]" --jq .id)
+          git config user.name "${BOT_SLUG}[bot]"
+          git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
+          git commit -m "Raise the versions for release $RELEASE (#342)"
+          git push origin "release/$RELEASE"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          RELEASE: ${{ inputs.release }}
+          BUMP: ${{ inputs.bump }}
+          BUMPS: ${{ inputs.bumps }}
+      - name: Open the release PR into main
+        run: gh pr create --base main --head "release/$RELEASE" --title "Release $RELEASE" --body-file "$RUNNER_TEMP/body.md"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RELEASE: ${{ inputs.release }}

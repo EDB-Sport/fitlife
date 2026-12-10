@@ -1,14 +1,17 @@
-# Releases (issues #94 and #95, docs/CSHARP_SETUP_TODO.md sections 9 and 10, METHODOLOGY section 2.1).
+# Releases (issues #94 and #95, docs/TECHNICAL_REFERENCE.md sections 9 and 10, METHODOLOGY section 2.1).
 #
 # release-gate: on every PR into main (release/x.y.z or hotfix/<service>-x.y.z), each service that changed since
 #   its last <service>/vX.Y.Z tag has a higher version, a breaking API change is a new MAJOR, and a hotfix
 #   raises only one service's PATCH. Logic: tools/ci/release-gate.sh. Make "release-gate" a required check on main.
 # plan, images, tags: on the merge to main, every service whose version has no tag yet is built, scanned by Trivy,
 #   pushed to Docker Hub as X.Y.Z, X.Y, X and latest, and only then tagged. Logic: tools/ci/release-plan.sh.
-#   deploy.yml (#10) runs after this workflow by its name.
+#   A release starts no deploy (owner's answer to #653, #651): deploy.yml runs only when someone starts it.
+# back-merge: then the back-merge PR main → develop opens, or the open one is updated (issue #341), with a token of the
+#   GitHub App fitlife-release-bot (#347) so its checks run. Logic: tools/ci/back-merge-pr.sh.
 #
 # Needs from the owner: the repository variable DOCKERHUB_NAMESPACE and the secrets DOCKERHUB_USERNAME and
 # DOCKERHUB_TOKEN (a Docker Hub access token with push rights). They are used only in this workflow.
+# back-merge needs the repository variable RELEASE_BOT_CLIENT_ID and the secret RELEASE_BOT_PRIVATE_KEY (#347).
 name: release
 
 on:
@@ -29,6 +32,7 @@ jobs:
   release-gate:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +45,7 @@ jobs:
   plan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       services: ${{ steps.plan.outputs.services }}
       tags: ${{ steps.plan.outputs.tags }}
@@ -62,6 +67,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.services != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: true
       matrix:
@@ -70,7 +76,7 @@ jobs:
       IMAGE: ${{ vars.DOCKERHUB_NAMESPACE }}/${{ matrix.service.prefix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Image tags X.Y.Z, X.Y, X and latest
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -97,24 +103,21 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+          version: v0.76.2 # the Trivy binary; the action's default is v0.70.0, and Dependabot bumps only the action (#526)
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/${{ matrix.service.name }}/Dockerfile
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          push: true
+      # Pushes the loaded, scanned image under every tag: no second build, so what Trivy scanned is what ships
+      - name: Push the scanned image
+        run: docker push --all-tags "$IMAGE"
 
   # Tagged last, so a failed build, scan or push leaves no tag and a re-run releases the same versions
   tags:
     needs: [plan, images]
     if: needs.plan.outputs.tags != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write # pushes the tags
     steps:
@@ -129,4 +132,33 @@ jobs:
           done
           git push origin "${release_tags[@]}"
         env:
+          TAGS: ${{ needs.plan.outputs.tags }}
+
+  # After tags, so the PR lists the tags this release pushed; it also runs when no new version was tagged (tags
+  # skipped), as main still has to go back into develop. Not after a deploy: a release starts none (#653).
+  back-merge:
+    needs: [plan, images, tags]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.plan.result == 'success'
+      && (needs.images.result == 'success' || needs.images.result == 'skipped')
+      && (needs.tags.result == 'success' || needs.tags.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # origin/develop, to see whether develop already has main
+      # A GitHub App token (#347), not GITHUB_TOKEN, so the required checks run on the PR it opens.
+      # The PR's head is main itself, so nothing is pushed and pull-requests write is all it needs.
+      - name: Release bot token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Open or update the back-merge PR main → develop
+        run: tools/ci/back-merge-pr.sh
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAGS: ${{ needs.plan.outputs.tags }}

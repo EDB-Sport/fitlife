@@ -1,0 +1,139 @@
+@page "/mit-medlemskab"
+
+<PageTitle>Mit medlemskab - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="Mit medlemskab" />
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (Membership?.PaymentDeadline is DateOnly paymentDeadline)
+    {
+        <div class="payment-deadline">
+            <Alert Kind="AlertKind.Error">@PaymentDeadlineSentence(paymentDeadline)</Alert>
+        </div>
+    }
+
+    @if (Membership is not null)
+    {
+        @* Two columns on a wide screen (#972): the membership on a card, what the member can do with it beside it. Only the
+           shared classes, no scoped CSS: that would add an attribute to every element, and MyMembershipTests reads the markup *@
+        <div class="membership-layout row g-4 align-items-start">
+            <div class="col-lg-6">
+                <section class="membership-card card card-body">
+                    <dl class="row mx-0 mb-0">
+                        <dt class="col-sm-4">Medlemstype</dt>
+                        <dd class="col-sm-8" id="membership-type">@TypeText(Membership)</dd>
+                        <dt class="col-sm-4">Startdato</dt>
+                        <dd class="col-sm-8" id="membership-start-date">@StartDate(Membership)</dd>
+                        <dt class="col-sm-4">Status</dt>
+                        <dd class="col-sm-8" id="membership-status">@Status(Membership)</dd>
+                    </dl>
+
+                    @if (Membership.LastTrainingDay is DateOnly lastTrainingDay)
+                    {
+                        <p class="last-training-day">Sidste træningsdag: @Day(lastTrainingDay)</p>
+                    }
+
+                    @if (Membership.PausedFrom is DateOnly from && Membership.PausedTo is DateOnly to)
+                    {
+                        <p class="pause-period">Pause fra @Day(from) til @Day(to)</p>
+                    }
+                </section>
+            </div>
+
+            <div class="membership-actions col-lg-6">
+                @if (CanEndPause(Membership))
+                {
+                    <form class="end-pause mb-3" method="post" @formname="afslut-pause" @onsubmit="EndPauseAsync">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-secondary">Afslut pause</button>
+                    </form>
+                }
+
+                @if (CanPause(Membership))
+                {
+                    <h2 class="h4 pause-heading mt-0">Pause</h2>
+                    <EditForm Model="PauseFields" FormName="pause" OnValidSubmit="PauseAsync" method="post" class="pause card card-body mb-4">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label for="pause-from" class="form-label">Pause fra</label>
+                            <InputDate id="pause-from" class="form-control" @bind-Value="PauseFields.From" />
+                            <ValidationMessage For="() => PauseFields.From" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="pause-to" class="form-label">Pause til</label>
+                            <InputDate id="pause-to" class="form-control" @bind-Value="PauseFields.To" />
+                            <ValidationMessage For="() => PauseFields.To" />
+                        </div>
+                        <button type="submit" class="btn btn-primary">Sæt på pause</button>
+                    </EditForm>
+                }
+
+                @if (CanPay(Membership))
+                {
+                    <form class="pay" method="post" @formname="betal-nu" @onsubmit="PayAsync">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-primary">Betal nu</button>
+                    </form>
+                }
+
+                @if (HasEnded(Membership))
+                {
+                    @* Afsluttet: the account joins again, as the same member (#1041) *@
+                    <p class="join-again"><a href="/bliv-medlem">@MembershipTexts.JoinAgain</a></p>
+                }
+                <FirstNameChoice ShowsFirstName="Membership.ShowsFirstName" />
+
+                @if (CanWithdrawCancellation(Membership))
+                {
+                    @* As the cancellation below: both forms are always rendered while it can be taken back (#1292) *@
+                    <div class="withdraw-confirmation" hidden="@(!IsConfirmingWithdrawal)">
+                        <p>@MembershipTexts.WithdrawCancellationQuestion</p>
+                        <form class="confirm-withdraw-cancellation mb-3" method="post" @formname="bekraeft-traek-opsigelse-tilbage" @onsubmit="WithdrawCancellationAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-primary">Bekræft</button>
+                        </form>
+                        <a href="/mit-medlemskab">Fortryd</a>
+                    </div>
+                    <form class="withdraw-cancellation mb-3" method="post" @formname="traek-opsigelse-tilbage" @onsubmit="OpenWithdrawal" hidden="@IsConfirmingWithdrawal">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-secondary">Træk opsigelsen tilbage</button>
+                    </form>
+                }
+
+                @* Staff keep their Personalemedlemskab while they hold the role, so it has no Opsig (#1140) *@
+                @if (Membership.LastTrainingDay is null && !IsStaffMembership(Membership))
+                {
+                    @* Static SSR: each POST builds a new component instance, so the form that submits must already be in the
+                       render tree. Both forms are always rendered, and IsConfirmingCancellation only shows or hides them (#210). *@
+                    <div class="cancel-confirmation" hidden="@(!IsConfirmingCancellation)">
+                        <p>@MembershipTexts.CancellationQuestion</p>
+                        <form class="confirm-cancellation mb-3" method="post" @formname="bekraeft-opsigelse" @onsubmit="CancelAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-danger">Bekræft opsigelse</button>
+                        </form>
+                        <a href="/mit-medlemskab">Fortryd</a>
+                    </div>
+                    <form class="cancel-membership mb-3" method="post" @formname="opsig-medlemskab" @onsubmit="OpenCancellation" hidden="@IsConfirmingCancellation">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-danger">Opsig medlemskab</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+    else if (IsNotAMember)
+    {
+        <EmptyState Text="@MembershipTexts.NotAMember" />
+        <p><a href="/bliv-medlem">Bliv medlem</a></p>
+    }
+</div>

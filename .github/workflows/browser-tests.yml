@@ -1,0 +1,58 @@
+# The browser tests (#695) in Chromium against the compose stack (#764). The logic is in tools/ci/browser-tests.sh.
+#
+# Opt-in, because the job costs much CI time (#1209, owner decision 2026-12-02): on a pull request only when it has the
+# label run-browser-tests (putting the label on starts a run, and each push to the labelled PR starts another), nightly
+# on develop (the default branch) and by hand. Never on push. A merge-order clash between two PRs shows in the nightly run.
+# Not a required check (#764), and it must stay that way while it runs only on request: a required check that never
+# runs blocks the merge (see security.yml). So a browser flake never blocks a merge or tools/approve-pr.sh.
+name: browser-tests
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  schedule:
+    - cron: "43 2 * * *" # 02:43 UTC
+  workflow_dispatch:
+
+# A new push to a PR cancels its run in progress. Another label put on the PR gets a group of its own, so its
+# skipped run doesn't cancel the real one.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'run-browser-tests') && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-tests:
+    # On a PR: when the label run-browser-tests is put on, or a push comes to a PR that has it
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.action == 'labeled' && github.event.label.name == 'run-browser-tests')
+      || (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'run-browser-tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Read the Playwright package version
+        id: playwright
+        run: echo "version=$(grep -oP 'Include="Microsoft.Playwright.NUnit" Version="\K[^"]+' Directory.Packages.props)" >> "$GITHUB_OUTPUT"
+      # Chromium is downloaded once per Playwright version (about 330 MiB)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: browser-tests
+        run: tools/ci/browser-tests.sh
+      - name: Upload the trace and the screenshot
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results
+          path: |
+            TestResults/**/trace.zip
+            TestResults/**/*.png
+          if-no-files-found: ignore

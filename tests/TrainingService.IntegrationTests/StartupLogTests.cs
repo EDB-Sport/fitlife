@@ -1,0 +1,17 @@
+using FitLife.AspNetCore.Testing;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace TrainingService.IntegrationTests;
+
+/// <summary>The service logs its name and version when it starts, so every release can be found in Loki.</summary>
+public sealed class StartupLogTests : StartupLogTestsBase<Program>
+{
+    /// <inheritdoc />
+    protected override string ServiceName => "TrainingService";
+
+    /// <inheritdoc />
+    protected override WebApplicationFactory<Program> CreateApp()
+    {
+        return new TrainingServiceFactory();
+    }
+}

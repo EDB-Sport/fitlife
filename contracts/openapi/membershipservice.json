@@ -1,0 +1,941 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "MembershipService | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/members/first-fee": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "What the first fee at Indmeldelse costs today, pro rata for the days left of the month, and the monthly fee after it",
+        "operationId": "GetFirstFee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstFeeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/names": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The names of the members asked for. A member without a name is left out",
+        "operationId": "GetMemberNames",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberNameResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/members/first-names": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The first names of the members asked for who chose to show them, in alphabetical order",
+        "operationId": "GetMemberFirstNames",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/members/me/name-visibility": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The account in the token shows or hides its first name to other members on the same class session",
+        "operationId": "ChooseMyNameVisibility",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameVisibilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/members": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The account in the token joins FitLife and gets an active membership",
+        "operationId": "JoinMembership",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/JoinRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "AccountIsAlreadyAMember",
+                            "EndedMembershipOwesFee"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/by-account/{accountId}": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The member id of an account, and whether its membership is active. For a Træner's or Admin's own account it gives them the Personalemedlemskab first, once (#1140)",
+        "operationId": "GetMemberByAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/members/me": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The membership of the account in the token: type, status and start date. For a Træner or Admin it gives them the Personalemedlemskab first, once (#1140)",
+        "operationId": "GetMyMembership",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/members/me/payment": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "The account in the token pays a missing fee: Betaling mangler becomes Aktiv, a cancelled membership stays cancelled",
+        "operationId": "PayMembership",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NothingIsOwed",
+                            "ChargeDeclined",
+                            "PaymentInProgress",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/me/pause": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Pauses the membership of the account in the token from one day to another, both included",
+        "operationId": "PauseMyMembership",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipNotActive",
+                            "PauseStartsInThePast",
+                            "PauseEndsBeforeItStarts",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Ends the pause of the membership of the account in the token: it is active from today",
+        "operationId": "EndMyPause",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoPauseToEnd",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/me/cancellation": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Cancels the membership of the account in the token with one month's notice: it ends after the last day of the next month",
+        "operationId": "CancelMyMembership",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipCancellationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "MembershipAlreadyCancelled",
+                            "StaffMembershipKept",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Takes back the cancellation of the membership of the account in the token, up to and including the last training day: it is Aktiv again, or Betaling mangler when a fee is owed",
+        "operationId": "WithdrawMyCancellation",
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMembershipResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "NoCancellationToWithdraw",
+                            "LastTrainingDayPassed",
+                            "ConcurrentChange"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FirstFeeResponse": {
+        "required": [
+          "firstFeeDkk",
+          "monthlyFeeDkk"
+        ],
+        "type": "object",
+        "properties": {
+          "firstFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The first fee for a member who joins today, pro rata for the days left of the month, in Danish kroner.",
+            "format": "double"
+          },
+          "monthlyFeeDkk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The full monthly fee charged on the 1st of each month after it (Opkrævning), in Danish kroner.",
+            "format": "double"
+          }
+        },
+        "description": "What joining costs today (#1294): the first fee at Indmeldelse, and the monthly fee after it."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "JoinRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person's name. Over 100 characters is a 400."
+          }
+        },
+        "description": "The body of `POST /members`: `{ \"name\": \"Anna Holm\" }`. Both the body and the name may be left out."
+      },
+      "MemberNameResponse": {
+        "required": [
+          "memberId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "The member id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the member gave when joining."
+          }
+        },
+        "description": "One member's name, in `GET /members/names`."
+      },
+      "MemberResponse": {
+        "required": [
+          "memberId",
+          "membershipStatus",
+          "isActive",
+          "pausedFrom",
+          "pausedTo"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "The member id other contexts store.",
+            "format": "uuid"
+          },
+          "membershipStatus": {
+            "description": "Where the membership is in its life.",
+            "$ref": "#/components/schemas/MembershipStatus"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the member may book and enter."
+          },
+          "pausedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day of a pause period that is running or still to come, or null.",
+            "format": "date"
+          },
+          "pausedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of that pause period, or null.",
+            "format": "date"
+          }
+        },
+        "description": "A member and whether the membership gives access and the right to book."
+      },
+      "MembershipCancellationResponse": {
+        "required": [
+          "lastTrainingDay"
+        ],
+        "type": "object",
+        "properties": {
+          "lastTrainingDay": {
+            "type": "string",
+            "description": "The last day of the month after the month the member cancelled in.",
+            "format": "date"
+          }
+        },
+        "description": "The answer to a cancellation (UC8): the last training day, after which the membership ends."
+      },
+      "MembershipStatus": {
+        "enum": [
+          "Active",
+          "PaymentMissing",
+          "Paused",
+          "Cancelled",
+          "Ended"
+        ],
+        "description": "Medlemskabets tilstand: where a membership is in its life (TO-BE-kontekst §8). Only MembershipStatus.Active\ngives access and the right to book."
+      },
+      "MembershipType": {
+        "enum": [
+          "Standard",
+          "Staff"
+        ],
+        "description": "Medlemstype: the kind of membership. The case offers exactly one [PB p. 3]; staff hold a free one of their own (#1140)."
+      },
+      "MyMembershipResponse": {
+        "required": [
+          "memberId",
+          "membershipType",
+          "membershipStatus",
+          "isActive",
+          "startDate",
+          "pausedFrom",
+          "pausedTo",
+          "lastTrainingDay",
+          "owesFee",
+          "paymentDeadline",
+          "showsFirstName"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "The member id.",
+            "format": "uuid"
+          },
+          "membershipType": {
+            "description": "The kind of membership.",
+            "$ref": "#/components/schemas/MembershipType"
+          },
+          "membershipStatus": {
+            "description": "Where the membership is in its life.",
+            "$ref": "#/components/schemas/MembershipStatus"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the member may book and enter."
+          },
+          "startDate": {
+            "type": "string",
+            "description": "The day the membership started.",
+            "format": "date"
+          },
+          "pausedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day of the pause period while it is running or still to come, else null (#676).",
+            "format": "date"
+          },
+          "pausedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of the pause period while it is running or still to come, else null.",
+            "format": "date"
+          },
+          "lastTrainingDay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of a cancelled membership: it ends the day after (UC8). Null unless cancelled.",
+            "format": "date"
+          },
+          "owesFee": {
+            "type": "boolean",
+            "description": "Whether a fee can be paid with `POST /members/me/payment`: Betaling mangler, or a declined charge of a cancelled membership (#920)."
+          },
+          "paymentDeadline": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Betalingsfrist: from this day the member's reservations and waitlist entries are freed. Null unless Betaling mangler (#1023).",
+            "format": "date"
+          },
+          "showsFirstName": {
+            "type": "boolean",
+            "description": "Whether other members on the same class session see the member's first name (#1145)."
+          }
+        },
+        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."
+      },
+      "NameVisibilityRequest": {
+        "required": [
+          "visible"
+        ],
+        "type": "object",
+        "properties": {
+          "visible": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True to show the first name to other members on the same class session, false to hide it. Must be given."
+          }
+        },
+        "description": "The body of `PUT /members/me/name-visibility` (#1145)."
+      },
+      "PauseRequest": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day of the pause. Missing is a 400.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of the pause. Missing is a 400.",
+            "format": "date"
+          }
+        },
+        "description": "The body of `PUT /members/me/pause`: `{ \"from\": \"2026-12-01\", \"to\": \"2026-12-31\" }`, both days included."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Members"
+    }
+  ]
+}

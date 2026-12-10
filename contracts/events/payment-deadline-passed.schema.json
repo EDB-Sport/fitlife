@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaymentDeadlinePassed",
+  "description": "Betalingsfrist overskredet: a membership has been Betaling mangler for 7 days. Published once per missing payment by Membership, consumed by Booking and Notification: Booking frees the member's future seats, and Notification tells the member (docs/domain/CONTEXT-MAP.md section 5). The membership itself is kept. The message carries the correlation ID in its X-Correlation-ID header, not in the body.",
+  "type": "object",
+  "properties": {
+    "memberId": {
+      "description": "The member whose fee is still missing (MemberId). Consumers use it with paymentMissingSince to handle the same event only once.",
+      "type": "string",
+      "minLength": 1
+    },
+    "paymentMissingSince": {
+      "description": "The day the membership became Betaling mangler, a date without a time.",
+      "type": "string",
+      "format": "date"
+    },
+    "passedAt": {
+      "description": "When Membership found the deadline passed, ISO 8601 with an offset.",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "memberId",
+    "paymentMissingSince",
+    "passedAt"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "memberId": "7d0f6c1a-2b3c-4d5e-8f90-a1b2c3d4e5f6",
+      "paymentMissingSince": "2026-12-01",
+      "passedAt": "2026-12-08T00:30:00+00:00"
+    }
+  ]
+}

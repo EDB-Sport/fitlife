@@ -1,0 +1,78 @@
+@attribute [Route(PortalRoutes.MyHold)]
+@using MemberPortal.Web.Clients.Booking
+
+<PageTitle>Mine hold - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="Mine hold" />
+
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then. So there is one form per
+       action, always rendered, and each button posts its class session's id; a reservation that is gone still gets its 404 sentence *@
+    <form id="@CancelFormName" class="cancel-reservation" method="post" @formname="@CancelFormName" @onsubmit="CancelAsync">
+        <AntiforgeryToken />
+    </form>
+    <form id="@LeaveFormName" class="leave-waitlist" method="post" @formname="@LeaveFormName" @onsubmit="LeaveWaitlistAsync">
+        <AntiforgeryToken />
+    </form>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (Bookings is not null)
+    {
+        <h2 class="h4">Hold</h2>
+        @if (Bookings.Reservations.Count == 0)
+        {
+            <EmptyState Text="@NoReservationsSentence" />
+        }
+        @* One section per day, the date as its heading and the time on each row (#972); Booking sends them in order, and an empty list has no day *@
+        @foreach (IGrouping<DateTime, MyReservationResponse> day in Bookings.Reservations.GroupBy(reservation => reservation.StartsAt.Date))
+        {
+            <section class="reservation-day">
+                <h3 class="label">@DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(day.Key))</h3>
+                <ul class="reservations list-unstyled">
+                    @foreach (MyReservationResponse reservation in day)
+                    {
+                        <li class="list-group-item" id="@($"hold-{reservation.ClassSessionId}")">
+                            <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
+                            <span class="what">
+                                <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName
+                                <a class="show-others d-block small" href="@OthersLink(reservation.ClassSessionId)"><RowLabel Text="@OthersLinkText(reservation.ClassSessionId)" Row="@RowText(reservation)" /></a>
+                            </span>
+                            <span class="chip chip-booked">Tilmeldt</span>
+                            <button type="submit" form="@CancelFormName" name="@nameof(CancelClassSessionId)" value="@reservation.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Afmeld" Row="@RowText(reservation)" /></button>
+                            <OtherMembers ClassSessionId="reservation.ClassSessionId" IsOpen="reservation.ClassSessionId == ShownClassSessionId" />
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <h2 class="h4">Venteliste</h2>
+        @if (Bookings.WaitlistEntries.Count == 0)
+        {
+            <EmptyState Text="@NoWaitlistEntriesSentence" />
+        }
+        else
+        {
+            <ul class="waitlist-entries list-unstyled">
+                @foreach (MyWaitlistEntryResponse entry in Bookings.WaitlistEntries)
+                {
+                    <li class="list-group-item">
+                        <time>@When(entry.StartsAt)</time>
+                        <span class="what"><strong>@entry.ClassTypeName</strong>, @entry.CenterName</span>
+                        <span class="chip chip-waitlist">Nummer @entry.Position på ventelisten</span>
+                        <button type="submit" form="@LeaveFormName" name="@nameof(LeaveClassSessionId)" value="@entry.ClassSessionId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="Forlad ventelisten" Row="@RowText(entry)" /></button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</div>

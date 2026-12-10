@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6d3c1901-7713-547e-9421-2135aca962c8",
     "name": "FitLife thin-slice smoke test",
-    "description": "Run by .github/workflows/deploy.yml right after a deploy to Azure (docs/CSHARP_SETUP_TODO.md section 9a). Checks every hop of the thin slice: Caddy (HTTPS) -> Nginx -> the service and the member portal. baseUrl and serviceBasePath come from the Bicep outputs. memberPortal is false while the portal has no release, and then its checks are skipped (#198).",
+    "description": "Run by .github/workflows/deploy.yml right after a deploy to Azure (docs/TECHNICAL_REFERENCE.md section 9a). Checks every hop: Caddy (HTTPS) -> Nginx -> Booking, Membership and Identity, the MCP server (its tool list on /mcp, which needs no log-in, #555) and the member portal, logs in as the Medlem demo account (#371) and reads Booking's class schedule, a request that needs its database (#519), and asks the portal for its pages /hold, /log-ind and /bliv-medlem (#696). baseUrl comes from the Bicep output, medlemPassword from the secret DEMO_MEDLEM_PASSWORD (a globals file that deploy.yml writes at run time, never a committed file). memberPortal is false while the portal has no release, and then its checks are skipped (#198).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -70,7 +70,7 @@
       "response": []
     },
     {
-      "name": "Service is healthy through the gateway",
+      "name": "Booking is healthy through the gateway",
       "event": [
         {
           "listen": "test",
@@ -86,12 +86,229 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}{{serviceBasePath}}/health",
+          "raw": "{{baseUrl}}/api/booking/health",
           "host": [
-            "{{baseUrl}}{{serviceBasePath}}"
+            "{{baseUrl}}"
           ],
           "path": [
+            "api",
+            "booking",
             "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Membership is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Identity is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Notification is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notification/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notification",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "The MCP server answers on /mcp through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "// The MCP server answers as Server-Sent Events: the JSON-RPC answer is the data: line",
+              "const dataLine = pm.response.text().split('\\n').find(line => line.startsWith('data:'));",
+              "const answer = dataLine ? JSON.parse(dataLine.slice('data:'.length)) : {};",
+              "pm.test('lists the tool list_class_sessions', () => pm.expect(answer.result.tools.map(tool => tool.name)).to.include('list_class_sessions'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json, text/event-stream"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/list\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/mcp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "mcp"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "The Medlem demo account logs in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Identity answers /health only after its seed has run (#237), so the account exists by now.",
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "const accessToken = pm.response.code === 200 ? pm.response.json().accessToken : undefined;",
+              "pm.test('the response has an access token', () => pm.expect(accessToken).to.be.a('string').and.not.empty);",
+              "pm.test('the token has the role Medlem', () => {",
+              "  const payload = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+              "  const claims = JSON.parse(atob(payload));",
+              "  pm.expect([].concat(claims.role)).to.eql(['Medlem']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{medlemEmail}}\", \"password\": \"{{medlemPassword}}\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Booking reads the class schedule from its database",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The one data request (#519): GET /class-sessions reads MongoDB. Booking seeds the next 4 weeks on every start (#386),",
+              "// so right after a deploy the schedule is never empty. A service that can't reach its database answers 500 here.",
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('the class schedule has class sessions', () => pm.expect(pm.response.json()).to.be.an('array').and.not.empty);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
           ]
         }
       },
@@ -122,6 +339,97 @@
             "{{baseUrl}}"
           ],
           "path": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the class schedule page /hold",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The menu names the pages on every page, so the check reads the page's <h1> (#696). Skipped like the home page (#198).",
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Holdplan', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Holdplan<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/hold",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "hold"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the log-in page /log-ind",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Log ind', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Log ind<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/log-ind",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "log-ind"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Member portal serves the join page /bliv-medlem",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const portalTest = pm.variables.get('memberPortal') === 'false' ? pm.test.skip : pm.test;",
+              "portalTest('status is 200', () => pm.response.to.have.status(200));",
+              "portalTest('the heading is Bliv medlem', () => pm.expect(pm.response.text()).to.match(/<h1[^>]*>Bliv medlem<\\/h1>/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/bliv-medlem",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bliv-medlem"
+          ]
         }
       },
       "response": []

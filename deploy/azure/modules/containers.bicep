@@ -1,7 +1,9 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
 //   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
+//                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
 
 @description('Azure region.')
 param location string
@@ -15,8 +17,11 @@ param storageAccountName string
 @description('File share for Caddy\'s certificates.')
 param caddyShareName string
 
-@description('File share for MongoDB\'s data directory.')
-param mongoShareName string
+@description('File share for Loki\'s chunks and index.')
+param lokiShareName string
+
+@description('File share for Grafana\'s database.')
+param grafanaShareName string
 
 @description('Docker Hub user that owns the pull token.')
 param dockerHubUsername string
@@ -25,14 +30,17 @@ param dockerHubUsername string
 @secure()
 param dockerHubToken string
 
-@description('Bounded context of the thin-slice service: booking, membership or identity.')
-param serviceContext string
+@description('A service of the group.')
+type service = {
+  @description('Its key in servicePorts, serviceSettings and containerNames: the bounded context, which Nginx routes /api/<context>/ to, or mcp for the MCP server, on /mcp.')
+  context: string
 
-@description('Service image with its tag, e.g. albertarnason/bookingservice:0.1.0.')
-param serviceImage string
+  @description('Its image with its tag, e.g. albertarnason/bookingservice:0.1.0.')
+  image: string
+}
 
-@description('Health endpoint of the service.')
-param serviceHealthPath string
+@description('The services in the group, one container each. A further service is one more entry here, with its port in servicePorts, its name in containerNames and its settings in serviceSettings.')
+param services service[]
 
 @description('Whether the member portal is in the group. False until it has a release, as there is no image to pull.')
 param includeMemberPortal bool
@@ -58,11 +66,20 @@ param rabbitmqImage string
 @description('Vault image with its tag.')
 param vaultImage string
 
+@description('Loki image with its tag.')
+param lokiImage string
+
+@description('Grafana image with its tag.')
+param grafanaImage string
+
 @description('MongoDB admin user name.')
 param mongoRootUsername string
 
 @description('RabbitMQ user that the services connect as.')
 param rabbitmqUsername string
+
+@description('Grafana admin user name.')
+param grafanaAdminUsername string
 
 @description('See main.bicep.')
 @secure()
@@ -96,6 +113,25 @@ param vaultRootToken string
 @secure()
 param jwtSigningKey string
 
+@description('See main.bicep.')
+@secure()
+param demoMedlemPassword string
+
+@description('See main.bicep.')
+@secure()
+param demoTraenerPassword string
+
+@description('See main.bicep.')
+@secure()
+param demoAdminPassword string
+
+@description('See main.bicep.')
+@secure()
+param grafanaAdminPassword string
+
+@description('See main.bicep.')
+param paymentProviderBaseUrl string
+
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
@@ -104,12 +140,140 @@ var servicePorts = {
   booking: 5001
   membership: 5002
   identity: 5003
+  notification: 5004
+  mcp: 5005
+}
+// The container of each entry of services: its name in deploy/compose/services.yml.
+var containerNames = {
+  booking: 'booking-svc'
+  membership: 'membership-svc'
+  identity: 'identity-svc'
+  notification: 'notification-svc'
+  mcp: 'mcp-server'
 }
 var uiPort = 5101
 var mongoPort = 27017
 var rabbitmqPort = 5672
 var rabbitmqManagementPort = 15672 // inside the group only
 var vaultPort = 8200 // inside the group only; dev mode also takes 8201 for its cluster listener
+var lokiPort = 3100 // http_listen_port in deploy/compose/loki/loki.yml; its gRPC port 9096 stays inside Loki
+var grafanaPort = 3000 // Grafana's default; Nginx routes /grafana/ here
+
+// What a service gets besides what every service gets (ASPNETCORE_HTTP_PORTS, Loki__Url, and Vault and MongoDB unless it
+// is in readsNoSecret): the rest of its block in deploy/compose/services.yml, with the group's 127.0.0.1 in place of the
+// container name.
+var serviceSettings = {
+  booking: [
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is (#256)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+    {
+      name: 'WaitlistClosing__Enabled' // closes each waitlist 2 hours before start (#314)
+      value: 'true'
+    }
+    {
+      name: 'MembershipEnd__Enabled' // frees the seats after a cancelled membership has ended (#913)
+      value: 'true'
+    }
+    {
+      // The demo class schedule (#255, #386): every start tops it up to 4 weeks from then; /health waits for it
+      name: 'Seed__Enabled'
+      value: 'true'
+    }
+    {
+      // Publishes ReservationMade after the save (#192); a failed publish is only logged
+      name: 'RabbitMq__HostName'
+      value: '127.0.0.1'
+    }
+    {
+      name: 'RabbitMq__Port'
+      value: string(rabbitmqPort)
+    }
+  ]
+  membership: concat(
+    [
+      {
+        name: 'PaymentDeadline__Enabled' // announces a membership Betaling mangler for 7 days (#863)
+        value: 'true'
+      }
+      {
+        // Publishes MembershipPaused and PaymentFailed (#251); a failed publish is only logged
+        name: 'RabbitMq__HostName'
+        value: '127.0.0.1'
+      }
+      {
+        name: 'RabbitMq__Port'
+        value: string(rabbitmqPort)
+      }
+    ],
+    // The payment provider (#762). All or none: a monthly charge with no provider to charge would only fail.
+    empty(paymentProviderBaseUrl) ? [] : [
+      {
+        name: 'PaymentProvider__BaseUrl' // the mock that stands in for the provider, outside the group
+        value: paymentProviderBaseUrl
+      }
+      {
+        // The saved example the mock answers with: without the header the Postman Mock Server answers provider-error
+        name: 'PaymentProvider__MockResponseName'
+        value: 'charge-approved'
+      }
+      {
+        name: 'MonthlyCharge__Enabled' // charges the monthly fee on the first day of a month (#753)
+        value: 'true'
+      }
+    ])
+  identity: [
+    {
+      name: 'Seed__DemoAccounts' // one demo account per role (#237); /health waits for them
+      value: 'true'
+    }
+    {
+      name: 'Seed__MedlemPassword'
+      secureValue: demoMedlemPassword
+    }
+    {
+      name: 'Seed__TraenerPassword'
+      secureValue: demoTraenerPassword
+    }
+    {
+      name: 'Seed__AdminPassword'
+      secureValue: demoAdminPassword
+    }
+  ]
+  notification: [
+    {
+      // Consumes the events it turns into notifications (#191); /health is unhealthy until it does (#258)
+      name: 'RabbitMq__HostName'
+      value: '127.0.0.1'
+    }
+    {
+      name: 'RabbitMq__Port'
+      value: string(rabbitmqPort)
+    }
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+  ]
+  mcp: [
+    {
+      // It reads Booking's class schedule through the gateway (#214): Nginx in the group (compose: http://gateway:80)
+      name: 'Gateway__BaseUrl'
+      value: 'http://127.0.0.1:${gatewayPort}'
+    }
+  ]
+}
+
+// The services with no database and no secret, so no Vault or MongoDB settings: the MCP server, a channel like the
+// member portal (deploy/compose/services.yml).
+var readsNoSecret = ['mcp']
+
+// The services that map /health/live, which runs no dependency check: their liveness probe, which restarts the container,
+// asks it, so a RabbitMQ outage doesn't restart them (#303, #697). Those that read from RabbitMQ, whose /health fails while
+// it is away, and Membership, whose job publishes its saved events once RabbitMQ is back (#1032). topology.test.sh finds
+// them in src/.
+var liveEndpointServices = ['booking', 'membership', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
@@ -131,6 +295,12 @@ var dotnetContainer = {
   }
 }
 var rabbitmqContainer = {
+  requests: {
+    cpu: json('0.25')
+    memoryInGB: json('0.5')
+  }
+}
+var monitoringContainer = {
   requests: {
     cpu: json('0.25')
     memoryInGB: json('0.5')
@@ -168,7 +338,8 @@ func commandProbe(command string[], initialDelaySeconds int) object => {
   failureThreshold: 3
 }
 
-// Every container the group can hold. The member portal is dropped below until it has a release (#198).
+// Every container the group can hold besides the ones of services (below). The member portal (#198) is dropped below
+// until it has a release.
 var containerDefinitions = [
   {
     name: 'caddy'
@@ -243,14 +414,36 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.identity}'
         }
         {
+          name: 'NOTIFICATION_URL'
+          value: 'http://127.0.0.1:${servicePorts.notification}'
+        }
+        {
+          // TrainingService (#1109) isn't deployed to Azure yet: the gateway template needs the name, and nothing listens on
+          // port 1, so /api/training/ answers 502 until it is
+          name: 'TRAINING_URL'
+          value: 'http://127.0.0.1:1'
+        }
+        {
+          name: 'MCP_SERVER_URL'
+          value: 'http://127.0.0.1:${servicePorts.mcp}'
+        }
+        {
           name: 'MEMBER_PORTAL_URL'
           value: 'http://127.0.0.1:${uiPort}'
         }
         {
-          // The template's /grafana/ route (compose: monitoring.yml). Grafana isn't in the group,
-          // so nothing listens on this port and the route answers 502.
+          // The template's /grafana/ route (compose: monitoring.yml): the grafana container (#277).
           name: 'GRAFANA_URL'
-          value: 'http://127.0.0.1:3000'
+          value: 'http://127.0.0.1:${grafanaPort}'
+        }
+        {
+          // Log-ins per client address on POST /api/identity/tokens (#366) and PUT /api/identity/accounts/me/password (#1195), as in compose. Above them: 429.
+          name: 'LOGIN_RATE_LIMIT'
+          value: '10r/m'
+        }
+        {
+          name: 'LOGIN_RATE_BURST'
+          value: '10'
         }
       ]
       volumeMounts: [
@@ -262,37 +455,6 @@ var containerDefinitions = [
       ]
       livenessProbe: healthProbe('/health', gatewayPort, 10)
       readinessProbe: healthProbe('/health', gatewayPort, 5)
-    }
-  }
-  {
-    name: '${serviceContext}-svc'
-    properties: {
-      image: serviceImage
-      resources: dotnetContainer
-      ports: [
-        {
-          port: servicePorts[serviceContext]
-          protocol: 'TCP'
-        }
-      ]
-      environmentVariables: [
-        {
-          name: 'ASPNETCORE_HTTP_PORTS'
-          value: string(servicePorts[serviceContext])
-        }
-        {
-          // Its secret, secret/<context>-svc, from the Vault container in this group (#17). The service
-          // waits for Vault and the seed job itself (Vault:WaitSeconds), as in compose.
-          name: 'Vault__Address'
-          value: 'http://127.0.0.1:${vaultPort}'
-        }
-        {
-          name: 'Vault__Token'
-          secureValue: vaultRootToken
-        }
-      ]
-      livenessProbe: healthProbe(serviceHealthPath, servicePorts[serviceContext], 30)
-      readinessProbe: healthProbe(serviceHealthPath, servicePorts[serviceContext], 10)
     }
   }
   {
@@ -310,6 +472,16 @@ var containerDefinitions = [
         {
           name: 'ASPNETCORE_HTTP_PORTS'
           value: string(uiPort)
+        }
+        {
+          // Where the portal's clients reach the services' APIs: Nginx in the group (compose: http://gateway:80)
+          name: 'Gateway__BaseUrl'
+          value: 'http://127.0.0.1:${gatewayPort}'
+        }
+        {
+          // Its log lines go to the loki container (#277), as in compose
+          name: 'Loki__Url'
+          value: 'http://127.0.0.1:${lokiPort}'
         }
       ]
       livenessProbe: healthProbe(uiHealthPath, uiPort, 30)
@@ -479,6 +651,177 @@ var containerDefinitions = [
       readinessProbe: commandProbe(['/bin/sh', '-c', 'test -f /tmp/vault-seeded && vault status >/dev/null'], 5)
     }
   }
+  {
+    // The log store (#277): the services push their log lines here (Loki__Url). Its config is the compose file, and its
+    // data is on the loki-data share. The image is distroless, so it is probed over HTTP, on /ready.
+    name: 'loki'
+    properties: {
+      image: lokiImage
+      command: [
+        '/usr/bin/loki'
+        '-config.file=/etc/loki/loki.yml'
+      ]
+      resources: monitoringContainer
+      ports: [
+        {
+          port: lokiPort
+          protocol: 'TCP'
+        }
+      ]
+      volumeMounts: [
+        {
+          name: 'loki-config'
+          mountPath: '/etc/loki'
+          readOnly: true
+        }
+        {
+          name: 'loki-data'
+          mountPath: '/loki' // path_prefix in loki.yml
+        }
+      ]
+      livenessProbe: healthProbe('/ready', lokiPort, 60)
+      readinessProbe: healthProbe('/ready', lokiPort, 15)
+    }
+  }
+  {
+    // Dashboards and alert rules on Loki's log lines (#277), at /grafana/ through Nginx. The settings of its block in
+    // deploy/compose/monitoring.yml, and its provisioning is deploy/compose/grafana/provisioning/, one secret volume
+    // per folder (volumes below). Its database is on the grafana-data share.
+    name: 'grafana'
+    properties: {
+      image: grafanaImage
+      resources: monitoringContainer
+      ports: [
+        {
+          port: grafanaPort
+          protocol: 'TCP'
+        }
+      ]
+      environmentVariables: [
+        {
+          name: 'GF_SECURITY_ADMIN_USER'
+          value: grafanaAdminUsername
+        }
+        {
+          // Set when Grafana creates its database: on the first start with an empty grafana-data share
+          name: 'GF_SECURITY_ADMIN_PASSWORD'
+          secureValue: grafanaAdminPassword
+        }
+        {
+          // Served under /grafana/ behind Nginx, on the public address
+          name: 'GF_SERVER_ROOT_URL'
+          value: 'https://${fqdn}/grafana/'
+        }
+        {
+          name: 'GF_SERVER_SERVE_FROM_SUB_PATH'
+          value: 'true'
+        }
+        {
+          name: 'GF_USERS_ALLOW_SIGN_UP'
+          value: 'false'
+        }
+        {
+          name: 'GF_ANALYTICS_REPORTING_ENABLED'
+          value: 'false'
+        }
+        {
+          name: 'GF_ANALYTICS_CHECK_FOR_UPDATES'
+          value: 'false'
+        }
+        {
+          name: 'GF_NEWS_NEWS_FEED_ENABLED'
+          value: 'false'
+        }
+        {
+          // Read by grafana/provisioning/datasources/loki.yml: the loki container (compose: http://loki:3100)
+          name: 'LOKI_URL'
+          value: 'http://127.0.0.1:${lokiPort}'
+        }
+      ]
+      volumeMounts: [
+        {
+          name: 'grafana-alerting'
+          mountPath: '/etc/grafana/provisioning/alerting'
+          readOnly: true
+        }
+        {
+          name: 'grafana-dashboards'
+          mountPath: '/etc/grafana/provisioning/dashboards'
+          readOnly: true
+        }
+        {
+          name: 'grafana-datasources'
+          mountPath: '/etc/grafana/provisioning/datasources'
+          readOnly: true
+        }
+        {
+          name: 'grafana-plugins'
+          mountPath: '/etc/grafana/provisioning/plugins'
+          readOnly: true
+        }
+        {
+          name: 'grafana-data'
+          mountPath: '/var/lib/grafana'
+        }
+      ]
+      livenessProbe: healthProbe('/grafana/api/health', grafanaPort, 60)
+      readinessProbe: healthProbe('/grafana/api/health', grafanaPort, 20)
+    }
+  }
+]
+
+// One container per entry of services. Each gets what the group's services share, then its own settings.
+var serviceContainers = [
+  for service in services: {
+    name: containerNames[service.context]
+    properties: {
+      image: service.image
+      resources: dotnetContainer
+      ports: [
+        {
+          port: servicePorts[service.context]
+          protocol: 'TCP'
+        }
+      ]
+      environmentVariables: concat(
+        [
+          {
+            name: 'ASPNETCORE_HTTP_PORTS'
+            value: string(servicePorts[service.context])
+          }
+          {
+            // Its log lines go to the loki container (#277), as in compose
+            name: 'Loki__Url'
+            value: 'http://127.0.0.1:${lokiPort}'
+          }
+        ],
+        contains(readsNoSecret, service.context) ? [] : [
+          {
+            // Its secret, secret/<context>-svc, from the Vault container in this group (#17). The service
+            // waits for Vault and the seed job itself (Vault:WaitSeconds), as in compose.
+            name: 'Vault__Address'
+            value: 'http://127.0.0.1:${vaultPort}'
+          }
+          {
+            name: 'Vault__Token'
+            secureValue: vaultRootToken
+          }
+          {
+            // Its database and user are in appsettings.json, the password in its Vault secret (#17). The group's MongoDB.
+            name: 'MongoDb__Host'
+            value: '127.0.0.1'
+          }
+          {
+            name: 'MongoDb__Port'
+            value: string(mongoPort)
+          }
+        ],
+        serviceSettings[service.context]
+      )
+      livenessProbe: healthProbe(contains(liveEndpointServices, service.context) ? '/health/live' : '/health', servicePorts[service.context], 30)
+      readinessProbe: healthProbe('/health', servicePorts[service.context], 10)
+    }
+  }
 ]
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2025-06-01' existing = {
@@ -509,7 +852,7 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       ]
     }
-    containers: filter(containerDefinitions, c => includeMemberPortal || c.name != 'member-portal')
+    containers: concat(filter(containerDefinitions, c => includeMemberPortal || c.name != 'member-portal'), serviceContainers)
     volumes: [
       {
         // One source for the gateway config: the compose template, mounted as a file.
@@ -540,6 +883,43 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
+        // Loki's config: the compose file (#277).
+        name: 'loki-config'
+        secret: {
+          'loki.yml': loadFileAsBase64('../../compose/loki/loki.yml')
+        }
+      }
+      {
+        // Grafana's provisioning: the compose files, one secret volume per folder of deploy/compose/grafana/provisioning/
+        // (#277). A secret volume holds files but no subfolders. topology.test.sh fails for a file of that folder
+        // that isn't here.
+        name: 'grafana-alerting'
+        secret: {
+          'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
+          'latency.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/latency.yml')
+          'server-errors.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/server-errors.yml')
+        }
+      }
+      {
+        name: 'grafana-dashboards'
+        secret: {
+          'fitlife.yml': loadFileAsBase64('../../compose/grafana/provisioning/dashboards/fitlife.yml')
+          'logs.json': loadFileAsBase64('../../compose/grafana/provisioning/dashboards/logs.json')
+        }
+      }
+      {
+        name: 'grafana-datasources'
+        secret: {
+          'loki.yml': loadFileAsBase64('../../compose/grafana/provisioning/datasources/loki.yml')
+        }
+      }
+      {
+        name: 'grafana-plugins'
+        secret: {
+          'README.md': loadFileAsBase64('../../compose/grafana/provisioning/plugins/README.md')
+        }
+      }
+      {
         name: 'caddy-data'
         azureFile: {
           shareName: caddyShareName
@@ -548,9 +928,24 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
+        // MongoDB's data directory lives as long as the group (#650): a container restart keeps it, a stop empties it.
+        // On the next start MongoDB runs its init script again and the services seed the demo data (README "Demo data").
+        // Azure Files write operations were the biggest cost of the deployment (research/2026-11-28-azure-costs.md A3).
         name: 'mongodb-data'
+        emptyDir: {}
+      }
+      {
+        name: 'loki-data'
         azureFile: {
-          shareName: mongoShareName
+          shareName: lokiShareName
+          storageAccountName: storageAccount.name
+          storageAccountKey: storageAccount.listKeys().keys[0].value
+        }
+      }
+      {
+        name: 'grafana-data'
+        azureFile: {
+          shareName: grafanaShareName
           storageAccountName: storageAccount.name
           storageAccountKey: storageAccount.listKeys().keys[0].value
         }

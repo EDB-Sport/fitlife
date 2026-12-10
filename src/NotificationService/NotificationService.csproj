@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The service's own version (METHODOLOGY section 2.1), raised on a release branch -->
+    <Version>0.1.0</Version>
+    <!-- The OpenAPI contract, generated on build and committed; CI fails when it is stale (docs/TECHNICAL_REFERENCE.md section 8) -->
+    <OpenApiDocumentsDirectory>$(RepoRoot)contracts/openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name notificationservice</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="NLog.Web.AspNetCore" />
+    <PackageReference Include="NLog.Targets.Loki" />
+    <PackageReference Include="MongoDB.Driver" />
+    <!-- Time-out, retry and circuit breaker on the call to Membership (#1028) -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared code: correlation ID (docs/TECHNICAL_REFERENCE.md section 7), RabbitMQ events (#190) and the token check (#183) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Authentication/FitLife.Authentication.csproj" />
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Configuration/FitLife.Configuration.csproj" />
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Correlation/FitLife.Correlation.csproj" />
+    <!-- Shared code: /health's answer with the service's version (#716) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Health/FitLife.Health.csproj" />
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.Messaging/FitLife.Messaging.csproj" />
+    <!-- Shared code: the problem details' code and its values in the OpenAPI document (#785) -->
+    <ProjectReference Include="$(RepoRoot)libs/FitLife.OpenApi/FitLife.OpenApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests shorten the resilience delays through an internal overload (#1028) -->
+    <InternalsVisibleTo Include="NotificationService.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared NLog config (docs/TECHNICAL_REFERENCE.md section 7) -->
+    <Content Include="$(RepoRoot)libs/nlog.config" Link="nlog.config" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

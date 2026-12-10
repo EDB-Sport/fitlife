@@ -1,0 +1,377 @@
+{
+  "info": {
+    "_postman_id": "9b1d5a63-2f4e-4c8a-8e70-274000000001",
+    "name": "FitLife booking flow (end to end)",
+    "description": "The booking flow of the PoC (METHODOLOGY section 7, TECHNICAL_REFERENCE section 6), through Identity, Membership and Booking: log in as the Medlem demo account, make sure the member has a membership, read the class schedule, reserve a seat, see it in my reservations, and cancel it. Needs baseUrl, medlemEmail and medlemPassword from an environment in tests/postman/environments/; on Azure, medlemPassword is the DEMO_MEDLEM_PASSWORD secret at run time, never a committed value. The membership join accepts both a new membership and Membership's refusal of a second one, so the flow works on a fresh compose stack and on Azure with no extra seed. It cancels the reservation it makes, so a rerun right after gives the same result; the membership stays on purpose, since this account is the flow's dedicated test member.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "medlemToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "classSessionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Log in as the Medlem demo account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The body has a non-empty access token, which is kept\", function () {",
+              "    const accessToken = pm.response.json().accessToken;",
+              "    pm.expect(accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"medlemToken\", accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/identity/tokens",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "identity",
+            "tokens"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{medlemEmail}}\",\n  \"password\": \"{{medlemPassword}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set-up: make sure the member has a membership",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A fresh stack has no membership for the demo account, so the join creates one. On a later Azure run it",
+              "// already has one, and Membership refuses the second join with AccountIsAlreadyAMember (#170).",
+              "pm.test(\"Status is 201 (joined) or 409 (already a member)\", function () {",
+              "    pm.expect([201, 409]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "    pm.test(\"The new membership is active, and the member id is kept\", function () {",
+              "        const member = pm.response.json();",
+              "        pm.expect(member.isActive).to.be.true;",
+              "        pm.expect(member.memberId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "        pm.collectionVariables.set(\"memberId\", member.memberId);",
+              "    });",
+              "} else {",
+              "    pm.test(\"The code is AccountIsAlreadyAMember\", function () {",
+              "        pm.expect(pm.response.json().code).to.eql(\"AccountIsAlreadyAMember\");",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/membership/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "membership",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Read the class schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"The schedule has a class session with a free seat that hasn't started, whose id is kept\", function () {",
+              "    const schedule = pm.response.json();",
+              "    pm.expect(schedule).to.be.an(\"array\").and.not.empty;",
+              "    const now = Date.now();",
+              "    const chosen = schedule.find((classSession) =>",
+              "        !classSession.isCancelled && !classSession.isPersonalTraining && classSession.freeSeats > 0 && new Date(classSession.startTime).getTime() > now);",
+              "    pm.expect(chosen, \"a class session that hasn't started and has a free seat\").to.exist;",
+              "    pm.expect(chosen.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    pm.expect(chosen.capacity).to.be.above(0);",
+              "    pm.expect(chosen.freeSeats).to.be.above(0);",
+              "    pm.collectionVariables.set(\"classSessionId\", chosen.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Reserve a seat",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"The body is the Medlem's reservation on the class session from the schedule\", function () {",
+              "    const reservation = pm.response.json();",
+              "    pm.expect(reservation.classSessionId).to.eql(pm.collectionVariables.get(\"classSessionId\"));",
+              "    pm.expect(reservation.memberId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "    const memberId = pm.collectionVariables.get(\"memberId\");",
+              "    if (memberId) {",
+              "        pm.expect(reservation.memberId).to.eql(memberId);",
+              "    }",
+              "    pm.collectionVariables.set(\"memberId\", reservation.memberId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. My reservations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"My reservations have the class session, with its names and its start\", function () {",
+              "    const mine = pm.response.json();",
+              "    pm.expect(mine.reservations).to.be.an(\"array\");",
+              "    const classSessionId = pm.collectionVariables.get(\"classSessionId\");",
+              "    const reservation = mine.reservations.find((entry) => entry.classSessionId === classSessionId);",
+              "    pm.expect(reservation, \"the reservation on the class session\").to.exist;",
+              "    pm.expect(reservation.classTypeName).to.be.a(\"string\");",
+              "    pm.expect(reservation.centerName).to.be.a(\"string\");",
+              "    pm.expect(reservation.startsAt).to.be.a(\"string\").and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Cancel the reservation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});",
+              "pm.test(\"Body is empty\", function () {",
+              "    pm.expect(pm.response.text()).to.eql(\"\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error: a reservation without a token is refused",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error: cancelling the reservation twice is refused",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"The code is NoReservation\", function () {",
+              "    pm.expect(pm.response.json().code).to.eql(\"NoReservation\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{medlemToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/booking/class-sessions/{{classSessionId}}/reservations/mine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "booking",
+            "class-sessions",
+            "{{classSessionId}}",
+            "reservations",
+            "mine"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,10 +1,10 @@
-// FitLife production on Azure Container Instances (docs/CSHARP_SETUP_TODO.md section 9a, issues #10 and #23).
-// One container group: Caddy (HTTPS) -> Nginx -> the service and the member portal, with MongoDB, RabbitMQ
-// and Vault next to them. Loki and Grafana join with #6, the other services and UIs as they are released.
+// FitLife production on Azure Container Instances (docs/TECHNICAL_REFERENCE.md section 9a, issues #10 and #23).
+// One container group: Caddy (HTTPS) -> Nginx -> the services and the member portal, with MongoDB, RabbitMQ
+// and Vault next to them, and Loki and Grafana (#277) for the logs, Grafana at /grafana/.
 // Deploy: see deploy/azure/README.md. Values for production are in main.bicepparam.
 targetScope = 'resourceGroup'
 
-metadata description = 'FitLife production: one container group with Caddy, Nginx, the services and UIs, MongoDB, RabbitMQ and Vault.'
+metadata description = 'FitLife production: one container group with Caddy, Nginx, the services and UIs, MongoDB, RabbitMQ, Vault, Loki and Grafana.'
 
 @description('Azure region for every resource.')
 param location string = resourceGroup().location
@@ -23,20 +23,21 @@ param dockerHubUsername string
 @minLength(1)
 param dockerHubToken string
 
-@description('Bounded context of the one service in the thin slice. Nginx routes /api/<context>/ to it.')
-@allowed([
-  'booking'
-  'membership'
-  'identity'
-])
-param serviceContext string
+@description('A service of the group.')
+type service = {
+  @description('Its bounded context, which Nginx routes /api/<context>/ to, or mcp: the MCP server, which Nginx routes /mcp to.')
+  context: 'booking' | 'membership' | 'identity' | 'notification' | 'mcp'
 
-@description('Docker Hub repository of that service, without a tag, e.g. albertarnason/bookingservice.')
-param serviceImage string
+  @description('Its Docker Hub repository, without a tag, e.g. albertarnason/bookingservice.')
+  image: string
 
-@description('Released version of the service image, X.Y.Z (section 9). Never latest.')
-@minLength(5)
-param serviceImageTag string
+  @description('Its released version, X.Y.Z (section 9). Never latest.')
+  @minLength(5)
+  imageTag: string
+}
+
+@description('The services in the container group, one container each. A further service is one more entry (and its port, container name and settings in modules/containers.bicep).')
+param services service[]
 
 @description('Whether the member portal is in the container group. False until it has a release (no image to pull yet); then Nginx answers 502 on its routes.')
 param includeMemberPortal bool
@@ -47,9 +48,6 @@ param uiImage string
 @description('Released version of the member portal image, X.Y.Z. Never latest. Unused while includeMemberPortal is false.')
 @minLength(5)
 param uiImageTag string
-
-@description('Health endpoint of the service, for its liveness and readiness probes (section 7).')
-param serviceHealthPath string = '/health'
 
 @description('Health endpoint of the member portal, for its liveness and readiness probes (section 7).')
 param uiHealthPath string = '/health'
@@ -69,11 +67,20 @@ param rabbitmqImage string = 'rabbitmq:4.4.1-management'
 @description('Vault image (dev mode). The same version as deploy/compose/infrastructure.yml.')
 param vaultImage string = 'hashicorp/vault:2.2.2'
 
+@description('Loki image, the log store. The same version as deploy/compose/monitoring.yml.')
+param lokiImage string = 'grafana/loki:3.6.22'
+
+@description('Grafana image, served at /grafana/. The same version as deploy/compose/monitoring.yml.')
+param grafanaImage string = 'grafana/grafana:13.3.1'
+
 @description('MongoDB admin user name.')
 param mongoRootUsername string = 'root'
 
 @description('RabbitMQ user that the services connect as.')
 param rabbitmqUsername string = 'fitlife'
+
+@description('Grafana admin user name.')
+param grafanaAdminUsername string = 'fitlife-admin'
 
 // Secrets: the deploy workflow passes them from GitHub Actions secrets (main.bicepparam), and the
 // containers get them as secureValue, which the portal doesn't show. The names match deploy/compose/.env.
@@ -118,10 +125,37 @@ param vaultRootToken string
 @minLength(32)
 param jwtSigningKey string
 
+// The demo accounts' passwords (#237). Made-up demo data for the public URL, so not the values of deploy/compose/.env.example,
+// and not in Vault: Identity gets them as settings, as in compose.
+
+@description('Password of the demo account with the role Medlem, which the smoke test logs in with.')
+@secure()
+@minLength(1)
+param demoMedlemPassword string
+
+@description('Password of the demo account with the role Træner.')
+@secure()
+@minLength(1)
+param demoTraenerPassword string
+
+@description('Password of the demo account with the role Admin.')
+@secure()
+@minLength(1)
+param demoAdminPassword string
+
+@description('Password of the Grafana admin user (#277). Grafana sets it when it creates its database, on the first start with an empty grafana-data share.')
+@secure()
+@minLength(1)
+param grafanaAdminPassword string
+
+@description('Address of the mock that stands in for the payment provider, which Membership charges (#762). Empty: Membership gets no address and the monthly charge stays off.')
+param paymentProviderBaseUrl string
+
 // Caddy keeps its Let's Encrypt certificate here, so a restart doesn't request a new one.
 var caddyShareName = 'caddy-data'
-// MongoDB's data directory. Loki and Grafana get their shares here with #6.
-var mongoShareName = 'mongodb-data'
+// Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
+var lokiShareName = 'loki-data'
+var grafanaShareName = 'grafana-data'
 
 // Globally unique, and the same on every deploy to this resource group.
 var storageAccountName = 'fitlife${uniqueString(resourceGroup().id)}'
@@ -132,7 +166,8 @@ module storage 'modules/storage.bicep' = {
     storageAccountName: storageAccountName
     shareNames: [
       caddyShareName
-      mongoShareName
+      lokiShareName
+      grafanaShareName
     ]
   }
 }
@@ -148,12 +183,14 @@ module containers 'modules/containers.bicep' = {
     dnsNameLabel: dnsNameLabel
     storageAccountName: storageAccountName
     caddyShareName: caddyShareName
-    mongoShareName: mongoShareName
+    lokiShareName: lokiShareName
+    grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername
     dockerHubToken: dockerHubToken
-    serviceContext: serviceContext
-    serviceImage: '${serviceImage}:${serviceImageTag}'
-    serviceHealthPath: serviceHealthPath
+    services: map(services, s => {
+      context: s.context
+      image: '${s.image}:${s.imageTag}'
+    })
     includeMemberPortal: includeMemberPortal
     uiImage: '${uiImage}:${uiImageTag}'
     uiHealthPath: uiHealthPath
@@ -162,8 +199,11 @@ module containers 'modules/containers.bicep' = {
     mongoImage: mongoImage
     rabbitmqImage: rabbitmqImage
     vaultImage: vaultImage
+    lokiImage: lokiImage
+    grafanaImage: grafanaImage
     mongoRootUsername: mongoRootUsername
     rabbitmqUsername: rabbitmqUsername
+    grafanaAdminUsername: grafanaAdminUsername
     mongoRootPassword: mongoRootPassword
     bookingDbPassword: bookingDbPassword
     membershipDbPassword: membershipDbPassword
@@ -172,11 +212,13 @@ module containers 'modules/containers.bicep' = {
     rabbitmqPassword: rabbitmqPassword
     vaultRootToken: vaultRootToken
     jwtSigningKey: jwtSigningKey
+    demoMedlemPassword: demoMedlemPassword
+    demoTraenerPassword: demoTraenerPassword
+    demoAdminPassword: demoAdminPassword
+    grafanaAdminPassword: grafanaAdminPassword
+    paymentProviderBaseUrl: paymentProviderBaseUrl
   }
 }
 
 @description('The public HTTPS address of the gateway. The hand-in links start here.')
 output publicUrl string = containers.outputs.publicUrl
-
-@description('Where the thin-slice service is reached through the gateway, e.g. /api/booking. Used by the smoke test.')
-output serviceBasePath string = '/api/${serviceContext}'

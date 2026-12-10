@@ -1,0 +1,95 @@
+@using MemberPortal.Web.Clients.Booking
+
+@* Browser tests tell repeated rows apart by data-testid (#941); the id is the details link's anchor (#1105) *@
+<tr class="class-session row-target" id="@RowId" data-testid="class-session-@Session.Id">
+    <td class="time">@Time</td>
+    <td class="class-type">@Session.ClassTypeName</td>
+    <td class="center">@Session.CenterName</td>
+    <td class="instructor">@Session.InstructorName</td>
+    @* A full or cancelled class session shows its status as a chip with the word; a number keeps its column name on a phone *@
+    <td class="seats" data-label="Ledige pladser">
+        @if (Session.IsCancelled)
+        {
+            <span class="chip chip-cancelled">@FreeSeats</span>
+        }
+        else if (IsFull)
+        {
+            <span class="chip chip-full">@FreeSeats</span>
+        }
+        else
+        {
+            @FreeSeats
+        }
+    </td>
+    @* The row opens without a script (#1105): the link is a page request, so it works with a mouse and with Enter. Its
+       ::after covers the whole row, so a click anywhere on the row follows it (#1321) *@
+    <td class="details-toggle">
+        <a class="show-details row-link" href="@DetailsHref" aria-expanded="@(IsExpanded ? "true" : "false")" aria-controls="@(IsExpanded ? DetailsId : null)">
+            <RowLabel Text="@ToggleText" Row="@RowText" />
+        </a>
+    </td>
+    @if (IsLoggedIn)
+    {
+        @* Above the row's link, so Tilmeld and "Skriv på venteliste" only do what they say (#1321) *@
+        <td class="actions above-row-link">
+            @if (HoldsSeat)
+            {
+                <span class="holds-seat">@HoldsSeatText</span>
+            }
+            @* Static SSR: a POST re-renders the page first, and the posted form must still be on it. So both forms are always
+               rendered and only the button that applies is shown; a class session that has filled up or freed a seat since the
+               page was shown still gets Booking's answer (#845) *@
+            <form class="book" method="post" @formname="@FormName("book")" @onsubmit="BookAsync">
+                <AntiforgeryToken />
+                @if (CanBook)
+                {
+                    <button type="submit" class="btn btn-sm btn-primary"><RowLabel Text="Tilmeld" Row="@RowText" /></button>
+                }
+            </form>
+            <form class="join-waitlist" method="post" @formname="@FormName("venteliste")" @onsubmit="JoinWaitlistAsync">
+                <AntiforgeryToken />
+                @if (CanJoinWaitlist)
+                {
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><RowLabel Text="Skriv på venteliste" Row="@RowText" /></button>
+                }
+            </form>
+        </td>
+    }
+</tr>
+@if (IsExpanded)
+{
+    @* The Holdoplysninger the open row shows (#1105), from the schedule's own answer *@
+    <tr class="holdoplysninger" id="@DetailsId">
+        <td colspan="@ColumnCount">
+            <div class="holdoplysninger-card">
+                <span class="instructor-picture" aria-hidden="true">@InstructorInitials</span>
+                <dl>
+                    <div>
+                        <dt>Center</dt>
+                        <dd>@Session.CenterName</dd>
+                    </div>
+                    <div>
+                        <dt>Holdtype</dt>
+                        <dd>@Session.ClassTypeName</dd>
+                    </div>
+                    <div>
+                        <dt>Instruktør</dt>
+                        <dd>@Session.InstructorName</dd>
+                    </div>
+                    <div>
+                        <dt>Starttid</dt>
+                        <dd><time>@StartTimeText</time></dd>
+                    </div>
+                    <div>
+                        <dt>Varighed</dt>
+                        <dd>@DurationText</dd>
+                    </div>
+                    <div>
+                        <dt>Ledige pladser</dt>
+                        <dd>@FreeSeats</dd>
+                    </div>
+                </dl>
+            </div>
+        </td>
+    </tr>
+}

@@ -153,6 +153,10 @@ EOF
     { fail "each report link shows the develop commit and date it comes from"; test_report_tail index "$(cat "$index")"; }
   li stats/index.html | grep -q '2026-12-10' && pass "the stats link shows the date the site was built" ||
     fail "the stats link shows the date the site was built"
+  head=$(git rev-parse HEAD)
+  li stats/index.html | grep -q "href=\"https://github.com/o/r/commit/$head\">${head:0:7}<" &&
+    pass "the stats link shows the develop commit the site was built from" ||
+    fail "the stats link shows the develop commit the site was built from"
   ! grep -qi 'stale' "$index" && pass "reports from the last 3 days are not marked stale" || fail "reports from the last 3 days are not marked stale"
   # Page structure (#1360): as the stats page, one main landmark, a viewport meta and the shared stylesheet
   [ "$(grep -o '<main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] && [ "$(grep -o '</main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] &&
@@ -176,6 +180,19 @@ EOF
   run_script
   [ "$status" -eq 0 ] && [ -f "$stub/site/coverage/index.html" ] &&
     pass "a newest run without the artifact (cancelled): the run before it is used" || fail "a newest run without the artifact (cancelled): the run before it is used (exit $status)"
+  li coverage/index.html | grep -q '>3232323<' && li coverage/index.html | grep -q '2026-12-08' &&
+    ! li coverage/index.html | grep -q '3131313' &&
+    pass "a newest run without the artifact: the line shows the commit and date of the run used" ||
+    fail "a newest run without the artifact: the line shows the commit and date of the run used"
+
+  setup bad-date
+  printf '81 8181818 yesterday
+' > "$stub/ci.yml.runs"
+  : > "$stub/api-tests.yml.runs"
+  artifact 81 coverage-report index.html
+  run_script
+  grep -q '::warning::.*yesterday' "$stub/out" && pass "a run date that can't be read is a warning" ||
+    fail "a run date that can't be read is a warning"
 
   setup stale
   printf '71 7171717 2026-12-07T11:00:00Z\n' > "$stub/ci.yml.runs"

@@ -44,7 +44,8 @@ schedule = triggers.get("schedule") or []
 check(len(schedule) == 1 and re.fullmatch(r"\d+ \d+ \* \* \*", str(schedule[0].get("cron", ""))) is not None,
       f"it also runs nightly, for the stats page (found {schedule})")
 run = triggers.get("workflow_run") or {}
-check(sorted(run.get("workflows") or []) == ["CI", "api-tests"], f"it runs after CI and api-tests (found {run.get('workflows')})")
+check(sorted(run.get("workflows") or []) == ["CI", "api-tests", "browser-tests"],
+      f"it runs after CI, api-tests and browser-tests, so the flow screenshots show the same night (#1379) (found {run.get('workflows')})")
 check(run.get("types") == ["completed"], f"it runs when they have completed (found {run.get('types')})")
 check(run.get("branches") == ["develop"], f"it runs for develop only (found {run.get('branches')})")
 
@@ -62,6 +63,9 @@ deploy = jobs.get("pages-deploy") or {}
 
 check("github.event.workflow_run.event == 'push'" in str(build.get("if", "")),
       f"build runs only after a push run, not a pull request from a branch named develop (found {build.get('if')!r})")
+build_if = str(build.get("if", ""))
+check(all(f"'{event}'" in build_if for event in ("push", "schedule", "workflow_dispatch")) and "pull_request" not in build_if,
+      f"build runs after a push run, and after a browser-tests run from its schedule or by hand, never a pull request (#1379) (found {build_if!r})")
 check("github.event_name == 'schedule'" in str(build.get("if", "")),
       f"build runs on the nightly schedule too, not skipped by the workflow_run condition (found {build.get('if')!r})")
 check(deploy.get("needs") in ("pages-build", ["pages-build"]), f"deploy needs build (found {deploy.get('needs')})")
@@ -152,6 +156,10 @@ EOF
   artifact 22 newman-reports booking-flow.html
   results 11 BookingService.Tests 4 0 0
   results 11 IdentityService.Tests 10 1 2
+  # The browser-tests runs (#1379): the newest is from a pull request, which never goes on the public site
+  printf '14 1414141 2026-12-10T03:10:00Z pull_request\n13 1313131 2026-12-10T02:50:00Z schedule\n' > "$stub/browser-tests.yml.runs"
+  for shot in 3-booked 1-logged-in 5-cancelled 2-holdplan 4-mine-hold; do artifact 13 browser-flow-screenshots "$shot.png"; done
+  artifact 14 browser-flow-screenshots 1-from-a-pull-request.png
   run_script
   [ "$status" -eq 0 ] && pass "both reports found: exit 0" || { fail "both reports found: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
   index="$stub/site/index.html"
@@ -218,6 +226,34 @@ EOF
     fail "the test results page has one <main>, an h1, a viewport meta and tools/ci/pages.css"
   grep -q 'href="https://github.com/o/r/actions/runs/11"' "$tests" 2>/dev/null &&
     pass "the test results page names the CI run they come from" || fail "the test results page names the CI run they come from"
+  # The flow screenshots (#1379)
+  flow="$stub/site/flow/index.html"
+  li flow/index.html | grep -q 'href="https://github.com/o/r/actions/runs/13"' && li flow/index.html | grep -q '2026-12-10' &&
+    li flow/index.html | grep -q 'screenshots' &&
+    pass "index.html links to the flow screenshots, with the browser-tests run and date they come from" ||
+    { fail "index.html links to the flow screenshots, with the browser-tests run and date they come from"; test_report_tail index "$(cat "$index")"; }
+  [ -f "$stub/site/flow/1-logged-in.png" ] && [ -f "$stub/site/flow/5-cancelled.png" ] &&
+    pass "the screenshots are in site/flow/" || fail "the screenshots are in site/flow/"
+  [ "$(grep -o '<img src="[^"]*"' "$flow" 2>/dev/null | tr '\n' ' ')" = '<img src="1-logged-in.png" <img src="2-holdplan.png" <img src="3-booked.png" <img src="4-mine-hold.png" <img src="5-cancelled.png" ' ] &&
+    pass "the flow page shows the screenshots in the order of their steps" ||
+    { fail "the flow page shows the screenshots in the order of their steps"; test_report_tail page "$(cat "$flow" 2>/dev/null)"; }
+  ! grep -q 'from-a-pull-request' "$flow" 2>/dev/null && ! grep -q '/runs/14' "$index" &&
+    pass "a pull request's browser-tests run is skipped for the run before it" || fail "a pull request's browser-tests run is skipped for the run before it"
+  [ "$(grep -c '<img src="[^"]*" alt="[^"]\{10,\}"' "$flow" 2>/dev/null)" -eq 5 ] &&
+    grep -qF '<img src="4-mine-hold.png" alt="' "$flow" && grep '4-mine-hold.png' "$flow" | grep -q 'alt="[^"]*step 4[^"]*mine hold' &&
+    pass "each screenshot has alt text with its step" || fail "each screenshot has alt text with its step"
+  [ "$(grep -c '<figcaption>Step [1-5]: [a-z ]*</figcaption>' "$flow" 2>/dev/null)" -eq 5 ] && grep -qF '<figcaption>Step 2: holdplan</figcaption>' "$flow" &&
+    pass "each screenshot has a caption with its step number and name" || fail "each screenshot has a caption with its step number and name"
+  grep -q 'href="https://github.com/o/r/actions/runs/13"' "$flow" 2>/dev/null && grep -q '2026-12-10 02:50' "$flow" &&
+    pass "the flow page names the browser-tests run (link) and its date" || fail "the flow page names the browser-tests run (link) and its date"
+  [ "$(grep -o '<main>' "$flow" 2>/dev/null | wc -l)" -eq 1 ] && [ "$(grep -o '<h1>' "$flow" | wc -l)" -eq 1 ] && grep -q '<html lang="en">' "$flow" &&
+    grep -qF '<meta name="viewport" content="width=device-width, initial-scale=1">' "$flow" &&
+    [ "$(awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$flow")" = "$(cat tools/ci/pages.css)" ] &&
+    pass "the flow page has one <main>, one h1, a viewport meta and tools/ci/pages.css" ||
+    fail "the flow page has one <main>, one h1, a viewport meta and tools/ci/pages.css"
+  grep -q 'gh run list -R o/r -w browser-tests.yml -b develop -s success' "$stub/gh.log" &&
+    pass "the screenshots come from successful browser-tests runs on develop" ||
+    { fail "the screenshots come from successful browser-tests runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 
@@ -268,6 +304,10 @@ EOF
     pass "no test results: index.html says they are not available" || fail "no test results: index.html says they are not available"
   grep -q '::warning::.*test-results' "$stub/out" && pass "no test results: a warning in the run" ||
     fail "no test results: a warning in the run"
+  grep -qi 'flow screenshots.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="flow/' "$stub/site/index.html" &&
+    grep -q '::warning::.*browser-flow-screenshots' "$stub/out" &&
+    pass "no flow screenshots: a warning, and index.html says they are not available" ||
+    fail "no flow screenshots: a warning, and index.html says they are not available"
 
   setup stats-failing
   printf '61 6161616 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"

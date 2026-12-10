@@ -34,8 +34,8 @@ public sealed class ClassScheduleController : ControllerBase
     /// <remarks>Only class sessions that are upcoming and start inside the window. A cancelled one has no free seats. An unknown centre or class type has an empty name.</remarks>
     /// <param name="centerId">The centre; leave it out for every centre.</param>
     /// <param name="classTypeId">The class type; leave it out for every class type. An unknown one gives an empty list (#1030).</param>
-    /// <param name="from">The window's first day, as yyyy-MM-dd in UTC; leave it out for today.</param>
-    /// <param name="to">The window's last day, as yyyy-MM-dd in UTC, at most 62 days after <paramref name="from"/>; leave it out for 27 days after <paramref name="from"/>.</param>
+    /// <param name="from">The window's first day, as yyyy-MM-dd, a Danish day; leave it out for today in Denmark.</param>
+    /// <param name="to">The window's last day, as yyyy-MM-dd, a Danish day, at most 62 days after <paramref name="from"/>; leave it out for 27 days after <paramref name="from"/>.</param>
     /// <param name="cancellationToken">Stops the request.</param>
     /// <response code="400">The window's last day is before its first day (code WindowEndsBeforeStart), or the window is longer than 62 days (code WindowTooLong).</response>
     [HttpGet]

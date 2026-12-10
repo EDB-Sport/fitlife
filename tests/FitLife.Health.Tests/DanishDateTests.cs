@@ -42,6 +42,33 @@ public sealed class DanishDateTests
         Assert.That(date, Is.EqualTo(new DateOnly(2026, 12, 1)));
     }
 
+    [TestCase("2026-12-01", "17:00", "2026-12-01T16:00:00+00:00", TestName = "At_1700InWinter_Is1600Utc")]
+    [TestCase("2027-06-01", "17:00", "2027-06-01T15:00:00+00:00", TestName = "At_1700InSummer_Is1500Utc")]
+    [TestCase("2026-03-29", "17:00", "2026-03-29T15:00:00+00:00", TestName = "At_1700OnTheDayTheClocksGoForward_IsSummerTime")]
+    [TestCase("2026-10-25", "17:00", "2026-10-25T16:00:00+00:00", TestName = "At_1700OnTheDayTheClocksGoBack_IsWinterTime")]
+    public void At_ADanishDateAndTime_IsThatMomentInDenmark(string date, string time, string expected)
+    {
+        // Arrange (#1296): the demo class sessions start at the same Danish hour all year
+        var day = DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture);
+        var clockTime = TimeOnly.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
+
+        // Act
+        DateTimeOffset moment = DanishDate.At(day, clockTime);
+
+        // Assert
+        Assert.That(moment.ToUniversalTime(), Is.EqualTo(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [Test]
+    public void StartOf_ADanishDate_IsItsMidnightInDenmark()
+    {
+        // Act (#1296): a Danish day runs from its own midnight, 23:00 UTC the day before in winter
+        DateTimeOffset start = DanishDate.StartOf(new DateOnly(2026, 12, 1));
+
+        // Assert
+        Assert.That(start.ToUniversalTime(), Is.EqualTo(new DateTimeOffset(2026, 11, 30, 23, 0, 0, TimeSpan.Zero)));
+    }
+
     /// <summary>A clock that always says the same moment.</summary>
     private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
     {

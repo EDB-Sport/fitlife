@@ -27,7 +27,7 @@ public sealed class JoinMembershipHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         DateTimeOffset now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        DateOnly today = MembershipLookup.Today(clock);
         Member? existing = await members.FindByAccountIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
         {
@@ -38,7 +38,7 @@ public sealed class JoinMembershipHandler(
         Membership membership;
         if (command.IsStaff)
         {
-            membership = Membership.StartForStaff(member.Id, now);
+            membership = Membership.StartForStaff(member.Id, today, now);
         }
         else
         {

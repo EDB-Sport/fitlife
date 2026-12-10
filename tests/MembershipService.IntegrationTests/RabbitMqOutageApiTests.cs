@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using FitLife.Health;
 using FitLife.Messaging;
 using FitLife.Messaging.Events;
 using MembershipService.Application;
@@ -31,7 +32,7 @@ public sealed class RabbitMqOutageApiTests
         _factory = new MembershipFactory(_mongo);
     }
 
-    private DateOnly Today => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => DanishDate.Today(_clock); // Membership's today is the Danish date (#1295)
 
     // A pause covers whole calendar months, from next month at the earliest (#1108)
     private DateOnly NextMonth => new DateOnly(Today.Year, Today.Month, 1).AddMonths(1);

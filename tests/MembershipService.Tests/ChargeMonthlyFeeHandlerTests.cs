@@ -14,7 +14,7 @@ namespace MembershipService.Tests;
 /// last training day (#910), is charged once, and a declined charge leaves an Aktiv one with Betaling mangler.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh memberships and mocks for every test
-public sealed class ChargeMonthlyFeeHandlerTests
+public sealed partial class ChargeMonthlyFeeHandlerTests
 {
     private static readonly DateOnly Joined = new(2026, 11, 24);
     private static readonly Expression<Func<IPaymentProvider, Task<bool>>> AnyCharge =

@@ -162,6 +162,11 @@ notices() {
 # rabbitmq is started again whatever the checks say, also when the run is interrupted.
 rabbitmq_outage() {
   local result=0 medlem admin class_session member before='' now until paused=0 pause pauses_before=''
+  # The pause below is from the Danish date (#1295). Without time zone data, date falls back to UTC without a word
+  case "$(TZ=Europe/Copenhagen date +%Z)" in
+    CET | CEST) ;;
+    *) echo "::error::api-tests: no time zone data for Europe/Copenhagen (install tzdata)."; return 1 ;;
+  esac
   medlem=$(log_in medlemEmail medlemPassword) || return 1
   admin=$(log_in adminEmail adminPassword) || return 1
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -181,8 +186,11 @@ rabbitmq_outage() {
       unexpected "reserving with rabbitmq stopped"
       result=1
     fi
-    # All of next month, in Membership's UTC dates: a pause covers whole months, from next month at the earliest (#1108)
-    pause=$(jq -nc 'now | gmtime as $t | ([$t[0], $t[1] + 1, 1, 0, 0, 0, 0, 0] | mktime) as $from
+    # All of next month, counted from Membership's today, the Danish date (#1295): a pause covers whole months, from
+    # next month at the earliest (#1108). Between Danish and UTC midnight on the last day of a month, the UTC month would
+    # already be "this month" in Denmark, and the pause PauseStartsThisMonth. jq adds the months: BSD date has no -d.
+    pause=$(jq -nc --arg today "$(TZ=Europe/Copenhagen date +%F)" '($today + "T00:00:00Z" | fromdate | gmtime) as $t
+      | ([$t[0], $t[1] + 1, 1, 0, 0, 0, 0, 0] | mktime) as $from
       | {from: ($from | strftime("%Y-%m-%d")), to: (([$t[0], $t[1] + 2, 1, 0, 0, 0, 0, 0] | mktime) - 86400 | strftime("%Y-%m-%d"))}')
     ask -X PUT -H "Authorization: Bearer $medlem" -H 'Content-Type: application/json' --data "$pause" "$gateway/api/membership/members/me/pause"
     if [ "$status" = 200 ]; then paused=1; else unexpected "pausing with rabbitmq stopped"; result=1; fi

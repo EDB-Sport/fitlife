@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FitLife.Health;
 using MembershipService.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -31,7 +32,7 @@ public sealed partial class PauseApiTests
         _factory = new MembershipFactory(_mongo);
     }
 
-    private DateOnly Today => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => DanishDate.Today(_clock); // Membership's today is the Danish date (#1295)
 
     private DateOnly ThisMonth => new(Today.Year, Today.Month, 1);
 

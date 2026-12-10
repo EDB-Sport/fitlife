@@ -5,7 +5,8 @@
 # pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report and
 # to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
 # says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
-# stale (#1361).
+# stale (#1361). It links the TDD page too (tools/ci/tdd-pages.sh, #1378), which needs the whole git history; a TDD page
+# that fails is a warning, as a failing stats page is.
 # The test results of ci.yml (artifact test-results, a trx and an html file per test project) get a page that lists each
 # test project with its passed, failed and skipped tests and links to its html file (#1376).
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
@@ -83,6 +84,9 @@ def uses(job, action):
 
 runs = [s for s in build.get("steps") or [] if "tools/ci/reports-pages.sh" in str(s.get("run", ""))]
 check(len(runs) == 1, "build runs tools/ci/reports-pages.sh")
+checkout = uses(build, "actions/checkout")
+check(len(checkout) == 1 and (checkout[0].get("with") or {}).get("fetch-depth") == 0,
+      "build checks out the whole history (fetch-depth: 0), for the red: and green: commits of the TDD page (#1378)")
 upload = uses(build, "actions/upload-pages-artifact")
 check(len(upload) == 1 and (upload[0].get("with") or {}).get("path") == "site",
       "build uploads site/ with actions/upload-pages-artifact")
@@ -116,6 +120,10 @@ EOF
   printf '#!/usr/bin/env bash\nmkdir -p "$SITE/stats" && echo "<html>stats</html>" > "$SITE/stats/index.html"\n' > "$work/stats-ok"
   printf '#!/usr/bin/env bash\necho "API rate limit exceeded" >&2\nexit 1\n' > "$work/stats-fail"
   chmod +x "$work/stats-ok" "$work/stats-fail"
+  # Stub TDD pages (#1378): one writes $SITE/tdd/index.html, the other fails as tdd-pages.sh does on a shallow checkout
+  printf '#!/usr/bin/env bash\nmkdir -p "$SITE/tdd" && echo "<html>tdd</html>" > "$SITE/tdd/index.html"\n' > "$work/tdd-ok"
+  printf '#!/usr/bin/env bash\necho "tdd-pages: the checkout is shallow" >&2\nexit 1\n' > "$work/tdd-fail"
+  chmod +x "$work/tdd-ok" "$work/tdd-fail"
 
   # setup <case>: a fresh stub dir in $stub; then run_script runs the script there, its exit code in $status
   setup() { stub="$work/$1"; mkdir -p "$stub"; }
@@ -131,7 +139,8 @@ EOF
       $(($3 + $4 + $5)) $(($3 + $4)) "$3" "$4" > "$stub/$1/test-results/$2.trx"
   }
   run_script() {
-    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" NOW=$now \
+    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \
+      TDD_PAGES="${tdd_pages:-$work/tdd-ok}" NOW=$now \
       "$OLDPWD/$script") > "$stub/out" 2>&1
     status=$?
   }
@@ -154,6 +163,11 @@ EOF
     pass "index.html links to each Newman report" || fail "index.html links to each Newman report"
   grep -q 'href="stats/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/stats/index.html" ] &&
     pass "index.html links to the stats page" || fail "index.html links to the stats page"
+  grep -q 'href="tdd/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/tdd/index.html" ] &&
+    pass "index.html links to the TDD page" || fail "index.html links to the TDD page"
+  li tdd/index.html | grep -q 'first red: commit' && li tdd/index.html | grep -q "href=\"https://github.com/o/r/commit/$(git rev-parse HEAD)\"" &&
+    pass "the TDD link says what the page shows and the develop commit it is read from" ||
+    fail "the TDD link says what the page shows and the develop commit it is read from"
   li coverage/index.html | grep -q 'share of the lines' && li newman/identity.html | grep -q 'assertion' &&
     li stats/index.html | grep -q 'counted from' &&
     pass "each report link says in a sentence what the report shows" || fail "each report link says in a sentence what the report shows"
@@ -270,6 +284,22 @@ EOF
   grep -q '::warning::.*stats' "$stub/out" && pass "the stats page fails: a warning in the run" || fail "the stats page fails: a warning in the run"
   grep -qF '${STATS_PAGES:-$(dirname "$0")/stats-pages.sh}' "$script" &&
     pass "reports-pages.sh calls tools/ci/stats-pages.sh" || fail "reports-pages.sh calls tools/ci/stats-pages.sh"
+
+  setup tdd-failing
+  printf '91 9191919 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '92 9292929 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
+  artifact 91 coverage-report index.html
+  artifact 92 newman-reports identity.html
+  tdd_pages=$work/tdd-fail run_script
+  [ "$status" -eq 0 ] && pass "the TDD page fails: exit 0" || { fail "the TDD page fails: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
+  grep -q 'href="coverage/index.html"' "$stub/site/index.html" 2>/dev/null && grep -q 'href="stats/index.html"' "$stub/site/index.html" &&
+    pass "the TDD page fails: the reports and the stats page are still published" ||
+    fail "the TDD page fails: the reports and the stats page are still published"
+  grep -qi 'TDD page.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="tdd/' "$stub/site/index.html" &&
+    pass "the TDD page fails: index.html says it is not available" || fail "the TDD page fails: index.html says it is not available"
+  grep -q '::warning::.*TDD page' "$stub/out" && pass "the TDD page fails: a warning in the run" || fail "the TDD page fails: a warning in the run"
+  grep -qF '${TDD_PAGES:-$(dirname "$0")/tdd-pages.sh}' "$script" &&
+    pass "reports-pages.sh calls tools/ci/tdd-pages.sh" || fail "reports-pages.sh calls tools/ci/tdd-pages.sh"
 
   setup none
   : > "$stub/ci.yml.runs"

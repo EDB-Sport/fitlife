@@ -36,7 +36,7 @@ Workflow runs and their job summaries expire with the Actions retention. Evidenc
 |---|---|---|
 | The shared way of working | [`docs/METHODOLOGY.md`](../METHODOLOGY.md), [ADR 006](../adr/006-kanban-and-review-signoff.md) | Read on `develop` |
 | The Kanban board and its automations | [`board-kanban-2026-12-02.jpg`](board-kanban-2026-12-02.jpg), [`board-workflows-2026-12-02.jpg`](board-workflows-2026-12-02.jpg), METHODOLOGY section 2.2 | A new screenshot of the board |
-| TDD: a failing test before the code | `tdd-check.yml` on every PR; the `red:` and `green:` commits in the history | `git log --grep '^red:'` |
+| TDD: a failing test before the code | `tdd-check.yml` on every PR; the `red:` and `green:` commits in the history, each issue's first of each on the [TDD page](https://edb-sport.github.io/fitlife/tdd/) with whether the `red:` came first, and a count per service (`tools/ci/tdd-pages.sh`, #1378) | Rebuilt with the Pages site on each push to `develop` and nightly; `git log --grep '^red:'` |
 | Review signoff before every merge | Every merged PR's reviews; the branch protection on `develop` and `main` | The PR list on GitHub |
 | Delivery metrics (DORA) and Kanban flow per milestone | [`delivery-metrics.yml` runs](https://github.com/EDB-Sport/fitlife/actions/workflows/delivery-metrics.yml), tables in each run's summary; the final tables **not yet** saved here (#1053) | Run workflow, or Mondays 06:00 UTC |
 | Releases and versions per service | The `v*` and `<service>/v*` tags; [`release.yml` runs](https://github.com/EDB-Sport/fitlife/actions/workflows/release.yml) | `git tag --list` |

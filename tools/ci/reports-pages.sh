@@ -10,9 +10,11 @@
 # stats page that fails is a warning too, named on the index page, and the reports are still deployed. Each link says
 # in a sentence what the report shows, and the develop commit and date it comes from; a report more than 3 days old is
 # marked stale, in words (#1361). The index page has one <main>, a viewport meta and tools/ci/pages.css, the stats
-# page's stylesheet (#1360).
+# page's stylesheet (#1360). Last it writes the TDD page into tdd/ (tools/ci/tdd-pages.sh, #1378: each issue's first red:
+# and green: commit, from the git history, so the checkout needs fetch-depth: 0) and links it; a TDD page that fails is
+# a warning too, named on the index page.
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
-#        gh; STATS_PAGES another stats script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
+#        gh; STATS_PAGES another stats script; TDD_PAGES another TDD page script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
 #   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time or jq is missing
 set -uo pipefail
 
@@ -160,6 +162,14 @@ else
   stats="<li>Stats page: not available</li>"
 fi
 
+if REPO=$repo SITE=$site NOW=$(jq -nr --argjson s "$now" '$s | todate') "${TDD_PAGES:-$(dirname "$0")/tdd-pages.sh}"; then
+  tdd="<li><a href=\"tdd/index.html\">TDD: red before green</a>: for each issue, its first red: commit (a failing test) and its first green: commit (the code that makes it pass), and whether the red: came first, read from the git history of develop commit <a href=\"https://github.com/$repo/commit/$head\">${head:0:7}</a> when this site was built, $(stamp "$now") UTC.</li>"
+else
+  echo "::warning::reports-pages: the TDD page could not be written (tools/ci/tdd-pages.sh failed)"
+  rm -rf "$site/tdd"
+  tdd="<li>TDD page: not available</li>"
+fi
+
 cat > "$site/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="en">
@@ -175,6 +185,7 @@ $(cat "$here/pages.css")
 $coverage
 $tests
 $newman$stats
+$tdd
 </ul>
 </main>
 </body>

@@ -118,11 +118,6 @@
         "resolved": "2.23.0",
         "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
       },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
-      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "18.12.0",
@@ -564,7 +559,7 @@
           "FitLife.Authentication": "[0.5.0, )",
           "FitLife.Configuration": "[0.1.0, )",
           "FitLife.Correlation": "[0.2.0, )",
-          "FitLife.Health": "[0.1.0, )",
+          "FitLife.Health": "[0.2.0, )",
           "FitLife.Messaging": "[0.2.0, )",
           "FitLife.OpenApi": "[0.1.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
@@ -579,7 +574,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
-          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )"
         }
       },
       "fitlife.configuration": {
@@ -648,6 +644,12 @@
         "dependencies": {
           "Microsoft.OpenApi": "[2.13.0, 3.0.0)"
         }
+      },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.Extensions.Http.Resilience": {
         "type": "CentralTransitive",

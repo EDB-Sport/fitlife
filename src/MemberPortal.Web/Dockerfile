@@ -30,7 +30,7 @@ WORKDIR /app/src/MemberPortal.Web
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish -c Release -o /app/publish --no-restore
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24 AS runtime
 WORKDIR /app
 # CVE-2026-124709 (#1013) and CVE-2026-140044 (#1242): the base image has openssl 3.5.9-r0 (libcrypto3, libssl3) and
 # busybox 1.37.0-r31; the fixes are 3.5.9-r2 and 1.37.0-r32. Remove this line when the image-scan is green without it,

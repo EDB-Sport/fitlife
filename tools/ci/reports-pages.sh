@@ -2,7 +2,9 @@
 # Builds the GitHub Pages site of the develop reports (#771); .github/workflows/reports-pages.yml deploys it.
 # It downloads the newest coverage report (artifact coverage-report of ci.yml) and the newest Newman htmlextra reports
 # (artifact newman-reports of api-tests.yml) from completed push runs on develop, and writes an index.html that links
-# to each. A run without the artifact (cancelled, expired) is skipped for the run before it, up to 5 runs back.
+# to each. The test results of ci.yml (artifact test-results, a trx and an html file per test project, #1376) get a page,
+# tests/index.html, that lists each test project with its passed, failed and skipped tests from its trx file and links
+# to its html file. A run without the artifact (cancelled, expired) is skipped for the run before it, up to 5 runs back.
 # A missing report is a warning and is named on the index page; with no report at all the script fails, so an empty
 # site is never deployed. Then it writes the stats page into stats/ (tools/ci/stats-pages.sh, #1185) and links it; a
 # stats page that fails is a warning too, named on the index page, and the reports are still deployed. The index page has
@@ -50,6 +52,56 @@ else
   coverage="<li>Coverage report: not available</li>"
 fi
 
+# counter <name> <trx file>: the value of one attribute of the trx file's <Counters> element, 0 when it has none
+counter() {
+  local value
+  value=$(tr -d '\r' < "$2" | grep -o '<Counters [^>]*>' | head -n 1 | grep -o " $1=\"[0-9]*\"" | tr -dc '0-9')
+  echo "${value:-0}"
+}
+
+# results_page <run>: writes $site/tests/index.html, one row per test project of the trx files in $site/tests/
+# (skipped: total minus executed, as VSTest counts a skipped test in neither executed nor notExecuted)
+results_page() {
+  local rows="" trx name
+  for trx in "$site"/tests/*.trx; do
+    [ -f "$trx" ] || continue
+    name=$(basename "$trx" .trx)
+    rows="$rows<tr><th scope=\"row\"><a href=\"$name.html\">$name</a></th><td>$(counter passed "$trx")</td><td>$(counter failed "$trx")</td><td>$(($(counter total "$trx") - $(counter executed "$trx")))</td></tr>
+"
+  done
+  cat > "$site/tests/index.html" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitLife test results from develop</title>
+<style>
+$(cat "$here/pages.css")
+</style></head>
+<body>
+<main>
+<h1>FitLife test results from develop</h1>
+<p>The .NET tests of <a href="$run_url/$1">CI run $1</a>, per test project. Each project's page lists its tests by name. <a href="../index.html">All reports</a></p>
+<table>
+<caption>Tests per test project</caption>
+<thead><tr><th scope="col">Test project</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Skipped</th></tr></thead>
+<tbody>
+$rows</tbody>
+</table>
+</main>
+</body>
+</html>
+EOF
+}
+
+if tests_run=$(download ci.yml test-results "$site/tests"); then
+  results_page "$tests_run"
+  tests="<li><a href=\"tests/index.html\">Test results</a> (passed, failed and skipped per test project, <a href=\"$run_url/$tests_run\">CI run $tests_run</a>)</li>"
+  found=$((found + 1))
+else
+  echo "::warning::reports-pages: no test-results artifact in the last push runs of ci.yml on develop"
+  tests="<li>Test results: not available</li>"
+fi
+
 if newman_run=$(download api-tests.yml newman-reports "$site/newman"); then
   newman=""
   for report in "$site"/newman/*.html; do
@@ -90,10 +142,11 @@ $(cat "$here/pages.css")
 <h1>FitLife reports from develop</h1>
 <ul>
 $coverage
+$tests
 $newman$stats
 </ul>
 </main>
 </body>
 </html>
 EOF
-echo "reports-pages: site written to $site/ ($found of 2 reports)"
+echo "reports-pages: site written to $site/ ($found of 3 reports)"

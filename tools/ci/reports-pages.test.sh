@@ -118,11 +118,12 @@ EOF
   setup() { stub="$work/$1"; mkdir -p "$stub"; }
   artifact() { mkdir -p "$stub/$1/$2" && echo "<html>$3</html>" > "$stub/$1/$2/$3"; } # artifact <run> <name> <file>
   # results <run> <test project> <passed> <failed> <skipped>: its trx and html file in the run's test-results artifact,
-  # the trx's Counters as VSTest writes them (a skipped test counts as notExecuted)
+  # the trx's Counters as VSTest writes them: a skipped test (NUnit [Ignore]) counts in total but not in executed, and
+  # notExecuted stays 0 (checked with dotnet test on SDK 10.0.203, #1376)
   results() {
     artifact "$1" test-results "$2.html"
-    printf '<?xml version="1.0" encoding="utf-8"?>\r\n<TestRun>\r\n  <ResultSummary outcome="Completed">\r\n    <Counters total="%s" executed="%s" passed="%s" failed="%s" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="%s" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />\r\n  </ResultSummary>\r\n</TestRun>\r\n' \
-      $(($3 + $4 + $5)) $(($3 + $4)) "$3" "$4" "$5" > "$stub/$1/test-results/$2.trx"
+    printf '<?xml version="1.0" encoding="utf-8"?>\r\n<TestRun>\r\n  <ResultSummary outcome="Completed">\r\n    <Counters total="%s" executed="%s" passed="%s" failed="%s" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />\r\n  </ResultSummary>\r\n</TestRun>\r\n' \
+      $(($3 + $4 + $5)) $(($3 + $4)) "$3" "$4" > "$stub/$1/test-results/$2.trx"
   }
   run_script() {
     (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \

@@ -25,7 +25,7 @@ Workflow runs and their job summaries expire with the Actions retention. Evidenc
 | What the report shows | Where it is | Fresh copy |
 |---|---|---|
 | API, integration, mock and end-to-end tests: success and error cases | Newman HTML reports on [GitHub Pages](https://edb-sport.github.io/fitlife/); collections in [`tests/postman/`](../../tests/postman/README.md) | Every push to `develop` (`api-tests.yml`, then `reports-pages.yml`) |
-| Unit and integration tests, and coverage | The coverage report on [GitHub Pages](https://edb-sport.github.io/fitlife/); the projects in [`tests/`](../../tests/README.md) | Every push to `develop` |
+| Unit and integration tests, and coverage | The coverage report and the test results per test project (passed, failed, skipped, each test by name) on [GitHub Pages](https://edb-sport.github.io/fitlife/); the projects in [`tests/`](../../tests/README.md) | Every push to `develop` |
 | Browser tests of the member portal | [`browser-tests.yml` runs](https://github.com/EDB-Sport/fitlife/actions/workflows/browser-tests.yml), `tests/MemberPortal.Browser.Tests/` | Nightly on `develop`, or Run workflow |
 | Load test of reserving a seat (k6) | [`load-test.yml` runs](https://github.com/EDB-Sport/fitlife/actions/workflows/load-test.yml), [`tests/load/README.md`](../../tests/load/README.md) | Run workflow (by hand only) |
 | A milestone's "Done when" checked on the public URL | [`milestone-acceptance.yml` runs](https://github.com/EDB-Sport/fitlife/actions/workflows/milestone-acceptance.yml); **not yet** run (#997) | `gh workflow run milestone-acceptance.yml --ref main -f ref=develop -f collections=all` |

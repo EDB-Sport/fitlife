@@ -147,15 +147,15 @@ if apt_caches:
     check("github.run_id" in apt_key,
           f"a new apt cache is saved each run, so an updated package is kept (found {apt_key})")
     # The cached .debs go into apt's archive directory before the script installs the system packages, and the .debs
-    # the run downloaded are kept for the next run, even when a flow fails (#1380).
+    # the run downloaded are kept for the next run. The copy-out runs after the script, before actions/cache's post
+    # step saves; that step runs only when the job succeeds (#1380).
     copy_in = [step for step in steps if "cp ~/.cache/browser-tests-apt/*.deb /var/cache/apt/archives/" in str(step.get("run", ""))]
     copy_out = [step for step in steps if "cp /var/cache/apt/archives/*.deb ~/.cache/browser-tests-apt/" in str(step.get("run", ""))]
     if runs:
         check(len(copy_in) == 1 and steps.index(apt_caches[0]) < steps.index(copy_in[0]) < steps.index(runs[0]),
               "the cached apt packages are put in /var/cache/apt/archives before tools/ci/browser-tests.sh runs")
-        check(len(copy_out) == 1 and steps.index(runs[0]) < steps.index(copy_out[0])
-              and "always()" in str(copy_out[0].get("if", "")),
-              "the .debs the run downloaded are kept for the next run, even when a flow fails")
+        check(len(copy_out) == 1 and steps.index(runs[0]) < steps.index(copy_out[0]),
+              "the .debs the run downloaded are kept for the next run")
 
 uploads = [step for step in steps if str(step.get("uses", "")).startswith("actions/upload-artifact@")]
 check(len(uploads) == 1 and "failure()" in str(uploads[0].get("if", "")), "an artifact is uploaded on failure")

@@ -60,9 +60,9 @@ jobs:
           sudo cp ~/.cache/browser-tests-apt/*.deb /var/cache/apt/archives/ 2>/dev/null || true
       - name: browser-tests
         run: tools/ci/browser-tests.sh
-      # Keep the .debs the run downloaded, so the next run installs them without the mirror; a failed flow keeps them too.
+      # Keep the .debs the run downloaded, so the next run installs them without the mirror. actions/cache's post step
+      # runs only when the job succeeds, so this step runs then too; a failed flow reuses the last saved cache.
       - name: Keep the apt packages for the next run
-        if: ${{ always() }}
         run: |
           mkdir -p ~/.cache/browser-tests-apt
           sudo cp /var/cache/apt/archives/*.deb ~/.cache/browser-tests-apt/ 2>/dev/null || true

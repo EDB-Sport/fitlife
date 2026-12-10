@@ -61,7 +61,7 @@
                 @foreach (HealthDataReadResponse read in Reads)
                 {
                     <li class="list-group-item">
-                        <time>@DanishDateTimeFormat.Format(read.ReadAt.DateTime)</time>
+                        <time>@DanishDateTimeFormat.Format(DanishTime.Of(read.ReadAt))</time>
                         <span class="what">@TrainingTexts.ReadBy @TrainerLabel(read.ReadBy)</span>
                     </li>
                 }

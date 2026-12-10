@@ -59,7 +59,7 @@ public partial class ClassSessionRow
     [EditorRequired]
     public string DetailsHref { get; set; } = string.Empty;
 
-    private string Time => Session.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+    private string Time => DanishTime.Of(Session.StartTime).ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private string ToggleText => IsExpanded ? HideDetailsText : ShowDetailsText;
 
@@ -71,8 +71,8 @@ public partial class ClassSessionRow
     // The details row spans the schedule's cells: the five, the toggle's, and the actions' when someone is logged in
     private int ColumnCount => IsLoggedIn ? 7 : 6;
 
-    // Starttid as Booking sends it, with no time zone conversion (the runtime image has no culture data)
-    private string StartTimeText => DanishDateTimeFormat.Format(Session.StartTime.DateTime);
+    // Starttid in Danish time (#1336)
+    private string StartTimeText => DanishDateTimeFormat.Format(DanishTime.Of(Session.StartTime));
 
     private string DurationText => string.Create(CultureInfo.InvariantCulture, $"{Session.DurationMinutes} minutter");
 

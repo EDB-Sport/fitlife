@@ -46,7 +46,7 @@ public partial class StaffClassSessionsTests
         {
             Assert.That(
                 _factory.Booking.Scheduled.Select(request => request.StartsAt),
-                Is.EqualTo(new[] { new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero) }));
+                Is.EqualTo(new[] { new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(1)), new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.FromHours(1)) }));
             Assert.That(answer, Does.Contain("2 tider er åbnet."));
         });
     }

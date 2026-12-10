@@ -59,9 +59,9 @@ public sealed class NotificationLogTests : BunitContext
         _notifications.Entries =
         [
             new NotificationResponse(
-                "notification-1", "member-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero)),
+                "notification-1", "member-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1))),
             new NotificationResponse(
-                "notification-2", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 11, 29, 14, 30, 0, TimeSpan.Zero)),
+                "notification-2", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 11, 29, 14, 30, 0, TimeSpan.FromHours(1))),
         ];
         IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
 
@@ -188,9 +188,9 @@ public sealed class NotificationLogTests : BunitContext
         _notifications.Entries =
         [
             new NotificationResponse(
-                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), BoAccount.ToString()),
+                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.FromHours(1)), BoAccount.ToString()),
             new NotificationResponse(
-                "notification-1", "member-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero)),
+                "notification-1", "member-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1))),
         ];
         IRenderedComponent<NotificationLog> cut = Render<NotificationLog>();
 

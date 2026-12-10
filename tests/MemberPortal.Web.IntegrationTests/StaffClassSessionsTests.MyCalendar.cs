@@ -50,7 +50,7 @@ public partial class StaffClassSessionsTests
         {
             Assert.That(
                 _factory.Training.Added,
-                Is.EqualTo(new[] { new AddAvailableTimeRequest(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), 45, First.CenterId) }));
+                Is.EqualTo(new[] { new AddAvailableTimeRequest(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(1)), 45, First.CenterId) }));
             Assert.That(answer, Does.Contain("Tiden er lagt i kalenderen."));
         });
     }

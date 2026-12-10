@@ -303,7 +303,7 @@ public sealed class PersonalTrainingTimesTests : BunitContext
 
     private static DateTimeOffset At(int day, int hour, int minute)
     {
-        return new DateTimeOffset(2026, 12, day, hour, minute, 0, TimeSpan.Zero);
+        return new DateTimeOffset(2026, 12, day, hour, minute, 0, TimeSpan.FromHours(1));
     }
 
     private static ClassSessionResponse Time(string id, DateTimeOffset start, string instructor, Guid centerId, string center)

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using FitLife.Health;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
 using MemberPortal.Web.Components.Shared;
@@ -72,7 +73,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     private string PaymentDeadlineSentence(DateOnly paymentDeadline)
     {
         string day = DanishDateTimeFormat.FormatDate(paymentDeadline);
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly today = DanishDate.Today(clock); // Membership's today (#1295)
         if (today < paymentDeadline)
         {
             return MembershipTexts.PaymentDeadline(day);
@@ -167,7 +168,7 @@ public partial class MyMembership(IMembershipClient membershipClient, TimeProvid
     // The months the form offers (#1108): from next month, on the UTC date as Membership's today, for a year. Membership checks the rule
     private IEnumerable<DateOnly> PauseMonths()
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly today = DanishDate.Today(clock); // Membership's today (#1295)
         DateOnly nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
         return Enumerable.Range(0, MonthsOffered).Select(nextMonth.AddMonths);
     }

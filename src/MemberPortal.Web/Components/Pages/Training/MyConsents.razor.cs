@@ -1,4 +1,5 @@
 using FitLife.Authentication;
+using FitLife.Health;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Training;
 using MemberPortal.Web.Components.Shared;
@@ -106,7 +107,7 @@ public partial class MyConsents(ITrainingClient trainingClient)
 
     private static string StartDate(DateTimeOffset startedAt)
     {
-        return DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(startedAt.DateTime));
+        return DanishDateTimeFormat.FormatDate(DanishDate.Of(startedAt));
     }
 
     private async Task GiveAsync()

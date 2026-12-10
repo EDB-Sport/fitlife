@@ -80,7 +80,7 @@ public partial class MyReservations(IBookingClient bookingClient)
 
     private static string When(DateTimeOffset startsAt)
     {
-        // As Booking sends it, with no time zone conversion (the runtime image has no time zone data)
+        // In Danish time (#1336), through ClassSessionRowText
         return DanishDateTimeFormat.Format(startsAt.DateTime);
     }
 

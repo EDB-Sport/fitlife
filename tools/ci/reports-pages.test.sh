@@ -6,9 +6,8 @@
 # to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
 # says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
 # stale (#1361). It links the TDD page too (tools/ci/tdd-pages.sh, #1378), which needs the whole git history; a TDD page
-# that fails is a warning, as a failing stats page is.
-# The test results of ci.yml (artifact test-results, a trx and an html file per test project) get a page that lists each
-# test project with its passed, failed and skipped tests and links to its html file (#1376).
+# that fails is a warning, as a failing stats page is. The test results of ci.yml (artifact test-results, a trx and an
+# html file per test project) get a page with each project's passed, failed and skipped tests and its html file (#1376).
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3

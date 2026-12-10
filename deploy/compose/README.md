@@ -20,8 +20,8 @@ to it, or a plain `up` starts the light stack.
 
 | Set | Containers | Start it with (from this folder) |
 |---|---|---|
-| full, the default | all 14: MongoDB, RabbitMQ, Vault, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
-| light | the same without `loki`, `grafana` and `mock-server` (11 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
+| full, the default | all 15: MongoDB, RabbitMQ, Vault, Mailpit, mock-server, Loki, Grafana, the gateway and the seven services | `docker compose up -d --wait` |
+| light | the same without `loki`, `grafana` and `mock-server` (12 containers) | `COMPOSE_PROFILES= docker compose up -d --wait` |
 
 Vault is not in the profile: identity, booking, membership and notification read their secrets from it at startup,
 so no stack starts without it. Nothing in startup, `/health` or the member-portal log-in needs Loki, Grafana or the
@@ -87,6 +87,7 @@ docker compose up -d --wait
 | Grafana | http://localhost:8080/grafana/, user and password `GRAFANA_ADMIN_*` from `.env` |
 | Loki | http://localhost:3100 (`/ready`, push and query API), for services run outside compose |
 | Mock server | http://localhost:8090 (`MOCK_SERVER_HOST_PORT`), the stand-in for the payment provider and account registration (below) |
+| Mailpit | http://localhost:8025 (`MAILPIT_HOST_PORT`), the mail the stack sent, e.g. a Nulstillingslink (below) |
 
 Stop, keeping the data:
 
@@ -195,7 +196,7 @@ The `mock-server` container (WireMock, in `infrastructure.yml`) stands in for th
 
 **A member in Betaling mangler (#901).** Membership forwards a request's `x-mock-response-name` to the payment mock, only in compose (`PaymentProvider__ForwardMockResponseName`). On http://localhost:8080/bliv-medlem, tick "Lokal test: afvis den første betaling" (shown only with `DevTools__Enabled`). The first fee gets the mock's `charge-declined` example, so the membership starts in Betaling mangler. "Betal nu" on Mit medlemskab then pays with the approved example, and the membership becomes Aktiv.
 
-The mappings in `mock-server/mappings/` are made from the collections. Don't edit them by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
+The mappings in `mock-server/mappings/` are made from the collections, except `alert-webhook.json`: that one is hand-written as the answer to the alert acceptance check's webhook (#1151). Don't edit the generated ones by hand. After changing a collection, run `tools/ci/mock-mappings.sh --write` and commit both. `tools/ci/mock-mappings.test.sh` fails when they differ.
 
 Which mock each environment uses:
 
@@ -207,6 +208,14 @@ Which mock each environment uses:
 | Azure (`membership-svc`) | the Postman Mock Server in the repository variable `PAYMENT_PROVIDER_MOCK_URL` (`tests/postman/README.md`) | – (no service calls it yet) |
 
 `api-tests` also runs each mock-tests collection once more against the public Postman Mock Server, with `environments/local`. Its report is the project's evidence for the mock server. A failure there only warns, because Postman's cloud is not ours to fix.
+
+## Mailpit: the stack's e-mail
+
+Identity sends a Nulstillingslink ("Glemt adgangskode", `POST /api/identity/password-reset`, #1097) by e-mail. In compose
+it goes to Mailpit (`mailpit` in `infrastructure.yml`), a local mail catcher, over SMTP on the compose network
+(`Smtp__*` on `identity-svc` in `services.yml`), so nothing leaves the machine and no provider or secret is needed.
+Read it at http://localhost:8025 (`MAILPIT_HOST_PORT`). The link points at the stack's gateway. Azure sends through
+the real provider instead (ADR 012, `docs/adr/012-mail-provider.md`). `mail-catcher.test.sh` checks the wiring.
 
 ## Passwords
 
@@ -266,7 +275,7 @@ mongodb://booking-svc:<BOOKING_DB_PASSWORD>@mongodb:27017/booking?authSource=boo
 - `/mcp` reaches the MCP server (the `mcp-server` container, #213) with the path unchanged.
 - Every other path goes to the member portal (Blazor UI, the `member-portal` container) unchanged, with WebSocket upgrade for Blazor's SignalR connection. Open the member portal at http://localhost:8080/. Running it with `dotnet run` instead, it reaches the stack's APIs through `Gateway:BaseUrl` (`http://localhost:8080` in `appsettings.Development.json`).
 - A route whose service isn't running answers 502; the gateway itself still starts.
-- Log-in (`POST /api/identity/tokens`) and the password change (`PUT /api/identity/accounts/me/password`, #1195, the same zone), each also with a trailing slash or in any letter case (#1261), are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
+- Log-in (`POST /api/identity/tokens`), the password change (`PUT /api/identity/accounts/me/password`, #1195) and the password reset (`POST /api/identity/password-reset` and `POST /api/identity/password-reset/confirm`, #1097), all in the same zone, each also with a trailing slash or in any letter case (#1261), are limited per client address, `LOGIN_RATE_LIMIT` with a burst of `LOGIN_RATE_BURST` (10 a minute and 10 at once in `.env.example`); above that the gateway answers 429 and Identity never sees the request (#366).
 - The gateway passes on the caller's `X-Correlation-ID`, or sets a new one, and returns it in the response (section 7).
 - `/grafana/` reaches Grafana (`GRAFANA_URL`) with the path unchanged, since Grafana serves itself under `/grafana/`. WebSocket upgrades are passed on (Grafana Live).
 
@@ -301,11 +310,15 @@ Grafana as code, in `grafana/provisioning/` (mounted at `/etc/grafana/provisioni
 |---|---|
 | `datasources/loki.yml` | The Loki datasource, uid `loki`. Its URL is `LOKI_URL` on the Grafana container: `http://loki:3100` here, `http://127.0.0.1:3100` in Azure. |
 | `dashboards/fitlife.yml`, `dashboards/*.json` | Dashboards in the FitLife folder. **FitLife logs**: log lines by service and by level, errors by service, and the log lines themselves, filtered by service, level and CorrelationId; below them the request panels (#976). |
-| `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to Grafana's default contact point until the team picks a channel. Each rule's `runbook_url` is [`docs/RUNBOOK.md`](../../docs/RUNBOOK.md). |
+| `alerting/error-rate.yml` | One rule per service: more than 5 `Error`/`Fatal` lines in 5 minutes, for 2 minutes. No logs counts as OK. Notifications go to the group's e-mail contact point (`contact-points.yml`), one message per alert group per 4 hours (`notification-policies.yml`). Each rule's `runbook_url` is [`docs/RUNBOOK.md`](../../docs/RUNBOOK.md). |
 | `alerting/latency.yml` | One rule: Booking's p95 latency over 2 seconds for 5 minutes (#976). Its `runbook_url` is [`docs/RUNBOOK.md`](../../docs/RUNBOOK.md). |
 | `alerting/server-errors.yml` | One rule per API service (Booking, Identity, Membership, Notification): more than 5 % of its answers in 5 minutes were 5xx, for 5 minutes, and only with at least 20 requests in the window (#1149). It sees what error lines miss, such as a 503 because another service is down. It can't see a service that gets no requests, or one that is stopped and so logs nothing: Azure's liveness probes restart those, and in compose `docker compose ps` shows them. Its `runbook_url` is [`docs/RUNBOOK.md`](../../docs/RUNBOOK.md). |
+| `alerting/contact-points.yml` | The group's receivers (#1151): `group-email`, e-mail to the addresses in `ALERT_EMAIL_ADDRESSES`, and `alert-mock`, the webhook that the acceptance check's test alert is routed to. |
+| `alerting/notification-policies.yml` | Every alert goes to `group-email`, one message per alert group per 4 hours; an alert labelled `severity=test` goes to `alert-mock` (#1151). |
 
 Provisioned dashboards and rules can't be saved from the Grafana UI. To change one, edit it in the UI, export the JSON (dashboard: Share → Export; rule: More → Export), put it in the file and open a PR. Grafana reloads dashboards within 30 seconds; datasources and alert rules on restart (`docker compose restart grafana`).
+
+**Alerts go to the group's e-mail (#1151).** The group chose e-mail to the members' own addresses. Put your own address, or several comma-separated, in `ALERT_EMAIL_ADDRESSES` in your own `.env` (never committed); `.env.example` leaves it empty. Without it the stack still starts and alerts show only in Grafana: `monitoring.yml` gives Grafana the reserved, never-resolving address `alerts-not-configured@fitlife.invalid`, and compose has no SMTP server configured, so no mail leaves the machine. The notification policy sends one message per alert group per 4 hours (course M9.01), so an alert that keeps firing doesn't mail the group all day. `alert-mock` and its route exist for the acceptance check: it creates an always-firing rule labelled `severity=test`, and `alert-receiver.test.sh` checks that one such test alert reaches the compose `mock-server`.
 
 Follow one request: the gateway returns its `X-Correlation-ID` in every response. Paste it into the CorrelationId box on the FitLife logs dashboard to see the request's lines from every service.
 

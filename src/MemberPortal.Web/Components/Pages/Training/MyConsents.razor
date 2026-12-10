@@ -1,0 +1,71 @@
+@page "/mit-samtykke"
+@using MemberPortal.Web.Clients.Training
+
+<PageTitle>Mit samtykke - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@TrainingTexts.ConsentHeading" />
+
+    @* Static SSR: each POST is a new component, and the posted form must be on the page then, so both are always rendered;
+       each button posts its trainer's id to the form for its action, as on /mine-hold *@
+    <form id="@GiveFormName" class="give-consent" method="post" @formname="@GiveFormName" @onsubmit="GiveAsync">
+        <AntiforgeryToken />
+    </form>
+    <form id="@WithdrawFormName" class="withdraw-consent" method="post" @formname="@WithdrawFormName" @onsubmit="WithdrawAsync">
+        <AntiforgeryToken />
+    </form>
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <section class="trainers">
+        <h2>@TrainingTexts.TrainersHeading</h2>
+        @if (Programs is { Count: 0 })
+        {
+            <EmptyState Text="@TrainingTexts.NoTrainers" />
+        }
+        @foreach (TrainerConsent trainer in Trainers)
+        {
+            <article class="trainer-consent card mb-3">
+                <div class="card-body summary">
+                    <span class="what">@TrainingTexts.ProgramFrom <time>@StartDate(trainer.StartedAt)</time></span>
+                    @if (trainer.HasSamtykke)
+                    {
+                        <button type="submit" form="@WithdrawFormName" name="@nameof(WithdrawTrainerId)" value="@trainer.TrainerId" class="btn btn-sm btn-outline-secondary"><RowLabel Text="@TrainingTexts.WithdrawConsent" Row="@TrainerRow(trainer)" /></button>
+                    }
+                    else
+                    {
+                        <button type="submit" form="@GiveFormName" name="@nameof(GiveTrainerId)" value="@trainer.TrainerId" class="btn btn-sm btn-primary"><RowLabel Text="@TrainingTexts.GiveConsent" Row="@TrainerRow(trainer)" /></button>
+                    }
+                </div>
+            </article>
+        }
+    </section>
+
+    <section class="read-log">
+        <h2>@TrainingTexts.ReadsHeading</h2>
+        @if (Reads is { Count: 0 })
+        {
+            <EmptyState Text="@TrainingTexts.NoReads" />
+        }
+        @if (Reads is { Count: > 0 })
+        {
+            <ul class="reads list-unstyled">
+                @foreach (HealthDataReadResponse read in Reads)
+                {
+                    <li class="list-group-item">
+                        <time>@DanishDateTimeFormat.Format(read.ReadAt.DateTime)</time>
+                        <span class="what">@TrainingTexts.ReadBy @TrainerLabel(read.ReadBy)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>

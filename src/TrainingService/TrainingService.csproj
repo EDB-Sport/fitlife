@@ -19,6 +19,7 @@
     <PackageReference Include="NLog.Web.AspNetCore" />
     <PackageReference Include="NLog.Targets.Loki" />
     <PackageReference Include="MongoDB.Driver" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +31,11 @@
     <ProjectReference Include="$(RepoRoot)libs/FitLife.Health/FitLife.Health.csproj" />
     <!-- Shared code: the problem details' code and its values in the OpenAPI document (#785) -->
     <ProjectReference Include="$(RepoRoot)libs/FitLife.OpenApi/FitLife.OpenApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client tests use the registration that shortens the resilience delays -->
+    <InternalsVisibleTo Include="TrainingService.Tests" />
   </ItemGroup>
 
   <ItemGroup>

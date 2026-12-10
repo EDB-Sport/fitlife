@@ -7,7 +7,10 @@ using NotificationService.Models;
 
 namespace NotificationService.Api;
 
-/// <summary>The delivery log over HTTP: which notifications a member has got (#221), and a member's own (#1028).</summary>
+/// <summary>
+/// The delivery log over HTTP: which notifications a member has got (#221), and a member's own (#1028); and a personlig
+/// træner's own Notifikation to their members (#1118).
+/// </summary>
 public static class NotificationEndpoints
 {
     /// <summary>
@@ -35,6 +38,22 @@ public static class NotificationEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(MyNotifications.MembershipUnavailable)));
+        app.MapPost("/notifications/from-trainer", SendFromTrainer)
+            .RequireAuthorization(FitLifePolicies.TraenerOrAdmin)
+            .WithTags("Notifications")
+            .WithName("CreateTrainerNotification")
+            .WithSummary("A personlig træner's own notification to one of their members, or to all their active members; each says who sent it")
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithMetadata(new ProblemCodesAttribute(
+                StatusCodes.Status400BadRequest,
+                nameof(TrainerNotificationOutcome.TextMissing),
+                nameof(TrainerNotificationOutcome.TextTooLong),
+                nameof(TrainerNotificationOutcome.NotYourMember),
+                nameof(TrainerNotificationOutcome.NoActiveMembers)))
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status503ServiceUnavailable, nameof(TrainerNotificationOutcome.TrainingUnavailable)));
         return app;
     }
 
@@ -74,8 +93,37 @@ public static class NotificationEndpoints
         return TypedResults.Ok<IReadOnlyList<NotificationResponse>>([.. answer.Notifications.Select(ToResponse)]);
     }
 
+    // Training is asked with the trainer's own token, so it answers only the trainer's own PT-forløb (#1118)
+    private static async Task<Results<Ok<IReadOnlyList<NotificationResponse>>, ProblemHttpResult>> SendFromTrainer(
+        CreateTrainerNotificationRequest request, ClaimsPrincipal user, HttpContext http, CreateTrainerNotificationHandler send, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        _ = Guid.TryParse(user.GetAccountId(), out Guid trainerAccountId);
+        string bearerToken = http.Request.Headers.Authorization.ToString()["Bearer ".Length..];
+        TrainerNotificationResult result = await send.Handle(new CreateTrainerNotificationCommand(trainerAccountId, bearerToken, request.MemberId, request.Text), cancellationToken)
+            .ConfigureAwait(false);
+        (int status, string title) = result.Outcome switch
+        {
+            TrainerNotificationOutcome.Sent => (StatusCodes.Status200OK, string.Empty),
+            TrainerNotificationOutcome.TextMissing => (StatusCodes.Status400BadRequest, "Write a text."),
+            TrainerNotificationOutcome.TextTooLong => (StatusCodes.Status400BadRequest, $"The text is longer than {Notification.TrainerTextMaxLength} characters."),
+            TrainerNotificationOutcome.NotYourMember => (StatusCodes.Status400BadRequest, "The member has no PT-forløb with you."),
+            TrainerNotificationOutcome.NoActiveMembers => (StatusCodes.Status400BadRequest, "You have no active members."),
+            _ => (StatusCodes.Status503ServiceUnavailable, "Training didn't answer. Try again."),
+        };
+        if (result.Outcome != TrainerNotificationOutcome.Sent)
+        {
+            return TypedResults.Problem(
+                statusCode: status,
+                title: title,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { ["code"] = result.Outcome.ToString() });
+        }
+
+        return TypedResults.Ok<IReadOnlyList<NotificationResponse>>([.. result.Sent.Select(ToResponse)]);
+    }
+
     private static NotificationResponse ToResponse(Notification notification)
     {
-        return new NotificationResponse(notification.Id, notification.MemberId, notification.Kind, notification.Text, notification.OccurredAt);
+        return new NotificationResponse(notification.Id, notification.MemberId, notification.Kind, notification.Text, notification.OccurredAt, notification.SentBy);
     }
 }

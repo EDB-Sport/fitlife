@@ -4,7 +4,7 @@
 # The 5 % and the 20 are the group's choice, not numbers from the case. They catch what the error-line rules
 # (error-rate.yml) can't: a service that answers 503 because another service is down may log no error at all.
 # Not seen here: a service that gets no requests, or is stopped and so logs nothing (deploy/compose/README.md).
-# Notifications go to Grafana's default contact point until the group picks a channel (#1151).
+# Notifications go to the group's e-mail contact point (contact-points.yml, #1151).
 # What to do when one fires: docs/RUNBOOK.md, section "5xx alert" (runbook_url).
 apiVersion: 1
 

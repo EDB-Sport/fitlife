@@ -40,6 +40,8 @@ try
 
     // The member behind the token's account (#1028), for GET /notifications/mine
     builder.Services.AddMembershipClient();
+    builder.Services.AddTrainingClient(); // who a personlig træner's members are, for their own Notifikation (#1118)
+    builder.Services.AddScoped<CreateTrainerNotificationHandler>();
     builder.Services.AddScoped<GetDeliveryLogQueryHandler>();
     builder.Services.AddScoped<GetMyNotificationsQueryHandler>();
 

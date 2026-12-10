@@ -53,10 +53,11 @@ public sealed class MembershipEventsToNotificationFlowTests
         Guid memberId = await MemberSteps.JoinAsync(member).ConfigureAwait(false);
         EventSpy published = await EventSpy.ListenAsync(MembershipPaused.RoutingKey).ConfigureAwait(false);
         await using ConfiguredAsyncDisposable disposesPublished = published.ConfigureAwait(false);
-        DateOnly from = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(2);
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        DateOnly from = new DateOnly(today.Year, today.Month, 1).AddMonths(1); // whole months from next month (#1108)
 
         // Act
-        using HttpResponseMessage response = await member.PutAsJsonAsync(new Uri("/members/me/pause", UriKind.Relative), new { from, to = from.AddDays(7) }).ConfigureAwait(false);
+        using HttpResponseMessage response = await member.PutAsJsonAsync(new Uri("/members/me/pause", UriKind.Relative), new { from, to = from.AddMonths(1).AddDays(-1) }).ConfigureAwait(false);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));

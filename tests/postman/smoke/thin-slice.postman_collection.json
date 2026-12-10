@@ -190,6 +190,36 @@
       "response": []
     },
     {
+      "name": "Training is healthy through the gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/training/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "training",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "The MCP server answers on /mcp through the gateway",
       "event": [
         {

@@ -80,8 +80,8 @@ public partial class MyReservations(IBookingClient bookingClient)
 
     private static string When(DateTimeOffset startsAt)
     {
-        // In Danish time (#1336), through ClassSessionRowText
-        return DanishDateTimeFormat.Format(startsAt.DateTime);
+        // In Danish time, whatever offset Booking sends (#1336)
+        return DanishDateTimeFormat.Format(DanishTime.Of(startsAt));
     }
 
     // The class type and start the row's button names, so two rows' buttons don't both read "Afmeld" (#1123)

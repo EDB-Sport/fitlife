@@ -11,17 +11,27 @@
 # page's stylesheet (#1360).
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
 #        gh; STATS_PAGES another stats script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
-#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing or NOW is not a time
+#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time or jq is missing
 set -uo pipefail
 
 gh_cmd=${GH:-gh}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=${REPO:-}
 site=${SITE:-site}
-now=$(date -u -d "${NOW:-now}" +%s) || exit 2
 if [ -z "$repo" ]; then
   echo "usage: REPO=<owner/name> tools/ci/reports-pages.sh" >&2
   exit 2
+fi
+command -v jq >/dev/null || { echo "reports-pages.sh needs jq" >&2; exit 2; }
+
+# Times with jq, not date -d, which BSD date (macOS) doesn't have.
+# seconds <ISO time>: its epoch seconds; fails when it isn't one. stamp <epoch seconds>: "YYYY-MM-DD HH:MM", UTC.
+seconds() { jq -nre --arg t "$1" '$t | fromdateiso8601' 2>/dev/null; }
+stamp() { jq -nr --argjson s "$1" '$s | strftime("%Y-%m-%d %H:%M")'; }
+if [ -n "${NOW:-}" ]; then
+  now=$(seconds "$NOW") || { echo "reports-pages: NOW is not a time like 2026-12-10T12:00:00Z: $NOW" >&2; exit 2; }
+else
+  now=$(jq -n 'now | floor')
 fi
 
 # download <workflow file> <artifact> <folder>: prints "<run id> <head sha> <created at>" of the run the artifact came
@@ -46,9 +56,11 @@ download() {
 # origin <run name> <run id> <head sha> <created at>: where a report comes from, for its line on the index page
 origin() {
   local created_s
-  created_s=$(date -u -d "$4" +%s 2>/dev/null) || created_s=$now
+  created_s=$(seconds "$4") ||
+    { echo "::warning::reports-pages: the $1 run $2 has a date that can't be read ($4), so it is never marked stale" >&2
+      created_s=$now; }
   printf 'From develop commit <a href="https://github.com/%s/commit/%s">%s</a> of %s UTC (<a href="%s/%s">%s run %s</a>).' \
-    "$repo" "$3" "${3:0:7}" "$(date -u -d "@$created_s" '+%Y-%m-%d %H:%M')" "$run_url" "$2" "$1" "$2"
+    "$repo" "$3" "${3:0:7}" "$(stamp "$created_s")" "$run_url" "$2" "$1" "$2"
   [ $((now - created_s)) -gt $((3 * 24 * 3600)) ] && printf ' <strong>Stale: more than 3 days old.</strong>'
 }
 
@@ -86,8 +98,9 @@ if [ "$found" -eq 0 ]; then
   exit 1
 fi
 
+head=$(git -C "$here" rev-parse HEAD) # the develop commit pages-build checked out
 if REPO=$repo SITE=$site GH=$gh_cmd "${STATS_PAGES:-$(dirname "$0")/stats-pages.sh}"; then
-  stats="<li><a href=\"stats/index.html\">Team stats</a>: pull requests, commits, CI runs, and the delivery and flow metrics, counted from GitHub's API when this site was built, $(date -u -d "@$now" '+%Y-%m-%d %H:%M') UTC.</li>"
+  stats="<li><a href=\"stats/index.html\">Team stats</a>: pull requests, commits, CI runs, and the delivery and flow metrics, counted from GitHub's API when this site was built from develop commit <a href=\"https://github.com/$repo/commit/$head\">${head:0:7}</a>, $(stamp "$now") UTC.</li>"
 else
   echo "::warning::reports-pages: the stats page could not be written (tools/ci/stats-pages.sh failed)"
   rm -rf "$site/stats"

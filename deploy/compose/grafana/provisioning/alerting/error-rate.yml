@@ -1,7 +1,8 @@
 # One alert rule per service: more than 5 Error or Fatal log lines in 5 minutes (section 7).
 # The app label is the service's compose name. A service that logs nothing gives no data, which is OK:
 # a service that is down is caught by its /health probe instead.
-# Notifications go to Grafana's default contact point until the team picks a channel.
+# Notifications go to the group's e-mail contact point (contact-points.yml), one message per alert group
+# per 4 hours (notification-policies.yml, #1151).
 apiVersion: 1
 
 groups:

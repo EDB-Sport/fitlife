@@ -17,6 +17,8 @@
 #   start to its end, median of the passed runs.
 # - Delivery (DORA) and flow: the tables of tools/ci/delivery-metrics.sh and tools/ci/flow-metrics.sh, called here.
 # - Mutation score: the number (percent) in the file $MUTATION_SCORE; "not run (#385)" while there is none.
+# Each chart is a figure with its title as caption and, under it, a table of every value in a <details> (#1358).
+# The page has one <main>, and its stylesheet is tools/ci/pages.css, which the index page of reports-pages.sh shares (#1360).
 #
 # Usage: REPO=<owner/name> tools/ci/stats-pages.sh   (SITE names the site folder, default site; GH names another gh;
 #        NOW fixes the time, e.g. 2026-12-03T12:00:00Z; MUTATION_SCORE names the score file, default mutation-score.txt)
@@ -102,14 +104,17 @@ jq -n --argjson now "$now" --argjson score "$score" --arg repo "$repo" \
       flow_metrics: ($flow | rtrimstr("\n") | split("\n")),
       mutation_score_percent: $score }' >"$work/data.json"
 
-jq -r '
+jq -r --rawfile css "$here/pages.css" '
   def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
   def duration: if . == null then "none yet" else (. / 60 | floor) as $m
     | if $m >= 60 then "\($m / 60 | floor) h \($m % 60) min" else "\($m) min" end end;
-  # bars(title; label key; value key; prefix): an inline SVG bar chart, each bar with its value as a tooltip
-  def bars($title; $key; $value; $prefix):
+  # bars(title; label key; value key; prefix; label header; value header): an inline SVG bar chart in a figure with the
+  # title as its caption, each bar with its value as a tooltip, and under it a table of every value, one row per bar, for
+  # a reader who cannot see the chart (#1358)
+  def bars($title; $key; $value; $prefix; $key_header; $value_header):
     . as $items | ([ .[][$value] ] | max) as $max | ($items | length) as $n | (640 / $n | floor) as $w
-    | "<svg role=\"img\" aria-label=\"\($title | esc)\" viewBox=\"0 0 \($n * $w) 170\" width=\"100%\">"
+    | "<figure><figcaption>\($title | esc)</figcaption>"
+      + "<svg role=\"img\" aria-label=\"\($title | esc)\" viewBox=\"0 0 \($n * $w) 170\" width=\"100%\">"
       + ([ range(0; $n) as $i | $items[$i] as $it
            | (if $max == 0 then 0 else ($it[$value] * 125 / $max | round) end) as $h
            | "<g><title>\($prefix)\($it[$key]): \($it[$value])</title>"
@@ -118,15 +123,19 @@ jq -r '
              + (if $i == 0 or $i == $n - 1 then
                   "<text x=\"\(if $i == 0 then 0 else $n * $w end)\" y=\"166\" text-anchor=\"\(if $i == 0 then "start" else "end" end)\">\($it[$key][5:])</text>" else "" end)
              + "</g>" ] | join(""))
-      + "</svg>";
-  # The Markdown a metrics script prints: a table becomes an HTML table, any other line a paragraph
-  def markdown:
+      + "</svg>"
+      + "<details><summary>The values as a table</summary><table><tr><th>\($key_header | esc)</th><th>\($value_header | esc)</th></tr>"
+      + ([ $items[] | "<tr><td>\(.[$key] | esc)</td><td>\(.[$value])</td></tr>" ] | join(""))
+      + "</table></details></figure>";
+  # The Markdown a metrics script prints: a table becomes an HTML table with the caption and column headers (#1360), any
+  # other line a paragraph
+  def markdown($caption):
     [ .[] | select(test("^\\|---") | not) ] as $lines
     | [ $lines[] | select(startswith("|")) ] as $rows
     | (if $rows == [] then "" else
-        "<table>" + ([ $rows | to_entries[] | (if .key == 0 then "th" else "td" end) as $cell
+        "<table><caption>\($caption | esc)</caption>" + ([ $rows | to_entries[] | (if .key == 0 then "th scope=\"col\"" else "td" end) as $cell
           | .value | gsub("\\\\\\|"; "\u0000") | ltrimstr("|") | rtrimstr("|") | split("|")
-          | "<tr>" + ([ .[] | gsub("\u0000"; "|") | gsub("^ +| +$"; "") | "<\($cell)>\(esc)</\($cell)>" ] | join("")) + "</tr>"
+          | "<tr>" + ([ .[] | gsub("\u0000"; "|") | gsub("^ +| +$"; "") | "<\($cell)>\(esc)</\($cell | split(" ")[0])>" ] | join("")) + "</tr>"
         ] | join("")) + "</table>" end)
       + ([ $lines[] | select(startswith("|") | not) | select(length > 0) | "<p>\(esc)</p>" ] | join(""));
   "https://github.com/\(.repository)" as $repo_url
@@ -136,33 +145,28 @@ jq -r '
 <head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
 <title>FitLife team stats</title>
 <style>
-body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
-section { margin-bottom: 2rem; }
-.bar { fill: #1f5fa8; }
-svg text { font-size: 11px; fill: #1a1a1a; }
-table { border-collapse: collapse; }
-th, td { border: 1px solid #767676; padding: 0.25rem 0.5rem; text-align: left; }
-a:focus { outline: 3px solid #1f5fa8; outline-offset: 2px; }
-</style></head>
+\($css)</style></head>
 <body>
+<main>
 <h1>FitLife team stats</h1>
 <p>How the team works, from the repository <a href=\"\($repo_url)\">\(.repository | esc)</a>, team totals only. Computed \(.generated | esc) from the GitHub API; <a href=\"data.json\">the numbers as JSON</a>. <a href=\"../index.html\">Back to the reports</a>.</p>
 <section><h2>Pull requests merged per week</h2>
-\(.pull_requests_merged_per_week | bars("Pull requests merged per week, the last 12 weeks"; "week"; "merged"; "Week of "))
+\(.pull_requests_merged_per_week | bars("Pull requests merged per week, the last 12 weeks"; "week"; "merged"; "Week of "; "Week of"; "Pull requests merged"))
 <p>The last 12 weeks, Monday to Sunday (UTC): \([ .pull_requests_merged_per_week[].merged ] | add) merged.</p></section>
 <section><h2>Commits per day on develop</h2>
-\(.commits_per_day | bars("Commits per day on develop, the last 28 days"; "day"; "commits"; ""))
+\(.commits_per_day | bars("Commits per day on develop, the last 28 days"; "day"; "commits"; ""; "Day"; "Commits"))
 <p>The last 28 days (UTC), merge commits included: \([ .commits_per_day[].commits ] | add) commits.</p></section>
 <section><h2>CI on develop</h2>
 <table><tr><th>Since \($ci.since)</th><th>Value</th></tr>
 <tr><td>Pass rate (passed ÷ ended push runs of ci.yml)</td><td>\(if $ci.runs == 0 then "no runs yet" else "\($ci.pass_rate_percent)% (\($ci.passed) of \($ci.runs) runs)" end)</td></tr>
 <tr><td>Wall time, median of the passed runs</td><td>\($ci.median_wall_time_seconds | duration)</td></tr></table></section>
 <section><h2>Delivery (DORA)</h2>
-\(.delivery_metrics | markdown)</section>
+\(.delivery_metrics | markdown("Delivery (DORA)"))</section>
 <section><h2>Flow per milestone</h2>
-\(.flow_metrics | markdown)</section>
+\(.flow_metrics | markdown("Flow per milestone"))</section>
 <section><h2>Mutation score</h2>
 <p>\(if .mutation_score_percent == null then "not run (#385)" else "\(.mutation_score_percent)%" end)</p></section>
+</main>
 </body>
 </html>"' "$work/data.json" >"$work/index.html"
 

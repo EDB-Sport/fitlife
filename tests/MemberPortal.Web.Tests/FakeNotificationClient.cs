@@ -1,3 +1,4 @@
+using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Notification;
 
 namespace MemberPortal.Web.Tests;
@@ -39,5 +40,23 @@ internal sealed class FakeNotificationClient : INotificationClient
         }
 
         return Task.FromResult(Entries);
+    }
+
+    /// <summary>Gets each notification a Træner sent: the member, or null for all active members, and the text (#1118).</summary>
+    public List<(Guid? MemberId, string Text)> Sent { get; } = [];
+
+    /// <summary>Gets or sets what Notification answers a send.</summary>
+    public ClientResult<int> SendAnswer { get; set; } = ClientResult.Ok(1);
+
+    /// <inheritdoc />
+    public Task<ClientResult<int>> SendFromTrainerAsync(Guid? memberId, string text, CancellationToken cancellationToken)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException<ClientResult<int>>(Failure);
+        }
+
+        Sent.Add((memberId, text));
+        return Task.FromResult(SendAnswer);
     }
 }

@@ -23,6 +23,9 @@ public sealed class TrainingServiceFactory : WebApplicationFactory<Program>
     /// <summary>Gets the log of helbredsdata reads.</summary>
     internal InMemoryHealthDataReadLog Reads { get; } = new();
 
+    /// <summary>Gets the stored PT-forløb (#1331).</summary>
+    internal InMemoryTrainingProgramRepository Programs { get; } = new();
+
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -31,6 +34,7 @@ public sealed class TrainingServiceFactory : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<IMembershipClient>(Membership));
             services.Replace(ServiceDescriptor.Singleton<IConsentRepository>(Consents));
             services.Replace(ServiceDescriptor.Singleton<IHealthDataReadLog>(Reads));
+            services.Replace(ServiceDescriptor.Singleton<ITrainingProgramRepository>(Programs));
         });
     }
 }

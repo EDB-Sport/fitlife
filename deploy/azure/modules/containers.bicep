@@ -1,6 +1,6 @@
 // The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
 //
-//   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//   internet --443--> caddy --:80--> nginx --:5001..5004, :5006--> service --> mongodb :27017, rabbitmq :5672, vault :8200
 //                                          --:5005----> mcp server --> nginx (Booking's class schedule)
 //                                          --:5101----> member portal
 //                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
@@ -103,6 +103,10 @@ param notificationDbPassword string
 
 @description('See main.bicep.')
 @secure()
+param trainingDbPassword string
+
+@description('See main.bicep.')
+@secure()
 param rabbitmqPassword string
 
 @description('See main.bicep.')
@@ -130,6 +134,13 @@ param demoAdminPassword string
 param grafanaAdminPassword string
 
 @description('See main.bicep.')
+param smtpUsername string
+
+@description('See main.bicep.')
+@secure()
+param smtpPassword string
+
+@description('See main.bicep.')
 param paymentProviderBaseUrl string
 
 // Containers in a group share localhost, so each one listens on its own port.
@@ -142,6 +153,7 @@ var servicePorts = {
   identity: 5003
   notification: 5004
   mcp: 5005
+  training: 5006
 }
 // The container of each entry of services: its name in deploy/compose/services.yml.
 var containerNames = {
@@ -150,6 +162,7 @@ var containerNames = {
   identity: 'identity-svc'
   notification: 'notification-svc'
   mcp: 'mcp-server'
+  training: 'training-svc'
 }
 var uiPort = 5101
 var mongoPort = 27017
@@ -240,6 +253,32 @@ var serviceSettings = {
       name: 'Seed__AdminPassword'
       secureValue: demoAdminPassword
     }
+    // Glemt adgangskode (#1285, ADR 012): the Nulstillingslink mail goes through the group's Gmail account, where compose
+    // uses Mailpit. Smtp:Password comes from Vault (the seed writes SMTP_PASSWORD into secret/identity-svc).
+    {
+      name: 'Smtp__Host'
+      value: 'smtp.gmail.com'
+    }
+    {
+      name: 'Smtp__Port'
+      value: '587'
+    }
+    {
+      name: 'Smtp__Security'
+      value: 'StartTls'
+    }
+    {
+      name: 'Smtp__Username'
+      value: smtpUsername
+    }
+    {
+      name: 'Smtp__From' // Gmail sends only from the account it logs in with
+      value: smtpUsername
+    }
+    {
+      name: 'PasswordReset__LinkPage' // the portal page that sets a new password, on the public address
+      value: 'https://${fqdn}/nulstil-adgangskode'
+    }
   ]
   notification: [
     {
@@ -253,6 +292,16 @@ var serviceSettings = {
     }
     {
       name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+    {
+      name: 'Training__BaseUrl' // who a personlig træner's members are, for their own Notifikation (#1118)
+      value: 'http://127.0.0.1:${servicePorts.training}'
+    }
+  ]
+  training: [
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is, for the member's Samtykke (#1112)
       value: 'http://127.0.0.1:${servicePorts.membership}'
     }
   ]
@@ -277,7 +326,7 @@ var liveEndpointServices = ['booking', 'membership', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
-var serviceDatabases = 'booking membership identity notification'
+var serviceDatabases = 'booking membership identity notification training'
 
 var fqdn = '${dnsNameLabel}.${location}.azurecontainer.io'
 
@@ -418,10 +467,8 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.notification}'
         }
         {
-          // TrainingService (#1109) isn't deployed to Azure yet: the gateway template needs the name, and nothing listens on
-          // port 1, so /api/training/ answers 502 until it is
           name: 'TRAINING_URL'
-          value: 'http://127.0.0.1:1'
+          value: 'http://127.0.0.1:${servicePorts.training}'
         }
         {
           name: 'MCP_SERVER_URL'
@@ -528,6 +575,10 @@ var containerDefinitions = [
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
         }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
+        }
       ]
       volumeMounts: [
         {
@@ -624,6 +675,10 @@ var containerDefinitions = [
           secureValue: jwtSigningKey
         }
         {
+          name: 'SMTP_PASSWORD' // the Gmail app password; the seed writes it into secret/identity-svc as Smtp:Password (#1285)
+          secureValue: smtpPassword
+        }
+        {
           name: 'BOOKING_DB_PASSWORD' // the password of the MongoDB user booking-svc
           secureValue: bookingDbPassword
         }
@@ -638,6 +693,10 @@ var containerDefinitions = [
         {
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
+        }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
         }
       ]
       volumeMounts: [
@@ -736,6 +795,13 @@ var containerDefinitions = [
           // Read by grafana/provisioning/datasources/loki.yml: the loki container (compose: http://loki:3100)
           name: 'LOKI_URL'
           value: 'http://127.0.0.1:${lokiPort}'
+        }
+        {
+          // Read by grafana/provisioning/alerting/contact-points.yml (#1151). Azure has no address for the
+          // group yet (#1151: only if the group wants it there), so it gets the same reserved .invalid
+          // address as compose: the contact point provisions and alerts stay in Grafana.
+          name: 'ALERT_EMAIL_ADDRESSES'
+          value: 'alerts-not-configured@fitlife.invalid'
         }
       ]
       volumeMounts: [
@@ -895,8 +961,10 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         // that isn't here.
         name: 'grafana-alerting'
         secret: {
+          'contact-points.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/contact-points.yml')
           'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
           'latency.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/latency.yml')
+          'notification-policies.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/notification-policies.yml')
           'server-errors.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/server-errors.yml')
         }
       }

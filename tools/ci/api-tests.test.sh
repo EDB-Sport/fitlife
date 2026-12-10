@@ -24,8 +24,8 @@ unset API_TESTS_BUILD API_TESTS_CLOCK
 # log-ins, joining, the class schedule and reserving (201, or STUB_RESERVE_RABBITMQ_STOPPED while rabbitmq is stopped),
 # and the Medlem's notification log, which gets the outage step's ReservationMade once rabbitmq is started (#980;
 # STUB_NOTIFIED=0 never delivers it; STUB_LOGIN replaces the log-ins' 200). The Medlem's pause answers 200
-# (STUB_PAUSE_RABBITMQ_STOPPED while rabbitmq is stopped) and, once rabbitmq is started, frees the outage reservation
-# in the Medlem's reservations (#1032; STUB_PAUSE_DELIVERED=0 never does); ending it answers STUB_END_PAUSE or 200.
+# (STUB_PAUSE_RABBITMQ_STOPPED while rabbitmq is stopped) and, once rabbitmq is started, adds a MembershipPaused to the
+# Medlem's notification log (#1032, #1108; STUB_PAUSE_DELIVERED=0 never does); ending it answers STUB_END_PAUSE or 200.
 # For the Membership outage step (#979), `docker compose stop|start membership-svc` keeps the file membership-stopped
 # (stop fails when STUB_STOP_FAILS=1), and the stub curl answers the step's requests as the services do: the class
 # schedule, reserving (503 MembershipUnavailable while stopped, else 201) and /health. The schedule has two class
@@ -113,11 +113,10 @@ case $url in
     fi
     ;;
   */api/booking/reservations/mine)
-    # The Membership step's reservation, until the booking database is dropped (#1150), and the RabbitMQ step's until
-    # the pause reaches Booking (#1032)
+    # The Membership step's reservation, until the booking database is dropped (#1150), and the RabbitMQ step's
     body=''
     [ -f "$CALLS.booking-dropped" ] || body='{"classSessionId":"open"}'
-    if [ -f "$CALLS.reserved" ] && ! { [ -f "$CALLS.paused" ] && [ -f "$CALLS.rabbitmq-restarted" ] && [ "${STUB_PAUSE_DELIVERED:-1}" = 1 ]; }; then
+    if [ -f "$CALLS.reserved" ]; then
       body="${body:+$body,}"'{"classSessionId":"cs-1"}'
     fi
     body='{"reservations":['"$body"']}'
@@ -132,6 +131,10 @@ case $url in
     body='[{"kind":"ReservationMade"},{"kind":"ReservationCancelled"}'
     if [ -f "$CALLS.reserved" ] && [ -f "$CALLS.rabbitmq-restarted" ] && [ "${STUB_NOTIFIED:-1}" = 1 ]; then
       body="$body"',{"kind":"ReservationMade"}'
+    fi
+    # The pause made while rabbitmq is stopped reaches Notification once it is started (#1032)
+    if [ -f "$CALLS.paused" ] && [ -f "$CALLS.rabbitmq-restarted" ] && [ "${STUB_PAUSE_DELIVERED:-1}" = 1 ]; then
+      body="$body"',{"kind":"MembershipPaused"}'
     fi
     body="$body]"
     ;;
@@ -501,22 +504,22 @@ outage_fails "a Membership that doesn't come back" "$api/membership/health answe
 STUB_STOP_FAILS=1 run "$repo"
 outage_fails "a Membership that can't be stopped" "membership-svc couldn't be stopped"
 
-# 13b. A pause is not lost while RabbitMQ is down (#1032): the demo Medlem pauses from today for the 4 weeks one can
-#      book, while rabbitmq is stopped, and gets 200; once it is started Booking frees the Medlem's seat from the
-#      RabbitMQ step, as Membership kept MembershipPaused until RabbitMQ took it. Then the pause is ended, so the
-#      Membership step can reserve.
+# 13b. A pause is not lost while RabbitMQ is down (#1032): the demo Medlem pauses all of next month (#1108), while
+#      rabbitmq is stopped, and gets 200; once it is started the Medlem's notification log has a new MembershipPaused,
+#      as Membership kept it until RabbitMQ took it. Then the pause is ended, so the Membership step can reserve.
 pause="$api/membership/members/me/pause"
 rabbitmq_stop='^docker compose --profile full stop rabbitmq'
 rabbitmq_start='^docker compose --profile full start rabbitmq'
-today=$(jq -rn 'now | strftime("%Y-%m-%d")')
+next_month=$(jq -rn 'now | gmtime as $t | [$t[0], $t[1] + 1, 1, 0, 0, 0, 0, 0] | mktime | strftime("%Y-%m-%d")')
+last_of_next_month=$(jq -rn 'now | gmtime as $t | ([$t[0], $t[1] + 2, 1, 0, 0, 0, 0, 0] | mktime) - 86400 | strftime("%Y-%m-%d")')
 repo=$(fixture)
 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
-check "a pause whose seat is freed after the outage passes" [ "$status" -eq 0 ]
+check "a pause that is logged after the outage passes" [ "$status" -eq 0 ]
 check "the Medlem pauses while rabbitmq is stopped" between "$rabbitmq_stop" "^curl PUT $pause " "$rabbitmq_start"
 check "the pause is made after the outage reservation" before "^curl POST $api/booking/class-sessions/cs-1/reservations$" "^curl PUT $pause "
-check "the pause starts today, in UTC" grep -qE "^curl PUT $pause \{\"from\":\"$today\"," <<<"$calls"
-check "the pause covers the 4 weeks one can book" grep -qE "^curl PUT $pause .*\"to\":\"$(jq -rn '(now + 28 * 86400) | strftime("%Y-%m-%d")')\"" <<<"$calls"
-check "the Medlem's reservations are read after rabbitmq is started" between "$rabbitmq_start" "^curl $api/booking/reservations/mine$" "^curl DELETE $pause$"
+check "the pause starts on the 1st of next month, in UTC" grep -qE "^curl PUT $pause \{\"from\":\"$next_month\"," <<<"$calls"
+check "the pause ends on the last day of next month" grep -qE "^curl PUT $pause .*\"to\":\"$last_of_next_month\"" <<<"$calls"
+check "the notification log is read for the pause after rabbitmq is started" between "$rabbitmq_start" "^curl $gateway/notifications[?]memberId=member-1$" "^curl DELETE $pause$"
 check "the pause is ended before Membership is stopped" before "^curl DELETE $pause$" "$stop"
 
 repo=$(fixture)
@@ -527,8 +530,8 @@ check "rabbitmq is started again after a failed pause" has_call "$rabbitmq_start
 
 repo=$(fixture)
 STUB_PAUSE_DELIVERED=0 API_TESTS_OUTAGE_WAIT_SECONDS=1 run "$repo"
-check "a seat that is never freed after the outage fails the run" [ "$status" -ne 0 ]
-check "it says Booking still has the seat" grep -qF "::error::api-tests: the Medlem's seat on cs-1 is still reserved 1 s after rabbitmq started; Membership lost MembershipPaused." <<<"$out"
+check "a pause that is never logged after the outage fails the run" [ "$status" -ne 0 ]
+check "it says the pause notice is missing" grep -qF "::error::api-tests: the Medlem's notification log has no new MembershipPaused 1 s after rabbitmq started; Membership lost MembershipPaused." <<<"$out"
 check "the pause is still ended after that failure" has_call "^curl DELETE $pause$"
 
 repo=$(fixture)

@@ -14,8 +14,8 @@
 # /health 503 and /health/live 200 through the gateway, and /health 200 again once rabbitmq is started (#698).
 # While it is stopped the demo Medlem reserves a seat, and once it is started the Medlem's notification log has the
 # ReservationMade: Booking kept the event with the class session until RabbitMQ took it (#980). Also while it is
-# stopped the Medlem pauses for the 4 weeks one can book, which answers 200, and once it is started Booking frees that
-# seat: Membership kept MembershipPaused with the membership until RabbitMQ took it (#1032). Then the pause is ended.
+# stopped the Medlem pauses all of next month (#1108), which answers 200, and once it is started the notification log
+# has the MembershipPaused: Membership kept it with the membership until RabbitMQ took it (#1032). Then the pause is ended.
 # Then it stops membership-svc, which proves TO-BE-kontekst §5 "Robust" (a failure in one service doesn't stop
 # booking): through the gateway the class schedule and Booking's /health still answer 200 and reserving answers 503
 # MembershipUnavailable, and once membership-svc is started the same reservation answers 201 (#979). That step
@@ -143,7 +143,7 @@ free_class_session() {
 }
 
 # log_in <e-mail key> <password key>: prints the demo account's access token; false if the log-in fails. It runs
-# inside $( ), so its error line goes to stderr, or the capture would swallow it. reservations_made too.
+# inside $( ), so its error line goes to stderr, or the capture would swallow it. notices too.
 log_in() {
   ask -X POST -H 'Content-Type: application/json' \
     --data "$(jq -n --arg email "$(demo "$1")" --arg password "$(demo "$2")" '{$email, $password}')" "$gateway/api/identity/tokens"
@@ -151,24 +151,17 @@ log_in() {
   jq -r '.accessToken' <<<"$answer"
 }
 
-# seat_reserved <token> <class session id>: true while the Medlem's reservations include one on the class session
-seat_reserved() {
-  ask -H "Authorization: Bearer $1" "$gateway/api/booking/reservations/mine"
-  [ "$status" = 200 ] || { unexpected "the Medlem's reservations"; return 0; }
-  jq -e --arg id "$2" 'any(.reservations[]; .classSessionId == $id)' <<<"$answer" >/dev/null 2>&1
-}
-
-# reservations_made <admin token> <member id>: prints how many ReservationMade notifications the member has got
-reservations_made() {
+# notices <admin token> <member id> <kind>: prints how many notifications of that kind the member has got
+notices() {
   ask -H "Authorization: Bearer $1" "$notification/notifications?memberId=$2"
   [ "$status" = 200 ] || { unexpected "the notification log" >&2; return 1; }
-  jq '[.[] | select(.kind == "ReservationMade")] | length' <<<"$answer"
+  jq --arg kind "$3" '[.[] | select(.kind == $kind)] | length' <<<"$answer"
 }
 
 # The RabbitMQ outage (#698, #980, #1032). The demo Medlem logs in and joins, and an Admin logs in, while RabbitMQ is up.
 # rabbitmq is started again whatever the checks say, also when the run is interrupted.
 rabbitmq_outage() {
-  local result=0 medlem admin class_session member before='' now until paused=0 pause
+  local result=0 medlem admin class_session member before='' now until paused=0 pause pauses_before=''
   medlem=$(log_in medlemEmail medlemPassword) || return 1
   admin=$(log_in adminEmail adminPassword) || return 1
   # Joining gives the Medlem an active membership; the Medlem may have one already
@@ -182,13 +175,15 @@ rabbitmq_outage() {
     ask -X POST -H "Authorization: Bearer $medlem" "$gateway/api/booking/class-sessions/$class_session/reservations"
     if [ "$status" = 201 ]; then
       member=$(jq -r '.memberId' <<<"$answer")
-      before=$(reservations_made "$admin" "$member") || before=''
+      before=$(notices "$admin" "$member" ReservationMade) || before=''
+      pauses_before=$(notices "$admin" "$member" MembershipPaused) || pauses_before=''
     else
       unexpected "reserving with rabbitmq stopped"
       result=1
     fi
-    # From today, Membership's UTC date, for the 4 weeks one can book, so the pause covers the seat just reserved
-    pause=$(jq -nc '{from: (now | strftime("%Y-%m-%d")), to: ((now + 28 * 86400) | strftime("%Y-%m-%d"))}')
+    # All of next month, in Membership's UTC dates: a pause covers whole months, from next month at the earliest (#1108)
+    pause=$(jq -nc 'now | gmtime as $t | ([$t[0], $t[1] + 1, 1, 0, 0, 0, 0, 0] | mktime) as $from
+      | {from: ($from | strftime("%Y-%m-%d")), to: (([$t[0], $t[1] + 2, 1, 0, 0, 0, 0, 0] | mktime) - 86400 | strftime("%Y-%m-%d"))}')
     ask -X PUT -H "Authorization: Bearer $medlem" -H 'Content-Type: application/json' --data "$pause" "$gateway/api/membership/members/me/pause"
     if [ "$status" = 200 ]; then paused=1; else unexpected "pausing with rabbitmq stopped"; result=1; fi
   else
@@ -200,7 +195,7 @@ rabbitmq_outage() {
   # Booking publishes the kept event once RabbitMQ is back, and Notification logs it
   if [ -n "$before" ]; then
     until=$((SECONDS + outage_wait))
-    while now=$(reservations_made "$admin" "$member") && [ "$now" -le "$before" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
+    while now=$(notices "$admin" "$member" ReservationMade) && [ "$now" -le "$before" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
     if [ -z "$now" ] || [ "$now" -le "$before" ]; then
       echo "::error::api-tests: the Medlem's notification log has no new ReservationMade ${outage_wait} s after rabbitmq started; Booking lost the event."
       result=1
@@ -209,12 +204,14 @@ rabbitmq_outage() {
     result=1
   fi
 
-  # Membership publishes the kept MembershipPaused once RabbitMQ is back, and Booking frees the seat inside the pause
-  if [ "$paused" = 1 ] && [ -n "$before" ]; then
+  # Membership publishes the kept MembershipPaused once RabbitMQ is back, and Notification logs it. A pause starts next
+  # month at the earliest (#1108), and until about the 4th of a month the 28 days one can book end before it, so no seat
+  # inside it can be reserved then; the step checks the notice, which every run has, instead of Booking freeing a seat
+  if [ "$paused" = 1 ] && [ -n "$pauses_before" ]; then
     until=$((SECONDS + outage_wait))
-    while seat_reserved "$medlem" "$class_session" && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
-    if seat_reserved "$medlem" "$class_session"; then
-      echo "::error::api-tests: the Medlem's seat on $class_session is still reserved ${outage_wait} s after rabbitmq started; Membership lost MembershipPaused."
+    while now=$(notices "$admin" "$member" MembershipPaused) && [ "$now" -le "$pauses_before" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
+    if [ -z "$now" ] || [ "$now" -le "$pauses_before" ]; then
+      echo "::error::api-tests: the Medlem's notification log has no new MembershipPaused ${outage_wait} s after rabbitmq started; Membership lost MembershipPaused."
       result=1
     fi
   fi

@@ -86,11 +86,42 @@ expect "flow: the line under the table is on the page" html 'Work in progress (o
 expect "mutation score: no score file, so 'not run (#385)'" html 'not run (#385)'
 expect "mutation score: data.json has none" json '.mutation_score_percent == null'
 expect "the charts are inline SVG" html '<svg'
+# Each chart's values as a table (#1358): the rows are built here from the bars' own titles, so the table must have one row
+# per bar, with the bar's label and value, in the bar's order
+bar_rows() { # bar_rows <title pattern>: the bars whose <title> matches, as the table rows they should have
+  grep -oE "<title>$1</title>" "$page" | sed -E 's#<title>(Week of )?([0-9-]+): ([0-9]+)</title>#<tr><td>\2</td><td>\3</td></tr>#' | tr -d '\n'
+}
+pr_rows=$(bar_rows 'Week of [0-9-]+: [0-9]+')
+day_rows=$(bar_rows '[0-9]{4}-[0-9]{2}-[0-9]{2}: [0-9]+')
+count() { grep -o -- "$1" "$page" | wc -l | tr -d ' '; } # count <text>: how often the page holds it
+expect "tables: the PR chart has 12 bars to compare" [ "$(grep -o '<title>Week of ' "$page" | wc -l | tr -d ' ')" -eq 12 ]
+expect "tables: the commits chart has 28 bars to compare" [ "$(printf '%s' "$day_rows" | grep -o '<tr>' | wc -l | tr -d ' ')" -eq 28 ]
+expect "tables: each chart is in a figure" [ "$(count '<figure>')" -eq 2 ]
+expect "tables: each figure has a caption" [ "$(count '<figcaption>')" -eq 2 ]
+expect "tables: the PR chart's caption names it" html '<figcaption>Pull requests merged per week, the last 12 weeks</figcaption>'
+expect "tables: the commits chart's caption names it" html '<figcaption>Commits per day on develop, the last 28 days</figcaption>'
+expect "tables: each chart has a details with its values" [ "$(count '<details><summary>The values as a table</summary>')" -eq 2 ]
+expect "tables: the PR table has one row per week, with the bar's value" \
+  html "<tr><th>Week of</th><th>Pull requests merged</th></tr>$pr_rows</table></details></figure>"
+expect "tables: the commits table has one row per day, with the bar's value" \
+  html "<tr><th>Day</th><th>Commits</th></tr>$day_rows</table></details></figure>"
+expect "tables: the week of 30 November is a row with its 2 merged" html '<tr><td>2026-11-30</td><td>2</td></tr>'
 expect "no external requests: every http URL on the page is a link to the repository" \
   bash -c '! grep -oE "https?://[^\"<> ]*" "$1" | grep -vE "^https://github\.com/o/r([/\"]|$)"' _ "$page"
 expect "no script and no stylesheet from elsewhere" bash -c '! grep -qiE "<script|<link " "$1"' _ "$page"
 expect "the page links back to the reports" html 'href="../index.html"'
 expect "the page has one h1" bash -c '[ "$(grep -o "<h1" "$1" | wc -l)" -eq 1 ]' _ "$page"
+# Page structure (#1360): one main landmark, a viewport meta, the shared stylesheet, captions and column scopes
+style_of() { awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$1"; } # style_of <page>: its stylesheet
+expect "structure: the content is in one <main>" bash -c '[ "$(grep -o "<main>" "$1" | wc -l)" -eq 1 ] && [ "$(grep -o "</main>" "$1" | wc -l)" -eq 1 ]' _ "$page"
+expect "structure: the page has a viewport meta" html '<meta name="viewport" content="width=device-width, initial-scale=1">'
+expect "structure: the stylesheet is tools/ci/pages.css, the same as the index page's" \
+  bash -c '[ -s "$2" ] && [ "$(cat "$2")" = "$3" ]' _ "$page" "$here/pages.css" "$(style_of "$page")"
+expect "structure: every link shows focus with :focus-visible" html 'a:focus-visible'
+expect "structure: the DORA table has a caption and column headers with scope" \
+  html '<table><caption>Delivery (DORA)</caption><tr><th scope="col">Metric</th><th scope="col">Value</th></tr>'
+expect "structure: the flow table has a caption and column headers with scope" \
+  html '<table><caption>Flow per milestone</caption><tr><th scope="col">Milestone</th><th scope="col">Issues closed</th>'
 expect "no per-person data: no login in data.json" bash -c '! grep -qiE "login|author|user" "$1"' _ "$data"
 
 # 2. A mutation score file (written by a later mutation run, #385)

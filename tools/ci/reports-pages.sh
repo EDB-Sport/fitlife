@@ -5,13 +5,15 @@
 # to each. A run without the artifact (cancelled, expired) is skipped for the run before it, up to 5 runs back.
 # A missing report is a warning and is named on the index page; with no report at all the script fails, so an empty
 # site is never deployed. Then it writes the stats page into stats/ (tools/ci/stats-pages.sh, #1185) and links it; a
-# stats page that fails is a warning too, named on the index page, and the reports are still deployed.
+# stats page that fails is a warning too, named on the index page, and the reports are still deployed. The index page has
+# one <main>, a viewport meta and tools/ci/pages.css, the stats page's stylesheet (#1360).
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
 #        gh; STATS_PAGES another stats script). Tests: reports-pages.test.sh
 #   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing
 set -uo pipefail
 
 gh_cmd=${GH:-gh}
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=${REPO:-}
 site=${SITE:-site}
 if [ -z "$repo" ]; then
@@ -78,13 +80,19 @@ fi
 cat > "$site/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>FitLife reports from develop</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitLife reports from develop</title>
+<style>
+$(cat "$here/pages.css")
+</style></head>
 <body>
+<main>
 <h1>FitLife reports from develop</h1>
 <ul>
 $coverage
 $newman$stats
 </ul>
+</main>
 </body>
 </html>
 EOF

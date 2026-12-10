@@ -16,4 +16,5 @@ Planned first ADRs (step 1 of the setup plan, now history in `../legacy/`):
 | [008-mcp-server-in-the-poc](008-mcp-server-in-the-poc.md) | The PoC shows the MCP server as a small channel with fixed guardrails |
 | [009-log-in-and-roles](009-log-in-and-roles.md) | Our own `IdentityService` issues a JWT, every service checks it, closed by default, with the roles checked in the backend |
 | [010-ui-pattern](010-ui-pattern.md) | One member portal for members and staff through the gateway, and why not micro frontends or a BFF per channel (proposed) |
-| [011-to-be-target-and-the-poc](011-to-be-target-and-the-poc.md) | The TO-BE-kontekst is the target architecture and the repo is the PoC: ACI, Nginx and HashiCorp Vault, each with its reason (proposed) |
+| [011-to-be-target-and-the-poc](011-to-be-target-and-the-poc.md) | The TO-BE-kontekst is the target architecture and the repo is the PoC: ACI, Nginx and HashiCorp Vault, each with its reason |
+| [012-mail-provider](012-mail-provider.md) | Identity sends e-mail over SMTP: Mailpit in compose, a group Gmail account in production, its app password from the `production` environment into Vault |

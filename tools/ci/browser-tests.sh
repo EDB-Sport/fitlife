@@ -15,13 +15,6 @@ results=$PWD/TestResults
 
 stop_stack() { (cd "$compose_dir" && docker compose down -v); }
 
-# TEMP #1380: a dispatch run that only fills the apt cache, so the next run can show a cache hit.
-if [ "${BROWSER_TESTS_CACHE_ONLY:-}" = 1 ]; then
-  if ! dotnet build "$project" -c Release -v q; then exit 1; fi
-  pwsh "$project/bin/Release/net10.0/playwright.ps1" install-deps chromium || exit 1
-  exit 0
-fi
-
 # The made-up passwords in .env.example are what CI uses, and the flows' defaults (deploy/compose/README.md).
 # A local .env is kept. The flows log in once or twice each, and a retry runs them again: a run makes more log-ins
 # than .env.example's burst (10) covers before the minute refills, so the later flows would get 429 (#964). The

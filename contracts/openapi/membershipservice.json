@@ -765,7 +765,7 @@
           "Cancelled",
           "Ended"
         ],
-        "description": "Medlemskabets tilstand: where a membership is in its life (TO-BE-kontekst §8). Only MembershipStatus.Active\r\ngives access and the right to book."
+        "description": "Medlemskabets tilstand: where a membership is in its life (TO-BE-kontekst §8). Only MembershipStatus.Active\ngives access and the right to book."
       },
       "MembershipType": {
         "enum": [
@@ -853,7 +853,7 @@
             "description": "Whether other members on the same class session see the member's first name (#1145)."
           }
         },
-        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\r\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."
+        "description": "The signed-in member's own membership, for the page \"Mit medlemskab\" (#210): the body of `GET /members/me`, and of\n`POST /members/me/payment` and `PUT` and `DELETE /members/me/pause` (#675)."
       },
       "NameVisibilityRequest": {
         "required": [

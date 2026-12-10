@@ -10,7 +10,7 @@
         "tags": [
           "AccountPassword"
         ],
-        "summary": "Changes the logged-in account's password, given the current one. A token issued before stays valid until it expires. The\r\ngateway limits the calls per client address, as it does log-ins.",
+        "summary": "Changes the logged-in account's password, given the current one. A token issued before stays valid until it expires. The\ngateway limits the calls per client address, as it does log-ins.",
         "requestBody": {
           "description": "Stops the request.",
           "content": {
@@ -482,7 +482,7 @@
         "tags": [
           "PasswordReset"
         ],
-        "summary": "Mails a Nulstillingslink, valid for one hour, when an account has the address. The answer is the same whether or not one\r\nhas, and it doesn't wait for the mail, so nobody can find out who is a member from what it says or how long it takes.",
+        "summary": "Mails a Nulstillingslink, valid for one hour, when an account has the address. The answer is the same whether or not one\nhas, and it doesn't wait for the mail, so nobody can find out who is a member from what it says or how long it takes.",
         "requestBody": {
           "description": "The e-mail address.",
           "content": {

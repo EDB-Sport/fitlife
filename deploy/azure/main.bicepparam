@@ -27,6 +27,10 @@ param demoTraenerPassword = readEnvironmentVariable('DEMO_TRAENER_PASSWORD')
 param demoAdminPassword = readEnvironmentVariable('DEMO_ADMIN_PASSWORD')
 // Grafana's admin password (#277): a GitHub secret of the environment production, not the value of .env.example.
 param grafanaAdminPassword = readEnvironmentVariable('GRAFANA_ADMIN_PASSWORD')
+// Glemt adgangskode (#1285, ADR 012): the group's Gmail account. Its address is the production variable SMTP_USERNAME,
+// so it isn't committed; its app password is the production secret SMTP_PASSWORD.
+param smtpUsername = readEnvironmentVariable('SMTP_USERNAME')
+param smtpPassword = readEnvironmentVariable('SMTP_PASSWORD')
 
 // The mock that stands in for the payment provider (#762, tests/postman/README.md): the repository variable
 // PAYMENT_PROVIDER_MOCK_URL (deploy.yml). Without it Membership gets no address and the monthly charge stays off.

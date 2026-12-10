@@ -91,6 +91,22 @@ services:
       retries: 30
       start_period: 10s
 
+  mailpit:
+    # The local mail catcher (#1097, ADR 012): Identity sends its e-mail (the Nulstillingslink) here over SMTP on the
+    # compose network (mailpit:1025, no TLS, no log-in), so the stack runs without the real mail provider. Read the mail
+    # at http://localhost:8025 (MAILPIT_HOST_PORT). Nothing leaves the machine. Azure sends through the real provider.
+    # Not in a profile, so the light stack mails a link too. The image is the integration test's
+    # (tests/IdentityService.IntegrationTests/Mail/SmtpPasswordResetMailSenderTests.cs); mail-catcher.test.sh checks both.
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    mem_limit: 128m # #1008: Mailpit keeps the caught mail in a small database; a local stack catches a few mails
+    ports:
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025" # web page and API; SMTP (1025) is not published
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   mock-server:
     # Stands in for the external systems (#279): it serves the saved examples of tests/postman/mocks/*.mock collections,
     # picked by x-mock-response-name or x-mock-response-code as the Postman Mock Server does, so compose and api-tests

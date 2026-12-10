@@ -31,6 +31,9 @@ public partial class NotificationLog(IIdentityClient identityClient, IMembership
     // The accounts with the role Medlem, ordered by e-mail address as Identity orders them
     private IReadOnlyList<AccountResponse> Members { get; set; } = [];
 
+    // Every account Identity lists, by id, for who sent a trainer's Notifikation (#1118)
+    private IReadOnlyDictionary<string, string> Emails { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
     // Notification's answer, or null before the first lookup and after a failure
     private IReadOnlyList<NotificationResponse>? Entries { get; set; }
 
@@ -43,11 +46,23 @@ public partial class NotificationLog(IIdentityClient identityClient, IMembership
         {
             IReadOnlyList<AccountResponse> accounts = await identityClient.GetAccountsAsync(CancellationToken.None).ConfigureAwait(false);
             Members = [.. accounts.Where(account => account.Roles.Contains(FitLifeRoles.Medlem, StringComparer.Ordinal))];
+            Emails = accounts.ToDictionary(account => account.Id.ToString(), account => account.Email, StringComparer.OrdinalIgnoreCase);
         }
         catch (IdentityUnavailableException)
         {
             ErrorSentence = ErrorSentences.Generic;
         }
+    }
+
+    // FitLife for a Notifikation about an event; a trainer's by their e-mail address when Identity listed it (#1118)
+    private string Sender(NotificationResponse entry)
+    {
+        if (entry.SentBy is null)
+        {
+            return StaffTexts.SentByFitLife;
+        }
+
+        return Emails.GetValueOrDefault(entry.SentBy) ?? StaffTexts.SentByATrainer;
     }
 
     private async Task ShowAsync()

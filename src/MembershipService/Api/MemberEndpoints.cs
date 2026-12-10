@@ -20,6 +20,19 @@ public static class MemberEndpoints
     // Joining works without a body. Without this, a request with no content type matches the 404 fallback instead of the route
     private static readonly AcceptsMetadata AnyContentType = new([], typeof(JoinRequest), isOptional: true);
 
+    // Every PauseResult but Paused, and a lost concurrent save
+    private static readonly string[] PauseCodes =
+    [
+        nameof(PauseResult.MembershipNotActive),
+        nameof(PauseResult.PauseStartsInThePast),
+        nameof(PauseResult.PauseEndsBeforeItStarts),
+        nameof(PauseResult.PauseStartsThisMonth),
+        nameof(PauseResult.PauseStartsInsideAMonth),
+        nameof(PauseResult.PauseEndsInsideAMonth),
+        nameof(PauseResult.PauseTooLong),
+        ConcurrentChangeExceptionHandler.Code,
+    ];
+
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
     /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
@@ -51,14 +64,9 @@ public static class MemberEndpoints
             .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, nameof(PayMembershipResult.NothingIsOwed), nameof(PayMembershipResult.ChargeDeclined), nameof(PayMembershipResult.PaymentInProgress), ConcurrentChangeExceptionHandler.Code));
         members.MapPut("/me/pause", Pause)
             .WithName("PauseMyMembership")
-            .WithSummary("Pauses the membership of the account in the token from one day to another, both included")
+            .WithSummary("Pauses the membership of the account in the token for whole calendar months, at most 3 in a row, from the 1st of next month at the earliest: from the 1st of a month to the last day of a month, both included")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithMetadata(new ProblemCodesAttribute(
-                StatusCodes.Status409Conflict,
-                nameof(PauseResult.MembershipNotActive),
-                nameof(PauseResult.PauseStartsInThePast),
-                nameof(PauseResult.PauseEndsBeforeItStarts),
-                ConcurrentChangeExceptionHandler.Code));
+            .WithMetadata(new ProblemCodesAttribute(StatusCodes.Status409Conflict, PauseCodes));
         members.MapDelete("/me/pause", EndPause)
             .WithName("EndMyPause")
             .WithSummary("Ends the pause of the membership of the account in the token: it is active from today")
@@ -316,8 +324,8 @@ public static class MemberEndpoints
 
     // Staff are always members, free of charge (#1140): the first time a Træner or Admin looks up their own membership, they get
     // a Personalemedlemskab, so they never have to join through Bliv medlem. An account that is a member already keeps its own.
-    // An account whose token holds neither role any more loses the Personalemedlemskab that day (#1162). Only ever with the
-    // account's own token: staff looking up another account change nothing
+    // An account whose token holds neither role any more loses the Personalemedlemskab that day (#1162), unless the token was
+    // written before it started (#1335). Only ever with the account's own token: staff looking up another account change nothing
     private static async Task FollowTheStaffRoleAsync(ClaimsPrincipal user, StaffRoleFollowers staffRole, CancellationToken cancellationToken)
     {
         if (IsStaff(user))
@@ -326,7 +334,7 @@ public static class MemberEndpoints
             return;
         }
 
-        await staffRole.EndStaffMembership.HandleAsync(user.GetAccountId(), cancellationToken).ConfigureAwait(false);
+        await staffRole.EndStaffMembership.HandleAsync(user.GetAccountId(), TokenIssuedAt.Read(user), cancellationToken).ConfigureAwait(false);
     }
 
     // The pause period is named while it is running or still to come, so Booking can refuse a class session inside it (#536)

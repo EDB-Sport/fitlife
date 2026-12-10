@@ -11,6 +11,11 @@ namespace MembershipService.IntegrationTests;
 public sealed class PendingEventRepositoryTests
 {
     private static readonly DateOnly Today = new(2026, 12, 1);
+
+    // A pause covers whole calendar months, from next month at the earliest (#1108)
+    private static readonly DateOnly NextMonth = new(2027, 1, 1);
+
+    private static readonly DateOnly LastDayOfNextMonth = new(2027, 1, 31);
     private readonly MongoDbFixture _mongo;
     private readonly MembershipFactory _factory;
 
@@ -40,7 +45,7 @@ public sealed class PendingEventRepositoryTests
         using IServiceScope scope = _factory.Services.CreateScope();
         IMembershipRepository memberships = scope.ServiceProvider.GetRequiredService<IMembershipRepository>();
         Membership membership = await AddPaidAsync(memberships).ConfigureAwait(false);
-        membership.Pause(Today.AddDays(7), Today.AddDays(37), Today);
+        membership.Pause(NextMonth, LastDayOfNextMonth, Today);
         PendingEvent pendingEvent = NewPendingEvent();
 
         // Act
@@ -52,7 +57,7 @@ public sealed class PendingEventRepositoryTests
         Assert.Multiple(() =>
         {
             Assert.That(pending, Does.Contain(pendingEvent));
-            Assert.That(stored?.PausedFrom, Is.EqualTo(Today.AddDays(7)));
+            Assert.That(stored?.PausedFrom, Is.EqualTo(NextMonth));
         });
     }
 
@@ -63,7 +68,7 @@ public sealed class PendingEventRepositoryTests
         using IServiceScope scope = _factory.Services.CreateScope();
         IMembershipRepository memberships = scope.ServiceProvider.GetRequiredService<IMembershipRepository>();
         Membership membership = await AddPaidAsync(memberships).ConfigureAwait(false);
-        membership.Pause(Today.AddDays(7), Today.AddDays(37), Today);
+        membership.Pause(NextMonth, LastDayOfNextMonth, Today);
         PendingEvent pendingEvent = NewPendingEvent();
         await memberships.SaveAsync(membership, [pendingEvent], CancellationToken.None).ConfigureAwait(false);
         membership.EndPause(Today);
@@ -85,7 +90,7 @@ public sealed class PendingEventRepositoryTests
         Membership staleCopy = await memberships.FindByMemberIdAsync(membership.MemberId, CancellationToken.None).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The membership was just added.");
         await memberships.SaveAsync(membership, CancellationToken.None).ConfigureAwait(false);
-        staleCopy.Pause(Today.AddDays(7), Today.AddDays(37), Today);
+        staleCopy.Pause(NextMonth, LastDayOfNextMonth, Today);
         PendingEvent pendingEvent = NewPendingEvent();
 
         // Act

@@ -26,6 +26,7 @@ public sealed class JoinMembershipHandler(
     public async Task<JoinResult> HandleAsync(JoinMembershipCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        DateTimeOffset now = clock.GetUtcNow();
         DateOnly today = MembershipLookup.Today(clock);
         Member? existing = await members.FindByAccountIdAsync(command.AccountId, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
@@ -37,7 +38,7 @@ public sealed class JoinMembershipHandler(
         Membership membership;
         if (command.IsStaff)
         {
-            membership = Membership.StartForStaff(member.Id, today);
+            membership = Membership.StartForStaff(member.Id, now);
         }
         else
         {
@@ -126,7 +127,7 @@ public sealed class JoinMembershipHandler(
         // Also a Personalemedlemskab that ended when the role was taken, and the role was given back (#1162)
         if (isStaff && membership is not null && (membership.Type != MembershipType.Staff || membership.LastTrainingDay is not null))
         {
-            membership.BecomeStaff();
+            membership.BecomeStaff(clock.GetUtcNow());
             await memberships.SaveAsync(membership, cancellationToken).ConfigureAwait(false);
         }
 

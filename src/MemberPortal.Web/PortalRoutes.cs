@@ -24,6 +24,21 @@ public static class PortalRoutes
     /// <summary>A logged-in person changes their own password (#1195). Any role.</summary>
     public const string ChangeSecret = "/skift-adgangskode";
 
+    /// <summary>Log ind (#206). Open to everyone.</summary>
+    public const string LogIn = "/log-ind";
+
+    /// <summary>
+    /// The query <c>/nulstil-adgangskode</c> sends the person to <see cref="LogIn"/> with once a new password is set, so Log ind
+    /// confirms it (#1098).
+    /// </summary>
+    public const string LogInAfterReset = LogIn + "?nulstillet=true";
+
+    /// <summary>A person who forgot their password asks for a Nulstillingslink by e-mail (#1098). Open to everyone.</summary>
+    public const string ForgotSecret = "/glemt-adgangskode";
+
+    /// <summary>The page the Nulstillingslink opens, with <c>?token=</c>; it sets a new password (#1097, #1098). Open to everyone.</summary>
+    public const string ResetSecret = "/nulstil-adgangskode";
+
     /// <summary>The Admin page: every account, and give or take the role Træner (#741). Admin only.</summary>
     public const string AdminAccounts = "/admin/konti";
 
@@ -37,4 +52,10 @@ public static class PortalRoutes
 
     /// <summary>The member's own page's address before #1104; it redirects to <see cref="MyHold"/>, so old links work.</summary>
     public const string MyHoldBefore = "/mine-bookinger";
+
+    /// <summary>The member's own PT-forløb with their træningsdata and helbredsdata (#1331, #1114).</summary>
+    public const string MyTrainingPrograms = "/mine-pt-forloeb";
+
+    /// <summary>Downloads the member's export of all their træningsdata and helbredsdata as a file (#1114).</summary>
+    public const string MyTrainingDataExport = MyTrainingPrograms + "/eksport";
 }

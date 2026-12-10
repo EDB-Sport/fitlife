@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/browser-tests.yml and tools/ci/browser-tests.sh for the rules of issues #764 and #1209: the
-# browser tests run in a workflow of their own that is not a required check, on a pull request only when it has the
-# label run-browser-tests (#1209), nightly on develop and by hand, never on push; one run at a time per PR, 15 minutes
-# at most, one retry in CI only; the trace and a screenshot uploaded on failure; Chromium cached on the Playwright
-# package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the flows'
-# log-ins don't get 429 (#964).
+# Checks .github/workflows/browser-tests.yml and tools/ci/browser-tests.sh for the rules of issues #764, #1209 and
+# #1380: the browser tests run in a workflow of their own that is not a required check, on a pull request only when it
+# has the label run-browser-tests (#1209), nightly on develop and by hand, never on push; one run at a time per PR, 15
+# minutes at most, one retry in CI only; the trace and a screenshot uploaded on failure; Chromium cached on the
+# Playwright package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the
+# flows' log-ins don't get 429 (#964); the .debs the system packages install downloads are cached and put back into
+# apt's archive directory, so a slow apt mirror isn't on the nightly's path (#1380).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -124,11 +125,37 @@ check(len(runs) == 1, "a step runs tools/ci/browser-tests.sh")
 versions = [step for step in steps if "Microsoft.Playwright.NUnit" in str(step.get("run", "")) and step.get("id")]
 caches = [step for step in steps if str(step.get("uses", "")).startswith("actions/cache@")]
 check(len(versions) == 1, "a step reads the Playwright package version from Directory.Packages.props")
-check(len(caches) == 1 and (caches[0].get("with") or {}).get("path") == "~/.cache/ms-playwright",
+check(len(caches) == 2, f"two caches: the Playwright browsers and the apt archives (found {len(caches)})")
+browser_caches = [step for step in caches if "ms-playwright" in str((step.get("with") or {}).get("path", ""))]
+apt_caches = [step for step in caches if "browser-tests-apt" in str((step.get("with") or {}).get("path", ""))]
+check(len(browser_caches) == 1 and (browser_caches[0].get("with") or {}).get("path") == "~/.cache/ms-playwright",
       "the browser cache ~/.cache/ms-playwright is restored")
-if versions and caches:
-    key = str((caches[0].get("with") or {}).get("key", ""))
+check(len(apt_caches) == 1 and (apt_caches[0].get("with") or {}).get("path") == "~/.cache/browser-tests-apt",
+      "the apt packages are cached in ~/.cache/browser-tests-apt (#1380)")
+if versions and browser_caches:
+    key = str((browser_caches[0].get("with") or {}).get("key", ""))
     check(f"steps.{versions[0]['id']}.outputs.version" in key, f"the cache key is the Playwright package version (found {key})")
+if apt_caches:
+    apt_with = apt_caches[0].get("with") or {}
+    apt_key = str(apt_with.get("key", ""))
+    apt_restore = str(apt_with.get("restore-keys", ""))
+    if versions:
+        check(f"steps.{versions[0]['id']}.outputs.version" in apt_key,
+              f"the apt cache key names the Playwright package version (found {apt_key})")
+        check(f"steps.{versions[0]['id']}.outputs.version" in apt_restore,
+              f"the apt cache restores the previous run's cache by the Playwright package version (found {apt_restore!r})")
+    check("github.run_id" in apt_key,
+          f"a new apt cache is saved each run, so an updated package is kept (found {apt_key})")
+    # The cached .debs go into apt's archive directory before the script installs the system packages, and the .debs
+    # the run downloaded are kept for the next run, even when a flow fails (#1380).
+    copy_in = [step for step in steps if "cp ~/.cache/browser-tests-apt/*.deb /var/cache/apt/archives/" in str(step.get("run", ""))]
+    copy_out = [step for step in steps if "cp /var/cache/apt/archives/*.deb ~/.cache/browser-tests-apt/" in str(step.get("run", ""))]
+    if runs:
+        check(len(copy_in) == 1 and steps.index(apt_caches[0]) < steps.index(copy_in[0]) < steps.index(runs[0]),
+              "the cached apt packages are put in /var/cache/apt/archives before tools/ci/browser-tests.sh runs")
+        check(len(copy_out) == 1 and steps.index(runs[0]) < steps.index(copy_out[0])
+              and "always()" in str(copy_out[0].get("if", "")),
+              "the .debs the run downloaded are kept for the next run, even when a flow fails")
 
 uploads = [step for step in steps if str(step.get("uses", "")).startswith("actions/upload-artifact@")]
 check(len(uploads) == 1 and "failure()" in str(uploads[0].get("if", "")), "an artifact is uploaded on failure")
@@ -185,7 +212,8 @@ EOF
     fail "the rest of the .env the script creates is .env.example"
   fi
   grep -q '^docker compose up -d --wait' "$log" && pass "the script starts the compose stack" || fail "the script starts the compose stack"
-  grep -q '^pwsh .*playwright.ps1 install --with-deps chromium' "$log" && pass "the script installs Chromium" || fail "the script installs Chromium"
+  grep -q '^pwsh .*playwright.ps1 install chromium' "$log" && pass "the script installs Chromium without --with-deps (#1380)" || fail "the script installs Chromium without --with-deps (#1380)"
+  grep -q '^pwsh .*playwright.ps1 install-deps chromium' "$log" && pass "the script installs Chromium's system packages (#1380)" || fail "the script installs Chromium's system packages (#1380)"
   grep -q '^dotnet test tests/MemberPortal.Browser.Tests .*FITLIFE_BROWSER_TESTS=1$' "$log" && pass "the tests run with FITLIFE_BROWSER_TESTS=1" || fail "the tests run with FITLIFE_BROWSER_TESTS=1"
   grep -q '^dotnet test .*NUnit.WorkDirectory=.*TestResults' "$log" && pass "traces go to TestResults/" || fail "traces go to TestResults/"
   [ "$(tail -1 "$log" | cut -d' ' -f1-4)" = "docker compose down -v" ] && pass "the stack is stopped with down -v at the end" || fail "the stack is stopped with down -v at the end"

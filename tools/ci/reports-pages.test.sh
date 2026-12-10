@@ -6,7 +6,8 @@
 # to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
 # says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
 # stale (#1361). It links the TDD page too (tools/ci/tdd-pages.sh, #1378), which needs the whole git history; a TDD page
-# that fails is a warning, as a failing stats page is.
+# that fails is a warning, as a failing stats page is. The test results of ci.yml (artifact test-results, a trx and an
+# html file per test project) get a page with each project's passed, failed and skipped tests and its html file (#1376).
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -128,6 +129,14 @@ EOF
   now=2026-12-10T12:00:00Z # the time the site is built; a report from before 2026-12-07T12:00Z is stale
   li() { grep "href=\"$1\"" "$stub/site/index.html" 2>/dev/null; } # li <href>: the index line that links to it
   artifact() { mkdir -p "$stub/$1/$2" && echo "<html>$3</html>" > "$stub/$1/$2/$3"; } # artifact <run> <name> <file>
+  # results <run> <test project> <passed> <failed> <skipped>: its trx and html file in the run's test-results artifact,
+  # the trx's Counters as VSTest writes them: a skipped test (NUnit [Ignore]) counts in total but not in executed, and
+  # notExecuted stays 0 (checked with dotnet test on SDK 10.0.203, #1376)
+  results() {
+    artifact "$1" test-results "$2.html"
+    printf '<?xml version="1.0" encoding="utf-8"?>\r\n<TestRun>\r\n  <ResultSummary outcome="Completed">\r\n    <Counters total="%s" executed="%s" passed="%s" failed="%s" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />\r\n  </ResultSummary>\r\n</TestRun>\r\n' \
+      $(($3 + $4 + $5)) $(($3 + $4)) "$3" "$4" > "$stub/$1/test-results/$2.trx"
+  }
   run_script() {
     (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \
       TDD_PAGES="${tdd_pages:-$work/tdd-ok}" NOW=$now \
@@ -141,6 +150,8 @@ EOF
   artifact 11 coverage-report index.html
   artifact 22 newman-reports identity.html
   artifact 22 newman-reports booking-flow.html
+  results 11 BookingService.Tests 4 0 0
+  results 11 IdentityService.Tests 10 1 2
   run_script
   [ "$status" -eq 0 ] && pass "both reports found: exit 0" || { fail "both reports found: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
   index="$stub/site/index.html"
@@ -183,6 +194,30 @@ EOF
     fail "index.html's stylesheet is tools/ci/pages.css, the same as the stats page's"
   grep -qF 'a:focus-visible' "$index" 2>/dev/null && pass "index.html shows focus on every link with :focus-visible" ||
     fail "index.html shows focus on every link with :focus-visible"
+  # The test results (#1376)
+  tests="$stub/site/tests/index.html"
+  grep -q 'href="tests/index.html"' "$index" 2>/dev/null && [ -f "$tests" ] &&
+    pass "index.html links to the test results page" || fail "index.html links to the test results page"
+  [ -f "$stub/site/tests/BookingService.Tests.html" ] && [ -f "$stub/site/tests/IdentityService.Tests.html" ] &&
+    pass "the html file of each test project is in site/tests/" || fail "the html file of each test project is in site/tests/"
+  grep -qF '<a href="IdentityService.Tests.html">IdentityService.Tests</a>' "$tests" 2>/dev/null &&
+    grep -qF '<a href="BookingService.Tests.html">BookingService.Tests</a>' "$tests" &&
+    pass "the test results page links to the html file of each test project" ||
+    fail "the test results page links to the html file of each test project"
+  grep 'IdentityService.Tests.html' "$tests" 2>/dev/null | grep -qF '<td>10</td><td>1</td><td>2</td>' &&
+    grep 'BookingService.Tests.html' "$tests" | grep -qF '<td>4</td><td>0</td><td>0</td>' &&
+    pass "the test results page gives each test project's passed, failed and skipped tests, from its trx file" ||
+    { fail "the test results page gives each test project's passed, failed and skipped tests, from its trx file"; test_report_tail page "$(cat "$tests" 2>/dev/null)"; }
+  grep -qF '<th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Skipped</th>' "$tests" 2>/dev/null &&
+    grep -q '<caption>' "$tests" && pass "the test results table has a caption and column headers" ||
+    fail "the test results table has a caption and column headers"
+  [ "$(grep -o '<main>' "$tests" 2>/dev/null | wc -l)" -eq 1 ] && grep -q '<h1>' "$tests" && grep -q '<html lang="en">' "$tests" &&
+    grep -qF '<meta name="viewport" content="width=device-width, initial-scale=1">' "$tests" &&
+    [ "$(awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$tests")" = "$(cat tools/ci/pages.css)" ] &&
+    pass "the test results page has one <main>, an h1, a viewport meta and tools/ci/pages.css" ||
+    fail "the test results page has one <main>, an h1, a viewport meta and tools/ci/pages.css"
+  grep -q 'href="https://github.com/o/r/actions/runs/11"' "$tests" 2>/dev/null &&
+    pass "the test results page names the CI run they come from" || fail "the test results page names the CI run they come from"
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 
@@ -229,6 +264,10 @@ EOF
   grep -qi 'newman.*not available' "$stub/site/index.html" 2>/dev/null && pass "index.html says the Newman report is not available" ||
     fail "index.html says the Newman report is not available"
   grep -q '::warning::' "$stub/out" && pass "a missing report is a warning in the run" || fail "a missing report is a warning in the run"
+  grep -qi 'test results.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="tests/' "$stub/site/index.html" &&
+    pass "no test results: index.html says they are not available" || fail "no test results: index.html says they are not available"
+  grep -q '::warning::.*test-results' "$stub/out" && pass "no test results: a warning in the run" ||
+    fail "no test results: a warning in the run"
 
   setup stats-failing
   printf '61 6161616 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"

@@ -39,11 +39,15 @@ if ! dotnet build "$project" -c Release -v q; then
   echo "::error::browser-tests: $project didn't build."
   exit 1
 fi
+# VERIFY #1380: print the commands --with-deps would run, then time the real one.
+pwsh "$project/bin/Release/net10.0/playwright.ps1" install-deps --dry-run chromium || echo "VERIFY #1380: install-deps --dry-run failed with exit $?"
+start_seconds=$SECONDS
 if ! pwsh "$project/bin/Release/net10.0/playwright.ps1" install --with-deps chromium; then
   echo "::endgroup::"
   echo "::error::browser-tests: Chromium couldn't be installed."
   exit 1
 fi
+echo "VERIFY #1380: install --with-deps took $((SECONDS - start_seconds)) s"
 echo "::endgroup::"
 
 run_flows() {

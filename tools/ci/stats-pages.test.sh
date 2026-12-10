@@ -111,6 +111,17 @@ expect "no external requests: every http URL on the page is a link to the reposi
 expect "no script and no stylesheet from elsewhere" bash -c '! grep -qiE "<script|<link " "$1"' _ "$page"
 expect "the page links back to the reports" html 'href="../index.html"'
 expect "the page has one h1" bash -c '[ "$(grep -o "<h1" "$1" | wc -l)" -eq 1 ]' _ "$page"
+# Page structure (#1360): one main landmark, a viewport meta, the shared stylesheet, captions and column scopes
+style_of() { awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$1"; } # style_of <page>: its stylesheet
+expect "structure: the content is in one <main>" bash -c '[ "$(grep -o "<main>" "$1" | wc -l)" -eq 1 ] && [ "$(grep -o "</main>" "$1" | wc -l)" -eq 1 ]' _ "$page"
+expect "structure: the page has a viewport meta" html '<meta name="viewport" content="width=device-width, initial-scale=1">'
+expect "structure: the stylesheet is tools/ci/pages.css, the same as the index page's" \
+  bash -c '[ -s "$2" ] && [ "$(cat "$2")" = "$3" ]' _ "$page" "$here/pages.css" "$(style_of "$page")"
+expect "structure: every link shows focus with :focus-visible" html 'a:focus-visible'
+expect "structure: the DORA table has a caption and column headers with scope" \
+  html '<table><caption>Delivery (DORA)</caption><tr><th scope="col">Metric</th><th scope="col">Value</th></tr>'
+expect "structure: the flow table has a caption and column headers with scope" \
+  html '<table><caption>Flow per milestone</caption><tr><th scope="col">Milestone</th><th scope="col">Issues closed</th>'
 expect "no per-person data: no login in data.json" bash -c '! grep -qiE "login|author|user" "$1"' _ "$data"
 
 # 2. A mutation score file (written by a later mutation run, #385)

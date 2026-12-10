@@ -137,6 +137,17 @@ EOF
     pass "index.html links to each Newman report" || fail "index.html links to each Newman report"
   grep -q 'href="stats/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/stats/index.html" ] &&
     pass "index.html links to the stats page" || fail "index.html links to the stats page"
+  # Page structure (#1360): as the stats page, one main landmark, a viewport meta and the shared stylesheet
+  [ "$(grep -o '<main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] && [ "$(grep -o '</main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] &&
+    pass "index.html has its content in one <main>" || fail "index.html has its content in one <main>"
+  grep -qF '<meta name="viewport" content="width=device-width, initial-scale=1">' "$index" 2>/dev/null &&
+    pass "index.html has a viewport meta" || fail "index.html has a viewport meta"
+  style=$(awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$index" 2>/dev/null)
+  [ -s tools/ci/pages.css ] && [ "$style" = "$(cat tools/ci/pages.css)" ] &&
+    pass "index.html's stylesheet is tools/ci/pages.css, the same as the stats page's" ||
+    fail "index.html's stylesheet is tools/ci/pages.css, the same as the stats page's"
+  grep -qF 'a:focus-visible' "$index" 2>/dev/null && pass "index.html shows focus on every link with :focus-visible" ||
+    fail "index.html shows focus on every link with :focus-visible"
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 

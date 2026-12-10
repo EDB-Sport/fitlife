@@ -18,6 +18,8 @@
 # - Delivery (DORA) and flow: the tables of tools/ci/delivery-metrics.sh and tools/ci/flow-metrics.sh, called here.
 # - Mutation score: the number (percent) in the file $MUTATION_SCORE; "not run (#385)" while there is none.
 # Each chart is a figure with its title as caption and, under it, a table of every value in a <details> (#1358).
+# On a phone (#1359): the chart text is at least 12 px from a 360 px wide screen up (its size is in pages.css, in the
+# chart's own units, which the SVG scales with its width), and every 7th day and every 2nd week has a label.
 # The page has one <main>, and its stylesheet is tools/ci/pages.css, which the index page of reports-pages.sh shares (#1360).
 #
 # Usage: REPO=<owner/name> tools/ci/stats-pages.sh   (SITE names the site folder, default site; GH names another gh;
@@ -108,20 +110,23 @@ jq -r --rawfile css "$here/pages.css" '
   def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
   def duration: if . == null then "none yet" else (. / 60 | floor) as $m
     | if $m >= 60 then "\($m / 60 | floor) h \($m % 60) min" else "\($m) min" end end;
-  # bars(title; label key; value key; prefix; label header; value header): an inline SVG bar chart in a figure with the
-  # title as its caption, each bar with its value as a tooltip, and under it a table of every value, one row per bar, for
-  # a reader who cannot see the chart (#1358)
-  def bars($title; $key; $value; $prefix; $key_header; $value_header):
+  # bars(title; label key; value key; prefix; label header; value header; every): an inline SVG bar chart in a figure with
+  # the title as its caption, each bar with its value as a tooltip, and under it a table of every value, one row per bar,
+  # for a reader who cannot see the chart (#1358). Every `every`-th bar, counted back from the newest, has its label
+  # under it (#1359). A chart whose bars are under 30 units wide is dense: on a phone a value over each bar would overlap
+  # the next, so pages.css hides them there, and each stays in the tooltip of its bar and in the table.
+  def bars($title; $key; $value; $prefix; $key_header; $value_header; $every):
     . as $items | ([ .[][$value] ] | max) as $max | ($items | length) as $n | (640 / $n | floor) as $w
     | "<figure><figcaption>\($title | esc)</figcaption>"
-      + "<svg role=\"img\" aria-label=\"\($title | esc)\" viewBox=\"0 0 \($n * $w) 170\" width=\"100%\">"
+      + "<svg role=\"img\" aria-label=\"\($title | esc)\" viewBox=\"0 0 \($n * $w) 180\" width=\"100%\"\(if $w < 30 then " class=\"dense\"" else "" end)>"
       + ([ range(0; $n) as $i | $items[$i] as $it
            | (if $max == 0 then 0 else ($it[$value] * 125 / $max | round) end) as $h
            | "<g><title>\($prefix)\($it[$key]): \($it[$value])</title>"
              + "<rect x=\"\($i * $w + 2)\" y=\"\(150 - $h)\" width=\"\($w - 4)\" height=\"\($h)\" class=\"bar\"></rect>"
-             + "<text x=\"\($i * $w + $w / 2)\" y=\"\(146 - $h)\" text-anchor=\"middle\">\($it[$value])</text>"
-             + (if $i == 0 or $i == $n - 1 then
-                  "<text x=\"\(if $i == 0 then 0 else $n * $w end)\" y=\"166\" text-anchor=\"\(if $i == 0 then "start" else "end" end)\">\($it[$key][5:])</text>" else "" end)
+             + "<text class=\"value\" x=\"\($i * $w + $w / 2)\" y=\"\(146 - $h)\" text-anchor=\"middle\">\($it[$value])</text>"
+             + (if ($n - 1 - $i) % $every != 0 then "" elif $i == $n - 1 then
+                  "<text class=\"x\" x=\"\($n * $w)\" y=\"176\" text-anchor=\"end\">\($it[$key][5:])</text>" else
+                  "<text class=\"x\" x=\"\($i * $w + $w / 2)\" y=\"176\" text-anchor=\"middle\">\($it[$key][5:])</text>" end)
              + "</g>" ] | join(""))
       + "</svg>"
       + "<details><summary>The values as a table</summary><table><tr><th>\($key_header | esc)</th><th>\($value_header | esc)</th></tr>"
@@ -151,10 +156,10 @@ jq -r --rawfile css "$here/pages.css" '
 <h1>FitLife team stats</h1>
 <p>How the team works, from the repository <a href=\"\($repo_url)\">\(.repository | esc)</a>, team totals only. Computed \(.generated | esc) from the GitHub API; <a href=\"data.json\">the numbers as JSON</a>. <a href=\"../index.html\">Back to the reports</a>.</p>
 <section><h2>Pull requests merged per week</h2>
-\(.pull_requests_merged_per_week | bars("Pull requests merged per week, the last 12 weeks"; "week"; "merged"; "Week of "; "Week of"; "Pull requests merged"))
+\(.pull_requests_merged_per_week | bars("Pull requests merged per week, the last 12 weeks"; "week"; "merged"; "Week of "; "Week of"; "Pull requests merged"; 2))
 <p>The last 12 weeks, Monday to Sunday (UTC): \([ .pull_requests_merged_per_week[].merged ] | add) merged.</p></section>
 <section><h2>Commits per day on develop</h2>
-\(.commits_per_day | bars("Commits per day on develop, the last 28 days"; "day"; "commits"; ""; "Day"; "Commits"))
+\(.commits_per_day | bars("Commits per day on develop, the last 28 days"; "day"; "commits"; ""; "Day"; "Commits"; 7))
 <p>The last 28 days (UTC), merge commits included: \([ .commits_per_day[].commits ] | add) commits.</p></section>
 <section><h2>CI on develop</h2>
 <table><tr><th>Since \($ci.since)</th><th>Value</th></tr>

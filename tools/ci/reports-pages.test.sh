@@ -3,7 +3,9 @@
 # report and the Newman htmlextra reports of develop go to GitHub Pages after a push run of CI or api-tests on develop
 # (never from a pull request), and nightly for the stats page (#1185), with SHA-pinned actions/upload-pages-artifact and actions/deploy-pages, and
 # pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report and
-# to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is.
+# to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
+# says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
+# stale (#1361).
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -87,7 +89,8 @@ sys.exit(1 if failures else 0)
 PY
 fi
 
-# 2. The script, with gh stubbed: `gh run list` prints the runs in $STUB_DIR/<workflow file>.runs, and
+# 2. The script, with gh stubbed: `gh run list` prints the runs in $STUB_DIR/<workflow file>.runs ("<id> <head sha>
+# <created at>" per line, as the script's --jq makes them), and
 # `gh run download <id> -n <artifact> -D <dir>` copies $STUB_DIR/<id>/<artifact>/ to <dir>, or fails when it is missing.
 # Each call is logged to $STUB_DIR/gh.log.
 if [ ! -x "$script" ]; then
@@ -114,16 +117,18 @@ EOF
 
   # setup <case>: a fresh stub dir in $stub; then run_script runs the script there, its exit code in $status
   setup() { stub="$work/$1"; mkdir -p "$stub"; }
+  now=2026-12-10T12:00:00Z # the time the site is built; a report from before 2026-12-07T12:00Z is stale
+  li() { grep "href=\"$1\"" "$stub/site/index.html" 2>/dev/null; } # li <href>: the index line that links to it
   artifact() { mkdir -p "$stub/$1/$2" && echo "<html>$3</html>" > "$stub/$1/$2/$3"; } # artifact <run> <name> <file>
   run_script() {
-    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \
+    (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" NOW=$now \
       "$OLDPWD/$script") > "$stub/out" 2>&1
     status=$?
   }
 
   setup both
-  printf '11\n' > "$stub/ci.yml.runs"
-  printf '22\n' > "$stub/api-tests.yml.runs"
+  printf '11 1111111aaaaaaa 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '22 2222222bbbbbbb 2026-12-08T20:30:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 11 coverage-report index.html
   artifact 22 newman-reports identity.html
   artifact 22 newman-reports booking-flow.html
@@ -137,6 +142,22 @@ EOF
     pass "index.html links to each Newman report" || fail "index.html links to each Newman report"
   grep -q 'href="stats/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/stats/index.html" ] &&
     pass "index.html links to the stats page" || fail "index.html links to the stats page"
+  li coverage/index.html | grep -q 'share of the lines' && li newman/identity.html | grep -q 'assertion' &&
+    li stats/index.html | grep -q 'counted from' &&
+    pass "each report link says in a sentence what the report shows" || fail "each report link says in a sentence what the report shows"
+  li coverage/index.html | grep -q 'href="https://github.com/o/r/commit/1111111aaaaaaa">1111111<' &&
+    li coverage/index.html | grep -q '2026-12-09' &&
+    li newman/identity.html | grep -q 'href="https://github.com/o/r/commit/2222222bbbbbbb">2222222<' &&
+    li newman/identity.html | grep -q '2026-12-08' &&
+    pass "each report link shows the develop commit and date it comes from" ||
+    { fail "each report link shows the develop commit and date it comes from"; test_report_tail index "$(cat "$index")"; }
+  li stats/index.html | grep -q '2026-12-10' && pass "the stats link shows the date the site was built" ||
+    fail "the stats link shows the date the site was built"
+  head=$(git rev-parse HEAD)
+  li stats/index.html | grep -q "href=\"https://github.com/o/r/commit/$head\">${head:0:7}<" &&
+    pass "the stats link shows the develop commit the site was built from" ||
+    fail "the stats link shows the develop commit the site was built from"
+  ! grep -qi 'stale' "$index" && pass "reports from the last 3 days are not marked stale" || fail "reports from the last 3 days are not marked stale"
   # Page structure (#1360): as the stats page, one main landmark, a viewport meta and the shared stylesheet
   [ "$(grep -o '<main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] && [ "$(grep -o '</main>' "$index" 2>/dev/null | wc -l)" -eq 1 ] &&
     pass "index.html has its content in one <main>" || fail "index.html has its content in one <main>"
@@ -152,16 +173,40 @@ EOF
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 
   setup fallback
-  printf '31\n32\n' > "$stub/ci.yml.runs"
-  printf '41\n' > "$stub/api-tests.yml.runs"
+  printf '31 3131313 2026-12-09T05:00:00Z\n32 3232323 2026-12-08T05:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '41 4141414 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 32 coverage-report index.html
   artifact 41 newman-reports identity.html
   run_script
   [ "$status" -eq 0 ] && [ -f "$stub/site/coverage/index.html" ] &&
     pass "a newest run without the artifact (cancelled): the run before it is used" || fail "a newest run without the artifact (cancelled): the run before it is used (exit $status)"
+  li coverage/index.html | grep -q '>3232323<' && li coverage/index.html | grep -q '2026-12-08' &&
+    ! li coverage/index.html | grep -q '3131313' &&
+    pass "a newest run without the artifact: the line shows the commit and date of the run used" ||
+    fail "a newest run without the artifact: the line shows the commit and date of the run used"
+
+  setup bad-date
+  printf '81 8181818 yesterday
+' > "$stub/ci.yml.runs"
+  : > "$stub/api-tests.yml.runs"
+  artifact 81 coverage-report index.html
+  run_script
+  grep -q '::warning::.*yesterday' "$stub/out" && pass "a run date that can't be read is a warning" ||
+    fail "a run date that can't be read is a warning"
+
+  setup stale
+  printf '71 7171717 2026-12-07T11:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '72 7272727 2026-12-07T13:00:00Z\n' > "$stub/api-tests.yml.runs"
+  artifact 71 coverage-report index.html
+  artifact 72 newman-reports identity.html
+  run_script
+  li coverage/index.html | grep -q 'Stale: more than 3 days old' &&
+    pass "a report older than 3 days is marked stale, in words" || fail "a report older than 3 days is marked stale, in words"
+  ! li newman/identity.html | grep -qi 'stale' && pass "a report 3 days old or newer is not marked stale" ||
+    fail "a report 3 days old or newer is not marked stale"
 
   setup missing
-  printf '51\n' > "$stub/ci.yml.runs"
+  printf '51 5151515 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
   : > "$stub/api-tests.yml.runs"
   artifact 51 coverage-report index.html
   run_script
@@ -172,8 +217,8 @@ EOF
   grep -q '::warning::' "$stub/out" && pass "a missing report is a warning in the run" || fail "a missing report is a warning in the run"
 
   setup stats-failing
-  printf '61\n' > "$stub/ci.yml.runs"
-  printf '62\n' > "$stub/api-tests.yml.runs"
+  printf '61 6161616 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '62 6262626 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 61 coverage-report index.html
   artifact 62 newman-reports identity.html
   stats_pages=$work/stats-fail run_script

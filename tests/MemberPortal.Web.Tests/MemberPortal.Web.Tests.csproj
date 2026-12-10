@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="bunit" />
+    <!-- Pins the transitive 10.0.13 from bunit past GHSA-rqwp-67g9-2w53 (#1372) -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
   </ItemGroup>
 
   <ItemGroup>

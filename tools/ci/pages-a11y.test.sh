@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for tools/ci/pages-a11y.sh (issue #1363): axe-core, run in jsdom, on the Pages site's HTML, plus a check of our
-# own that every table has a caption (no axe rule asks for one). A page with no <main>, or a table with no caption,
-# fails and is named with the rule; a page with both passes. Needs node and npm (on the runners and in Node 20+).
+# own: one <main>, and a caption on every table (no axe rule asks for one). A page without exactly one <main>, or a table with no
+# caption, fails and is named with the rule; a page with both passes. Needs node and npm (Node 22 or newer, as jsdom asks).
 # Usage: tools/ci/pages-a11y.test.sh   (exit code 0 = every case passes)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 set -uo pipefail
@@ -36,7 +36,8 @@ expect "a passing page is named in the output" grep -qF "good.html" <<<"$out"
 page "$tmp/no-main.html" "<div><h1>FitLife reports</h1>$table</div>"
 run "$tmp/no-main.html"
 expect "a page with no <main> fails" [ "$status" -eq 1 ]
-expect "the failure names axe's landmark-one-main rule and the page" grep -q "no-main.html.*landmark-one-main" <<<"$out"
+expect "the failure names the one-main rule and the page" grep -q "no-main.html.*one-main" <<<"$out"
+expect "axe's own rules run too: content outside a landmark is named" grep -q "no-main.html.*region" <<<"$out"
 
 page "$tmp/no-caption.html" "<main><h1>FitLife reports</h1>${table/<caption>Deploys per week<\/caption>/}</main>"
 run "$tmp/no-caption.html"

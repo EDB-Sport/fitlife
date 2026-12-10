@@ -259,4 +259,10 @@ expect "ci-scripts with VERBOSE=1 prints the FAIL lines" grep -qxF "FAIL  two: e
 expect "ci-scripts runs every tools/dev/*.test.sh" grep -qxF "FAIL  dev tool case" <<<"$quiet"
 expect "ci-scripts annotates a failing tools/dev test by name"   grep -qF "::error title=ci-scripts::tools/dev/any-name.test.sh failed" <<<"$quiet"
 
+# pages-a11y.test.sh needs Node 22 or newer (jsdom, #1363): both jobs that run the script tests set it up
+for job in ci-scripts scripts-and-rules; do
+  expect "$job sets up Node 22 for pages-a11y.test.sh" \
+    bash -c 'grep -q "uses: actions/setup-node@" <<<"$1" && grep -qE "node-version: \"?22\"?$" <<<"$1"' _ "$(job_block "$job")"
+done
+
 exit "$failures"

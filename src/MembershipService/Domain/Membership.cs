@@ -124,14 +124,15 @@ public sealed partial class Membership
 
     /// <summary>
     /// A Personalemedlemskab for a Træner or Admin (#1140): free, so it is Aktiv from the start and never charged. It starts
-    /// today, the UTC date of <paramref name="now"/>, and saves <paramref name="now"/> as <see cref="StaffSince"/> (#1335).
+    /// <paramref name="today"/>, the Danish date (#1295), and saves <paramref name="now"/> as <see cref="StaffSince"/> (#1335).
     /// </summary>
     /// <param name="memberId">The member, an account with Træner or Admin.</param>
+    /// <param name="today">Today, the Danish date.</param>
     /// <param name="now">Now.</param>
     /// <returns>The new membership.</returns>
-    public static Membership StartForStaff(Guid memberId, DateTimeOffset now)
+    public static Membership StartForStaff(Guid memberId, DateOnly today, DateTimeOffset now)
     {
-        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, DateOnly.FromDateTime(now.UtcDateTime))
+        return new Membership(Guid.NewGuid(), memberId, MembershipType.Staff, MembershipStatus.Active, today)
         {
             StaffSince = now,
         };

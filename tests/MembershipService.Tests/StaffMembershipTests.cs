@@ -76,7 +76,7 @@ public sealed class StaffMembershipTests
     public void Cancel_AStaffMembership_IsRefusedAndChangesNothing()
     {
         // Arrange: staff always have a membership while they hold the role (Lucas's answer 4 on #1137)
-        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined, JoinedAt);
 
         // Act
         CancelResult result = membership.Cancel(Today);
@@ -89,7 +89,7 @@ public sealed class StaffMembershipTests
     public void EndStaffMembership_WhenTheLastStaffRoleIsTaken_IsAfsluttetFromThatDay()
     {
         // Arrange: Lucas's decision on #1162, the Personalemedlemskab ends the day the last staff role goes
-        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined, JoinedAt);
 
         // Act
         bool ended = membership.EndStaffMembership(Today, TokenWrittenToday);
@@ -122,7 +122,7 @@ public sealed class StaffMembershipTests
     public void EndStaffMembership_WhenItHasEnded_ChangesNothing()
     {
         // Arrange
-        var membership = Membership.StartForStaff(Guid.NewGuid(), JoinedAt);
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined, JoinedAt);
         membership.EndStaffMembership(Today.AddDays(-5), TokenWrittenToday.AddDays(-5));
 
         // Act

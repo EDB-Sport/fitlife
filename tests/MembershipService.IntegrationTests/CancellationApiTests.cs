@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using FitLife.Health;
 using MembershipService.Domain;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -29,7 +30,7 @@ public sealed class CancellationApiTests
         _factory = new MembershipFactory(_mongo);
     }
 
-    private DateOnly Today => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => DanishDate.Today(_clock); // Membership's today is the Danish date (#1295)
 
     // The last day of the month after today's month
     private DateOnly LastTrainingDay => new DateOnly(Today.Year, Today.Month, 1).AddMonths(2).AddDays(-1);

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using FitLife.Authentication;
+using FitLife.Health;
 
 namespace MembershipService.IntegrationTests;
 
@@ -281,9 +282,10 @@ public sealed class MemberApiTests
     {
         // Arrange
         using HttpClient client = ClientFor(TestTokens.For(TestTokens.NewAccountId()));
-        var before = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        // The start is today's Danish date (#1295): between Danish and UTC midnight the UTC date is a day behind
+        DateOnly before = DanishDate.Today(TimeProvider.System);
         using HttpResponseMessage joined = await Join(client).ConfigureAwait(false);
-        var after = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        DateOnly after = DanishDate.Today(TimeProvider.System);
         using JsonDocument joinedBody = await Body(joined).ConfigureAwait(false);
 
         // Act

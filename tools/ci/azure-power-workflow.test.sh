@@ -70,22 +70,15 @@ check("secrets.AZURE_SUBSCRIPTION_ID" not in power_text,
       "it doesn't read the AZURE_SUBSCRIPTION_ID secret")
 
 steps = steps_of(job)
-login = step_named(steps, "Log in to Azure") or {}
-uses = str(login.get("uses", ""))
-check(re.fullmatch(r"azure/login@[0-9a-f]{40}", uses) is not None,
-      "it logs in with azure/login pinned to a full commit SHA")
-deploy_login = step_named(steps_of(next(iter((deploy.get("jobs") or {}).values()), {})), "Log in to Azure") or {}
-check(uses == deploy_login.get("uses"),
-      "it uses the same pinned azure/login as deploy.yml: one identity, one version")
-check((login.get("with") or {}) == {
-          "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
-          "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
-          "allow-no-subscriptions": True},
-      "azure/login gets the deploy identity from the environment secrets and no subscription: the next step picks it")
+check(not any(str(step.get("uses", "")).startswith("azure/login") for step in steps)
+      and "secrets.AZURE_CLIENT_ID " not in power_text and "secrets.AZURE_CLIENT_ID}" not in power_text,
+      "no azure/login with the one AZURE_CLIENT_ID secret: each subscription is logged in with its own identity (#1387)")
 choose = step_named(steps, "Choose the Azure subscription") or {}
 deploy_choose = step_named(steps_of(next(iter((deploy.get("jobs") or {}).values()), {})), "Choose the Azure subscription") or {}
-check(choose and login in steps and steps.index(choose) == steps.index(login) + 1 and choose == deploy_choose,
-      "right after the log-in it chooses the subscription with the same step as deploy.yml (tools/ci/azure-subscription.sh)")
+power_step_index = next((i for i, step in enumerate(steps) if str(step.get("name", "")).startswith("Start or stop")), -1)
+check(choose and choose == deploy_choose and steps.index(choose) < power_step_index,
+      "before the start or stop it chooses, and logs in to, the subscription with the same step as deploy.yml "
+      "(tools/ci/azure-subscription.sh)")
 
 power_step = step_named(steps, "Start or stop") or {}
 run = str(power_step.get("run", ""))

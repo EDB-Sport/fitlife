@@ -36,7 +36,7 @@ public static class MemberEndpoints
     /// <summary>
     /// Maps <c>POST /members</c>, <c>GET /members/me</c>, <c>POST /members/me/payment</c>, <c>GET /members/by-account/{accountId}</c>,
     /// <c>PUT</c> and <c>DELETE /members/me/pause</c>, and <c>POST</c> and <c>DELETE /members/me/cancellation</c> (<see cref="MembershipCancellationEndpoints"/>). All need a token from Identity, except
-    /// <c>GET /members/first-fee</c>, which <c>/bliv-medlem</c> reads before the person has an account (#1294). A status is the status on today, the UTC date.
+    /// <c>GET /members/first-fee</c>, which <c>/bliv-medlem</c> reads before the person has an account (#1294). A status is the status on today, the Danish date (#1295).
     /// </summary>
     /// <param name="app">The routes.</param>
     /// <returns>The routes.</returns>
@@ -101,7 +101,7 @@ public static class MemberEndpoints
 
     private static Ok<FirstFeeResponse> GetFirstFee(MembershipFee fee, TimeProvider clock)
     {
-        // Today as the join sees it: the UTC date
+        // Today as the join sees it: the Danish date (#1295)
         return TypedResults.Ok(new FirstFeeResponse(fee.FirstFeeOn(MembershipLookup.Today(clock)), fee.MonthlyFeeDkk));
     }
 

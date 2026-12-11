@@ -51,6 +51,11 @@ run() { # run [env...]: runs the script on $fixtures into $site; sets out and st
 test_report_captured() { test_report_tail out "${out-}"; }
 json() { jq -e "$1" "$data" >/dev/null 2>&1; }          # json <filter>: data.json makes the filter true
 html() { grep -qF -- "$1" "$page" 2>/dev/null; }      # html <text>: the page contains the text
+# panel <heading>: one section of the page, from its <h2> to its </section> (#1362)
+panel() { sed -n "/<h2>$1<\/h2>/,/<\/section>/p" "$page" 2>/dev/null; }
+panel_says() { panel "$1" | grep -qF -- "$2"; }        # panel_says <heading> <text>: that section holds the text
+under_table() { panel "$1" | sed -n '/<\/table>/,$p' | grep -qF -- "$2"; } # under_table <heading> <text>: after its table
+panel_has_no_issue() { ! panel "$1" | grep -qE '#[0-9]+'; } # panel_has_no_issue <heading>: no issue number in it
 
 # 1. The fixed fixture (NOW is Thursday 3 December 2026; its week starts Monday 30 November)
 run
@@ -83,7 +88,14 @@ expect "DORA: the table comes from delivery-metrics.sh" \
 expect "flow: the table comes from flow-metrics.sh" \
   html '<tr><td>v0.1.0 Foundation</td><td>3</td><td>3.0 (3 in 1 week)</td><td>19 h 49 min (2 issues)</td><td>21 h 44 min</td><td>22 h 37 min</td></tr>'
 expect "flow: the line under the table is on the page" html 'Work in progress (open pull requests now): 5'
-expect "mutation score: no score file, so 'not run (#385)'" html 'not run (#385)'
+# Under each of the two tables, one sentence on what it tells and what is counted, from the scripts' headers (#1362)
+expect "DORA: under the table, one sentence on what it tells and what is counted" \
+  under_table "Delivery (DORA)" 'How often the team deploys and how quickly and reliably: deployment frequency, lead time, change failure rate and time to restore, counted from the release runs (each a push to main) and the deploy runs that ended in success, failure or timed out.'
+expect "flow: under the table, one sentence on what it tells and what is counted" \
+  under_table "Flow per milestone" 'How issues move through each milestone: throughput, cycle time, lead time and work in progress, counted from the issues closed as completed in their current milestone and the pull requests that name them with Closes, Fixes, Resolves or Refs.'
+expect "mutation score: no score file, so the panel says mutation testing is switched off" \
+  panel_says "Mutation score" 'mutation testing is switched off in this project'
+expect "mutation score: the panel names no issue number" panel_has_no_issue "Mutation score"
 expect "mutation score: data.json has none" json '.mutation_score_percent == null'
 expect "the charts are inline SVG" html '<svg'
 # Phone (#1359). An SVG scales its text with its width: text of f units in a viewBox W wide shows at f × width ÷ W px. The

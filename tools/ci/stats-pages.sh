@@ -15,8 +15,10 @@
 # - CI on develop: the completed push runs of ci.yml on develop of the last 28 days. Pass rate: passed runs ÷ runs
 #   that ended in success, failure or timed_out (cancelled and skipped did not finish). Wall time: from the run's
 #   start to its end, median of the passed runs.
-# - Delivery (DORA) and flow: the tables of tools/ci/delivery-metrics.sh and tools/ci/flow-metrics.sh, called here.
-# - Mutation score: the number (percent) in the file $MUTATION_SCORE; "not run (#385)" while there is none.
+# - Delivery (DORA) and flow: the tables of tools/ci/delivery-metrics.sh and tools/ci/flow-metrics.sh, called here,
+#   each with one sentence under it on what it tells and what is counted (#1362).
+# - Mutation score: the number (percent) in the file $MUTATION_SCORE; "mutation testing is switched off in this
+#   project" while there is none.
 # Each chart is a figure with its title as caption and, under it, a table of every value in a <details> (#1358).
 # On a phone (#1359): the chart text is at least 12 px from a 360 px wide screen up (its size is in pages.css, in the
 # chart's own units, which the SVG scales with its width), and every 7th day and every 2nd week has a label.
@@ -166,11 +168,13 @@ jq -r --rawfile css "$here/pages.css" '
 <tr><td>Pass rate (passed ÷ ended push runs of ci.yml)</td><td>\(if $ci.runs == 0 then "no runs yet" else "\($ci.pass_rate_percent)% (\($ci.passed) of \($ci.runs) runs)" end)</td></tr>
 <tr><td>Wall time, median of the passed runs</td><td>\($ci.median_wall_time_seconds | duration)</td></tr></table></section>
 <section><h2>Delivery (DORA)</h2>
-\(.delivery_metrics | markdown("Delivery (DORA)"))</section>
+\(.delivery_metrics | markdown("Delivery (DORA)"))
+<p>How often the team deploys and how quickly and reliably: deployment frequency, lead time, change failure rate and time to restore, counted from the release runs (each a push to main) and the deploy runs that ended in success, failure or timed out.</p></section>
 <section><h2>Flow per milestone</h2>
-\(.flow_metrics | markdown("Flow per milestone"))</section>
+\(.flow_metrics | markdown("Flow per milestone"))
+<p>How issues move through each milestone: throughput, cycle time, lead time and work in progress, counted from the issues closed as completed in their current milestone and the pull requests that name them with Closes, Fixes, Resolves or Refs.</p></section>
 <section><h2>Mutation score</h2>
-<p>\(if .mutation_score_percent == null then "not run (#385)" else "\(.mutation_score_percent)%" end)</p></section>
+<p>\(if .mutation_score_percent == null then "mutation testing is switched off in this project" else "\(.mutation_score_percent)%" end)</p></section>
 </main>
 </body>
 </html>"' "$work/data.json" >"$work/index.html"

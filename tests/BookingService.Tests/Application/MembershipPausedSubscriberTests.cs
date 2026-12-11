@@ -34,11 +34,13 @@ public sealed class MembershipPausedSubscriberTests
     [Test]
     public async Task HandleAsync_ForAPause_CancelsOnlyClassSessionsThatStartInsideThePeriod()
     {
-        // Arrange: the day before, the first day, the last day (late in the evening, UTC) and the day after the period
+        // Arrange: the day before, the first day (00:30 Danish time, still 30 Nov in UTC), the last day (23:30 Danish
+        // time) and the day after the period (00:30 Danish time, still 7 Dec in UTC); a class session's day is the Danish
+        // date of its start (#1296)
         ClassSession dayBefore = ReservedBy(_memberId, new DateTimeOffset(2026, 11, 30, 18, 0, 0, TimeSpan.Zero));
-        ClassSession firstDay = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 1, 6, 0, 0, TimeSpan.Zero));
-        ClassSession lastDay = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 23, 30, 0, TimeSpan.Zero));
-        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 8, 6, 0, 0, TimeSpan.Zero));
+        ClassSession firstDay = ReservedBy(_memberId, new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero));
+        ClassSession lastDay = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 22, 30, 0, TimeSpan.Zero));
+        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 23, 30, 0, TimeSpan.Zero));
         TheMembersClassSessionsAre(dayBefore, firstDay, lastDay, dayAfter);
 
         // Act

@@ -1,3 +1,5 @@
+using FitLife.Health;
+
 namespace BookingService.Application;
 
 /// <summary>What Membership said about an account: found, not a member, or unavailable.</summary>
@@ -26,14 +28,14 @@ public sealed record MemberLookup(MemberLookupOutcome Outcome, Guid MemberId, bo
     }
 
     /// <summary>
-    /// Whether a class session that starts then falls inside the pause period, both days included; its day is the UTC date of
-    /// its start (#537). Inside it the member can't reserve a seat or join the waitlist, also before the pause has started.
+    /// Whether a class session that starts then falls inside the pause period, both days included; its day is the Danish date of
+    /// its start (#537, #1296). Inside it the member can't reserve a seat or join the waitlist, also before the pause has started.
     /// </summary>
     /// <param name="startTime">When the class session starts.</param>
     /// <returns>True when the class session's day is inside the pause period; false when there is none.</returns>
     public bool IsPausedOn(DateTimeOffset startTime)
     {
-        var day = DateOnly.FromDateTime(startTime.UtcDateTime);
+        DateOnly day = DanishDate.Of(startTime);
         return day >= PausedFrom && day <= PausedTo;
     }
 }

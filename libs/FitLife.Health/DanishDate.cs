@@ -26,4 +26,26 @@ public static class DanishDate
     {
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, DanishTimeZone).DateTime);
     }
+
+    /// <summary>
+    /// The moment a Danish clock shows <paramref name="time"/> on <paramref name="date"/> (#1296), with Denmark's offset that
+    /// day: +01:00 in winter, +02:00 in summer. A time the clocks skip or show twice (02:00 to 03:00 on a clock-change day)
+    /// takes the winter offset.
+    /// </summary>
+    /// <param name="date">The Danish date.</param>
+    /// <param name="time">The Danish clock time.</param>
+    /// <returns>The moment.</returns>
+    public static DateTimeOffset At(DateOnly date, TimeOnly time)
+    {
+        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
+        return new DateTimeOffset(local, DanishTimeZone.GetUtcOffset(local));
+    }
+
+    /// <summary>The moment a Danish day starts: its midnight in Denmark (#1296).</summary>
+    /// <param name="date">The Danish date.</param>
+    /// <returns>The moment.</returns>
+    public static DateTimeOffset StartOf(DateOnly date)
+    {
+        return At(date, TimeOnly.MinValue);
+    }
 }

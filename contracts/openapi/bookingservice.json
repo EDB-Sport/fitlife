@@ -34,7 +34,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "The window's first day, as yyyy-MM-dd in UTC; leave it out for today.",
+            "description": "The window's first day, as yyyy-MM-dd, a Danish day; leave it out for today in Denmark.",
             "schema": {
               "type": "string",
               "format": "date"
@@ -43,7 +43,7 @@
           {
             "name": "to",
             "in": "query",
-            "description": "The window's last day, as yyyy-MM-dd in UTC, at most 62 days after from; leave it out for 27 days after from.",
+            "description": "The window's last day, as yyyy-MM-dd, a Danish day, at most 62 days after from; leave it out for 27 days after from.",
             "schema": {
               "type": "string",
               "format": "date"

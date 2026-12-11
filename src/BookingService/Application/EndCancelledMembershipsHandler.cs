@@ -1,9 +1,11 @@
+using FitLife.Health;
+
 namespace BookingService.Application;
 
 /// <summary>
 /// Afsluttet (#913): for each cancelled membership whose last training day has passed, frees the member's reservations and
 /// waitlist entries on the class sessions after that day, with <see cref="CancelForMembershipSteps"/>, then forgets it. Those
-/// up to and on that day stay. A class session's day is the UTC date of its start. One that fails is kept and tried again on the
+/// up to and on that day stay. A class session's day and today are Danish dates (#1296). One that fails is kept and tried again on the
 /// next run; the steps are idempotent, so a repeat finds nothing left to cancel.
 /// </summary>
 /// <param name="cancelledMemberships">The cancelled memberships Booking keeps.</param>
@@ -19,7 +21,7 @@ public sealed class EndCancelledMembershipsHandler(
     /// <returns>How many memberships ended in this run.</returns>
     public async Task<int> HandleAsync(CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly today = DanishDate.Today(clock);
         IReadOnlyList<CancelledMembership> ended = await cancelledMemberships.ListEndedAsync(today, cancellationToken).ConfigureAwait(false);
         foreach (CancelledMembership membership in ended)
         {

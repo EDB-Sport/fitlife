@@ -8,6 +8,7 @@ table { border-collapse: collapse; }
 caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
 th, td { border: 1px solid #767676; padding: 0.25rem 0.5rem; text-align: left; }
 figure { margin: 0; }
+img { max-width: 100%; height: auto; }
 figcaption { font-weight: 600; margin-bottom: 0.25rem; }
 details { margin-top: 0.5rem; }
 a { color: #1f5fa8; }

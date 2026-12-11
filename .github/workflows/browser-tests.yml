@@ -76,3 +76,12 @@ jobs:
             TestResults/**/trace.zip
             TestResults/**/*.png
           if-no-files-found: ignore
+      # The reserve-and-cancel flow's 5 viewport screenshots (#1379), for the Pages site: tools/ci/reports-pages.sh
+      # takes them from the newest successful run on develop. Only when the job passes.
+      - name: Upload the flow screenshots
+        if: ${{ success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-flow-screenshots
+          path: TestResults/flow-screenshots/
+          if-no-files-found: warn

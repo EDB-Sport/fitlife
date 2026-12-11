@@ -5,7 +5,8 @@
 # minutes at most, one retry in CI only; the trace and a screenshot uploaded on failure; Chromium cached on the
 # Playwright package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the
 # flows' log-ins don't get 429 (#964); the .debs the system packages install downloads are cached and put back into
-# apt's archive directory, so a slow apt mirror isn't on the nightly's path (#1380).
+# apt's archive directory, so a slow apt mirror isn't on the nightly's path (#1380); a passing job uploads the
+# reserve-and-cancel flow's screenshots as browser-flow-screenshots, for the Pages site (#1379).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -158,11 +159,21 @@ if apt_caches:
               "the .debs the run downloaded are kept for the next run")
 
 uploads = [step for step in steps if str(step.get("uses", "")).startswith("actions/upload-artifact@")]
-check(len(uploads) == 1 and "failure()" in str(uploads[0].get("if", "")), "an artifact is uploaded on failure")
-if uploads:
-    path = str((uploads[0].get("with") or {}).get("path", ""))
+on_failure = [step for step in uploads if "failure()" in str(step.get("if", ""))]
+check(len(on_failure) == 1, "an artifact is uploaded on failure")
+if on_failure:
+    path = str((on_failure[0].get("with") or {}).get("path", ""))
     check("TestResults/**/trace.zip" in path and "TestResults/**/*.png" in path,
           f"the artifact holds the trace.zip and the screenshot from TestResults/ (found {path!r})")
+# The reserve-and-cancel flow's screenshots, for the Pages site (#1379): only when the job passes
+on_success = [step for step in uploads if "success()" in str(step.get("if", ""))]
+check(len(uploads) == 2 and len(on_success) == 1, f"one more artifact is uploaded, when the job passes (found {len(uploads)} uploads)")
+if on_success:
+    upload_with = on_success[0].get("with") or {}
+    check(upload_with.get("name") == "browser-flow-screenshots",
+          f"the artifact on success is browser-flow-screenshots (found {upload_with.get('name')!r})")
+    check(str(upload_with.get("path", "")).strip() == "TestResults/flow-screenshots/",
+          f"it holds TestResults/flow-screenshots/, where the flow writes its screenshots (found {upload_with.get('path')!r})")
 
 check("required" not in (workflow.get("name") or ""), "the workflow is browser-tests, not a required check")
 sys.exit(1 if failures else 0)

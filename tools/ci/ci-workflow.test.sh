@@ -72,6 +72,20 @@ step_if() {
   '
 }
 
+# The test job writes each test project's results with VSTest's trx and html loggers, one file of each named after the
+# project (tests/Directory.Build.targets), and uploads them as test-results also when a test fails (#1376): the Pages
+# site (tools/ci/reports-pages.sh) lists them.
+test_job=$(job_block test)
+expect "test writes the trx and html results of each test project (-p:FitLifeTestResults=true)" \
+  grep -qE '^        run: tools/ci/summarize.sh test .* dotnet test .*-p:FitLifeTestResults=true' <<<"$test_job"
+expect "tests/Directory.Build.targets names the trx and html files after the test project" \
+  grep -qF '<VSTestLogger>trx%3BLogFileName=$(MSBuildProjectName).trx;html%3BLogFileName=$(MSBuildProjectName).html</VSTestLogger>' \
+  "$root/tests/Directory.Build.targets"
+expect "test uploads the test results also when a test fails" test "$(step_if test "Upload the test results")" = '${{ !cancelled() }}'
+expect "the test results are the artifact test-results, the trx and html files in TestResults/" \
+  bash -c 'grep -qxF "          name: test-results" <<<"$1" && grep -qxF "            TestResults/*.trx" <<<"$1" &&
+    grep -qxF "            TestResults/*.html" <<<"$1"' _ "$test_job"
+
 pr_gate=$(job_block pr-gate)
 expect "ci.yml has a pr-gate job (stack-check and diff-scan)" test -n "$pr_gate"
 expect "pr-gate runs on pull requests only" grep -qF "if: github.event_name == 'pull_request'" <<<"$pr_gate"

@@ -134,6 +134,13 @@ param demoAdminPassword string
 param grafanaAdminPassword string
 
 @description('See main.bicep.')
+param smtpUsername string
+
+@description('See main.bicep.')
+@secure()
+param smtpPassword string
+
+@description('See main.bicep.')
 param paymentProviderBaseUrl string
 
 // Containers in a group share localhost, so each one listens on its own port.
@@ -245,6 +252,32 @@ var serviceSettings = {
     {
       name: 'Seed__AdminPassword'
       secureValue: demoAdminPassword
+    }
+    // Glemt adgangskode (#1285, ADR 012): the Nulstillingslink mail goes through the group's Gmail account, where compose
+    // uses Mailpit. Smtp:Password comes from Vault (the seed writes SMTP_PASSWORD into secret/identity-svc).
+    {
+      name: 'Smtp__Host'
+      value: 'smtp.gmail.com'
+    }
+    {
+      name: 'Smtp__Port'
+      value: '587'
+    }
+    {
+      name: 'Smtp__Security'
+      value: 'StartTls'
+    }
+    {
+      name: 'Smtp__Username'
+      value: smtpUsername
+    }
+    {
+      name: 'Smtp__From' // Gmail sends only from the account it logs in with
+      value: smtpUsername
+    }
+    {
+      name: 'PasswordReset__LinkPage' // the portal page that sets a new password, on the public address
+      value: 'https://${fqdn}/nulstil-adgangskode'
     }
   ]
   notification: [
@@ -640,6 +673,10 @@ var containerDefinitions = [
         {
           name: 'JWT_SIGNING_KEY'
           secureValue: jwtSigningKey
+        }
+        {
+          name: 'SMTP_PASSWORD' // the Gmail app password; the seed writes it into secret/identity-svc as Smtp:Password (#1285)
+          secureValue: smtpPassword
         }
         {
           name: 'BOOKING_DB_PASSWORD' // the password of the MongoDB user booking-svc

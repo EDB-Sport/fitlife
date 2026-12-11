@@ -153,6 +153,15 @@ param demoAdminPassword string
 @minLength(1)
 param grafanaAdminPassword string
 
+@description('Address of the group\'s Gmail account (#1285, ADR 012): Identity logs in to smtp.gmail.com with it and sends the Nulstillingslink mail from it.')
+@minLength(1)
+param smtpUsername string
+
+@description('App password of the group\'s Gmail account (#1285, ADR 012). Seeded into Vault as Smtp:Password of identity-svc.')
+@secure()
+@minLength(1)
+param smtpPassword string
+
 @description('Address of the mock that stands in for the payment provider, which Membership charges (#762). Empty: Membership gets no address and the monthly charge stays off.')
 param paymentProviderBaseUrl string
 
@@ -222,6 +231,8 @@ module containers 'modules/containers.bicep' = {
     demoTraenerPassword: demoTraenerPassword
     demoAdminPassword: demoAdminPassword
     grafanaAdminPassword: grafanaAdminPassword
+    smtpUsername: smtpUsername
+    smtpPassword: smtpPassword
     paymentProviderBaseUrl: paymentProviderBaseUrl
   }
 }

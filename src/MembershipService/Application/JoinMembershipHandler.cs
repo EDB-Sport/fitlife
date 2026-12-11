@@ -38,7 +38,7 @@ public sealed class JoinMembershipHandler(
         Membership membership;
         if (command.IsStaff)
         {
-            membership = Membership.StartForStaff(member.Id, now);
+            membership = Membership.StartForStaff(member.Id, today, now);
         }
         else
         {

@@ -41,24 +41,20 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
+      id-token: write # lets tools/ci/azure-login.sh get an OpenID Connect token; no client secret is stored
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Log in to Azure (OpenID Connect)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true # the next step picks the subscription
-
-      # One identity has a role on every FitLife subscription (#654). The subscription input wins; otherwise the first
-      # Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS (a subscription whose credit is used up is
-      # Disabled). Tested by tools/ci/azure-subscription.test.sh.
+      # Each FitLife subscription has its own deploy identity (#1387): the environment variable AZURE_CLIENT_IDS maps
+      # each subscription to it, so a Warned or Disabled subscription can't block the log-in to the others. The
+      # subscription input wins; otherwise the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS whose
+      # identity logs in (#654). The script leaves az logged in to it. Tested by tools/ci/azure-subscription.test.sh.
       - name: Choose the Azure subscription
         env:
           INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription_id }}
           AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+          AZURE_CLIENT_IDS: ${{ vars.AZURE_CLIENT_IDS }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: |
           set -euo pipefail
           subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"

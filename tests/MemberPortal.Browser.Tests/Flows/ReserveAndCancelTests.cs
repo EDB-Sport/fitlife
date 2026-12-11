@@ -9,7 +9,8 @@ namespace MemberPortal.Browser.Tests.Flows;
 /// class session at <c>/hold</c>, sees it at <c>/mine-hold</c> and cancels it there. The browser only does the step
 /// under test, the flow runs again on the same stack, and a failed run removes what it created through the API.
 /// It is the one flow that keeps screenshots of a passing run, for the Pages site: 5 of the viewport, each right after an
-/// <c>Expect</c> of the flow (<see cref="FlowScreenshots"/>, #1379). Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
+/// <c>Expect</c> of the flow (<see cref="FlowScreenshots"/>, #1379). Runs with <c>FITLIFE_BROWSER_TESTS=1</c>;
+/// <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
 [TestFixture]
 public sealed class ReserveAndCancelTests : TracedPageTest
@@ -41,7 +42,7 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
             ILocator row = RowOf(classSession);
             await Expect(row).ToHaveCountAsync(1).ConfigureAwait(false);
-            await FlowScreenshots.TakeAsync(Page, 2, "holdplan").ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 2, "holdplan", row).ConfigureAwait(false);
             // The name starts with the visible word and continues with the row (#1123), so it is not an exact match
             ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" });
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);

@@ -30,10 +30,18 @@ internal static class FlowScreenshots
     /// <param name="page">The flow's page.</param>
     /// <param name="step">The step's number, 1 to <see cref="MostSteps"/>.</param>
     /// <param name="name">The step's name in kebab case.</param>
+    /// <param name="inView">What the screenshot must show, scrolled into the viewport first when it is below it, e.g. the
+    /// class session's row on Holdplan, which the Booking service's demo class sessions push down; <c>null</c> keeps the
+    /// page where it is.</param>
     /// <returns>A task that completes when the file is written.</returns>
-    public static async Task TakeAsync(IPage page, int step, string name)
+    public static async Task TakeAsync(IPage page, int step, string name, ILocator? inView = null)
     {
         string path = PathOf(TestContext.CurrentContext.WorkDirectory, step, name);
+        if (inView is not null)
+        {
+            await inView.ScrollIntoViewIfNeededAsync().ConfigureAwait(false);
+        }
+
         await page.ScreenshotAsync(new() { Path = path, FullPage = false }).ConfigureAwait(false);
     }
 }

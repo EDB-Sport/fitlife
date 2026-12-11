@@ -115,7 +115,7 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build -c Release --no-restore -v q -clp:NoSummary -tl:off
       - name: Test with coverage
-        run: tools/ci/summarize.sh test "Run the named test with dotnet test -c Release --filter, and read its Error Message." -- dotnet test -c Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type none --collect:"XPlat Code Coverage" --results-directory TestResults
+        run: tools/ci/summarize.sh test "Run the named test with dotnet test -c Release --filter, and read its Error Message." -- dotnet test -c Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type none --collect:"XPlat Code Coverage" --results-directory TestResults -p:FitLifeTestResults=true
       - name: Coverage report
         uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # v5.6.1
         with:
@@ -127,6 +127,16 @@ jobs:
         with:
           name: coverage-report
           path: coverage-report
+      # One trx and one html file per test project (tests/Directory.Build.targets), also from a red run: the Pages
+      # site lists them (tools/ci/reports-pages.sh, #1376)
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: |
+            TestResults/*.trx
+            TestResults/*.html
 
   # The committed OpenAPI contracts match the code (issue #90, section 8): every API change shows in the PR diff.
   # Then no contract breaks the one at its service's last <service>/vX.Y.Z tag (issue #91).

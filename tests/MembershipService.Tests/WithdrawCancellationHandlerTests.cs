@@ -9,7 +9,7 @@ namespace MembershipService.Tests;
 
 /// <summary>
 /// Opsigelse trukket tilbage (#1289): the handler finds the membership through the token's account, calls the root with
-/// today's UTC date and saves only a change, with <see cref="MembershipCancellationWithdrawn"/> in the same save (#1032).
+/// today's Danish date and saves only a change, with <see cref="MembershipCancellationWithdrawn"/> in the same save (#1032).
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh mocks for every test
 public sealed class WithdrawCancellationHandlerTests
@@ -38,7 +38,7 @@ public sealed class WithdrawCancellationHandlerTests
     [Test]
     public async Task HandleAsync_OnTheLastTrainingDay_SavesTheWithdrawalWithMembershipCancellationWithdrawn()
     {
-        // Arrange: 23:30 UTC on 31 Dec is already 1 Jan in Denmark, but "today" is the UTC date, the last training day
+        // Arrange: 22:30 UTC on 31 Dec is 23:30 in Denmark, so "today" is still 31 Dec, the last training day
         _membership.Cancel(CancelledOn);
         var handler = new WithdrawCancellationHandler(_members.Object, _memberships.Object, _clock);
 

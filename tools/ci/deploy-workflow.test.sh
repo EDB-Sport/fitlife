@@ -55,21 +55,24 @@ check((deploy.get("env") or {}).get("RESOURCE_GROUP") == "${{ inputs.resource_gr
       "the resource group is the input, else the repository variable AZURE_RESOURCE_GROUP; no rg-fitlife-prod constant")
 check("secrets.AZURE_SUBSCRIPTION_ID" not in deploy_text,
       "it doesn't read the AZURE_SUBSCRIPTION_ID secret")
-login = steps.get("Log in to Azure (OpenID Connect)") or {}
-check((login.get("with") or {}) == {"client-id": "${{ secrets.AZURE_CLIENT_ID }}",
-                                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
-                                    "allow-no-subscriptions": True},
-      "azure/login gets one identity and no subscription: the next step picks it")
+# Each subscription has its own identity (#1387): no azure/login with one identity for all of them.
+check(not any(str(step.get("uses", "")).startswith("azure/login") for step in deploy_job.get("steps") or [])
+      and "secrets.AZURE_CLIENT_ID " not in deploy_text and "secrets.AZURE_CLIENT_ID}" not in deploy_text,
+      "no azure/login with the one AZURE_CLIENT_ID secret: each subscription is logged in with its own identity")
 choose = steps.get("Choose the Azure subscription") or {}
 step_names = [step.get("name") for step in deploy_job.get("steps") or []]
-check("Choose the Azure subscription" in step_names and "Log in to Azure (OpenID Connect)" in step_names
-      and step_names.index("Choose the Azure subscription") == step_names.index("Log in to Azure (OpenID Connect)") + 1,
-      "the subscription is chosen right after the log-in")
+check("Choose the Azure subscription" in step_names
+      and all(step_names.index("Choose the Azure subscription") < step_names.index(name)
+              for name in ["Pin the Bicep CLI", "What-if"] if name in step_names),
+      "the subscription is chosen, and logged in to, before the first az command")
 check("tools/ci/azure-subscription.sh" in (choose.get("run") or "")
       and 'az account set --subscription "$subscription"' in (choose.get("run") or "")
       and (choose.get("env") or {}) == {"INPUT_SUBSCRIPTION_ID": "${{ inputs.subscription_id }}",
-                                        "AZURE_SUBSCRIPTION_IDS": "${{ vars.AZURE_SUBSCRIPTION_IDS }}"},
-      "the choice is tools/ci/azure-subscription.sh over the input and the repository variable AZURE_SUBSCRIPTION_IDS")
+                                        "AZURE_SUBSCRIPTION_IDS": "${{ vars.AZURE_SUBSCRIPTION_IDS }}",
+                                        "AZURE_CLIENT_IDS": "${{ vars.AZURE_CLIENT_IDS }}",
+                                        "AZURE_TENANT_ID": "${{ secrets.AZURE_TENANT_ID }}"},
+      "the choice is tools/ci/azure-subscription.sh over the input and AZURE_SUBSCRIPTION_IDS, with the environment's "
+      "AZURE_CLIENT_IDS (one deploy identity per subscription, #1387)")
 
 # The lookup is a script with its own test (#371), not shell in the workflow.
 versions = steps.get("Choose image versions") or {}
@@ -87,6 +90,12 @@ for step_name in ["What-if", "Deploy"]:
     # Grafana's admin password (#277): main.bicepparam reads GRAFANA_ADMIN_PASSWORD, a production secret.
     check(step_env.get("GRAFANA_ADMIN_PASSWORD") == "${{ secrets.GRAFANA_ADMIN_PASSWORD }}",
           f"the {step_name} step gets GRAFANA_ADMIN_PASSWORD from the production secrets (#277)")
+    # Glemt adgangskode in production (#1285, ADR 012): the Gmail app password is a production secret, the address a
+    # production variable, so the address isn't committed.
+    check(step_env.get("SMTP_PASSWORD") == "${{ secrets.SMTP_PASSWORD }}",
+          f"the {step_name} step gets SMTP_PASSWORD from the production secrets (#1285)")
+    check(step_env.get("SMTP_USERNAME") == "${{ vars.SMTP_USERNAME }}",
+          f"the {step_name} step gets SMTP_USERNAME from the production variables (#1285)")
 
 # The payment provider mock's address (#762) is a repository variable, not a file: what-if and deploy both need it.
 for step_name in ["What-if", "Deploy"]:

@@ -57,6 +57,9 @@
 #  21. TrainingService (#1341) is one more entry of the services in main.bicepparam, as training-svc on port 5006 (Nginx's
 #      TRAINING_URL), at the version TRAINING_IMAGE_TAG gives. Its database password is a secure parameter that MongoDB
 #      and Vault get, and their SERVICE_DATABASES is compose's, so the init script and the seed cover every service
+#  22. Glemt adgangskode (#1285, ADR 012): identity-svc sends through Gmail SMTP (smtp.gmail.com, 587, StartTls), logs
+#      in and sends as SMTP_USERNAME, and its Nulstillingslink opens the portal on the public address. The app password
+#      is the @secure() parameter smtpPassword, which only Vault gets (as SMTP_PASSWORD, for its seed script)
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -92,6 +95,7 @@ build_params() {
     export TRAINING_DB_PASSWORD=made-up-training-db
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
     export GRAFANA_ADMIN_PASSWORD=made-up-grafana-admin
+    export SMTP_USERNAME=made-up-sender@example.com SMTP_PASSWORD=made-up-smtp-app-password
     unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG TRAINING_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL
     if [[ $# -ge 5 ]]; then export PAYMENT_PROVIDER_MOCK_URL=$5; fi
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
@@ -383,13 +387,15 @@ else:
 
 # 4. Secrets: secure parameters, passed as secureValue.
 secret_name = re.compile(r"(PASS|TOKEN|SECRET|SIGNING_?KEY|_KEY$)", re.IGNORECASE)
+# Names the pattern matches that hold no secret, each with what it holds.
+NOT_A_SECRET = {"PasswordReset__LinkPage": "the address of the portal page that sets a new password (#1285)"}
 failures_before = len(failures)
 for name, parameter in main.get("parameters", {}).items():
     if secret_name.search(name) and parameter.get("type") != "securestring":
         fail(f"main.bicep parameter {name} looks like a secret but isn't @secure()")
 for name, container in containers.items():
     for variable in container.get("environmentVariables", []):
-        if secret_name.search(variable["name"]) and "value" in variable:
+        if secret_name.search(variable["name"]) and variable["name"] not in NOT_A_SECRET and "value" in variable:
             fail(f"{name}: {variable['name']} is passed as value; a secret must be a secureValue")
 if len(failures) == failures_before:
     ok("every secret is a secure parameter and a secureValue")
@@ -610,17 +616,22 @@ LEFT_OUT = {
     # #1008: the GC heap cap is sized for the local mem_limit of 256m, so overlapping stacks can't grow into the
     # host's RAM; the group sizes its own containers (dotnetContainer, 0.5 GB), so it doesn't deploy the local cap
     "DOTNET_GCHeapHardLimit": "caps the GC heap under the local compose mem_limit (256m, #1008); the group sizes its own containers (dotnetContainer), so the local cap isn't deployed",
-    "Smtp__Host": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
-    "Smtp__Port": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
-    "Smtp__Security": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
-    "Smtp__From": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
-    "PasswordReset__LinkPage": "#1097: the Nulstillingslink mail goes to the local Mailpit; the group gets the provider's settings (ADR 012) once its resource exists, as tools/ci/compose-azure-env.sh lists",
 }
 # Settings that point out of the group, with the made-up value build_params gives: compose has its own stand-in there.
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}
 # Settings only the group has, with their values (#762): without the header, the Postman Mock Server answers with an
 # error, where compose's stand-in approves.
-ONLY_IN_THE_GROUP = {"membership-svc": {"PaymentProvider__MockResponseName": "charge-approved"}}
+ONLY_IN_THE_GROUP = {"membership-svc": {"PaymentProvider__MockResponseName": "charge-approved"},
+                     "identity-svc": {"Smtp__Username": "made-up-sender@example.com"}}
+# Settings both have, with another value in the group (#1285, ADR 012): compose mails Mailpit, the group Gmail SMTP,
+# and the Nulstillingslink opens the portal on the public address instead of the local gateway.
+OWN_VALUE_IN_THE_GROUP = {"identity-svc": {
+    "Smtp__Host": "smtp.gmail.com",
+    "Smtp__Port": "587",
+    "Smtp__Security": "StartTls",
+    "Smtp__From": "made-up-sender@example.com",
+    "PasswordReset__LinkPage": f"https://{scope.variable('fqdn')}/nulstil-adgangskode",
+}}
 for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
@@ -630,8 +641,12 @@ for name, _, _ in SERVICES.values():
         if key in LEFT_OUT:
             continue
         got = azure.get(key)
+        own_value = OWN_VALUE_IN_THE_GROUP.get(name, {})
         if got is None:
             problems.append(f"compose sets {key}, the group doesn't")
+        elif key in own_value:
+            if got.get("value") != own_value[key]:
+                problems.append(f"{key} is {got.get('value')!r}, expected {own_value[key]!r}")
         elif "${" in value:
             if "secureValue" not in got:
                 problems.append(f"{key} must be a secureValue")
@@ -930,6 +945,24 @@ for name in ["mongodb", "vault"]:
         ok(f"{name} gets TRAINING_DB_PASSWORD from trainingDbPassword")
     else:
         fail(f"{name} doesn't get TRAINING_DB_PASSWORD from trainingDbPassword as a secureValue")
+
+# 22. Glemt adgangskode (#1285, ADR 012). The Gmail settings and the public link page are compared in check 12; here the
+#     app password: a @secure() parameter that only Vault gets, which its seed writes into secret/identity-svc.
+if main.get("parameters", {}).get("smtpPassword", {}).get("type") == "securestring":
+    ok("smtpPassword is a secure parameter")
+else:
+    fail("main.bicep has no secure parameter smtpPassword")
+smtp_password = environment("vault").get("SMTP_PASSWORD", {})
+if smtp_password.get("secureValue") == "made-up-smtp-app-password" and "value" not in smtp_password:
+    ok("vault gets SMTP_PASSWORD from smtpPassword as a secureValue")
+else:
+    fail("vault doesn't get SMTP_PASSWORD from smtpPassword as a secureValue")
+holders = sorted(name for name, container in containers.items() if name != "vault"
+                 and any(v.get("secureValue") == "made-up-smtp-app-password" for v in container.get("environmentVariables", [])))
+if holders:
+    fail(f"only vault should get the SMTP app password, but {', '.join(holders)} do too")
+else:
+    ok("no container but vault gets the SMTP app password")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

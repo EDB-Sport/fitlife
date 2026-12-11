@@ -34,7 +34,7 @@ public sealed class EndStaffMembershipHandlerTests
     public async Task HandleAsync_ForAStaffMembership_EndsItTodayAndSavesMembershipCancelled()
     {
         // Arrange
-        _memberships.Put(Membership.StartForStaff(_member.Id, JoinedAt));
+        _memberships.Put(Membership.StartForStaff(_member.Id, Joined, JoinedAt));
 
         // Act
         await Handler().HandleAsync(AccountId, _clock.GetUtcNow(), CancellationToken.None);
@@ -76,7 +76,7 @@ public sealed class EndStaffMembershipHandlerTests
     public async Task JoinAsStaff_AfterTheStaffMembershipEnded_MakesItActiveAgain()
     {
         // Arrange: the role was taken, then given back
-        var membership = Membership.StartForStaff(_member.Id, JoinedAt);
+        var membership = Membership.StartForStaff(_member.Id, Joined, JoinedAt);
         membership.EndStaffMembership(Today.AddDays(-3), _clock.GetUtcNow().AddDays(-3));
         _memberships.Put(membership);
         var join = new JoinMembershipHandler(
@@ -110,7 +110,7 @@ public sealed class EndStaffMembershipHandlerTests
     public async Task HandleAsync_WithATokenWrittenBeforeTheStaffRoleWasGivenBack_LeavesItActiveAndSavesNoMembershipCancelled()
     {
         // Arrange (#1335): the role was taken three days ago, and given back at 09:00 today; the token from 08:40 is older
-        var membership = Membership.StartForStaff(_member.Id, JoinedAt);
+        var membership = Membership.StartForStaff(_member.Id, Joined, JoinedAt);
         membership.EndStaffMembership(Today.AddDays(-3), _clock.GetUtcNow().AddDays(-3));
         _memberships.Put(membership);
         await Join().HandleAsync(new JoinMembershipCommand(AccountId, IsStaff: true), CancellationToken.None);

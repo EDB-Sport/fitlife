@@ -180,7 +180,7 @@ public sealed class MembershipWithdrawCancellationTests
     public void WithdrawCancellation_AfterTheStaffMembershipEnded_IsRejected()
     {
         // Arrange: an ended Personalemedlemskab is Afsluttet from that day (#1162)
-        var membership = Membership.StartForStaff(Guid.NewGuid(), new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero));
+        var membership = Membership.StartForStaff(Guid.NewGuid(), Joined, new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero));
         membership.EndStaffMembership(CancelledOn, new DateTimeOffset(2026, 11, 24, 9, 0, 0, TimeSpan.Zero));
 
         // Act

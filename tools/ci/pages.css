@@ -2,7 +2,8 @@ body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; 
 section { margin-bottom: 2rem; }
 li { margin-bottom: 0.25rem; }
 .bar { fill: #1f5fa8; }
-svg text { font-size: 11px; fill: #1a1a1a; }
+svg text { font-size: 13px; fill: #1a1a1a; }
+@media (max-width: 40rem) { svg text { font-size: 24px; } .dense .value { display: none; } }
 table { border-collapse: collapse; }
 caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
 th, td { border: 1px solid #767676; padding: 0.25rem 0.5rem; text-align: left; }

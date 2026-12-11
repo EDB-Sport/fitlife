@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for the rules of issue #771: the coverage
-# report and the Newman htmlextra reports of develop go to GitHub Pages after a push run of CI or api-tests on develop
-# (never from a pull request), and nightly for the stats page (#1185), with SHA-pinned actions/upload-pages-artifact and actions/deploy-pages, and
-# pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report and
-# to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
-# says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
-# stale (#1361). It links the TDD page too (tools/ci/tdd-pages.sh, #1378), which needs the whole git history; a TDD page
-# that fails is a warning, as a failing stats page is. The test results of ci.yml (artifact test-results, a trx and an
-# html file per test project) get a page with each project's passed, failed and skipped tests and its html file (#1376).
+# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for the rules of #771: develop's coverage and
+# Newman reports go to GitHub Pages after a push run of CI or api-tests on develop (never from a pull request), and
+# nightly for the stats page (#1185), with SHA-pinned Pages actions and pages: write, id-token: write on the deploy job
+# only. The index links each report, the stats page and the TDD page (#1378, full git history); a failing page is a
+# warning, as a missing report is. Each link says what it shows, its commit and date, and stale past 3 days (#1361).
+# ci.yml's test-results get a page of each project's tests (#1376). The reserve-and-cancel flow's screenshots (#1379)
+# come from the newest successful browser-tests run on develop (schedule or by hand, never a PR), the same night via
+# workflow_run, and get a page in step order with alt text, captions, the run's link and date; missing is a warning.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -251,6 +250,9 @@ EOF
     [ "$(awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$flow")" = "$(cat tools/ci/pages.css)" ] &&
     pass "the flow page has one <main>, one h1, a viewport meta and tools/ci/pages.css" ||
     fail "the flow page has one <main>, one h1, a viewport meta and tools/ci/pages.css"
+  grep -qE '^img \{ max-width: 100%; height: auto; \}$' tools/ci/pages.css &&
+    pass "pages.css fits a screenshot to the page's width, so a 1280-pixel screenshot doesn't overflow a phone" ||
+    fail "pages.css fits a screenshot to the page's width, so a 1280-pixel screenshot doesn't overflow a phone"
   grep -q 'gh run list -R o/r -w browser-tests.yml -b develop -s success' "$stub/gh.log" &&
     pass "the screenshots come from successful browser-tests runs on develop" ||
     { fail "the screenshots come from successful browser-tests runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }

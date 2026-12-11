@@ -45,8 +45,28 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      # The .debs the system packages install downloads (#1380): on 2026-12-10 the image lacked nine fonts, and apt's
+      # 36 MB from a slow mirror took 7 min 42 s of the job's 15. A .deb already in apt's archive directory is used,
+      # not downloaded again. The run id makes a new cache every run, because a cache is immutable and an updated
+      # package must reach the next run; restore-keys picks the last run's cache.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-tests-apt
+          key: apt-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}
+          restore-keys: apt-${{ runner.os }}-${{ steps.playwright.outputs.version }}-
+      - name: Put the cached apt packages in place
+        run: |
+          sudo mkdir -p /var/cache/apt/archives
+          sudo cp ~/.cache/browser-tests-apt/*.deb /var/cache/apt/archives/ 2>/dev/null || true
       - name: browser-tests
         run: tools/ci/browser-tests.sh
+      # Keep the .debs the run downloaded, so the next run installs them without the mirror. actions/cache's post step
+      # runs only when the job succeeds, so this step runs then too; a failed flow reuses the last saved cache.
+      - name: Keep the apt packages for the next run
+        run: |
+          mkdir -p ~/.cache/browser-tests-apt
+          sudo cp /var/cache/apt/archives/*.deb ~/.cache/browser-tests-apt/ 2>/dev/null || true
+          sudo chown "$USER" ~/.cache/browser-tests-apt/*.deb 2>/dev/null || true
       - name: Upload the trace and the screenshot
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -6,6 +6,15 @@
   <Import Project="$(_FitLifeRootBuildTargets)" Condition="'$(_FitLifeRootBuildTargets)' != ''" />
 
   <!--
+    dotnet test -p:FitLifeTestResults=true (ci.yml's test job) also writes each test project's results with VSTest's
+    trx and html loggers, named after the project, for the Pages site (#1376). On the command line,
+    LogFileName=$(MSBuildProjectName) stays literal, so every project would write the same file.
+  -->
+  <PropertyGroup Condition="'$(FitLifeTestResults)' == 'true' and '$(IsTestProject)' == 'true'">
+    <VSTestLogger>trx%3BLogFileName=$(MSBuildProjectName).trx;html%3BLogFileName=$(MSBuildProjectName).html</VSTestLogger>
+  </PropertyGroup>
+
+  <!--
     Unit-test projects stay unit tests (docs/TECHNICAL_REFERENCE.md section 6).
     A test that uses a real database or a real web host is an integration test and belongs in *.IntegrationTests.
   -->

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using FitLife.Health;
 using MembershipService.Application;
 using MembershipService.Domain;
 using MembershipService.Repositories;
@@ -76,7 +77,7 @@ public sealed class ConcurrentChangeApiTests
     {
         // Arrange
         using HttpClient client = await JoinedClient().ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        DateOnly today = DanishDate.Today(TimeProvider.System); // Membership's today (#1295)
         DateOnly nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1); // whole months from next month (#1108)
         string period = $"{{\"from\":\"{Iso(nextMonth)}\",\"to\":\"{Iso(nextMonth.AddMonths(1).AddDays(-1))}\"}}";
         using var content = new StringContent(period, Encoding.UTF8, "application/json");

@@ -5,6 +5,7 @@
 # (error-rate.yml) can't: a service that answers 503 because another service is down may log no error at all.
 # Not seen here: a service that gets no requests, or is stopped and so logs nothing (deploy/compose/README.md).
 # Notifications go to the group's e-mail contact point (contact-points.yml, #1151).
+# What to do when one fires: docs/RUNBOOK.md, section "5xx alert" (runbook_url).
 apiVersion: 1
 
 groups:
@@ -49,8 +50,8 @@ groups:
           severity: warning
         annotations:
           summary: 'More than 5 % of booking-svc answers were 5xx for 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick booking-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick booking-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '8'
       - uid: identity-svc-5xx-share
@@ -89,8 +90,8 @@ groups:
           severity: warning
         annotations:
           summary: 'More than 5 % of identity-svc answers were 5xx for 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick identity-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick identity-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '8'
       - uid: membership-svc-5xx-share
@@ -129,8 +130,8 @@ groups:
           severity: warning
         annotations:
           summary: 'More than 5 % of membership-svc answers were 5xx for 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick membership-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick membership-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '8'
       - uid: notification-svc-5xx-share
@@ -169,7 +170,7 @@ groups:
           severity: warning
         annotations:
           summary: 'More than 5 % of notification-svc answers were 5xx for 5 minutes'
-          description: 'Open the FitLife logs dashboard, pick notification-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down.'
-          runbook_url: 'http://localhost:8080/grafana/d/fitlife-logs'
+          description: 'Open the FitLife logs dashboard, pick notification-svc and see the 5xx share panel, then follow a CorrelationId of a failed request. A 503 often means a service it calls is down. Runbook: section "5xx alert" in docs/RUNBOOK.md.'
+          runbook_url: 'https://github.com/EDB-Sport/fitlife/blob/develop/docs/RUNBOOK.md#5xx-alert'
           __dashboardUid__: fitlife-logs
           __panelId__: '8'

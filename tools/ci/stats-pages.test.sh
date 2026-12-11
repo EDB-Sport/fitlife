@@ -86,6 +86,42 @@ expect "flow: the line under the table is on the page" html 'Work in progress (o
 expect "mutation score: no score file, so 'not run (#385)'" html 'not run (#385)'
 expect "mutation score: data.json has none" json '.mutation_score_percent == null'
 expect "the charts are inline SVG" html '<svg'
+# Phone (#1359). An SVG scales its text with its width: text of f units in a viewBox W wide shows at f × width ÷ W px. The
+# chart is the page's width less the body's padding (1rem each side, pages.css): 328 px on a 360 px wide screen. pages.css
+# sets the chart text size, and a larger one up to its @media (max-width) breakpoint; both must give at least 12 px.
+svgs() { grep -oE '<svg [^>]*>.*</svg>' "$page"; }                   # svgs: each chart's SVG, one per line
+xlabels() { svgs | awk '{ print gsub(/class="x"/, "") }'; }          # xlabels: the number of x labels of each chart
+min_px() { # min_px: the smallest chart text in px, on a screen from 360 px wide up
+  local css default phone breakpoint
+  css=$(cat "$here/pages.css")
+  default=$(printf '%s\n' "$css" | sed -nE 's/^svg text \{.*font-size: ([0-9]+)px.*/\1/p')
+  phone=$(printf '%s\n' "$css" | sed -nE 's/^@media \(max-width: ([0-9]+)rem\) \{ svg text \{ font-size: ([0-9]+)px.*/\2/p')
+  breakpoint=$(printf '%s\n' "$css" | sed -nE 's/^@media \(max-width: ([0-9]+)rem\) \{ svg text \{.*/\1/p')
+  svgs | sed -E 's/.*viewBox="0 0 ([0-9]+) .*/\1/' | awk -v d="${default:-0}" -v p="${phone:-0}" -v b="${breakpoint:-0}" '
+    { w = $1
+      phone_px = (p > 0 ? p : d) * (360 - 32) / w                  # the narrowest screen, 360 px
+      wide_px = d * (b > 0 ? b * 16 + 1 - 32 : 360 - 32) / w       # the narrowest screen past the breakpoint
+      m = phone_px < wide_px ? phone_px : wide_px; if (NR == 1 || m < min) min = m }
+    END { printf "%.1f\n", min }'
+}
+expect "phone: each chart has more than two x labels ($(xlabels | tr '\n' ' '))" \
+  bash -c '[ -n "$1" ] && ! printf "%s\n" "$1" | grep -qvE "^([3-9]|[1-9][0-9])$"' _ "$(xlabels)"
+expect "phone: the commits chart labels every 7th day, today included" \
+  bash -c 'svg=$(grep -oE "<svg [^>]*>.*</svg>" "$1" | grep "Commits per day"); for d in 11-12 11-19 11-26 12-03; do
+    printf "%s" "$svg" | grep -qE "class=\"x\"[^>]*>$d<" || exit 1; done' _ "$page"
+expect "phone: the PR chart labels every 2nd week, the newest included" \
+  bash -c 'svg=$(grep -oE "<svg [^>]*>.*</svg>" "$1" | grep "Pull requests merged"); for w in 09-21 10-05 10-19 11-02 11-16 11-30; do
+    printf "%s" "$svg" | grep -qE "class=\"x\"[^>]*>$w<" || exit 1; done' _ "$page"
+expect "phone: the chart text is at least 12 px on a screen 360 px wide or wider (smallest $(min_px) px)" \
+  awk -v m="$(min_px)" 'BEGIN { exit !(m >= 12) }'
+# The commits chart's 28 bars are 11 px wide on a phone, too narrow for a value of 12 px over each: there the values are
+# hidden, and each stays in its bar's tooltip and in the table under the chart
+expect "phone: the commits chart is dense, the PR chart is not" \
+  bash -c 'grep -oE "<svg [^>]*>" "$1" | grep "Commits per day" | grep -q "class=\"dense\"" &&
+    ! grep -oE "<svg [^>]*>" "$1" | grep "Pull requests merged" | grep -q "dense"' _ "$page"
+expect "phone: a dense chart hides its values over the bars below the breakpoint" \
+  grep -qE '^@media \(max-width: [0-9]+rem\) \{ svg text \{ font-size: [0-9]+px; \} \.dense \.value \{ display: none; \} \}$' "$here/pages.css"
+expect "phone: each value over a bar is marked as one" [ "$(grep -o 'class="value"' "$page" | wc -l | tr -d ' ')" -eq 40 ]
 # Each chart's values as a table (#1358): the rows are built here from the bars' own titles, so the table must have one row
 # per bar, with the bar's label and value, in the bar's order
 bar_rows() { # bar_rows <title pattern>: the bars whose <title> matches, as the table rows they should have

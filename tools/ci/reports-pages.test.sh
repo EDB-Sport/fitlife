@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for the rules of issue #771: the coverage
-# report and the Newman htmlextra reports of develop go to GitHub Pages after a push run of CI or api-tests on develop
-# (never from a pull request), and nightly for the stats page (#1185), with SHA-pinned actions/upload-pages-artifact and actions/deploy-pages, and
-# pages: write, id-token: write, contents: read on the deploy job only. The site's index.html links to each report and
-# to the stats page (tools/ci/stats-pages.sh); a stats page that fails is a warning, as a missing report is. Each link
-# says in a sentence what the report shows, and the develop commit and date it comes from; past 3 days it is marked
-# stale (#1361). It links the TDD page too (tools/ci/tdd-pages.sh, #1378), which needs the whole git history; a TDD page
-# that fails is a warning, as a failing stats page is. One table on the index has the newest result of every test
-# suite: each test project from its trx file (artifact test-results of ci.yml, #1376) and each Newman collection from
-# its junit file (artifact newman-reports of api-tests.yml), with kind, passed, failed, skipped and a link to the
-# suite's report; a missing artifact leaves its rows out and is named on the index (#1377).
+# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for issue #771: the coverage and Newman
+# reports of develop go to GitHub Pages after a push run of CI or api-tests on develop (never a pull request) and
+# nightly for the stats page (#1185), with SHA-pinned upload/deploy actions, and pages: write, id-token: write,
+# contents: read on the deploy job only. The index links each report with a sentence on what it shows, its develop
+# commit and date, and a stale mark past 3 days (#1361), and links the stats page (tools/ci/stats-pages.sh) and the
+# TDD page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has
+# one table with every test suite's newest result: each test project from its trx file (test-results, #1376) and
+# each Newman collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report;
+# a missing artifact leaves its rows out and is named on the index (#1377).
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3

@@ -8,7 +8,8 @@ namespace MemberPortal.Browser.Tests.Flows;
 /// class session and registers a fresh member, then the browser logs in at <c>/log-ind</c>, reserves a seat on that
 /// class session at <c>/hold</c>, sees it at <c>/mine-hold</c> and cancels it there. The browser only does the step
 /// under test, the flow runs again on the same stack, and a failed run removes what it created through the API.
-/// Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
+/// It is the one flow that keeps screenshots of a passing run, for the Pages site: 5 of the viewport, each right after an
+/// <c>Expect</c> of the flow (<see cref="FlowScreenshots"/>, #1379). Runs with <c>FITLIFE_BROWSER_TESTS=1</c>; <see cref="BrowserTestFixture"/> skips it in a normal test run.
 /// </summary>
 [TestFixture]
 public sealed class ReserveAndCancelTests : TracedPageTest
@@ -34,11 +35,13 @@ public sealed class ReserveAndCancelTests : TracedPageTest
 
             // Act: log in at /log-ind as the member the test registered
             await BrowserLogIn.LogInAsync(Page, member.Email, member.Password).ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 1, "logged-in").ConfigureAwait(false);
 
             // Act: reserve the seat on the class session the test scheduled
             await NavLink("Holdplan").ClickAsync().ConfigureAwait(false);
             ILocator row = RowOf(classSession);
             await Expect(row).ToHaveCountAsync(1).ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 2, "holdplan").ConfigureAwait(false);
             // The name starts with the visible word and continues with the row (#1123), so it is not an exact match
             ILocator book = row.GetByRole(AriaRole.Button, new() { Name = "Tilmeld" });
             await Expect(book).ToBeVisibleAsync().ConfigureAwait(false);
@@ -51,21 +54,23 @@ public sealed class ReserveAndCancelTests : TracedPageTest
             string when = $"{date} {time}";
             Assert.That(classType, Is.EqualTo(classSession.ClassTypeName), "the row is the class session the test scheduled");
             Assert.That(center, Is.EqualTo(classSession.CenterName), "the row is the class session the test scheduled");
-
             await book.ClickAsync().ConfigureAwait(false);
 
             // The answer to the form post: the page is live again only after the book interaction
             await Expect(Page.GetByText(ReservedSentence)).ToBeVisibleAsync().ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 3, "booked").ConfigureAwait(false);
 
             // Act: the reservation shows at /mine-hold
             await NavLink("Mine hold").ClickAsync().ConfigureAwait(false);
             ILocator reservation = Reservation(classType, center, when);
             await Expect(reservation).ToHaveCountAsync(1).ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 4, "mine-hold").ConfigureAwait(false);
             Assert.That(await reservation.InnerTextAsync().ConfigureAwait(false), Does.Contain(when.Split(' ')[1]).And.Contain(classType).And.Contain(center), "the flow sees the class session it booked");
 
             // Act: cancel it
             await reservation.GetByRole(AriaRole.Button, new() { Name = "Afmeld" }).ClickAsync().ConfigureAwait(false);
             await Expect(Page.GetByText(CancelledSentence)).ToBeVisibleAsync().ConfigureAwait(false);
+            await FlowScreenshots.TakeAsync(Page, 5, "cancelled").ConfigureAwait(false);
 
             // Assert: it is gone, so the stack can run the flow again
             await Expect(reservation).ToHaveCountAsync(0).ConfigureAwait(false);

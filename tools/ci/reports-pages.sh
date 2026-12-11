@@ -12,7 +12,9 @@
 # marked stale, in words (#1361). The index page has one <main>, a viewport meta and tools/ci/pages.css, the stats
 # page's stylesheet (#1360). Last it writes the TDD page into tdd/ (tools/ci/tdd-pages.sh, #1378: each issue's first red:
 # and green: commit, from the git history, so the checkout needs fetch-depth: 0) and links it; a TDD page that fails is
-# a warning too, named on the index page.
+# a warning too, named on the index page. The reserve-and-cancel flow's screenshots (artifact browser-flow-screenshots of
+# browser-tests.yml, #1379) come from the newest successful run on develop from its schedule or by hand, never a pull
+# request, and get a page, flow/index.html, with each screenshot in step order, its alt text and caption.
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
 #        gh; STATS_PAGES another stats script; TDD_PAGES another TDD page script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
 #   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time or jq is missing
@@ -38,15 +40,21 @@ else
   now=$(jq -n 'now | floor')
 fi
 
-# download <workflow file> <artifact> <folder>: prints "<run id> <head sha> <created at>" of the run the artifact came
-# from; non-zero when none has it
+# download <workflow file> <artifact> <folder> [<events>]: prints "<run id> <head sha> <created at>" of the run the
+# artifact came from; non-zero when none has it. Without <events>, completed push runs; with them (e.g. "schedule
+# workflow_dispatch"), successful runs of those events, so a pull request's run never reaches the public site.
 download() {
-  local runs id sha created
-  runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -e push -s completed -L 5 --json databaseId,headSha,createdAt \
-    --jq '.[] | "\(.databaseId) \(.headSha) \(.createdAt)"') ||
-    { echo "::warning::reports-pages: could not list the runs of $1" >&2; return 1; }
-  while read -r id sha created; do
+  local runs id sha created event
+  if [ -z "${4:-}" ]; then
+    runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -e push -s completed -L 5 --json databaseId,headSha,createdAt \
+      --jq '.[] | "\(.databaseId) \(.headSha) \(.createdAt) push"')
+  else
+    runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -s success -L 5 --json databaseId,headSha,createdAt,event \
+      --jq '.[] | "\(.databaseId) \(.headSha) \(.createdAt) \(.event)"')
+  fi || { echo "::warning::reports-pages: could not list the runs of $1" >&2; return 1; }
+  while read -r id sha created event; do
     [ -n "$id" ] || continue
+    case " ${4:-push} " in *" ${event:-push} "*) ;; *) continue ;; esac
     rm -rf "$3"
     if "$gh_cmd" run download "$id" -R "$repo" -n "$2" -D "$3" </dev/null >/dev/null 2>&1; then
       echo "$id $sha $created"
@@ -133,6 +141,50 @@ else
   tests="<li>Test results: not available</li>"
 fi
 
+# flow_page <run id> <head sha> <created at>: writes $site/flow/index.html, one figure per screenshot in $site/flow/,
+# in the order of the step number that starts its file name (<step>-<name>.png, FlowScreenshots in the browser tests)
+flow_page() {
+  local figures="" shot file step name created_s
+  for shot in $(cd "$site/flow" && ls -- *.png 2>/dev/null | sort -t- -k1,1n); do
+    file=${shot%.png}
+    step=${file%%-*}
+    name=${file#*-}
+    name=${name//-/ }
+    figures="$figures<figure><img src=\"$shot\" alt=\"The member portal at step $step of the reserve-and-cancel flow: $name\"><figcaption>Step $step: $name</figcaption></figure>
+"
+  done
+  created_s=$(seconds "$3") || created_s=$now
+  cat > "$site/flow/index.html" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitLife: the reserve-and-cancel flow in the browser</title>
+<style>
+$(cat "$here/pages.css")
+</style></head>
+<body>
+<main>
+<h1>The reserve-and-cancel flow in the browser</h1>
+<p>A made-up member the test registered logs in, books a seat on a class session the test scheduled, sees it on Mine
+hold and cancels it. The screenshots are from <a href="$run_url/$1">browser-tests run $1</a> of develop commit
+<a href="https://github.com/$repo/commit/$2">${2:0:7}</a>, $(stamp "$created_s") UTC. <a href="../index.html">All reports</a></p>
+$figures</main>
+</body>
+</html>
+EOF
+}
+
+if flow_run=$(download browser-tests.yml browser-flow-screenshots "$site/flow" "schedule workflow_dispatch"); then
+  # shellcheck disable=SC2086 # the run's id, sha and date are three words
+  flow_page $flow_run
+  # shellcheck disable=SC2086 # the run's id, sha and date are three words
+  flow="<li><a href=\"flow/index.html\">Reserve-and-cancel flow</a>: screenshots of the portal's main flow as the member sees it, from the nightly browser test: log in, book a seat on a class session, see it on Mine hold and cancel it (Playwright). $(origin browser-tests $flow_run)</li>"
+  found=$((found + 1))
+else
+  echo "::warning::reports-pages: no browser-flow-screenshots artifact in the last successful browser-tests.yml runs on develop"
+  flow="<li>Flow screenshots: not available</li>"
+fi
+
 if newman_run=$(download api-tests.yml newman-reports "$site/newman"); then
   newman=""
   for report in "$site"/newman/*.html; do
@@ -184,6 +236,7 @@ $(cat "$here/pages.css")
 <ul>
 $coverage
 $tests
+$flow
 $newman$stats
 $tdd
 </ul>
@@ -191,4 +244,4 @@ $tdd
 </body>
 </html>
 EOF
-echo "reports-pages: site written to $site/ ($found of 3 reports)"
+echo "reports-pages: site written to $site/ ($found of 4 reports)"

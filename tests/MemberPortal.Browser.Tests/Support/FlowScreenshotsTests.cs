@@ -41,7 +41,7 @@ public sealed class FlowScreenshotsTests
         const string workDirectory = "work";
 
         // Act
-        TestDelegate pathOf = () => FlowScreenshots.PathOf(workDirectory, step, "booked");
+        Action pathOf = () => FlowScreenshots.PathOf(workDirectory, step, "booked");
 
         // Assert
         Assert.That(pathOf, Throws.TypeOf<ArgumentOutOfRangeException>());

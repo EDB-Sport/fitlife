@@ -50,6 +50,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: tools/ci/reports-pages.sh
+      # The accessibility check of both pages (#1363): axe-core and our own rules, tools/ci/pages-a11y.sh. A finding is
+      # shown on this run but does not stop the deploy; making it required is a proposal to the group.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Check the pages' accessibility (axe-core, one main, table captions)
+        run: |
+          tools/ci/pages-a11y.sh site/index.html site/stats/index.html ||
+            echo "::warning::pages-a11y: the pages have accessibility findings (above); the site is still deployed"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

@@ -94,8 +94,8 @@ check(len(a11y) == 1 and "site/index.html" in str(a11y[0].get("run")) and "site/
 steps = build.get("steps") or []
 check(len(a11y) == 1 and len(runs) == 1 and steps.index(runs[0]) < steps.index(a11y[0]),
       "the accessibility check runs after the site is written")
-check(len(a11y) == 1 and a11y[0].get("continue-on-error") is True,
-      "a finding of the accessibility check doesn't stop the deploy (continue-on-error)")
+check(len(a11y) == 1 and "continue-on-error" not in a11y[0] and "::warning::pages-a11y" in str(a11y[0].get("run")),
+      "a finding of the accessibility check is a warning and doesn't stop the deploy (no continue-on-error, diff-scan)")
 upload = uses(build, "actions/upload-pages-artifact")
 check(len(upload) == 1 and (upload[0].get("with") or {}).get("path") == "site",
       "build uploads site/ with actions/upload-pages-artifact")

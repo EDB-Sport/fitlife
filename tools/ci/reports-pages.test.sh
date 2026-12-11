@@ -3,13 +3,11 @@
 # reports of develop go to GitHub Pages after a push run of CI or api-tests on develop (never a pull request) and
 # nightly for the stats page (#1185), with SHA-pinned upload/deploy actions, and pages: write, id-token: write,
 # contents: read on the deploy job only. The index links each report with a sentence on what it shows, its develop
-# commit and date, and a stale mark past 3 days (#1361), and links the stats page (tools/ci/stats-pages.sh) and the
-# TDD page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has
-# one table with every test suite's newest result: each test project from its trx file (test-results, #1376) and
-# each Newman collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report;
-# a missing artifact leaves its rows out and is named on the index (#1377). The reserve-and-cancel flow's screenshots
-# (#1379) come from the newest successful browser-tests run on develop (schedule or by hand, never a PR), the same
-# night via workflow_run, and get a page in step order with alt text, captions, the run's link and date; missing warns.
+# commit and date, and a stale mark past 3 days (#1361), and links the stats page (tools/ci/stats-pages.sh) and the TDD
+# page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has one
+# table with every test suite's newest result: each test project from its trx file (test-results, #1376) and each Newman
+# collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report; a missing artifact
+# leaves its rows out and is named on the index (#1377). The flow screenshots page: #1379.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for the rules of #771: develop's coverage and
-# Newman reports go to GitHub Pages after a push run of CI or api-tests on develop (never from a pull request), and
-# nightly for the stats page (#1185), with SHA-pinned Pages actions and pages: write, id-token: write on the deploy job
-# only. The index links each report, the stats page and the TDD page (#1378, full git history); a failing page is a
-# warning, as a missing report is. Each link says what it shows, its commit and date, and stale past 3 days (#1361).
-# ci.yml's test-results get a page of each project's tests (#1376). The reserve-and-cancel flow's screenshots (#1379)
-# come from the newest successful browser-tests run on develop (schedule or by hand, never a PR), the same night via
-# workflow_run, and get a page in step order with alt text, captions, the run's link and date; missing is a warning.
+# Checks .github/workflows/reports-pages.yml and tools/ci/reports-pages.sh for issue #771: the coverage and Newman
+# reports of develop go to GitHub Pages after a push run of CI or api-tests on develop (never a pull request) and
+# nightly for the stats page (#1185), with SHA-pinned upload/deploy actions, and pages: write, id-token: write,
+# contents: read on the deploy job only. The index links each report with a sentence on what it shows, its develop
+# commit and date, and a stale mark past 3 days (#1361), and links the stats page (tools/ci/stats-pages.sh) and the
+# TDD page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has
+# one table with every test suite's newest result: each test project from its trx file (test-results, #1376) and
+# each Newman collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report;
+# a missing artifact leaves its rows out and is named on the index (#1377). The reserve-and-cancel flow's screenshots
+# (#1379) come from the newest successful browser-tests run on develop (schedule or by hand, never a PR), the same
+# night via workflow_run, and get a page in step order with alt text, captions, the run's link and date; missing warns.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -140,6 +143,14 @@ EOF
     printf '<?xml version="1.0" encoding="utf-8"?>\r\n<TestRun>\r\n  <ResultSummary outcome="Completed">\r\n    <Counters total="%s" executed="%s" passed="%s" failed="%s" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />\r\n  </ResultSummary>\r\n</TestRun>\r\n' \
       $(($3 + $4 + $5)) $(($3 + $4)) "$3" "$4" > "$stub/$1/test-results/$2.trx"
   }
+  # junit <run> <collection> <passed> <failed> <skipped>: its junit and html file in the run's newman-reports artifact,
+  # the junit XML as Newman's junit reporter writes it: one <testsuite> per request under a <testsuites> root. One
+  # testsuite per outcome proves the counts are summed over the testsuites, and one assertion per test.
+  junit() {
+    artifact "$1" newman-reports "$2.html"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="%s" tests="%s">\n  <testsuite name="passed assertions" tests="%s" failures="0" errors="0" time="0.1" />\n  <testsuite name="failed assertions" tests="%s" failures="%s" errors="0" time="0.1" />\n  <testsuite name="skipped assertions" tests="%s" failures="0" errors="0" skipped="%s" time="0.1" />\n</testsuites>\n' \
+      "$2" $(($3 + $4 + $5)) "$3" "$4" "$4" "$5" "$5" > "$stub/$1/newman-reports/$2.xml"
+  }
   run_script() {
     (cd "$stub" && STUB_DIR="$stub" GH="$work/gh" REPO=o/r SITE=site STATS_PAGES="${stats_pages:-$work/stats-ok}" \
       TDD_PAGES="${tdd_pages:-$work/tdd-ok}" NOW=$now \
@@ -151,10 +162,14 @@ EOF
   printf '11 1111111aaaaaaa 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
   printf '22 2222222bbbbbbb 2026-12-08T20:30:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 11 coverage-report index.html
-  artifact 22 newman-reports identity.html
-  artifact 22 newman-reports booking-flow.html
   results 11 BookingService.Tests 4 0 0
   results 11 IdentityService.Tests 10 1 2
+  results 11 BookingService.IntegrationTests 3 0 0
+  results 11 MemberPortal.Browser.Tests 0 0 6
+  junit 22 services-identity 12 0 0
+  junit 22 e2e-booking-flow 5 1 0
+  junit 22 mocks-account-registration.mock-tests 2 0 1
+  junit 22 integration-booking-membership 7 0 0
   # The browser-tests runs (#1379): the newest is from a pull request, which never goes on the public site
   printf '14 1414141 2026-12-10T03:10:00Z pull_request\n13 1313131 2026-12-10T02:50:00Z schedule\n' > "$stub/browser-tests.yml.runs"
   for shot in 3-booked 1-logged-in 5-cancelled 2-holdplan 4-mine-hold; do artifact 13 browser-flow-screenshots "$shot.png"; done
@@ -163,9 +178,9 @@ EOF
   [ "$status" -eq 0 ] && pass "both reports found: exit 0" || { fail "both reports found: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
   index="$stub/site/index.html"
   [ -f "$stub/site/coverage/index.html" ] && pass "the coverage report is in site/coverage/" || fail "the coverage report is in site/coverage/"
-  [ -f "$stub/site/newman/identity.html" ] && pass "the Newman reports are in site/newman/" || fail "the Newman reports are in site/newman/"
+  [ -f "$stub/site/newman/services-identity.html" ] && pass "the Newman reports are in site/newman/" || fail "the Newman reports are in site/newman/"
   grep -q 'href="coverage/index.html"' "$index" 2>/dev/null && pass "index.html links to the coverage report" || fail "index.html links to the coverage report"
-  grep -q 'href="newman/identity.html"' "$index" 2>/dev/null && grep -q 'href="newman/booking-flow.html"' "$index" &&
+  grep -q 'href="newman/services-identity.html"' "$index" 2>/dev/null && grep -q 'href="newman/e2e-booking-flow.html"' "$index" &&
     pass "index.html links to each Newman report" || fail "index.html links to each Newman report"
   grep -q 'href="stats/index.html"' "$index" 2>/dev/null && [ -f "$stub/site/stats/index.html" ] &&
     pass "index.html links to the stats page" || fail "index.html links to the stats page"
@@ -174,13 +189,13 @@ EOF
   li tdd/index.html | grep -q 'first red: commit' && li tdd/index.html | grep -q "href=\"https://github.com/o/r/commit/$(git rev-parse HEAD)\"" &&
     pass "the TDD link says what the page shows and the develop commit it is read from" ||
     fail "the TDD link says what the page shows and the develop commit it is read from"
-  li coverage/index.html | grep -q 'share of the lines' && li newman/identity.html | grep -q 'assertion' &&
+  li coverage/index.html | grep -q 'share of the lines' && grep -q 'each assertion on the answer' "$index" &&
     li stats/index.html | grep -q 'counted from' &&
     pass "each report link says in a sentence what the report shows" || fail "each report link says in a sentence what the report shows"
   li coverage/index.html | grep -q 'href="https://github.com/o/r/commit/1111111aaaaaaa">1111111<' &&
     li coverage/index.html | grep -q '2026-12-09' &&
-    li newman/identity.html | grep -q 'href="https://github.com/o/r/commit/2222222bbbbbbb">2222222<' &&
-    li newman/identity.html | grep -q '2026-12-08' &&
+    grep -q 'href="https://github.com/o/r/commit/2222222bbbbbbb">2222222<' "$index" &&
+    grep -q '2026-12-08' "$index" &&
     pass "each report link shows the develop commit and date it comes from" ||
     { fail "each report link shows the develop commit and date it comes from"; test_report_tail index "$(cat "$index")"; }
   li stats/index.html | grep -q '2026-12-10' && pass "the stats link shows the date the site was built" ||
@@ -201,30 +216,36 @@ EOF
     fail "index.html's stylesheet is tools/ci/pages.css, the same as the stats page's"
   grep -qF 'a:focus-visible' "$index" 2>/dev/null && pass "index.html shows focus on every link with :focus-visible" ||
     fail "index.html shows focus on every link with :focus-visible"
-  # The test results (#1376)
-  tests="$stub/site/tests/index.html"
-  grep -q 'href="tests/index.html"' "$index" 2>/dev/null && [ -f "$tests" ] &&
-    pass "index.html links to the test results page" || fail "index.html links to the test results page"
+  # The one test results table (#1377): every suite on the index, from the trx and the junit files
+  [ "$(grep -o '<table>' "$index" 2>/dev/null | wc -l)" -eq 1 ] &&
+    pass "index.html has one test results table" || fail "index.html has one test results table"
+  grep -q '<caption>Test results from develop' "$index" 2>/dev/null &&
+    grep -qF '<th scope="col">Suite</th><th scope="col">Kind</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Skipped</th>' "$index" &&
+    pass "the table has a caption and column headers" || fail "the table has a caption and column headers"
   [ -f "$stub/site/tests/BookingService.Tests.html" ] && [ -f "$stub/site/tests/IdentityService.Tests.html" ] &&
     pass "the html file of each test project is in site/tests/" || fail "the html file of each test project is in site/tests/"
-  grep -qF '<a href="IdentityService.Tests.html">IdentityService.Tests</a>' "$tests" 2>/dev/null &&
-    grep -qF '<a href="BookingService.Tests.html">BookingService.Tests</a>' "$tests" &&
-    pass "the test results page links to the html file of each test project" ||
-    fail "the test results page links to the html file of each test project"
-  grep 'IdentityService.Tests.html' "$tests" 2>/dev/null | grep -qF '<td>10</td><td>1</td><td>2</td>' &&
-    grep 'BookingService.Tests.html' "$tests" | grep -qF '<td>4</td><td>0</td><td>0</td>' &&
-    pass "the test results page gives each test project's passed, failed and skipped tests, from its trx file" ||
-    { fail "the test results page gives each test project's passed, failed and skipped tests, from its trx file"; test_report_tail page "$(cat "$tests" 2>/dev/null)"; }
-  grep -qF '<th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Skipped</th>' "$tests" 2>/dev/null &&
-    grep -q '<caption>' "$tests" && pass "the test results table has a caption and column headers" ||
-    fail "the test results table has a caption and column headers"
-  [ "$(grep -o '<main>' "$tests" 2>/dev/null | wc -l)" -eq 1 ] && grep -q '<h1>' "$tests" && grep -q '<html lang="en">' "$tests" &&
-    grep -qF '<meta name="viewport" content="width=device-width, initial-scale=1">' "$tests" &&
-    [ "$(awk '/^<style>$/ { inside = 1; next } /^<\/style>/ { inside = 0 } inside' "$tests")" = "$(cat tools/ci/pages.css)" ] &&
-    pass "the test results page has one <main>, an h1, a viewport meta and tools/ci/pages.css" ||
-    fail "the test results page has one <main>, an h1, a viewport meta and tools/ci/pages.css"
-  grep -q 'href="https://github.com/o/r/actions/runs/11"' "$tests" 2>/dev/null &&
-    pass "the test results page names the CI run they come from" || fail "the test results page names the CI run they come from"
+  grep 'BookingService.Tests.html' "$index" 2>/dev/null | grep -qF '<td>unit</td><td>4</td><td>0</td><td>0</td>' &&
+    grep 'IdentityService.Tests.html' "$index" | grep -qF '<td>unit</td><td>10</td><td>1 (failed)</td><td>2</td>' &&
+    pass "each test project has a row with its kind, passed, failed and skipped tests from its trx file" ||
+    { fail "each test project has a row with its kind, passed, failed and skipped tests from its trx file"; test_report_tail table "$(grep '<table>' "$index" 2>/dev/null)"; }
+  grep 'BookingService.IntegrationTests.html' "$index" | grep -qF '<td>integration</td><td>3</td><td>0</td><td>0</td>' &&
+    grep 'MemberPortal.Browser.Tests.html' "$index" | grep -qF '<td>end-to-end</td><td>0</td><td>0</td><td>6</td>' &&
+    pass "a test project's kind comes from its name (integration, end-to-end)" ||
+    fail "a test project's kind comes from its name (integration, end-to-end)"
+  grep 'services-identity.html' "$index" | grep -qF '<td>API</td><td>12</td><td>0</td><td>0</td>' &&
+    grep 'e2e-booking-flow.html' "$index" | grep -qF '<td>end-to-end</td><td>5</td><td>1 (failed)</td><td>0</td>' &&
+    grep 'mocks-account-registration.mock-tests.html' "$index" | grep -qF '<td>mock</td><td>2</td><td>0</td><td>1</td>' &&
+    grep 'integration-booking-membership.html' "$index" | grep -qF '<td>integration</td><td>7</td><td>0</td><td>0</td>' &&
+    pass "each Newman collection has a row with the kind of its folder, from its junit file" ||
+    { fail "each Newman collection has a row with the kind of its folder, from its junit file"; test_report_tail table "$(grep '<table>' "$index" 2>/dev/null)"; }
+  grep -qF '<th scope="row">Total</th><td></td><td>43</td><td>2 (failed)</td><td>9</td>' "$index" 2>/dev/null &&
+    pass "the table has a totals row over every suite" || fail "the table has a totals row over every suite"
+  grep -q '<td>1 (failed)</td>' "$index" && grep -qF '<td>2 (failed)</td>' "$index" &&
+    pass "a failed count above 0 is written in words" || fail "a failed count above 0 is written in words"
+  grep -q 'href="tests/IdentityService.Tests.html"' "$index" && grep -q 'href="newman/services-identity.html"' "$index" &&
+    pass "each suite's row links its report" || fail "each suite's row links its report"
+  grep -q 'href="https://github.com/o/r/actions/runs/11"' "$index" && grep -q 'href="https://github.com/o/r/actions/runs/22"' "$index" &&
+    pass "the table's sources name the CI and api-tests runs" || fail "the table's sources name the CI and api-tests runs"
   # The flow screenshots (#1379)
   flow="$stub/site/flow/index.html"
   li flow/index.html | grep -q 'href="https://github.com/o/r/actions/runs/13"' && li flow/index.html | grep -q '2026-12-10' &&
@@ -263,7 +284,7 @@ EOF
   printf '31 3131313 2026-12-09T05:00:00Z\n32 3232323 2026-12-08T05:00:00Z\n' > "$stub/ci.yml.runs"
   printf '41 4141414 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 32 coverage-report index.html
-  artifact 41 newman-reports identity.html
+  junit 41 services-identity 2 0 0
   run_script
   [ "$status" -eq 0 ] && [ -f "$stub/site/coverage/index.html" ] &&
     pass "a newest run without the artifact (cancelled): the run before it is used" || fail "a newest run without the artifact (cancelled): the run before it is used (exit $status)"
@@ -285,12 +306,12 @@ EOF
   printf '71 7171717 2026-12-07T11:00:00Z\n' > "$stub/ci.yml.runs"
   printf '72 7272727 2026-12-07T13:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 71 coverage-report index.html
-  artifact 72 newman-reports identity.html
+  junit 72 services-identity 2 0 0
   run_script
   li coverage/index.html | grep -q 'Stale: more than 3 days old' &&
     pass "a report older than 3 days is marked stale, in words" || fail "a report older than 3 days is marked stale, in words"
-  ! li newman/identity.html | grep -qi 'stale' && pass "a report 3 days old or newer is not marked stale" ||
-    fail "a report 3 days old or newer is not marked stale"
+  ! grep 'Newman collections' "$stub/site/index.html" | grep -qi 'stale' &&
+    pass "a report 3 days old or newer is not marked stale" || fail "a report 3 days old or newer is not marked stale"
 
   setup missing
   printf '51 5151515 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
@@ -310,15 +331,43 @@ EOF
     grep -q '::warning::.*browser-flow-screenshots' "$stub/out" &&
     pass "no flow screenshots: a warning, and index.html says they are not available" ||
     fail "no flow screenshots: a warning, and index.html says they are not available"
+  ! grep -q '<table>' "$stub/site/index.html" && pass "no test results and no Newman reports: no empty table" ||
+    fail "no test results and no Newman reports: no empty table"
+
+  setup missing-tests
+  printf '52 5252525 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
+  printf '53 5353535 2026-12-08T20:30:00Z\n' > "$stub/api-tests.yml.runs"
+  artifact 52 coverage-report index.html
+  junit 53 services-identity 2 0 0
+  run_script
+  [ "$status" -eq 0 ] && grep -q 'services-identity.html' "$stub/site/index.html" &&
+    pass "no test results: the Newman rows are still in the table" || fail "no test results: the Newman rows are still in the table (exit $status)"
+  grep -qi 'test results.*not available' "$stub/site/index.html" && ! grep -q 'href="tests/' "$stub/site/index.html" &&
+    pass "no test results: its rows are left out and it is named on the index" ||
+    fail "no test results: its rows are left out and it is named on the index"
+
+  setup missing-newman
+  printf '54 5454545 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
+  : > "$stub/api-tests.yml.runs"
+  artifact 54 coverage-report index.html
+  results 54 BookingService.Tests 4 0 0
+  run_script
+  [ "$status" -eq 0 ] && grep -q 'BookingService.Tests.html' "$stub/site/index.html" &&
+    pass "no Newman report: the test project rows are still in the table" || fail "no Newman report: the test project rows are still in the table (exit $status)"
+  grep -qi 'newman.*not available' "$stub/site/index.html" && ! grep -q 'href="newman/' "$stub/site/index.html" &&
+    pass "no Newman report: its rows are left out and it is named on the index" ||
+    fail "no Newman report: its rows are left out and it is named on the index"
+  grep -q '::warning::.*newman' "$stub/out" && pass "no Newman report: a warning in the run" ||
+    fail "no Newman report: a warning in the run"
 
   setup stats-failing
   printf '61 6161616 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
   printf '62 6262626 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 61 coverage-report index.html
-  artifact 62 newman-reports identity.html
+  junit 62 services-identity 2 0 0
   stats_pages=$work/stats-fail run_script
   [ "$status" -eq 0 ] && pass "the stats page fails: exit 0" || { fail "the stats page fails: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
-  grep -q 'href="coverage/index.html"' "$stub/site/index.html" 2>/dev/null && grep -q 'href="newman/identity.html"' "$stub/site/index.html" &&
+  grep -q 'href="coverage/index.html"' "$stub/site/index.html" 2>/dev/null && grep -q 'href="newman/services-identity.html"' "$stub/site/index.html" &&
     pass "the stats page fails: the reports are still published" || fail "the stats page fails: the reports are still published"
   grep -qi 'stats page.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="stats/' "$stub/site/index.html" &&
     pass "the stats page fails: index.html says it is not available" || fail "the stats page fails: index.html says it is not available"
@@ -330,7 +379,7 @@ EOF
   printf '91 9191919 2026-12-09T05:00:00Z\n' > "$stub/ci.yml.runs"
   printf '92 9292929 2026-12-09T05:00:00Z\n' > "$stub/api-tests.yml.runs"
   artifact 91 coverage-report index.html
-  artifact 92 newman-reports identity.html
+  junit 92 services-identity 2 0 0
   tdd_pages=$work/tdd-fail run_script
   [ "$status" -eq 0 ] && pass "the TDD page fails: exit 0" || { fail "the TDD page fails: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
   grep -q 'href="coverage/index.html"' "$stub/site/index.html" 2>/dev/null && grep -q 'href="stats/index.html"' "$stub/site/index.html" &&

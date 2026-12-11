@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # Builds the GitHub Pages site of the develop reports (#771); .github/workflows/reports-pages.yml deploys it.
-# It downloads the newest coverage report (artifact coverage-report of ci.yml) and the newest Newman htmlextra reports
-# (artifact newman-reports of api-tests.yml) from completed push runs on develop, and writes an index.html that links
-# to each. The test results of ci.yml (artifact test-results, a trx and an html file per test project, #1376) get a page,
-# tests/index.html, that lists each test project with its passed, failed and skipped tests from its trx file and links
-# to its html file. A run without the artifact (cancelled, expired) is skipped for the run before it, up to 5 runs back.
-# A missing report is a warning and is named on the index page; with no report at all the script fails, so an empty
-# site is never deployed. Then it writes the stats page into stats/ (tools/ci/stats-pages.sh, #1185) and links it; a
-# stats page that fails is a warning too, named on the index page, and the reports are still deployed. Each link says
-# in a sentence what the report shows, and the develop commit and date it comes from; a report more than 3 days old is
-# marked stale, in words (#1361). The index page has one <main>, a viewport meta and tools/ci/pages.css, the stats
-# page's stylesheet (#1360). Last it writes the TDD page into tdd/ (tools/ci/tdd-pages.sh, #1378: each issue's first red:
-# and green: commit, from the git history, so the checkout needs fetch-depth: 0) and links it; a TDD page that fails is
-# a warning too, named on the index page. The reserve-and-cancel flow's screenshots (artifact browser-flow-screenshots of
-# browser-tests.yml, #1379) come from the newest successful run on develop from its schedule or by hand, never a pull
-# request, and get a page, flow/index.html, with each screenshot in step order, its alt text and caption.
+# It downloads the newest coverage report (artifact coverage-report of ci.yml), the newest test results (artifact
+# test-results of ci.yml, a trx and an html file per test project, #1376) and the newest Newman reports (artifact
+# newman-reports of api-tests.yml, an html and a junit file per collection) from completed push runs on develop, and
+# writes an index.html with one table of the newest result of every test suite: a row per .NET test project, from its
+# trx file, and per Postman collection, from its junit file, with kind, passed, failed, skipped and a link to the
+# suite's report, plus a totals row (#1377). A run without the artifact (cancelled, expired) is skipped for the run
+# before it, up to 5 runs back. A missing report is a warning and is named on the index page; its rows are left out;
+# with no report at all the script fails, so an empty site is never deployed. Then it writes the stats page into
+# stats/ (tools/ci/stats-pages.sh, #1185) and links it; a stats page that fails is a warning too, named on the index
+# page, and the reports are still deployed. Each link says in a sentence what the report shows, and the develop commit
+# and date it comes from; a report more than 3 days old is marked stale, in words (#1361). The index page has one
+# <main>, a viewport meta and tools/ci/pages.css, the stats page's stylesheet (#1360). Last it writes the TDD page into
+# tdd/ (tools/ci/tdd-pages.sh, #1378: each issue's first red: and green: commit, from the git history, so the checkout
+# needs fetch-depth: 0) and links it; a TDD page that fails is a warning too, named on the index page. The
+# reserve-and-cancel flow's screenshots (artifact browser-flow-screenshots of browser-tests.yml, #1379) come from the
+# newest successful run on develop from its schedule or by hand, never a pull request, and get a page, flow/index.html,
+# with each screenshot in step order, its alt text and caption.
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
 #        gh; STATS_PAGES another stats script; TDD_PAGES another TDD page script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
-#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time or jq is missing
+#   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time, or jq or python3 is missing
 set -uo pipefail
 
 gh_cmd=${GH:-gh}
@@ -29,6 +31,7 @@ if [ -z "$repo" ]; then
   exit 2
 fi
 command -v jq >/dev/null || { echo "reports-pages.sh needs jq" >&2; exit 2; }
+command -v python3 >/dev/null || { echo "reports-pages.sh needs python3" >&2; exit 2; }
 
 # Times with jq, not date -d, which BSD date (macOS) doesn't have.
 # seconds <ISO time>: its epoch seconds; fails when it isn't one. stamp <epoch seconds>: "YYYY-MM-DD HH:MM", UTC.
@@ -97,44 +100,74 @@ counter() {
   echo "${value:-0}"
 }
 
-# results_page <run>: writes $site/tests/index.html, one row per test project of the trx files in $site/tests/
-# (skipped: total minus executed, as VSTest counts a skipped test in neither executed nor notExecuted)
-results_page() {
-  local rows="" trx name
-  for trx in "$site"/tests/*.trx; do
-    [ -f "$trx" ] || continue
-    name=$(basename "$trx" .trx)
-    rows="$rows<tr><th scope=\"row\"><a href=\"$name.html\">$name</a></th><td>$(counter passed "$trx")</td><td>$(counter failed "$trx")</td><td>$(($(counter total "$trx") - $(counter executed "$trx")))</td></tr>
+# project_kind <test project>: the kind of a test project, from its name (tests/Directory.Build.props)
+project_kind() {
+  case "$1" in
+    *.IntegrationTests) echo integration ;;
+    *.Browser.Tests) echo end-to-end ;;
+    *) echo unit ;;
+  esac
+}
+
+# junit_suites <folder>: one line per junit xml file: "<suite> <kind> <passed> <failed> <skipped>". The suite is the
+# file name without .xml, which tools/ci/api-tests.sh names after the collection's folder and file; the kind is that
+# folder (services: API, e2e: end-to-end, integration, mocks: mock). Newman writes one <testsuite> per request, under
+# a <testsuites> root; a skipped test is in the skipped attribute, an error counts as a failure.
+junit_suites() {
+  python3 -I - "$1" <<'PY'
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+kinds = {"services": "API", "integration": "integration", "e2e": "end-to-end", "mocks": "mock"}
+folder = sys.argv[1]
+for file_name in sorted(os.listdir(folder)):
+    if not file_name.endswith(".xml"):
+        continue
+    try:
+        root = ET.parse(os.path.join(folder, file_name)).getroot()
+    except ET.ParseError as error:
+        print("::warning::reports-pages: cannot read the junit file %s: %s" % (file_name, error), file=sys.stderr)
+        continue
+    tests = failures = errors = skipped = 0
+    for suite in root.iter():
+        if suite.tag.rsplit("}", 1)[-1] != "testsuite":
+            continue
+        tests += int(suite.get("tests", 0))
+        failures += int(suite.get("failures", 0))
+        errors += int(suite.get("errors", 0))
+        skipped += int(suite.get("skipped", 0))
+    suite = file_name[:-len(".xml")]
+    prefix = suite.split("-", 1)[0]
+    print("\t".join([suite, kinds.get(prefix, prefix), str(tests - failures - errors - skipped),
+                     str(failures + errors), str(skipped)]))
+PY
+}
+
+# add_row <suite> <kind> <passed> <failed> <skipped> <href>: one row of the test results table, and its counts in the
+# totals. A failed count above 0 carries the word "failed", so it is not shown by colour alone (#1377).
+rows=""
+total_passed=0 total_failed=0 total_skipped=0
+add_row() {
+  local failed_cell=$4
+  if [ "$4" -gt 0 ]; then failed_cell="$4 (failed)"; fi
+  rows="$rows<tr><th scope=\"row\"><a href=\"$6\">$1</a></th><td>$2</td><td>$3</td><td>$failed_cell</td><td>$5</td></tr>
 "
-  done
-  cat > "$site/tests/index.html" <<EOF
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FitLife test results from develop</title>
-<style>
-$(cat "$here/pages.css")
-</style></head>
-<body>
-<main>
-<h1>FitLife test results from develop</h1>
-<p>The .NET tests of <a href="$run_url/$1">CI run $1</a>, per test project. Each project's page lists its tests by name. <a href="../index.html">All reports</a></p>
-<table>
-<caption>Tests per test project</caption>
-<thead><tr><th scope="col">Test project</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Skipped</th></tr></thead>
-<tbody>
-$rows</tbody>
-</table>
-</main>
-</body>
-</html>
-EOF
+  total_passed=$((total_passed + $3))
+  total_failed=$((total_failed + $4))
+  total_skipped=$((total_skipped + $5))
 }
 
 if tests_run=$(download ci.yml test-results "$site/tests"); then
-  results_page "${tests_run%% *}"
+  for trx in "$site"/tests/*.trx; do
+    [ -f "$trx" ] || continue
+    name=$(basename "$trx" .trx)
+    # skipped is total minus executed: VSTest counts a skipped test in neither executed nor notExecuted (#1376)
+    add_row "$name" "$(project_kind "$name")" "$(counter passed "$trx")" "$(counter failed "$trx")" \
+      "$(($(counter total "$trx") - $(counter executed "$trx")))" "tests/$name.html"
+  done
   # shellcheck disable=SC2086 # the run's id, sha and date are three words
-  tests="<li><a href=\"tests/index.html\">Test results</a>: the passed, failed and skipped .NET tests of each test project, with a page per project that lists its tests by name. $(origin CI $tests_run)</li>"
+  tests="<li>Test results: the passed, failed and skipped tests of each .NET test project, read from its trx file. $(origin CI $tests_run)</li>"
   found=$((found + 1))
 else
   echo "::warning::reports-pages: no test-results artifact in the last push runs of ci.yml on develop"
@@ -186,18 +219,33 @@ else
 fi
 
 if newman_run=$(download api-tests.yml newman-reports "$site/newman"); then
-  newman=""
-  for report in "$site"/newman/*.html; do
-    [ -f "$report" ] || continue
-    name=$(basename "$report")
-    # shellcheck disable=SC2086 # the run's id, sha and date are three words
-    newman="$newman<li><a href=\"newman/$name\">Newman report ${name%.html}</a>: each request this Postman collection sends to the compose stack and each assertion on the answer, passed or failed (htmlextra). $(origin api-tests $newman_run)</li>
-"
-  done
+  junit_rows=$(junit_suites "$site/newman") ||
+    { echo "::warning::reports-pages: the junit files in the newman-reports artifact could not be read" >&2; junit_rows=""; }
+  while IFS=$'\t' read -r name kind passed failed skipped; do
+    [ -n "$name" ] || continue
+    add_row "$name" "$kind" "$passed" "$failed" "$skipped" "newman/$name.html"
+  done <<< "$junit_rows"
+  # shellcheck disable=SC2086 # the run's id, sha and date are three words
+  newman="<li>Newman collections: each request a Postman collection sends to the compose stack and each assertion on the answer, passed or failed, read from its junit file. $(origin api-tests $newman_run)</li>"
   found=$((found + 1))
 else
   echo "::warning::reports-pages: no newman-reports artifact in the last push runs of api-tests.yml on develop"
   newman="<li>Newman reports: not available</li>"
+fi
+
+if [ -n "$rows" ]; then
+  total_failed_cell=$total_failed
+  if [ "$total_failed" -gt 0 ]; then total_failed_cell="$total_failed (failed)"; fi
+  rows="$rows<tr><th scope=\"row\">Total</th><td></td><td>$total_passed</td><td>$total_failed_cell</td><td>$total_skipped</td></tr>
+"
+  results="<table>
+<caption>Test results from develop: the newest result of every suite</caption>
+<thead><tr><th scope=\"col\">Suite</th><th scope=\"col\">Kind</th><th scope=\"col\">Passed</th><th scope=\"col\">Failed</th><th scope=\"col\">Skipped</th></tr></thead>
+<tbody>
+$rows</tbody>
+</table>"
+else
+  results=""
 fi
 
 if [ "$found" -eq 0 ]; then
@@ -240,6 +288,7 @@ $flow
 $newman$stats
 $tdd
 </ul>
+$results
 </main>
 </body>
 </html>

@@ -3,7 +3,9 @@
 # deploy can land in any Enabled one of AZURE_SUBSCRIPTION_IDS or in one named by hand (#654), and that subscription can
 # turn Warned or PastDue later while the group keeps running and costing.
 #   azure-sweep.sh <AZURE_SUBSCRIPTION_IDS> <resource group> [container group, default fitlife]
-# For each id in the comma-separated list that can still run resources for the logged-in identity (`az account list
+# For each id in the comma-separated list it first logs in with that subscription's own sweep identity
+# (tools/ci/azure-login.sh with the azure-sweep environment's AZURE_CLIENT_IDS, #1387); a subscription with no identity
+# there, or whose identity can't log in, is named and skipped. For each that can still run resources (`az account list
 # --all`: Enabled, Warned or PastDue, so anything but Disabled or Deleted; a deploy picks only Enabled ones), it sets
 # that subscription, reads the group's state and when the last deploy finished, and takes tools/ci/azure-stop-plan.sh's
 # sweep decision: stop the group, or skip it. Each subscription and its decision go to the run log. A Disabled
@@ -25,8 +27,6 @@ if [ -z "$resource_group" ]; then
   echo "::error::No resource group to sweep: set the repository variable AZURE_RESOURCE_GROUP" >&2
   exit 1
 fi
-
-accounts=$(az account list --all --query "[].[id,state]" --output tsv) || exit 1
 
 # sweep_one <subscription>: the decision for the group in that subscription, and the stop when it says so.
 # The state is "Missing" when the group doesn't exist: only az's "not found" answer (ResourceNotFound,
@@ -66,6 +66,14 @@ IFS=, read -ra ids <<<"$list"
 for id in "${ids[@]}"; do
   id=$(tr -d '[:space:]' <<<"$id")
   [ -n "$id" ] || continue
+  # Each subscription with its own sweep identity (#1387): one whose identity is gone with it doesn't block the next
+  login_error=$("$here/azure-login.sh" "$id" 2>&1 >/dev/null)
+  case $? in
+    0) ;;
+    3) echo "::notice title=azure-sweep $id::skip: no identity for this subscription in AZURE_CLIENT_IDS"; continue ;;
+    *) echo "::warning title=azure-sweep $id::skip: the sweep identity can't log in: ${login_error//$'\n'/ }"; continue ;;
+  esac
+  accounts=$(az account list --all --query "[].[id,state]" --output tsv) || { failed=1; continue; }
   state=$(awk -F'\t' -v id="$id" '$1 == id { print $2; exit }' <<<"$accounts")
   case "$state" in
     Disabled | Deleted | '')

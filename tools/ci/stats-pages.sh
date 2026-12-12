@@ -114,8 +114,8 @@ jq -r --rawfile css "$here/pages.css" '
     | if $m >= 60 then "\($m / 60 | floor) h \($m % 60) min" else "\($m) min" end end;
   # bars(title; label key; value key; prefix; label header; value header; every): an inline SVG bar chart in a figure with
   # the title as its caption, each bar with its value as a tooltip, and under it a table of every value, one row per bar,
-  # for a reader who cannot see the chart (#1358). Every `every`-th bar, counted back from the newest, has its label
-  # under it (#1359). A chart whose bars are under 30 units wide is dense: on a phone a value over each bar would overlap
+  # for a reader who cannot see the chart (#1358), with the title as its caption too (#1374). Every `every`-th bar,
+  # counted back from the newest, has its label under it (#1359). A chart whose bars are under 30 units wide is dense: on a phone a value over each bar would overlap
   # the next, so pages.css hides them there, and each stays in the tooltip of its bar and in the table.
   def bars($title; $key; $value; $prefix; $key_header; $value_header; $every):
     . as $items | ([ .[][$value] ] | max) as $max | ($items | length) as $n | (640 / $n | floor) as $w
@@ -131,7 +131,8 @@ jq -r --rawfile css "$here/pages.css" '
                   "<text class=\"x\" x=\"\($i * $w + $w / 2)\" y=\"176\" text-anchor=\"middle\">\($it[$key][5:])</text>" end)
              + "</g>" ] | join(""))
       + "</svg>"
-      + "<details><summary>The values as a table</summary><table><tr><th>\($key_header | esc)</th><th>\($value_header | esc)</th></tr>"
+      + "<details><summary>The values as a table</summary><table><caption>\($title | esc)</caption>"
+      + "<tr><th scope=\"col\">\($key_header | esc)</th><th scope=\"col\">\($value_header | esc)</th></tr>"
       + ([ $items[] | "<tr><td>\(.[$key] | esc)</td><td>\(.[$value])</td></tr>" ] | join(""))
       + "</table></details></figure>";
   # The Markdown a metrics script prints: a table becomes an HTML table with the caption and column headers (#1360), any
@@ -164,7 +165,7 @@ jq -r --rawfile css "$here/pages.css" '
 \(.commits_per_day | bars("Commits per day on develop, the last 28 days"; "day"; "commits"; ""; "Day"; "Commits"; 7))
 <p>The last 28 days (UTC), merge commits included: \([ .commits_per_day[].commits ] | add) commits.</p></section>
 <section><h2>CI on develop</h2>
-<table><tr><th>Since \($ci.since)</th><th>Value</th></tr>
+<table><caption>CI on develop</caption><tr><th scope=\"col\">Since \($ci.since)</th><th scope=\"col\">Value</th></tr>
 <tr><td>Pass rate (passed ÷ ended push runs of ci.yml)</td><td>\(if $ci.runs == 0 then "no runs yet" else "\($ci.pass_rate_percent)% (\($ci.passed) of \($ci.runs) runs)" end)</td></tr>
 <tr><td>Wall time, median of the passed runs</td><td>\($ci.median_wall_time_seconds | duration)</td></tr></table></section>
 <section><h2>Delivery (DORA)</h2>

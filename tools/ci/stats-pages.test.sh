@@ -150,9 +150,9 @@ expect "tables: the PR chart's caption names it" html '<figcaption>Pull requests
 expect "tables: the commits chart's caption names it" html '<figcaption>Commits per day on develop, the last 28 days</figcaption>'
 expect "tables: each chart has a details with its values" [ "$(count '<details><summary>The values as a table</summary>')" -eq 2 ]
 expect "tables: the PR table has one row per week, with the bar's value" \
-  html "<tr><th>Week of</th><th>Pull requests merged</th></tr>$pr_rows</table></details></figure>"
+  html "<tr><th scope=\"col\">Week of</th><th scope=\"col\">Pull requests merged</th></tr>$pr_rows</table></details></figure>"
 expect "tables: the commits table has one row per day, with the bar's value" \
-  html "<tr><th>Day</th><th>Commits</th></tr>$day_rows</table></details></figure>"
+  html "<tr><th scope=\"col\">Day</th><th scope=\"col\">Commits</th></tr>$day_rows</table></details></figure>"
 expect "tables: the week of 30 November is a row with its 2 merged" html '<tr><td>2026-11-30</td><td>2</td></tr>'
 expect "no external requests: every http URL on the page is a link to the repository" \
   bash -c '! grep -oE "https?://[^\"<> ]*" "$1" | grep -vE "^https://github\.com/o/r([/\"]|$)"' _ "$page"
@@ -170,6 +170,15 @@ expect "structure: the DORA table has a caption and column headers with scope" \
   html '<table><caption>Delivery (DORA)</caption><tr><th scope="col">Metric</th><th scope="col">Value</th></tr>'
 expect "structure: the flow table has a caption and column headers with scope" \
   html '<table><caption>Flow per milestone</caption><tr><th scope="col">Milestone</th><th scope="col">Issues closed</th>'
+# Captions on every table (#1374): the two chart tables and the CI table, so the Pages accessibility check passes
+expect "structure: the PR chart's table has the chart's title as caption and column headers with scope" \
+  html '<table><caption>Pull requests merged per week, the last 12 weeks</caption><tr><th scope="col">Week of</th><th scope="col">Pull requests merged</th></tr>'
+expect "structure: the commits chart's table has the chart's title as caption and column headers with scope" \
+  html '<table><caption>Commits per day on develop, the last 28 days</caption><tr><th scope="col">Day</th><th scope="col">Commits</th></tr>'
+expect "structure: the CI table has a caption and column headers with scope" \
+  html '<table><caption>CI on develop</caption><tr><th scope="col">Since '
+expect "structure: every table has a caption" bash -c '[ "$(grep -o "<table>" "$1" | wc -l)" -eq "$(grep -o "<table><caption>" "$1" | wc -l)" ]' _ "$page"
+expect "accessibility: tools/ci/pages-a11y.sh finds nothing on the page" "$here/pages-a11y.sh" "$page"
 expect "no per-person data: no login in data.json" bash -c '! grep -qiE "login|author|user" "$1"' _ "$data"
 
 # 2. A mutation score file (written by a later mutation run, #385)

@@ -55,7 +55,7 @@ try
     WebApplication app = builder.Build();
 
     // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set
-    // here, not in nginx or Caddy, so compose and Azure send the same headers. OnStarting, because the exception
+    // here, not in nginx, so compose and Azure send the same headers. OnStarting, because the exception
     // handler clears the headers before it renders the error page.
     app.Use(async (context, next) =>
     {

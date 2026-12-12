@@ -14,7 +14,8 @@
 #      /api/identity/password-reset and /api/identity/password-reset/confirm ends up in
 #      (#1261: Identity's routing accepts a trailing slash and any letter case) has limit_req (burst ${LOGIN_RATE_BURST}), is routed as /api/identity/ is, and limit_req_status is 429.
 #      No proxy_set_header in it: that would drop the server-level ones
-#   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (Caddy in Azure)
+#   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (the callers inside
+#      the Azure group, such as the member portal and the MCP server)
 #   4. LOGIN_RATE_LIMIT and LOGIN_RATE_BURST are set for the gateway in services.yml, .env.example and containers.bicep
 #   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (all four paths) and that it answers 429
 set -euo pipefail
@@ -120,7 +121,7 @@ else
   fail "the template has no 'limit_req_status 429;'"
 fi
 
-# 3. The client address behind Caddy, trusted only from 127.0.0.1.
+# 3. The client address from X-Forwarded-For, trusted only from 127.0.0.1 (the callers inside the group).
 if grep -qE 'set_real_ip_from[[:space:]]+127\.0\.0\.1;' <<<"$config" && grep -qE 'real_ip_header[[:space:]]+X-Forwarded-For;' <<<"$config"; then
   ok "X-Forwarded-For is the client address, only from 127.0.0.1"
 else

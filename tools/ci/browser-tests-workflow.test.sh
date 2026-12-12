@@ -167,13 +167,24 @@ if on_failure:
           f"the artifact holds the trace.zip and the screenshot from TestResults/ (found {path!r})")
 # The reserve-and-cancel flow's screenshots, for the Pages site (#1379): only when the job passes
 on_success = [step for step in uploads if "success()" in str(step.get("if", ""))]
-check(len(uploads) == 2 and len(on_success) == 1, f"one more artifact is uploaded, when the job passes (found {len(uploads)} uploads)")
+check(len(uploads) == 3 and len(on_success) == 1, f"one more artifact is uploaded, when the job passes (found {len(uploads)} uploads)")
 if on_success:
     upload_with = on_success[0].get("with") or {}
     check(upload_with.get("name") == "browser-flow-screenshots",
           f"the artifact on success is browser-flow-screenshots (found {upload_with.get('name')!r})")
     check(str(upload_with.get("path", "")).strip() == "TestResults/flow-screenshots/",
           f"it holds TestResults/flow-screenshots/, where the flow writes its screenshots (found {upload_with.get('path')!r})")
+
+# The browser tests' own report, for the Pages site (#1383): the trx and html files, whether the job passes or fails
+always = [step for step in uploads if "always()" in str(step.get("if", ""))]
+check(len(always) == 1, f"one artifact is uploaded whether the job passes or fails (found {len(always)})")
+if always:
+    report_with = always[0].get("with") or {}
+    report_path = str(report_with.get("path", ""))
+    check(report_with.get("name") == "browser-test-report",
+          f"that artifact is browser-test-report (found {report_with.get('name')!r})")
+    check("TestResults/browser-tests.trx" in report_path and "TestResults/browser-tests.html" in report_path,
+          f"it holds TestResults/browser-tests.trx and TestResults/browser-tests.html (found {report_path!r})")
 
 check("required" not in (workflow.get("name") or ""), "the workflow is browser-tests, not a required check")
 sys.exit(1 if failures else 0)
@@ -227,6 +238,10 @@ EOF
   grep -q '^pwsh .*playwright.ps1 install-deps chromium' "$log" && pass "the script installs Chromium's system packages (#1380)" || fail "the script installs Chromium's system packages (#1380)"
   grep -q '^dotnet test tests/MemberPortal.Browser.Tests .*FITLIFE_BROWSER_TESTS=1$' "$log" && pass "the tests run with FITLIFE_BROWSER_TESTS=1" || fail "the tests run with FITLIFE_BROWSER_TESTS=1"
   grep -q '^dotnet test .*NUnit.WorkDirectory=.*TestResults' "$log" && pass "traces go to TestResults/" || fail "traces go to TestResults/"
+  # The report for the Pages site (#1383): a trx and an html file in TestResults/, next to the traces
+  grep -q '^dotnet test .*--logger trx;LogFileName=browser-tests.trx .*--logger html;LogFileName=browser-tests.html .*--results-directory .*/TestResults ' "$log" &&
+    pass "the tests write TestResults/browser-tests.trx and TestResults/browser-tests.html" ||
+    fail "the tests write TestResults/browser-tests.trx and TestResults/browser-tests.html"
   [ "$(tail -1 "$log" | cut -d' ' -f1-4)" = "docker compose down -v" ] && pass "the stack is stopped with down -v at the end" || fail "the stack is stopped with down -v at the end"
   [ "$(grep -c '^dotnet test' "$log")" -eq 1 ] && pass "a green run runs the tests once" || fail "a green run runs the tests once"
 

@@ -9,10 +9,10 @@ public static class ClassSessionRowText
 {
     /// <summary>The class type and the start, such as <c>Spinning 03-12-2026 17:30</c>.</summary>
     /// <param name="classTypeName">The class type's name.</param>
-    /// <param name="startsAt">The class session's start, as Booking sends it, with no time zone conversion.</param>
+    /// <param name="startsAt">The class session's start, shown in Danish time (#1336).</param>
     /// <returns>The row text.</returns>
     public static string For(string classTypeName, DateTimeOffset startsAt)
     {
-        return $"{classTypeName} {DanishDateTimeFormat.Format(startsAt.DateTime)}";
+        return $"{classTypeName} {DanishDateTimeFormat.Format(DanishTime.Of(startsAt))}";
     }
 }

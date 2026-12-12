@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using FitLife.Authentication;
+using FitLife.Health;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Components.Shared;
@@ -102,7 +103,7 @@ public partial class StaffClassSessions(IBookingClient bookingClient, TimeProvid
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        Today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        Today = DanishDate.Today(clock);
         PeriodFrom = Today;
         if (DateOnly.TryParse(FromQuery, CultureInfo.InvariantCulture, out DateOnly askedFrom) && askedFrom > Today)
         {

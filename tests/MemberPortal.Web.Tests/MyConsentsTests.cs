@@ -17,8 +17,8 @@ public sealed class MyConsentsTests : BunitContext
 {
     private static readonly Guid Louise = new("77777777-7777-4777-8777-777777777777");
     private static readonly Guid Mette = new("88888888-8888-4888-8888-888888888888");
-    private static readonly DateTimeOffset LouiseStarted = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset MetteStarted = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset LouiseStarted = new(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset MetteStarted = new(2026, 12, 5, 10, 0, 0, TimeSpan.FromHours(1));
 
     private readonly FakeTrainingClient _training = new();
 
@@ -82,8 +82,8 @@ public sealed class MyConsentsTests : BunitContext
         _training.MyPrograms = [Program(Louise, LouiseStarted)];
         _training.Reads =
         [
-            new HealthDataReadResponse(Louise, new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero)),
-            new HealthDataReadResponse(Louise, new DateTimeOffset(2026, 12, 2, 17, 30, 0, TimeSpan.Zero)),
+            new HealthDataReadResponse(Louise, new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.FromHours(1))),
+            new HealthDataReadResponse(Louise, new DateTimeOffset(2026, 12, 2, 17, 30, 0, TimeSpan.FromHours(1))),
         ];
 
         // Act

@@ -262,7 +262,7 @@ public sealed class MyAvailableTimesTests : BunitContext
 
     private static DateTimeOffset At(int hour, int minute)
     {
-        return new DateTimeOffset(2026, 12, 3, hour, minute, 0, TimeSpan.Zero);
+        return new DateTimeOffset(2026, 12, 3, hour, minute, 0, TimeSpan.FromHours(1));
     }
 
     private static void FillIn(IRenderedComponent<MyAvailableTimes> cut, string from, string minutes)

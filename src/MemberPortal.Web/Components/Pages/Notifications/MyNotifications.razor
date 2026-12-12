@@ -23,7 +23,7 @@
                 @foreach (NotificationResponse entry in Entries)
                 {
                     <li class="list-group-item">
-                        <time><DanishDateTime Value="@entry.OccurredAt.DateTime" /></time>
+                        <time><DanishDateTime Value="@DanishTime.Of(entry.OccurredAt)" /></time>
                         @Sender(entry)
                         <span class="notification-text">@entry.Text</span>
                     </li>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using FitLife.Health;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Membership;
@@ -81,7 +82,7 @@ public partial class MembershipFlow(IMembershipClient membership, TimeProvider c
             case "pay":
                 return Line(await membership.PayAsync(CancellationToken.None).ConfigureAwait(false), StatusSentence);
             case "pause":
-                var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+                DateOnly today = DanishDate.Today(clock);
                 var pause = new PauseRequest(today, today.AddDays(PauseDays - 1));
                 return Line(await membership.PauseAsync(pause, CancellationToken.None).ConfigureAwait(false), StatusSentence);
             case "end-pause":

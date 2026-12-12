@@ -26,8 +26,8 @@ public sealed class ConsentPagesTests : IDisposable
     private const string ConsentPage = "/mit-samtykke";
     private static readonly Guid Trainer = new("9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d");
     private static readonly Guid Member = new("11111111-1111-4111-8111-111111111111");
-    private static readonly DateTimeOffset ProgramStarted = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset ReadAt = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset ProgramStarted = new(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset ReadAt = new(2026, 12, 3, 8, 0, 0, TimeSpan.FromHours(1));
 
     private readonly PortalFactory _factory = new();
     private readonly HttpClient _client;

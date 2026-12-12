@@ -13,11 +13,11 @@ namespace MemberPortal.Web.Tests;
 /// buttons of two always-rendered forms; their posts are tested through the real pipeline in the integration tests.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class MyReservationsTests : BunitContext
+public sealed partial class MyReservationsTests : BunitContext
 {
     private static readonly Guid Yoga = new("0b6f5f7e-2f0c-4b8e-9a51-6d2f4c1e7a90");
     private static readonly Guid Spinning = new("1c7a6e8f-3a1d-4c9f-8b62-7e3a5d2f8b01");
-    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.FromHours(1)); // 17:30 Danish time (#1336)
 
     private readonly FakeBookingClient _booking = new();
     private readonly FakeOtherMembersClient _others = new();

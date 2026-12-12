@@ -1,10 +1,11 @@
 using System.Globalization;
+using MemberPortal.Web.Components.Shared;
 
 namespace MemberPortal.Web.Components.Pages.Staff;
 
 /// <summary>
-/// The staff pages' times in one place (#739, #740). Like <c>/hold</c>, a time is shown and entered as Booking's own
-/// offset (UTC), with no time zone conversion: the runtime image has no culture or time zone data.
+/// The staff pages' times in one place (#739, #740). Like <c>/hold</c>, a time is shown and entered in Danish time
+/// (<see cref="DanishTime"/>, #1336); Booking is sent the moment, and sends UTC back.
 /// </summary>
 public static class StaffTime
 {
@@ -13,7 +14,7 @@ public static class StaffTime
     /// <returns>The time in Danish order.</returns>
     public static string InDanish(DateTimeOffset time)
     {
-        return time.ToString("dd-MM-yyyy HH:mm", CultureInfo.InvariantCulture);
+        return DanishTime.Of(time).ToString("dd-MM-yyyy HH:mm", CultureInfo.InvariantCulture);
     }
 
     /// <summary>A class session's start as the list shows it, <c>dd-MM-yyyy HH:mm</c>.</summary>
@@ -29,14 +30,14 @@ public static class StaffTime
     /// <returns>The value.</returns>
     public static string ForInput(DateTimeOffset start)
     {
-        return start.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+        return DanishTime.Of(start).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A time from a <c>datetime-local</c> input, which has no offset, as the time Booking is sent.</summary>
+    /// <summary>A time from a <c>datetime-local</c> input, which has no offset, read as Danish time (#1336).</summary>
     /// <param name="entered">The entered date and time.</param>
-    /// <returns>The same clock time at offset zero.</returns>
+    /// <returns>The moment, with Denmark's offset that day.</returns>
     public static DateTimeOffset ToBooking(DateTime entered)
     {
-        return new DateTimeOffset(DateTime.SpecifyKind(entered, DateTimeKind.Unspecified), TimeSpan.Zero);
+        return DanishTime.FromEntered(entered);
     }
 }

@@ -30,9 +30,9 @@ public sealed class MyNotificationsTests : BunitContext
         _notifications.Entries =
         [
             new NotificationResponse(
-                "notification-1", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero)),
+                "notification-1", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.FromHours(1))),
             new NotificationResponse(
-                "notification-2", "member-1", "ReservationMade", "Din booking er bekræftet.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero)),
+                "notification-2", "member-1", "ReservationMade", "Din booking er bekræftet.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.FromHours(1))),
         ];
 
         // Act
@@ -90,9 +90,9 @@ public sealed class MyNotificationsTests : BunitContext
         _notifications.Entries =
         [
             new NotificationResponse(
-                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), Guid.NewGuid().ToString()),
+                "trainer-notification:1:member-1", "member-1", "TrainerNotification", "Husk vand.", new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.FromHours(1)), Guid.NewGuid().ToString()),
             new NotificationResponse(
-                "notification-2", "member-1", "ReservationMade", "Din booking er bekræftet.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero)),
+                "notification-2", "member-1", "ReservationMade", "Din booking er bekræftet.", new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.FromHours(1))),
         ];
 
         // Act

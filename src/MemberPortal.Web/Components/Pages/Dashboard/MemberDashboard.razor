@@ -29,7 +29,7 @@
                     <h2 class="label">Næste hold</h2>
                     <p class="next-class-type">@next.ClassTypeName</p>
                     <p class="next-class-center">@next.CenterName</p>
-                    <time><DanishDateTime Value="@next.StartsAt.DateTime" /></time>
+                    <time><DanishDateTime Value="@DanishTime.Of(next.StartsAt)" /></time>
                 </section>
             }
 
@@ -62,9 +62,9 @@
                 <ul class="list-unstyled">
                     @foreach (MyReservationResponse reservation in NextReservations)
                     {
-                        @* As Booking sends it, with no time zone conversion (the runtime image has no time zone data) *@
+                        @* In Danish time (#1336) *@
                         <li class="list-group-item">
-                            <time><DanishDateTime Value="@reservation.StartsAt.DateTime" /></time>
+                            <time><DanishDateTime Value="@DanishTime.Of(reservation.StartsAt)" /></time>
                             <span class="what"><strong>@reservation.ClassTypeName</strong>, @reservation.CenterName</span>
                             <span class="chip chip-booked">Tilmeldt</span>
                         </li>

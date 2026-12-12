@@ -21,7 +21,7 @@ public sealed class StaffClassSessionsPeriodTests : BunitContext
     private static readonly Guid Spinning = new("bbbbbbbb-2222-4222-8222-222222222222");
     private static readonly ClassSessionResponse Session = new(
         new Guid("11111111-1111-4111-8111-111111111111"), Aarhus, "FitLife Aarhus", Spinning, "Spinning", "Louise",
-        new DateTimeOffset(2027, 6, 2, 10, 0, 0, TimeSpan.Zero), 60, 20, 12, IsCancelled: false);
+        new DateTimeOffset(2027, 6, 2, 10, 0, 0, TimeSpan.FromHours(2)), 60, 20, 12, IsCancelled: false);
 
     private readonly FakeBookingClient _booking = new();
 
@@ -29,7 +29,7 @@ public sealed class StaffClassSessionsPeriodTests : BunitContext
     {
         Services.AddSingleton<IBookingClient>(_booking);
         Services.AddSingleton<IMembershipClient>(new FakeMembershipClient());
-        Services.AddSingleton<TimeProvider>(new FixedClock(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero)));
+        Services.AddSingleton<TimeProvider>(new FixedClock(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(1))));
         _booking.ClassSessions = [Session];
     }
 

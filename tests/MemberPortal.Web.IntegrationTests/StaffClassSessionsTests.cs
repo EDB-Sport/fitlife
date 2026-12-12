@@ -25,7 +25,7 @@ namespace MemberPortal.Web.IntegrationTests;
 public sealed partial class StaffClassSessionsTests : IDisposable
 {
     private const string Page = "/personale/hold";
-    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.FromHours(1));
     private static readonly ClassSessionResponse First = Session(new Guid("11111111-1111-4111-8111-111111111111"));
     private static readonly ClassSessionResponse Second = Session(new Guid("22222222-2222-4222-8222-222222222222"));
 
@@ -150,7 +150,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(_factory.Booking.Moved, Is.EqualTo(new[] { (Second.Id, new DateTimeOffset(2026, 12, 4, 9, 15, 0, TimeSpan.Zero)) }));
+            Assert.That(_factory.Booking.Moved, Is.EqualTo(new[] { (Second.Id, new DateTimeOffset(2026, 12, 4, 9, 15, 0, TimeSpan.FromHours(1))) }));
             Assert.That(answer, Does.Contain("Holdets starttid er flyttet."));
         });
     }
@@ -311,7 +311,7 @@ public sealed partial class StaffClassSessionsTests : IDisposable
         {
             var claims = new Dictionary<string, object>(StringComparer.Ordinal) { [FitLifeJwt.AccountIdClaim] = Guid.NewGuid().ToString(), [FitLifeJwt.RoleClaim] = new[] { Role } };
             string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor { Claims = claims });
-            return Task.FromResult<TokenResponse?>(new TokenResponse(token, new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
+            return Task.FromResult<TokenResponse?>(new TokenResponse(token, new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.FromHours(1))));
         }
 
         public Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(CancellationToken cancellationToken)

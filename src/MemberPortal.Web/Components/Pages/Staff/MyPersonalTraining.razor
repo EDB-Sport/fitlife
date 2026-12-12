@@ -3,7 +3,7 @@
 @* One time for personal training on /personale/mine-tider (#1144): free, with a button that removes it, or booked, with the member's name *@
 <article class="my-personal-training card">
     <div class="summary">
-        <time>@DanishDateTimeFormat.FormatTime(ClassSession.StartTime.DateTime)</time>
+        <time>@DanishDateTimeFormat.FormatTime(DanishTime.Of(ClassSession.StartTime))</time>
         <span class="what"><strong>@ClassSession.ClassTypeName</strong>, @ClassSession.CenterName</span>
         @if (MemberName is null)
         {

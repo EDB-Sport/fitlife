@@ -61,6 +61,8 @@
 #  22. Glemt adgangskode (#1285, ADR 012): identity-svc sends through Gmail SMTP (smtp.gmail.com, 587, StartTls), logs
 #      in and sends as SMTP_USERNAME, and its Nulstillingslink opens the portal on the public address. The app password
 #      is the @secure() parameter smtpPassword, which only Vault gets (as SMTP_PASSWORD, for its seed script)
+#  23. the ACME directory (ADR 013): Let's Encrypt production when ACME_DIRECTORY_URL is unset or empty (GitHub
+#      passes an unset repository variable as ''), and the directory it names when set, e.g. Let's Encrypt staging
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -81,8 +83,8 @@ else
 fi
 
 # main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG),
-# $3 (MCP_IMAGE_TAG) and $4 (TRAINING_IMAGE_TAG), each left unset when empty, and $5 as PAYMENT_PROVIDER_MOCK_URL, left
-# unset when not given. Made-up secrets, as the file reads them from the environment and doesn't compile without them.
+# $3 (MCP_IMAGE_TAG) and $4 (TRAINING_IMAGE_TAG), each left unset when empty, and $5 as PAYMENT_PROVIDER_MOCK_URL and $6
+# as ACME_DIRECTORY_URL, each left unset when not given. Made-up secrets, as the file reads them from the environment and doesn't compile without them.
 # NotificationService's and TrainingService's database passwords, the three demo passwords and Grafana's admin password
 # differ from the rest, so checks 9, 14, 19 and 21 can tell which secret reaches which setting.
 build_params() {
@@ -97,8 +99,9 @@ build_params() {
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
     export GRAFANA_ADMIN_PASSWORD=made-up-grafana-admin
     export SMTP_USERNAME=made-up-sender@example.com SMTP_PASSWORD=made-up-smtp-app-password
-    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG TRAINING_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL
+    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG TRAINING_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL ACME_DIRECTORY_URL
     if [[ $# -ge 5 ]]; then export PAYMENT_PROVIDER_MOCK_URL=$5; fi
+    if [[ $# -ge 6 ]]; then export ACME_DIRECTORY_URL=$6; fi
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
     if [[ -n $2 ]]; then export NOTIFICATION_IMAGE_TAG=$2; fi
     if [[ -n $3 ]]; then export MCP_IMAGE_TAG=$3; fi
@@ -111,8 +114,9 @@ build_params() {
   )
 }
 build_params "" "" "" "" >"$WORK/params-without-versions.json"
-build_params 1.2.3 4.5.6 7.8.9 6.7.8 https://made-up.mock.pstmn.io >"$WORK/params-with-versions.json"
-build_params "" "" "" "" "" >"$WORK/params-with-empty-mock-url.json"
+build_params 1.2.3 4.5.6 7.8.9 6.7.8 https://made-up.mock.pstmn.io \
+  https://acme-staging-v02.api.letsencrypt.org/directory >"$WORK/params-with-versions.json"
+build_params "" "" "" "" "" "" >"$WORK/params-with-empty-mock-url.json"
 
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
   "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" "$WORK/params-with-empty-mock-url.json" <<'PY'
@@ -1003,6 +1007,18 @@ if holders:
     fail(f"only vault should get the SMTP app password, but {', '.join(holders)} do too")
 else:
     ok("no container but vault gets the SMTP app password")
+
+# 23. The ACME directory (ADR 013). deploy.yml passes the repository variable ACME_DIRECTORY_URL, which GitHub turns into
+#     '' when it isn't set, so unset and empty both mean Let's Encrypt production; a set one (staging) goes through.
+production_directory = "https://acme-v02.api.letsencrypt.org/directory"
+for values_path, case, expected in [(params_without_path, "unset", production_directory),
+                                    (params_empty_mock_path, "empty", production_directory),
+                                    (params_with_path, "set to staging", "https://acme-staging-v02.api.letsencrypt.org/directory")]:
+    got = {v["name"]: v.get("value") for v in containers_for(values_path)["nginx"].get("environmentVariables", [])}.get("ACME_DIRECTORY_URL")
+    if got == expected:
+        ok(f"with ACME_DIRECTORY_URL {case}: nginx orders from {expected}")
+    else:
+        fail(f"with ACME_DIRECTORY_URL {case}: nginx's ACME_DIRECTORY_URL is {got!r}, expected {expected}")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

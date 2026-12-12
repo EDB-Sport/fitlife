@@ -55,8 +55,8 @@ param uiHealthPath string = '/health'
 @description('Nginx image. The same version as the gateway in deploy/compose/services.yml.')
 param nginxImage string = 'nginx:1.30.7-alpine'
 
-@description('ACME directory Nginx orders its certificate from (ADR 013). Let\'s Encrypt production; https://acme-staging-v02.api.letsencrypt.org/directory for a first try.')
-param acmeDirectoryUrl string = 'https://acme-v02.api.letsencrypt.org/directory'
+@description('ACME directory Nginx orders its certificate from (ADR 013). Empty means Let\'s Encrypt production; https://acme-staging-v02.api.letsencrypt.org/directory for a first try.')
+param acmeDirectoryUrl string = ''
 
 @description('MongoDB image. The same version as deploy/compose/infrastructure.yml.')
 param mongoImage string = 'mongo:8.0.38'
@@ -167,6 +167,8 @@ param paymentProviderBaseUrl string
 
 // Nginx's ACME module keeps its account key and Let's Encrypt certificate here, so a restart doesn't order a new one (ADR 013).
 var acmeShareName = 'acme-data'
+// An empty acmeDirectoryUrl (an unset repository variable in deploy.yml) means Let's Encrypt production.
+var acmeDirectory = empty(acmeDirectoryUrl) ? 'https://acme-v02.api.letsencrypt.org/directory' : acmeDirectoryUrl
 // Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
 var lokiShareName = 'loki-data'
 var grafanaShareName = 'grafana-data'
@@ -197,7 +199,7 @@ module containers 'modules/containers.bicep' = {
     dnsNameLabel: dnsNameLabel
     storageAccountName: storageAccountName
     acmeShareName: acmeShareName
-    acmeDirectoryUrl: acmeDirectoryUrl
+    acmeDirectoryUrl: acmeDirectory
     lokiShareName: lokiShareName
     grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername

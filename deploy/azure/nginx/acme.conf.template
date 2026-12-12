@@ -3,7 +3,7 @@
 # (deploy/azure/modules/containers.bicep). Compose has neither file, so it stays plain HTTP on 80.
 # The module reaches the ACME server through the resolver in default.conf.template (http level).
 acme_issuer letsencrypt {
-    uri         ${ACME_DIRECTORY_URL};  # Let's Encrypt production; its staging directory for a first try (main.bicep)
+    uri         ${ACME_DIRECTORY_URL};  # Let's Encrypt production, or its staging directory: the repository variable ACME_DIRECTORY_URL
     challenge   tls-alpn-01;            # validated inside the TLS handshake on 443, so no public port 80
     state_path  /var/cache/nginx/acme;  # on the acme-data share: the account key and certificate survive a stop (#650)
     accept_terms_of_service;

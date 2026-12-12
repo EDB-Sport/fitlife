@@ -166,6 +166,7 @@ jobs:
           SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
+          ACME_DIRECTORY_URL: ${{ vars.ACME_DIRECTORY_URL }}
         run: |
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -192,6 +193,7 @@ jobs:
           SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
+          ACME_DIRECTORY_URL: ${{ vars.ACME_DIRECTORY_URL }}
         run: |
           set -euo pipefail
           outputs="$(az deployment group create \
@@ -202,7 +204,7 @@ jobs:
             --output json)"
           echo "public_url=$(jq -r .publicUrl.value <<< "$outputs")" >> "$GITHUB_OUTPUT"
 
-      # Caddy asks Let's Encrypt for a certificate on the first start, which takes a moment.
+      # Nginx asks Let's Encrypt for a certificate on the first start, which takes a moment.
       # The wait is shared with azure-power.yml: tools/ci/wait-for-health.sh (#278).
       - name: Wait for HTTPS
         env:

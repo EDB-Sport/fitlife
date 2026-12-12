@@ -75,7 +75,8 @@ jobs:
               ;;
           esac
 
-      # A stopped group takes a moment to start, and Caddy asks Let's Encrypt for a certificate then.
+      # A stopped group takes a moment to start, and Nginx asks Let's Encrypt for a certificate then
+      # if it has none stored yet (its ACME module keeps it on the acme-data share, ADR 013).
       # The wait is shared with deploy.yml: tools/ci/wait-for-health.sh.
       - name: Wait for HTTPS
         if: inputs.action == 'start'

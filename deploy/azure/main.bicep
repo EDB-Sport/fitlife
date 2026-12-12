@@ -1,10 +1,10 @@
 // FitLife production on Azure Container Instances (docs/TECHNICAL_REFERENCE.md section 9a, issues #10 and #23).
-// One container group: Caddy (HTTPS) -> Nginx -> the services and the member portal, with MongoDB, RabbitMQ
+// One container group: Nginx (HTTPS on 443, ADR 013) -> the services and the member portal, with MongoDB, RabbitMQ
 // and Vault next to them, and Loki and Grafana (#277) for the logs, Grafana at /grafana/.
 // Deploy: see deploy/azure/README.md. Values for production are in main.bicepparam.
 targetScope = 'resourceGroup'
 
-metadata description = 'FitLife production: one container group with Caddy, Nginx, the services and UIs, MongoDB, RabbitMQ, Vault, Loki and Grafana.'
+metadata description = 'FitLife production: one container group with Nginx (HTTPS), the services and UIs, MongoDB, RabbitMQ, Vault, Loki and Grafana.'
 
 @description('Azure region for every resource.')
 param location string = resourceGroup().location
@@ -55,8 +55,8 @@ param uiHealthPath string = '/health'
 @description('Nginx image. The same version as the gateway in deploy/compose/services.yml.')
 param nginxImage string = 'nginx:1.30.7-alpine'
 
-@description('Caddy image, the HTTPS sidecar in front of Nginx.')
-param caddyImage string = 'caddy:2.11.9-alpine'
+@description('ACME directory Nginx orders its certificate from (ADR 013). Empty means Let\'s Encrypt production; https://acme-staging-v02.api.letsencrypt.org/directory for a first try.')
+param acmeDirectoryUrl string = ''
 
 @description('MongoDB image. The same version as deploy/compose/infrastructure.yml.')
 param mongoImage string = 'mongo:8.0.38'
@@ -165,8 +165,10 @@ param smtpPassword string
 @description('Address of the mock that stands in for the payment provider, which Membership charges (#762). Empty: Membership gets no address and the monthly charge stays off.')
 param paymentProviderBaseUrl string
 
-// Caddy keeps its Let's Encrypt certificate here, so a restart doesn't request a new one.
-var caddyShareName = 'caddy-data'
+// Nginx's ACME module keeps its account key and Let's Encrypt certificate here, so a restart doesn't order a new one (ADR 013).
+var acmeShareName = 'acme-data'
+// An empty acmeDirectoryUrl (an unset repository variable in deploy.yml) means Let's Encrypt production.
+var acmeDirectory = empty(acmeDirectoryUrl) ? 'https://acme-v02.api.letsencrypt.org/directory' : acmeDirectoryUrl
 // Loki's chunks and index, and Grafana's database (users, alert state), so a restart keeps them (#277).
 var lokiShareName = 'loki-data'
 var grafanaShareName = 'grafana-data'
@@ -179,7 +181,7 @@ module storage 'modules/storage.bicep' = {
     location: location
     storageAccountName: storageAccountName
     shareNames: [
-      caddyShareName
+      acmeShareName
       lokiShareName
       grafanaShareName
     ]
@@ -196,7 +198,8 @@ module containers 'modules/containers.bicep' = {
     location: location
     dnsNameLabel: dnsNameLabel
     storageAccountName: storageAccountName
-    caddyShareName: caddyShareName
+    acmeShareName: acmeShareName
+    acmeDirectoryUrl: acmeDirectory
     lokiShareName: lokiShareName
     grafanaShareName: grafanaShareName
     dockerHubUsername: dockerHubUsername
@@ -209,7 +212,6 @@ module containers 'modules/containers.bicep' = {
     uiImage: '${uiImage}:${uiImageTag}'
     uiHealthPath: uiHealthPath
     nginxImage: nginxImage
-    caddyImage: caddyImage
     mongoImage: mongoImage
     rabbitmqImage: rabbitmqImage
     vaultImage: vaultImage

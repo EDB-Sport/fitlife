@@ -36,6 +36,10 @@ param smtpPassword = readEnvironmentVariable('SMTP_PASSWORD')
 // PAYMENT_PROVIDER_MOCK_URL (deploy.yml). Without it Membership gets no address and the monthly charge stays off.
 param paymentProviderBaseUrl = readEnvironmentVariable('PAYMENT_PROVIDER_MOCK_URL', '')
 
+// The ACME directory Nginx orders its certificate from (ADR 013): the repository variable ACME_DIRECTORY_URL (deploy.yml).
+// Unset or empty means Let's Encrypt production; set it to Let's Encrypt staging for a first try.
+param acmeDirectoryUrl = readEnvironmentVariable('ACME_DIRECTORY_URL', '')
+
 // The services in the group. One image tag per service, never latest: deploy.yml sets each from the newest
 // <prefix>/v* release tag (tools/ci/deploy-versions.sh). A further service is one more entry.
 param services = [

@@ -1,0 +1,53 @@
+# The ACME check (#1392, ADR 013): the Azure gateway's TLS (deploy/azure/nginx/*.template) against Pebble, Let's
+# Encrypt's test server, so the templates, the load_module command and the TLS-ALPN-01 challenge are proven without Azure.
+# deploy/azure/acme-tls.test.sh starts it, checks it and removes it. By hand, from this folder:
+#   docker compose -p fitlife-acme-check up -d && docker compose -p fitlife-acme-check logs -f gateway
+#   docker compose -p fitlife-acme-check down -v
+name: fitlife-acme-check
+
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: ["-config", "/config/pebble-config.json"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"      # validate at once, not after a random wait
+      PEBBLE_WFE_NONCEREJECT: "0" # no made-up bad nonces
+    volumes:
+      - ./pebble-config.json:/config/pebble-config.json:ro
+      # An empty named volume gets the image's /test/certs, so the gateway can read Pebble's test CA from it.
+      - pebble-certs:/test/certs
+
+  gateway:
+    image: nginx:1.30.7-alpine
+    # The nginx container's command in deploy/azure/modules/containers.bicep, word for word (topology.test.sh checks it).
+    entrypoint: ["/docker-entrypoint.sh", "nginx", "-g", "daemon off; load_module modules/ngx_http_acme_module.so;"]
+    command: []
+    depends_on: [pebble]
+    networks:
+      default:
+        aliases: [gateway.fitlife.test] # the name Pebble validates and issues the certificate for
+    environment:
+      SITE_ADDRESS: gateway.fitlife.test
+      ACME_DIRECTORY_URL: https://pebble:14000/dir
+      NGINX_RESOLVER: 127.0.0.11 # Docker's DNS, which knows pebble
+      BOOKING_URL: http://127.0.0.1:5001
+      MEMBERSHIP_URL: http://127.0.0.1:5002
+      IDENTITY_URL: http://127.0.0.1:5003
+      NOTIFICATION_URL: http://127.0.0.1:5004
+      TRAINING_URL: http://127.0.0.1:5006
+      MCP_SERVER_URL: http://127.0.0.1:5005
+      MEMBER_PORTAL_URL: http://127.0.0.1:5101
+      GRAFANA_URL: http://127.0.0.1:3000
+      LOGIN_RATE_LIMIT: 10r/m
+      LOGIN_RATE_BURST: "10"
+    volumes:
+      - ../../compose/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../nginx/acme.conf.template:/etc/nginx/templates/acme.conf.template:ro
+      - ../nginx/tls.listen.template:/etc/nginx/templates/tls.listen.template:ro
+      - ./trust-pebble.sh:/docker-entrypoint.d/05-trust-pebble.sh:ro
+      - pebble-certs:/pebble-certs:ro
+      - acme-state:/var/cache/nginx/acme # in Azure: the acme-data share
+
+volumes:
+  pebble-certs:
+  acme-state:

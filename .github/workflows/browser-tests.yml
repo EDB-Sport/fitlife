@@ -76,6 +76,17 @@ jobs:
             TestResults/**/trace.zip
             TestResults/**/*.png
           if-no-files-found: ignore
+      # The tests' own report, a trx and an html file (#1383), for the Pages site: tools/ci/reports-pages.sh links it
+      # from the newest completed run on develop, a failed one included, so a failed night shows its failures.
+      - name: Upload the test report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-report
+          path: |
+            TestResults/browser-tests.trx
+            TestResults/browser-tests.html
+          if-no-files-found: warn
       # The reserve-and-cancel flow's 5 viewport screenshots (#1379), for the Pages site: tools/ci/reports-pages.sh
       # takes them from the newest successful run on develop. Only when the job passes.
       - name: Upload the flow screenshots

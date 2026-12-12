@@ -16,7 +16,9 @@
 # needs fetch-depth: 0) and links it; a TDD page that fails is a warning too, named on the index page. The
 # reserve-and-cancel flow's screenshots (artifact browser-flow-screenshots of browser-tests.yml, #1379) come from the
 # newest successful run on develop from its schedule or by hand, never a pull request, and get a page, flow/index.html,
-# with each screenshot in step order, its alt text and caption.
+# with each screenshot in step order, its alt text and caption. The browser tests' own report (artifact
+# browser-test-report, a trx and an html file, #1383) comes from the newest completed run on develop from its schedule or
+# by hand, a failed one included, and is linked from the index and the flow page; a missing one is a warning.
 # Usage: REPO=<owner/name> tools/ci/reports-pages.sh   (SITE names the output folder, default site; GH names another
 #        gh; STATS_PAGES another stats script; TDD_PAGES another TDD page script; NOW fixes the time, e.g. 2026-12-10T12:00:00Z). Tests: reports-pages.test.sh
 #   exit 0  site written; 1  no report found (gh failing included); 2  REPO is missing, NOW is not a time, or jq or python3 is missing
@@ -43,16 +45,17 @@ else
   now=$(jq -n 'now | floor')
 fi
 
-# download <workflow file> <artifact> <folder> [<events>]: prints "<run id> <head sha> <created at>" of the run the
-# artifact came from; non-zero when none has it. Without <events>, completed push runs; with them (e.g. "schedule
-# workflow_dispatch"), successful runs of those events, so a pull request's run never reaches the public site.
+# download <workflow file> <artifact> <folder> [<events> [<status>]]: prints "<run id> <head sha> <created at>" of the
+# run the artifact came from; non-zero when none has it. Without <events>, completed push runs; with them (e.g.
+# "schedule workflow_dispatch"), runs of those events with <status> (default success), so a pull request's run never
+# reaches the public site.
 download() {
   local runs id sha created event
   if [ -z "${4:-}" ]; then
     runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -e push -s completed -L 5 --json databaseId,headSha,createdAt \
       --jq '.[] | "\(.databaseId) \(.headSha) \(.createdAt) push"')
   else
-    runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -s success -L 5 --json databaseId,headSha,createdAt,event \
+    runs=$("$gh_cmd" run list -R "$repo" -w "$1" -b develop -s "${5:-success}" -L 5 --json databaseId,headSha,createdAt,event \
       --jq '.[] | "\(.databaseId) \(.headSha) \(.createdAt) \(.event)"')
   fi || { echo "::warning::reports-pages: could not list the runs of $1" >&2; return 1; }
   while read -r id sha created event; do
@@ -201,11 +204,25 @@ $(cat "$here/pages.css")
 <p>A made-up member the test registered logs in, books a seat on a class session the test scheduled, sees it on Mine
 hold and cancels it. The screenshots are from <a href="$run_url/$1">browser-tests run $1</a> of develop commit
 <a href="https://github.com/$repo/commit/$2">${2:0:7}</a>, $(stamp "$created_s") UTC. <a href="../index.html">All reports</a></p>
-$figures</main>
+$flow_report$figures</main>
 </body>
 </html>
 EOF
 }
+
+# The browser tests' own report (#1383), before the flow page, which links it too
+if report_run=$(download browser-tests.yml browser-test-report "$site/browser-tests" "schedule workflow_dispatch" completed); then
+  # shellcheck disable=SC2086 # the run's id, sha and date are three words
+  report_origin=$(origin browser-tests $report_run)
+  report="<li><a href=\"browser-tests/browser-tests.html\">Browser test report</a>: each end-to-end test the nightly browser test runs in Chromium against the compose stack, passed, failed or skipped (dotnet test's html report, and <a href=\"browser-tests/browser-tests.trx\">its trx file</a>). A failed run's report is shown too. $report_origin</li>"
+  flow_report="<p>Every browser test of the newest browser-tests run on develop, passed or failed: <a href=\"../browser-tests/browser-tests.html\">the browser test report</a>. $report_origin</p>
+"
+  found=$((found + 1))
+else
+  echo "::warning::reports-pages: no browser-test-report artifact in the last completed browser-tests.yml runs on develop"
+  report="<li>Browser test report: not available</li>"
+  flow_report=""
+fi
 
 if flow_run=$(download browser-tests.yml browser-flow-screenshots "$site/flow" "schedule workflow_dispatch"); then
   # shellcheck disable=SC2086 # the run's id, sha and date are three words
@@ -285,6 +302,7 @@ $(cat "$here/pages.css")
 $coverage
 $tests
 $flow
+$report
 $newman$stats
 $tdd
 </ul>
@@ -293,4 +311,4 @@ $results
 </body>
 </html>
 EOF
-echo "reports-pages: site written to $site/ ($found of 4 reports)"
+echo "reports-pages: site written to $site/ ($found of 5 reports)"

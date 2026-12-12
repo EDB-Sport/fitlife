@@ -1,9 +1,10 @@
-// The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
+// The container group: every container shares one localhost, and only Nginx's 443 is public (section 9a).
+// Nginx terminates TLS with its ACME module (ADR 013); :80 is the gateway inside the group.
 //
-//   internet --443--> caddy --:80--> nginx --:5001..5004, :5006--> service --> mongodb :27017, rabbitmq :5672, vault :8200
-//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
-//                                          --:5101----> member portal
-//                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
+//   internet --443--> nginx --:5001..5004, :5006--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                           --:5005----> mcp server --> nginx :80 (Booking's class schedule)
+//                           --:5101----> member portal
+//                           --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
 
 @description('Azure region.')
 param location string
@@ -14,8 +15,11 @@ param dnsNameLabel string
 @description('Storage account that holds the file shares.')
 param storageAccountName string
 
-@description('File share for Caddy\'s certificates.')
-param caddyShareName string
+@description('File share for Nginx\'s ACME state: the account key and the certificate (ADR 013).')
+param acmeShareName string
+
+@description('ACME directory Nginx orders the certificate from: Let\'s Encrypt production, or its staging directory for a first try.')
+param acmeDirectoryUrl string
 
 @description('File share for Loki\'s chunks and index.')
 param lokiShareName string
@@ -53,9 +57,6 @@ param uiHealthPath string
 
 @description('Nginx image with its tag.')
 param nginxImage string
-
-@description('Caddy image with its tag.')
-param caddyImage string
 
 @description('MongoDB image with its tag.')
 param mongoImage string
@@ -146,7 +147,7 @@ param paymentProviderBaseUrl string
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
-var caddyHttpPort = 8081 // Caddy's plain-HTTP listener, moved off 80 because Nginx has it. Not public.
+var acmeStatePath = '/var/cache/nginx/acme' // `state_path` in deploy/azure/nginx/acme.conf.template
 var servicePorts = {
   booking: 5001
   membership: 5002
@@ -391,59 +392,33 @@ func commandProbe(command string[], initialDelaySeconds int) object => {
 // until it has a release.
 var containerDefinitions = [
   {
-    name: 'caddy'
-    properties: {
-      image: caddyImage
-      resources: smallContainer
-      ports: [
-        {
-          port: 443
-          protocol: 'TCP'
-        }
-      ]
-      environmentVariables: [
-        // Read by deploy/azure/caddy/Caddyfile.
-        {
-          name: 'SITE_ADDRESS'
-          value: fqdn
-        }
-        {
-          name: 'GATEWAY_PORT'
-          value: string(gatewayPort)
-        }
-        {
-          name: 'CADDY_HTTP_PORT'
-          value: string(caddyHttpPort)
-        }
-      ]
-      volumeMounts: [
-        {
-          name: 'caddyfile'
-          mountPath: '/etc/caddy' // the image's default command reads /etc/caddy/Caddyfile
-          readOnly: true
-        }
-        {
-          name: 'caddy-data'
-          mountPath: '/data'
-        }
-      ]
-      // Caddy's admin API, which only listens on localhost inside the container.
-      livenessProbe: commandProbe(['wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/'], 10)
-      readinessProbe: commandProbe(['wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/'], 5)
-    }
-  }
-  {
     name: 'nginx'
     properties: {
       image: nginxImage
+      // ACI's command replaces the image's entrypoint, so it calls /docker-entrypoint.sh, which renders the templates.
+      // load_module is only allowed at the top of nginx.conf, so the ACME module is loaded through -g (ADR 013).
+      command: ['/docker-entrypoint.sh', 'nginx', '-g', 'daemon off; load_module modules/ngx_http_acme_module.so;']
       resources: smallContainer
       ports: [
         {
           port: gatewayPort
           protocol: 'TCP'
         }
+        {
+          port: 443 // `listen 443 ssl` in deploy/azure/nginx/tls.listen.template: the group's only public port
+          protocol: 'TCP'
+        }
       ]
       environmentVariables: [
+        // Read by deploy/azure/nginx/*.template: the name the certificate is for, and where it is ordered.
+        {
+          name: 'SITE_ADDRESS'
+          value: fqdn
+        }
+        {
+          name: 'ACME_DIRECTORY_URL'
+          value: acmeDirectoryUrl
+        }
         // Rendered into the shared template by the image's envsubst at start, like in compose.
         // A route whose app isn't in the group yet answers 502.
         {
@@ -498,6 +473,11 @@ var containerDefinitions = [
           name: 'nginx-templates'
           mountPath: '/etc/nginx/templates'
           readOnly: true
+        }
+        {
+          // The account key and the certificate survive a stop, so a start orders no new one (#650).
+          name: 'acme-data'
+          mountPath: acmeStatePath
         }
       ]
       livenessProbe: healthProbe('/health', gatewayPort, 10)
@@ -921,16 +901,12 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
     containers: concat(filter(containerDefinitions, c => includeMemberPortal || c.name != 'member-portal'), serviceContainers)
     volumes: [
       {
-        // One source for the gateway config: the compose template, mounted as a file.
+        // One source for the gateway config: the compose template, mounted as a file, plus Azure's TLS (ADR 013).
         name: 'nginx-templates'
         secret: {
           'default.conf.template': loadFileAsBase64('../../compose/nginx/default.conf.template')
-        }
-      }
-      {
-        name: 'caddyfile'
-        secret: {
-          Caddyfile: loadFileAsBase64('../caddy/Caddyfile')
+          'acme.conf.template': loadFileAsBase64('../nginx/acme.conf.template')
+          'tls.listen.template': loadFileAsBase64('../nginx/tls.listen.template')
         }
       }
       {
@@ -988,9 +964,9 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
-        name: 'caddy-data'
+        name: 'acme-data'
         azureFile: {
-          shareName: caddyShareName
+          shareName: acmeShareName
           storageAccountName: storageAccount.name
           storageAccountKey: storageAccount.listKeys().keys[0].value
         }

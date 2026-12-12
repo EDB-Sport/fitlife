@@ -7,12 +7,13 @@
 # Needs bash, git, python3 and the Bicep CLI (`az bicep install`, or BICEP=<path to bicep>).
 #
 # Checks:
-#   1. the group holds Caddy, Nginx, MongoDB, RabbitMQ and Vault, and only Caddy has a public port (443)
+#   1. the group holds Nginx, MongoDB, RabbitMQ and Vault and no Caddy, and only Nginx has a public port (443). Nginx's
+#      command renders the templates and loads the ACME module (ADR 013), word for word as deploy/azure/acme-check runs it
 #   2. restartPolicy Always, and a liveness and a readiness probe on every container
 #   3. the CPU and memory requests fit the container-group limit (LIMIT_CPU, LIMIT_MEMORY_GB below),
 #      and memory is in 0.1 GB steps, the only amounts ACI accepts
 #   4. every secret is a secure parameter and reaches containers as secureValue, never as value
-#   5. Caddy, Loki and Grafana keep their data on Azure Files shares. MongoDB keeps /data/db on an emptyDir in the
+#   5. Nginx (its ACME state, at acme.conf.template's state_path), Loki and Grafana keep their data on Azure Files shares. MongoDB keeps /data/db on an emptyDir in the
 #      group (#650), so the storage account has no mongodb-data share, and MongoDB, RabbitMQ and Vault mount no share
 #   6. MongoDB's init script and Vault's start and seed scripts are the compose files, so there is one source
 #   7. every service reads its secret from Vault in the group (#17): its address on localhost, the token as
@@ -336,19 +337,37 @@ def environment(container_name):
     return {v["name"]: v for v in containers.get(container_name, {}).get("environmentVariables", [])}
 
 # 1. Containers and the one public port.
-for name in ["caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"]:
+for name in ["nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"]:
     if name in containers:
         ok(f"container {name}")
     else:
         fail(f"no container {name} in the group")
+if "caddy" in containers:
+    fail("the group still has a caddy container: Nginx terminates TLS itself (ADR 013)")
+else:
+    ok("no caddy container")
 public_ports = [p["port"] for p in properties.get("ipAddress", {}).get("ports", [])]
 if public_ports == [443]:
     ok("only 443 is public")
 else:
     fail(f"public ports are {public_ports}, expected only 443")
-for name, container in containers.items():
-    if name != "caddy" and any(p.get("port") == 443 for p in container.get("ports", [])):
-        fail(f"{name} claims port 443, which belongs to Caddy")
+holds_443 = sorted(name for name, container in containers.items() if any(p.get("port") == 443 for p in container.get("ports", [])))
+if holds_443 == ["nginx"]:
+    ok("nginx holds 443")
+else:
+    fail(f"443 should be nginx's alone, but is held by {holds_443}")
+# ACI's command replaces the image's entrypoint: it has to call /docker-entrypoint.sh (the templates) and load the module.
+nginx_command = ["/docker-entrypoint.sh", "nginx", "-g", "daemon off; load_module modules/ngx_http_acme_module.so;"]
+if (containers.get("nginx") or {}).get("command") == nginx_command:
+    ok("nginx's command renders the templates and loads the ACME module")
+else:
+    fail(f"nginx's command is {(containers.get('nginx') or {}).get('command')}, expected {nginx_command}")
+with open(os.path.join(root, "deploy/azure/acme-check/compose.yaml"), encoding="utf-8") as check_file:
+    check_entrypoint = re.search(r"^    entrypoint: (\[.*\])", check_file.read(), re.M)
+if check_entrypoint and json.loads(check_entrypoint.group(1)) == nginx_command:
+    ok("deploy/azure/acme-check runs the gateway with the same command")
+else:
+    fail("deploy/azure/acme-check/compose.yaml's gateway entrypoint differs from nginx's command in containers.bicep")
 
 # 2. Restart policy and probes.
 if properties.get("restartPolicy") == "Always":
@@ -404,7 +423,10 @@ if len(failures) == failures_before:
 volumes = {v["name"]: v for v in properties.get("volumes", [])}
 def mounts(container_name):
     return {m["name"]: m["mountPath"] for m in containers.get(container_name, {}).get("volumeMounts", [])}
-for container_name, path in [("caddy", "/data"), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
+with open(os.path.join(root, "deploy/azure/nginx/acme.conf.template"), encoding="utf-8") as acme_file:
+    state_path = re.search(r"^\s*state_path\s+(\S+);", acme_file.read(), re.M)
+state_path = state_path.group(1) if state_path else "(no state_path in acme.conf.template)"
+for container_name, path in [("nginx", state_path), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
     share = next((v for v, p in mounts(container_name).items() if p == path), None)
     if share and "azureFile" in volumes.get(share, {}):
         ok(f"{container_name} keeps {path} on the Azure Files share {share}")
@@ -426,10 +448,10 @@ share_names = []
 for name in main_resources["storage"]["properties"]["parameters"]["shareNames"]["value"]:
     match = re.fullmatch(r"\[variables\('([^']+)'\)\]", name)
     share_names.append(main.get("variables", {})[match.group(1)] if match else name)
-if "mongodb-data" in share_names:
-    fail(f"modules/storage.bicep still creates the share mongodb-data: {share_names}")
+if sorted(share_names) == ["acme-data", "grafana-data", "loki-data"]:
+    ok(f"the storage account has only the shares {', '.join(share_names)} (no mongodb-data, no caddy-data)")
 else:
-    ok(f"the storage account has no MongoDB share, only {', '.join(share_names)}")
+    fail(f"modules/storage.bicep should create acme-data, loki-data and grafana-data, got {share_names}")
 
 # 6. One source for the scripts: the secret volumes hold the compose files byte for byte.
 def secret_files(container_name):
@@ -457,7 +479,7 @@ for container_name, wanted in expected.items():
 
 # 7. Every service reads its secret from Vault in the group (#17): the address on the group's localhost,
 #    the token as a secureValue. Compose gives it the same settings (deploy/compose/services.yml).
-infrastructure = {"caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"}
+infrastructure = {"nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"}
 reads_no_secret = {"member-portal", "mcp-server"}  # channels: no database, no secret (deploy/compose/services.yml)
 for name, container in containers.items():
     if name in infrastructure or name in reads_no_secret:
@@ -676,14 +698,32 @@ for name, _, _ in SERVICES.values():
     else:
         ok(f"{name} has the settings of its compose block")
 
-# 13. Nginx renders its template with envsubst from its own environment: every ${...} needs a value.
-with open(os.path.join(root, "deploy/compose/nginx/default.conf.template"), encoding="utf-8") as template_file:
-    template_variables = sorted(set(re.findall(r"\$\{(\w+)\}", template_file.read())))
+# 13. Nginx renders its templates with envsubst from its own environment: every ${...} needs a value. The templates
+#     are the compose gateway template and Azure's TLS (ADR 013), mounted byte for byte.
+nginx_templates = {"default.conf.template": "deploy/compose/nginx/default.conf.template",
+                   "acme.conf.template": "deploy/azure/nginx/acme.conf.template",
+                   "tls.listen.template": "deploy/azure/nginx/tls.listen.template"}
+template_variables = set()
+mounted = secret_files("nginx")
+for file_name, source in nginx_templates.items():
+    with open(os.path.join(root, source), "rb") as template_file:
+        source_bytes = template_file.read()
+    template_variables |= set(re.findall(r"\$\{(\w+)\}", source_bytes.decode("utf-8")))
+    content = mounted.get(f"/etc/nginx/templates/{file_name}")
+    if content and not content.startswith("[") and base64.b64decode(content) == source_bytes:
+        ok(f"nginx: /etc/nginx/templates/{file_name} is {source}")
+    else:
+        fail(f"nginx: /etc/nginx/templates/{file_name} isn't mounted from {source}")
+template_variables = sorted(template_variables)
 no_value = [name for name in template_variables if not nginx.get(name)]
 if no_value:
     fail(f"the Nginx container has no value for {', '.join(no_value)}")
 else:
-    ok(f"the Nginx container has a value for all {len(template_variables)} variables of the template")
+    ok(f"the Nginx container has a value for all {len(template_variables)} variables of its templates")
+if nginx.get("SITE_ADDRESS") == "edb-fitlife.switzerlandnorth.azurecontainer.io":
+    ok("nginx orders the certificate for the group's FQDN")
+else:
+    fail(f"nginx's SITE_ADDRESS is {nginx.get('SITE_ADDRESS')}, expected the group's FQDN")
 
 # 14. The demo accounts' passwords: each from its own secret, and none of the made-up ones of .env.example.
 identity = environment("identity-svc")

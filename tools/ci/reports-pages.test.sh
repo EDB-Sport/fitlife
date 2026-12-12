@@ -7,7 +7,7 @@
 # page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has one
 # table with every test suite's newest result: each test project from its trx file (test-results, #1376) and each Newman
 # collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report; a missing artifact
-# leaves its rows out and is named on the index (#1377). The flow screenshots page: #1379.
+# leaves its rows out and is named on the index (#1377). The flow screenshots page: #1379. The browser test report: #1383.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -307,6 +307,9 @@ EOF
     grep '../browser-tests/browser-tests.html' "$flow" | grep -q '2026-12-11 02:55' &&
     pass "the flow page links the browser test report, with its own run and date" ||
     { fail "the flow page links the browser test report, with its own run and date"; test_report_tail page "$(cat "$flow" 2>/dev/null)"; }
+  a11y_out=$(tools/ci/pages-a11y.sh "$index" "$flow" 2>&1) &&
+    pass "the index and the flow page, with the browser test report's lines, pass tools/ci/pages-a11y.sh (#1363)" ||
+    { fail "the index and the flow page, with the browser test report's lines, pass tools/ci/pages-a11y.sh (#1363)"; test_report_tail a11y "$a11y_out"; }
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 

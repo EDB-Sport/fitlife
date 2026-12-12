@@ -6,7 +6,8 @@
 # Playwright package version; the compose stack always stopped; the `.env` it creates raises the log-in burst, so the
 # flows' log-ins don't get 429 (#964); the .debs the system packages install downloads are cached and put back into
 # apt's archive directory, so a slow apt mirror isn't on the nightly's path (#1380); a passing job uploads the
-# reserve-and-cancel flow's screenshots as browser-flow-screenshots, for the Pages site (#1379).
+# reserve-and-cancel flow's screenshots as browser-flow-screenshots, for the Pages site (#1379); every job, passing or
+# failing, uploads the tests' trx and html report as browser-test-report (#1383).
 # Usage: tools/ci/browser-tests-workflow.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3

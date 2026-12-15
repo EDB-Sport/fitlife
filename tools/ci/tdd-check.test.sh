@@ -666,6 +666,48 @@ git -C "$repo" mv tests/CalculatorTests.cs tests/CalcTests.cs
 commit "$repo" "move the test file"
 expect_tdd_listing "a moved test file still lists the tests (#1223)" pass "$repo" ran
 
+# The base's list run does not audit packages (#1393): an advisory published after the base was merged fails
+# its restore (NU1903 as an error), and the PR that fixes it could then never prove its test count. The PR's own
+# list run still audits, as the required restore job does. The fixture's "vulnerable" file stands in for a
+# package with an advisory, and list-audited.sh for a restore that audits unless -p:NuGetAudit=false is passed.
+audited_fixture() {
+  local repo; repo=$(fixture)
+  cat > "$repo/list-audited.sh" <<'EOF'
+#!/usr/bin/env bash
+if [ -f vulnerable ] && [[ " $* " != *" -p:NuGetAudit=false "* ]]; then
+  echo "error NU1903: Warning As Error: Package 'Vulnerable' 1.0.0 has a known high severity vulnerability"; exit 1
+fi
+exec bash run-tests.sh --list-tests "$@"
+EOF
+  echo "$repo"
+}
+expect_audited() { # expect_audited <description> <pass|fail> <repo> [text the output must contain]
+  local out status
+  out=$(cd "$3" && BASE_SHA=$(git rev-parse HEAD^) TEST_CMD="bash run-tests.sh" LIST_CMD="bash list-audited.sh" "$check" 2>&1)
+  status=$?
+  if { [ "$2" = pass ] && [ "$status" -eq 0 ]; } || { [ "$2" = fail ] && [ "$status" -ne 0 ] && grep -qF -- "${4:-}" <<<"$out"; }; then
+    pass "$1"
+  else
+    fail "$1: expected $2${4:+ with '$4'}, got exit $status"
+    echo "$out" | sed 's/^/      /'
+  fi
+}
+
+repo=$(audited_fixture)
+touch "$repo/vulnerable"
+commit "$repo" "base with a package an advisory now flags"
+git -C "$repo" rm --quiet vulnerable
+echo '// a note' >> "$repo/tests/CalculatorTests.cs"
+commit "$repo" "pin the package past the advisory"
+expect_audited "a PR that fixes a package the base's audit fails on still lists the base's tests (#1393)" pass "$repo"
+
+repo=$(audited_fixture)
+commit "$repo" "base"
+touch "$repo/vulnerable"
+echo '// a note' >> "$repo/tests/CalculatorTests.cs"
+commit "$repo" "add a package an advisory flags"
+expect_audited "the PR's own list run still audits its packages (#1393)" fail "$repo" "could not be listed in the PR"
+
 # 4g. Check 4 runs the suite only on base (#1225): the required `test` job already proves the head green, so
 # tdd-check runs TEST_CMD once, in the base copy, and never in the PR's own checkout.
 # head_runs <repo>: how many TEST_CMD runs had the PR's checkout as their directory, and how many in all.

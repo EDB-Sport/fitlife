@@ -6,6 +6,7 @@ using MemberPortal.Web;
 using MemberPortal.Web.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Components;
+using MemberPortal.Web.Components.Pages.Training;
 using MemberPortal.Web.DevTools;
 using NLog;
 using NLog.Web;
@@ -54,7 +55,7 @@ try
     WebApplication app = builder.Build();
 
     // Against clickjacking and MIME sniffing, on every answer including the 404s and the error page (#1036). Set
-    // here, not in nginx or Caddy, so compose and Azure send the same headers. OnStarting, because the exception
+    // here, not in nginx, so compose and Azure send the same headers. OnStarting, because the exception
     // handler clears the headers before it renders the error page.
     app.Use(async (context, next) =>
     {
@@ -114,6 +115,9 @@ try
 
     // The member's page moved to /mine-hold (#1104): the old address redirects, query string and all, so old links and
     // bookmarks keep working. The page itself no longer answers the old address, so the two can't both match it.
+    // The member's file of all their træningsdata and helbredsdata (#1114)
+    app.MapMyTrainingDataExport();
+
     app.MapGet(PortalRoutes.MyHoldBefore, (HttpContext context) => Results.LocalRedirect(PortalRoutes.MyHold + context.Request.QueryString.Value));
 
     // The smoke collection's report that `docker compose run --rm newman` writes (#724). Under /status, so the

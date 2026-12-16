@@ -9,7 +9,7 @@ namespace MembershipService.Tests;
 
 /// <summary>
 /// Pausing a membership and ending the pause early (UC6, #248): the handlers find the membership through the token's
-/// account, call the root with today's UTC date and save only a change.
+/// account, call the root with today's Danish date (#1295) and save only a change.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // fresh mocks for every test
 public sealed class PauseHandlerTests
@@ -110,17 +110,19 @@ public sealed class PauseHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_TodayIsTheUtcDate_APauseFromTodayIsAccepted()
+    public async Task HandleAsync_TodayIsTheDanishDate_APauseFromTheDanishMonthStartsThisMonth()
     {
-        // Arrange: 23:30 UTC on 24 Nov is already 25 Nov in Denmark, but "today" is the UTC date
+        // Arrange: 23:30 UTC on 30 Nov is already 1 Dec in Denmark, and "today" is the Danish date (#1295), so December
+        // is this month, not next month (#1108)
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero));
         var handler = new PauseMembershipHandler(_members.Object, _memberships.Object, _clock);
 
         // Act
         MembershipCommandResult<PauseResult> result = await handler.HandleAsync(
-            new PauseMembershipCommand(AccountId, Today, new DateOnly(2026, 12, 31)), CancellationToken.None);
+            new PauseMembershipCommand(AccountId, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), CancellationToken.None);
 
         // Assert
-        Assert.That(result.Result, Is.EqualTo(PauseResult.Paused));
+        Assert.That(result.Result, Is.EqualTo(PauseResult.PauseStartsThisMonth));
     }
 
     [Test]

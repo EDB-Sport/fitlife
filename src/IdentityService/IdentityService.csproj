@@ -20,6 +20,8 @@
     <PackageReference Include="NLog.Targets.Loki" />
     <!-- Used only in IdentityService.Repositories (TEAM001) -->
     <PackageReference Include="MongoDB.Driver" />
+    <!-- Sends the Nulstillingslink e-mail over SMTP (ADR 012) -->
+    <PackageReference Include="MailKit" />
   </ItemGroup>
 
   <ItemGroup>

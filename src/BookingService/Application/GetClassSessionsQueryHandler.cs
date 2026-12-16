@@ -1,4 +1,5 @@
 using BookingService.Domain;
+using FitLife.Health;
 
 namespace BookingService.Application;
 
@@ -33,7 +34,7 @@ public sealed class GetClassSessionsQueryHandler
     {
         ArgumentNullException.ThrowIfNull(query);
         DateTimeOffset now = _clock.GetUtcNow();
-        DateOnly firstDay = query.From ?? DateOnly.FromDateTime(now.UtcDateTime);
+        DateOnly firstDay = query.From ?? DanishDate.Today(_clock);
         DateOnly lastDay = query.To ?? firstDay.AddDays(DaysInTheReservationWindow - 1);
         if (lastDay < firstDay)
         {
@@ -71,9 +72,9 @@ public sealed class GetClassSessionsQueryHandler
 
     private static int DaysInTheReservationWindow => (int)ClassSession.HowFarAheadMembersCanReserve.TotalDays;
 
-    // The window's days are UTC days: the portal shows a class session's start as Booking sends it, so its days are these
+    // The window's days are Danish days (#1296), from Danish midnight to Danish midnight, as the portal shows them
     private static DateTimeOffset DayStart(DateOnly day)
     {
-        return new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        return DanishDate.StartOf(day);
     }
 }

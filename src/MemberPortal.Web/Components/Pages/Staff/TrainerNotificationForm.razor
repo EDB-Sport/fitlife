@@ -1,0 +1,32 @@
+<section id="send-notification" class="card mb-4">
+    <div class="card-body">
+        <h2>@StaffTexts.SendNotificationHeading</h2>
+
+        @if (ConfirmationSentence is not null)
+        {
+            <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+        }
+
+        @if (ErrorSentence is not null)
+        {
+            <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+        }
+
+        <EditForm Model="Fields" FormName="@FormName" OnValidSubmit="SendAsync" method="post" class="send-notification">
+            <DataAnnotationsValidator />
+            <FormField Id="notification-member" Label="@StaffTexts.NotificationRecipientLabel" For="() => Fields.MemberId">
+                <InputSelect id="notification-member" class="form-select" @bind-Value="Fields.MemberId">
+                    <option value="">@StaffTexts.AllActiveMembers</option>
+                    @foreach ((Guid memberId, string name) in Members)
+                    {
+                        <option value="@memberId">@name</option>
+                    }
+                </InputSelect>
+            </FormField>
+            <FormField Id="notification-text" Label="@StaffTexts.NotificationTextLabel" For="() => Fields.Text">
+                <InputTextArea id="notification-text" class="form-control" rows="3" maxlength="@TextMaxLength" @bind-Value="Fields.Text" />
+            </FormField>
+            <button type="submit" class="btn btn-primary">@StaffTexts.SendNotification</button>
+        </EditForm>
+    </div>
+</section>

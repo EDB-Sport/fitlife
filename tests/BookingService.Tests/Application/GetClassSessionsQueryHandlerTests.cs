@@ -6,7 +6,7 @@ using Moq;
 
 namespace BookingService.Tests.Application;
 
-/// <summary>The class schedule: a window of days, today and the next 27 unless the caller names them (#254, #1205).</summary>
+/// <summary>The class schedule: a window of Danish days, today and the next 27 unless the caller names them (#254, #1205, #1296).</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class GetClassSessionsQueryHandlerTests
 {
@@ -51,9 +51,25 @@ public sealed class GetClassSessionsQueryHandlerTests
         await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
 
         // Assert: from today's start, which is before now, so from just after now (a class session starting this instant
-        // is not upcoming); to the start of the 28th day
+        // is not upcoming); to the start of the 28th day, Danish midnight (#1296)
         _classSessions.Verify(
-            repository => repository.ListInWindowAsync(null, null, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero), It.IsAny<CancellationToken>()),
+            repository => repository.ListInWindowAsync(null, null, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.FromHours(1)), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WithoutAWindowAfterDanishMidnight_TodayIsTheDanishDate()
+    {
+        // Arrange: 23:30 UTC on 30 Nov is 00:30 on 1 Dec in Denmark, so today is 1 Dec (#1296)
+        _clock.SetUtcNow(new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero));
+        Stored();
+
+        // Act
+        await Handler().Handle(new GetClassSessionsQuery(CenterId: null), CancellationToken.None).ConfigureAwait(false);
+
+        // Assert: 28 Danish days from 1 Dec, so to the start of 29 Dec in Denmark
+        _classSessions.Verify(
+            repository => repository.ListInWindowAsync(null, null, It.IsAny<DateTimeOffset>(), new DateTimeOffset(2026, 12, 29, 0, 0, 0, TimeSpan.FromHours(1)), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -66,13 +82,13 @@ public sealed class GetClassSessionsQueryHandlerTests
         // Act
         await Handler().Handle(new GetClassSessionsQuery(CenterId: null, From: new DateOnly(2026, 12, 4), To: new DateOnly(2026, 12, 6)), CancellationToken.None).ConfigureAwait(false);
 
-        // Assert: midnight to midnight, the last day included
+        // Assert: Danish midnight to Danish midnight, the last day included (#1296)
         _classSessions.Verify(
             repository => repository.ListInWindowAsync(
                 null,
                 null,
-                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero),
-                new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.FromHours(1)),
+                new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.FromHours(1)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -91,8 +107,8 @@ public sealed class GetClassSessionsQueryHandlerTests
             repository => repository.ListInWindowAsync(
                 null,
                 null,
-                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero),
-                new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.FromHours(1)),
+                new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.FromHours(1)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -134,7 +150,7 @@ public sealed class GetClassSessionsQueryHandlerTests
 
         // Assert
         _classSessions.Verify(
-            repository => repository.ListInWindowAsync(null, Yoga.Id, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero), It.IsAny<CancellationToken>()),
+            repository => repository.ListInWindowAsync(null, Yoga.Id, Now.AddMilliseconds(1), new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.FromHours(1)), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

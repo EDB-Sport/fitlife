@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Acceptance check for #366, #1195 and #1261: the gateway limits log-ins (POST /api/identity/tokens) per client address,
-# and, with the same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess the
-# current password. Both with or without a trailing slash, in any letter case (#1261).
+# Acceptance check for #366, #1195, #1261 and #1097: the gateway limits log-ins (POST /api/identity/tokens) per client
+# address, and, with the same zone, password changes (PUT /api/identity/accounts/me/password, #1195), so they can't guess
+# the current password, and password resets (POST /api/identity/password-reset and /password-reset/confirm, #1097), so
+# they can't send mails or guess tokens without limit. Each with or without a trailing slash, in any letter case (#1261).
 #
 # Run it from anywhere in the repo:  deploy/compose/gateway-rate-limit.test.sh
 # It only reads files. `nginx -t` on the rendered template is deploy-check's step 3 (tools/ci/deploy-check.sh),
@@ -9,12 +10,14 @@
 #
 # Checks:
 #   1. the template has a limit_req_zone keyed on $binary_remote_addr, with ${LOGIN_RATE_LIMIT} as its rate
-#   2. the location that each spelling of /api/identity/tokens and /api/identity/accounts/me/password ends up in
+#   2. the location that each spelling of /api/identity/tokens, /api/identity/accounts/me/password,
+#      /api/identity/password-reset and /api/identity/password-reset/confirm ends up in
 #      (#1261: Identity's routing accepts a trailing slash and any letter case) has limit_req (burst ${LOGIN_RATE_BURST}), is routed as /api/identity/ is, and limit_req_status is 429.
 #      No proxy_set_header in it: that would drop the server-level ones
-#   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (Caddy in Azure)
+#   3. Nginx takes the client address from X-Forwarded-For only from 127.0.0.1 (the callers inside
+#      the Azure group, such as the member portal and the MCP server)
 #   4. LOGIN_RATE_LIMIT and LOGIN_RATE_BURST are set for the gateway in services.yml, .env.example and containers.bicep
-#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (both paths) and that it answers 429
+#   5. deploy/compose/README.md and deploy/azure/README.md say what is limited (all four paths) and that it answers 429
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -82,10 +85,14 @@ else
   fail 'the template has no "limit_req_zone $binary_remote_addr zone=login:<n>m rate=${LOGIN_RATE_LIMIT};"'
 fi
 
-# 2. The location of every spelling of the log-in path (#366) and the password change path (#1195).
+# 2. The location of every spelling of the log-in path (#366), the password change path (#1195) and the password
+#    reset paths (#1097).
 for path in /api/identity/tokens /api/identity/tokens/ /api/identity/Tokens /api/identity/TOKENS/ \
   /api/identity/accounts/me/password /api/identity/accounts/me/password/ \
-  /api/identity/Accounts/Me/Password /api/identity/ACCOUNTS/ME/PASSWORD/; do
+  /api/identity/Accounts/Me/Password /api/identity/ACCOUNTS/ME/PASSWORD/ \
+  /api/identity/password-reset /api/identity/password-reset/ /api/identity/Password-Reset /api/identity/PASSWORD-RESET/ \
+  /api/identity/password-reset/confirm /api/identity/password-reset/confirm/ \
+  /api/identity/Password-Reset/Confirm /api/identity/PASSWORD-RESET/CONFIRM/; do
   picked=$(location_for "$path")
   body=$(location_body "$picked")
   if [[ -z $body ]]; then
@@ -114,7 +121,7 @@ else
   fail "the template has no 'limit_req_status 429;'"
 fi
 
-# 3. The client address behind Caddy, trusted only from 127.0.0.1.
+# 3. The client address from X-Forwarded-For, trusted only from 127.0.0.1 (the callers inside the group).
 if grep -qE 'set_real_ip_from[[:space:]]+127\.0\.0\.1;' <<<"$config" && grep -qE 'real_ip_header[[:space:]]+X-Forwarded-For;' <<<"$config"; then
   ok "X-Forwarded-For is the client address, only from 127.0.0.1"
 else
@@ -136,6 +143,7 @@ done
 for readme in deploy/compose/README.md deploy/azure/README.md; do
   has "$readme says log-in is limited and answers 429" "$ROOT/$readme" '/api/identity/tokens.*429|429.*/api/identity/tokens'
   has "$readme says the password change is limited too" "$ROOT/$readme" '/api/identity/tokens.*/api/identity/accounts/me/password'
+  has "$readme says the password reset is limited too" "$ROOT/$readme" '/api/identity/tokens.*/api/identity/password-reset`.*/api/identity/password-reset/confirm'
 done
 
 if ((failures > 0)); then

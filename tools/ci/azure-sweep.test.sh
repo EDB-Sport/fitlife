@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests tools/ci/azure-sweep.sh (issues #651, #918): the sweep checks the container group in every Enabled subscription of
-# AZURE_SUBSCRIPTION_IDS, with tools/ci/azure-stop-plan.sh's decision for each, and names each subscription and its
-# decision in the run log. Each case runs the script with a stub `az` and a stub `date`, so no Azure is needed. The
+# Tests tools/ci/azure-sweep.sh (issues #651, #918, #1387): the sweep checks the container group in every Enabled subscription
+# of AZURE_SUBSCRIPTION_IDS, logged in with that subscription's own sweep identity, with tools/ci/azure-stop-plan.sh's
+# decision for each. Each case runs the script with stub `az`, `curl` and `date`, so no Azure is needed. The
 # workflow never runs on a PR, so this test is the proof of the loop.
 # Usage: tools/ci/azure-sweep.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
@@ -15,7 +15,8 @@ failures=0
 
 [ -f "$script" ] || { echo "FAIL  $script is missing"; exit 1; }
 
-# Stub az. `az account list` prints $FAKE_ACCOUNTS (id<TAB>state lines). `az account set` makes a subscription the
+# Stub curl: GitHub's token answer. Stub az: `az login … --username <client> …` is logged to $FAKE/logins and fails for a
+# client id in $FAKE_LOGIN_FAILS. `az account list` prints $FAKE_ACCOUNTS (id<TAB>state lines). `az account set` makes a subscription the
 # current one, and every other answer is that subscription's: $FAKE/<id>.state is the group's state (no file: the group
 # is missing, so `az container show` fails), $FAKE/<id>.finished the last deploy's timestamp, $FAKE/<id>.broken makes
 # its deployment list fail, $FAKE/<id>.denied makes `az container show` fail with an authorization error (#947). Every call is logged to $FAKE/calls; a stop as "stop <id> <resource group> <group>".
@@ -25,6 +26,9 @@ cat > "$work/bin/az" <<'EOF'
 echo "az $*" >> "$FAKE/calls"
 current=$(cat "$FAKE/current" 2>/dev/null)
 case "$1 $2" in
+  "login --service-principal")
+    client=$(sed -n 's/.*--username \([^ ]*\).*/\1/p' <<<"$*"); echo "$client" >> "$FAKE/logins"
+    [[ " ${FAKE_LOGIN_FAILS:-} " != *" $client "* ]] || { echo "ERROR: AADSTS700016: $client not found" >&2; exit 1; } ;;
   "account list") printf '%b' "$FAKE_ACCOUNTS" ;;
   "account set") echo "$4" > "$FAKE/current" ;;
   "container show") [ ! -f "$FAKE/$current.denied" ] || { echo "ERROR: (AuthorizationFailed) The client does not have authorization" >&2; exit 1; }
@@ -44,18 +48,28 @@ case "$1" in
   *) echo "2026-12-01T12:17:00Z" ;;
 esac
 EOF
-chmod +x "$work/bin/az" "$work/bin/date"
+cat > "$work/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+echo '{"value":"github-token"}'
+EOF
+chmod +x "$work/bin/az" "$work/bin/date" "$work/bin/curl"
 
 now=1764591420
 a=00000000-0000-0000-0000-00000000000a
 b=00000000-0000-0000-0000-00000000000b
 c=00000000-0000-0000-0000-00000000000c
+ca=11111111-0000-0000-0000-00000000000a
+cb=22222222-0000-0000-0000-00000000000b
+cc=33333333-0000-0000-0000-00000000000c
 
-# run <case name> <AZURE_SUBSCRIPTION_IDS> <accounts>: output in $out, exit code in $status, stub files in $FAKE
+# run <case name> <AZURE_SUBSCRIPTION_IDS> <accounts> [VAR=value...]: output in $out, exit code in $status, stub files in $FAKE
 run() {
   FAKE="$work/$1"
   mkdir -p "$FAKE"
-  out=$(FAKE="$FAKE" FAKE_ACCOUNTS="$3" FAKE_NOW="$now" PATH="$work/bin:$PATH" "$script" "$2" rg-fitlife 2>&1)
+  rm -f "$FAKE/logins"
+  out=$(env FAKE="$FAKE" FAKE_ACCOUNTS="$3" FAKE_NOW="$now" PATH="$work/bin:$PATH" AZURE_CLIENT_IDS="$a=$ca,$b=$cb,$c=$cc" \
+    AZURE_TENANT_ID=tenant ACTIONS_ID_TOKEN_REQUEST_URL="https://token.example/?x=1" ACTIONS_ID_TOKEN_REQUEST_TOKEN=t \
+    "${@:4}" "$script" "$2" rg-fitlife 2>&1)
   status=$?
 }
 # expect_sweep <label> <command...>: a case, with the run's output and the stub's calls under a failure
@@ -126,6 +140,27 @@ expect_sweep "a group the identity can't read fails the run" bash -c '[ "$1" -ne
 expect_sweep "the failure names the subscription whose group it can't read" says "::error title=azure-sweep $a::"
 expect_sweep "the group it can't read isn't taken as Missing" bash -c '! grep -qF "azure-sweep $1::skip: the container group is Missing" <<<"$2"' _ "$a" "$out"
 expect_sweep "the next subscription is still swept after a group it can't read" stopped "$b"
+
+# Each subscription is swept with its own sweep identity, so one that is gone can't block the others (#1387)
+run own "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+echo Running > "$FAKE/$a.state"; echo Running > "$FAKE/$b.state"
+run own "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+expect_sweep "each subscription is swept after a log-in with its own identity" \
+  bash -c '[ "$(tr "\n" " " < "$1")" = "$2 $3 " ]' _ "$FAKE/logins" "$ca" "$cb"
+run nologin "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+echo Running > "$FAKE/$b.state"
+run nologin "$a,$b" "$a\tEnabled\n$b\tEnabled\n" FAKE_LOGIN_FAILS="$ca"
+expect_sweep "a subscription whose identity can't log in is named and skipped" says "azure-sweep $a::skip: the sweep identity can't log in"
+expect_sweep "the next subscription is still swept after a failed log-in" stopped "$b"
+expect_sweep "a failed log-in doesn't fail the run when another subscription was checked" bash -c '[ "$1" -eq 0 ]' _ "$status"
+run unmapped "$a,$b" "$a\tEnabled\n$b\tEnabled\n"
+echo Running > "$FAKE/$b.state"
+run unmapped "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CLIENT_IDS="$b=$cb"
+expect_sweep "a subscription with no sweep identity in AZURE_CLIENT_IDS is named and skipped" \
+  says "azure-sweep $a::skip: no identity for this subscription in AZURE_CLIENT_IDS"
+expect_sweep "the mapped subscription is still swept" stopped "$b"
+run nonelogin "$a" "$a\tEnabled\n" FAKE_LOGIN_FAILS="$ca"
+expect_sweep "no subscription checked because every log-in failed is an error" bash -c '[ "$1" -ne 0 ]' _ "$status"
 
 # Nothing to sweep is an error, so a wrong variable or identity shows as a red run
 run empty "" ""

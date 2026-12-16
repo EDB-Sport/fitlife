@@ -419,6 +419,103 @@
         ]
       }
     },
+    "/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "PasswordResetConfirm"
+        ],
+        "summary": "Sets a new password with the token of a Nulstillingslink. A link sets a password once, within its hour.",
+        "requestBody": {
+          "description": "Stops the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is set: the next log-in takes the new one."
+          },
+          "400": {
+            "description": "Nothing changed: no link has the token (UnknownLink), it was used (LinkAlreadyUsed), its hour is over (LinkExpired), or the new password is shorter than 8 characters (PasswordTooShort, and the link can still be used). Also when a field is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "UnknownLink",
+                            "LinkAlreadyUsed",
+                            "LinkExpired",
+                            "PasswordTooShort"
+                          ],
+                          "type": "string",
+                          "description": "What went wrong, for a client to switch on. The title is for a person and may change."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/password-reset": {
+      "post": {
+        "tags": [
+          "PasswordReset"
+        ],
+        "summary": "Mails a Nulstillingslink, valid for one hour, when an account has the address. The answer is the same whether or not one\nhas, and it doesn't wait for the mail, so nobody can find out who is a member from what it says or how long it takes.",
+        "requestBody": {
+          "description": "The e-mail address.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePasswordResetLinkRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePasswordResetLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Taken: a link is mailed if an account has the address."
+          },
+          "400": {
+            "description": "The body has no e-mail address.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tokens": {
       "post": {
         "tags": [
@@ -551,6 +648,19 @@
         },
         "description": "A person asks for an account."
       },
+      "CreatePasswordResetLinkRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address they gave. The answer is the same whether or not an account has it."
+          }
+        },
+        "description": "Glemt adgangskode (#1097): a person asks for a Nulstillingslink to the e-mail address of their account."
+      },
       "LogInRequest": {
         "required": [
           "email",
@@ -606,6 +716,24 @@
             ]
           }
         }
+      },
+      "ResetPasswordRequest": {
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the link in the e-mail."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "At least 8 characters, the rule of `POST /accounts`. Only its hash is stored."
+          }
+        },
+        "description": "A person sets a new password with the token of a Nulstillingslink (#1097)."
       },
       "TokenResponse": {
         "required": [
@@ -695,6 +823,12 @@
     },
     {
       "name": "GetAccounts"
+    },
+    {
+      "name": "PasswordResetConfirm"
+    },
+    {
+      "name": "PasswordReset"
     },
     {
       "name": "Tokens"

@@ -69,21 +69,19 @@ check("secrets.AZURE_SUBSCRIPTION_ID" not in sweep_text,
       "it reads no AZURE_SUBSCRIPTION_ID secret: the subscriptions are AZURE_SUBSCRIPTION_IDS (#918)")
 
 steps = job.get("steps") or []
-login = step_named(steps, "Log in to Azure")
-deploy_steps = next(iter((deploy.get("jobs") or {}).values()), {}).get("steps") or []
-deploy_login = step_named(deploy_steps, "Log in to Azure")
-check(re.fullmatch(r"azure/login@[0-9a-f]{40}", str(login.get("uses", ""))) is not None
-      and login.get("uses") == deploy_login.get("uses"),
-      "it logs in with the same azure/login as deploy.yml, pinned to a full commit SHA")
-check((login.get("with") or {}).get("allow-no-subscriptions") is True and "subscription-id" not in (login.get("with") or {}),
-      "the log-in names no subscription: the sweep sets each one in turn (#918)")
+check(not any(str(step.get("uses", "")).startswith("azure/login") for step in steps)
+      and "secrets.AZURE_CLIENT_ID " not in sweep_text and "secrets.AZURE_CLIENT_ID}" not in sweep_text,
+      "no azure/login with one identity: the sweep logs in to each subscription with its own sweep identity (#1387)")
 
 stop = step_named(steps, "Stop the container group")
 run = str(stop.get("run", ""))
 check(run.strip() == 'tools/ci/azure-sweep.sh "$AZURE_SUBSCRIPTION_IDS" "$RESOURCE_GROUP" "$CONTAINER_GROUP"',
       "the step runs tools/ci/azure-sweep.sh: the loop over the subscriptions, with azure-stop-plan.sh's decision for each")
-check((stop.get("env") or {}).get("AZURE_SUBSCRIPTION_IDS") == "${{ vars.AZURE_SUBSCRIPTION_IDS }}",
-      "it sweeps the subscriptions of the repository variable AZURE_SUBSCRIPTION_IDS, as deploy.yml deploys to (#918)")
+check((stop.get("env") or {}) == {"AZURE_SUBSCRIPTION_IDS": "${{ vars.AZURE_SUBSCRIPTION_IDS }}",
+                                  "AZURE_CLIENT_IDS": "${{ vars.AZURE_CLIENT_IDS }}",
+                                  "AZURE_TENANT_ID": "${{ secrets.AZURE_TENANT_ID }}"},
+      "it sweeps the subscriptions of AZURE_SUBSCRIPTION_IDS, as deploy.yml deploys to (#918), each with the sweep "
+      "identity the azure-sweep environment's AZURE_CLIENT_IDS maps to it (#1387)")
 
 sys.exit(1 if failures else 0)
 PY

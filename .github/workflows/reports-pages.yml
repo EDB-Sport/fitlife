@@ -1,14 +1,17 @@
 # Publishes the coverage report and the Newman htmlextra reports of develop on GitHub Pages (#771), for the exam demo:
 # https://edb-sport.github.io/fitlife/ , with the team stats page https://edb-sport.github.io/fitlife/stats/ (#1185,
-# tools/ci/stats-pages.sh), which the nightly schedule keeps current on days without a push to develop.
-# It runs after a push run of CI or api-tests on develop has completed, so it adds no time to the PR checks and is not
-# a required check. It takes the reports those runs uploaded as artifacts (tools/ci/reports-pages.sh) instead of
-# running the tests again. workflow_run takes this file and the script from the default branch, develop.
+# tools/ci/stats-pages.sh), which the nightly schedule keeps current on days without a push to develop, and the TDD page
+# https://edb-sport.github.io/fitlife/tdd/ (#1378, tools/ci/tdd-pages.sh), and the reserve-and-cancel flow's
+# screenshots https://edb-sport.github.io/fitlife/flow/ (#1379).
+# It runs after a push run of CI or api-tests on develop has completed, and after a browser-tests run on develop from its
+# nightly schedule (02:43, after this file's 02:30) or by hand, so the screenshots show the same night. It adds no time
+# to the PR checks and is not a required check. It takes the reports those runs uploaded as artifacts
+# (tools/ci/reports-pages.sh) instead of running the tests again. workflow_run takes this file and the script from the default branch, develop.
 name: reports-pages
 
 on:
   workflow_run:
-    workflows: [CI, api-tests]
+    workflows: [CI, api-tests, browser-tests]
     types: [completed]
     branches: [develop]
   schedule:
@@ -24,7 +27,12 @@ concurrency:
 jobs:
   pages-build:
     # A pull request from a branch named develop is not a push to develop. A scheduled run has no workflow_run.
-    if: github.event_name == 'schedule' || github.event.workflow_run.event == 'push'
+    # browser-tests never runs on push but nightly or by hand, so those two count too; a pull request never does (#1379).
+    if: >-
+      github.event_name == 'schedule'
+      || github.event.workflow_run.event == 'push'
+      || github.event.workflow_run.event == 'schedule'
+      || github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -36,11 +44,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the whole history: the TDD page reads every red: and green: commit (#1378)
       - name: Download the newest develop reports and write the index page
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: tools/ci/reports-pages.sh
+      # The accessibility check of both pages (#1363): axe-core and our own rules, tools/ci/pages-a11y.sh. A finding is
+      # shown on this run but does not stop the deploy; making it required is a proposal to the group.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Check the pages' accessibility (axe-core, one main, table captions)
+        run: |
+          tools/ci/pages-a11y.sh site/index.html site/stats/index.html ||
+            echo "::warning::pages-a11y: the pages have accessibility findings (above); the site is still deployed"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

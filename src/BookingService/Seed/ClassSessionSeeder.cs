@@ -1,6 +1,7 @@
 using BookingService.Application;
 using BookingService.Domain;
 using BookingService.Models;
+using FitLife.Health;
 
 namespace BookingService.Seed;
 
@@ -111,7 +112,7 @@ public sealed partial class ClassSessionSeeder : BackgroundService
         }
 
         IClassSessionRepository repository = scope.ServiceProvider.GetRequiredService<IClassSessionRepository>();
-        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        DateOnly today = DanishDate.Today(_clock);
         int added = 0;
         for (int day = 1; day <= DaysAhead; day++)
         {
@@ -153,7 +154,7 @@ public sealed partial class ClassSessionSeeder : BackgroundService
     {
         int day = date.DayNumber;
         ClassType classType = ClassTypes[(day + slot) % ClassTypes.Length];
-        var startTime = new DateTimeOffset(date.ToDateTime(new TimeOnly(17 + slot, 0)), TimeSpan.Zero);
+        DateTimeOffset startTime = DanishDate.At(date, new TimeOnly(17 + slot, 0)); // the same Danish hour all year (#1296)
         var details = new ClassSessionDetails(Centers[centerIndex].Id, classType.Id, Instructors[(day + slot) % Instructors.Length], ClassSessionDuration);
         return new ClassSession(id, new Capacity(20), startTime, details);
     }

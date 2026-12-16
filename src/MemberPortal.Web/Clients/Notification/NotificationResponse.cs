@@ -6,4 +6,5 @@ namespace MemberPortal.Web.Clients.Notification;
 /// <param name="Kind">The event it is about, by name, e.g. <c>ReservationMade</c>.</param>
 /// <param name="Text">What the member was told.</param>
 /// <param name="OccurredAt">When it was sent.</param>
-public sealed record NotificationResponse(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt);
+/// <param name="SentBy">The account id of the personlig træner who wrote it (#1118); null for one about an event.</param>
+public sealed record NotificationResponse(string Id, string MemberId, string Kind, string Text, DateTimeOffset OccurredAt, string? SentBy = null);

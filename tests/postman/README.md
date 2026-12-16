@@ -11,7 +11,7 @@ mocks/<system>.mock-tests.postman_collection.json   API tests against that mock 
 e2e/log-in-and-roles.postman_collection.json        create an account → log in → an Admin makes it Træner and takes it back
 e2e/booking-flow.postman_collection.json            log in → find a class session → reserve → see it → cancel; also after each Azure deploy, right after smoke/thin-slice (#944)
 e2e/waitlist-flow.postman_collection.json           member A on the waitlist of a full class session → B cancels → A has the seat → the delivery log has A's ReservationMade
-smoke/thin-slice.postman_collection.json            after each Azure deploy: HTTPS gateway, Booking, Membership, Identity and Notification, the MCP server's tool list on /mcp, the log-in of the Medlem demo account, Booking's class schedule (a read from its database), the member portal's home page and its pages /hold, /log-ind and /bliv-medlem (all skipped while it has no release)
+smoke/thin-slice.postman_collection.json            after each Azure deploy: HTTPS gateway, Booking, Membership, Identity, Notification and Training, the MCP server's tool list on /mcp, the log-in of the Medlem demo account, Booking's class schedule (a read from its database), the member portal's home page and its pages /hold, /log-ind and /bliv-medlem (all skipped while it has no release)
 environments/local|ci|azure.postman_environment.json
 ```
 

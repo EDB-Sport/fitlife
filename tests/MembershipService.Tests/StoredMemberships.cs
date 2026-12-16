@@ -110,6 +110,7 @@ internal sealed class StoredMemberships : IMembershipRepository
         copy.RestoreOwedFees(membership.OwedFees);
         copy.RestorePaymentDeadline(membership.PaymentMissingSince, membership.PaymentDeadlineAnnounced);
         copy.RestoreLastTrainingDay(membership.LastTrainingDay);
+        copy.RestoreStaffSince(membership.StaffSince);
         return copy;
     }
 }

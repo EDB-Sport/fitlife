@@ -46,6 +46,11 @@ WORKDIR /app
 # busybox 1.37.0-r31; the fixes are 3.5.9-r2 and 1.37.0-r32. Remove this line when the image-scan is green without it,
 # i.e. when the pinned aspnet tag above ships both fixes or later.
 RUN apk upgrade --no-cache busybox libcrypto3 libssl3
+# Europe/Copenhagen for the Danish date of today and of a class session's start (#1296, DanishDate in libs/FitLife.Health):
+# Alpine has no time zone data without tzdata. As MembershipService's and NotificationService's images (#1295, #1065).
+# The version follows the image's Alpine repo; a pinned patch would break the build when that repo moves on (DL3018).
+# hadolint ignore=DL3018
+RUN apk add --no-cache tzdata
 COPY --from=build /app/publish .
 
 # Azure overrides the port with ASPNETCORE_HTTP_PORTS (section 9a)

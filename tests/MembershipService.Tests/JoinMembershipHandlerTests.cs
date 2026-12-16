@@ -69,6 +69,20 @@ public sealed partial class JoinMembershipHandlerTests
         });
     }
 
+    // A token written before the Personalemedlemskab started doesn't end it (#1335), so the join saves when it started
+    [Test]
+    public async Task Join_AsStaff_SavesWhenThePersonalemedlemskabStarted()
+    {
+        // Arrange
+        JoinMembershipHandler handler = Handler();
+
+        // Act
+        JoinResult result = await handler.HandleAsync(new JoinMembershipCommand("staff-1", IsStaff: true), CancellationToken.None);
+
+        // Assert
+        Assert.That(result.Membership?.StaffSince, Is.EqualTo(_clock.GetUtcNow()));
+    }
+
     // A paying Medlem who is later given Træner or Admin stops paying (review on #1142): the staff join turns the
     // Standard membership into the Personalemedlemskab
     [Test]

@@ -72,4 +72,11 @@ public sealed partial class Membership
     {
         LastTrainingDay = lastTrainingDay;
     }
+
+    /// <summary>Gives a restored membership back its stored <see cref="StaffSince"/> (#1335). Only the repository calls it.</summary>
+    /// <param name="staffSince">The stored moment, or null.</param>
+    internal void RestoreStaffSince(DateTimeOffset? staffSince)
+    {
+        StaffSince = staffSince;
+    }
 }

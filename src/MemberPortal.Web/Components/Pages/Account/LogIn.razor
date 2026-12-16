@@ -5,6 +5,11 @@
 <div class="account-page container py-4">
     <PageHeading Text="Log ind" />
 
+    @if (AfterReset)
+    {
+        <Alert Kind="AlertKind.Success">@AccountTexts.SecretReset</Alert>
+    }
+
     @if (ErrorSentence is not null)
     {
         <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
@@ -23,4 +28,6 @@
             <button type="submit" class="btn btn-primary">Log ind</button>
         </EditForm>
     </div>
+
+    <p class="mt-3"><a href="@PortalRoutes.ForgotSecret">@AccountTexts.ForgotSecretLink</a></p>
 </div>

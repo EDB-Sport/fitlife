@@ -43,6 +43,7 @@
                             <tr>
                                 <th scope="col">Tid</th>
                                 <th scope="col">Tekst</th>
+                                <th scope="col">Sendt af</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -51,6 +52,7 @@
                                 <tr>
                                     <td class="notification-time">@StaffTime.InDanish(entry.OccurredAt)</td>
                                     <td class="notification-text">@entry.Text</td>
+                                    <td class="notification-sender">@Sender(entry)</td>
                                 </tr>
                             }
                         </tbody>

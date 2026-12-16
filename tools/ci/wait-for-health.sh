@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Waits for the container group's HTTPS endpoint to answer /health (deploy.yml and azure-power.yml, #278).
-# Caddy asks Let's Encrypt for a certificate on the first start, which takes a moment.
+# Nginx asks Let's Encrypt for a certificate on the first start, which takes a moment.
 # Usage: tools/ci/wait-for-health.sh <public-url>   (exit 0 = /health answered, 1 = not within 5 minutes, 2 = usage)
 set -uo pipefail
 

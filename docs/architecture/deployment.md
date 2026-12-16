@@ -30,6 +30,7 @@ node "Docker host: compose project fitlife" {
     queue "rabbitmq\nexchange fitlife.events" as rabbitmq
     rectangle "vault\ndev mode, secret/<name>-svc" as vault
     rectangle "mock-server\nWireMock: the payment provider's\nstand-in (#279)" as mockserver
+    rectangle "mailpit\nlocal mail catcher (ADR 012),\nweb inbox on host port 8025" as mailpit
   }
 
   package "monitoring.yml" {
@@ -54,6 +55,7 @@ portal --> gateway : HTTP to the services' APIs\n(Gateway:BaseUrl)
 mcp --> gateway : HTTP /api/booking/\n(class schedule)
 booking --> membership : HTTP: is the member active?\n(account id → MemberId)
 membership --> mockserver : HTTP: charge the fee\n(anticorruption layer,\nPaymentProvider:BaseUrl, #279)
+identity --> mailpit : SMTP port 1025: the Nulstillingslink mail\n(Smtp:Host, #1097)
 
 booking ..> rabbitmq : event: ReservationMade, ...\n(publish, #192, #242)
 membership ..> rabbitmq : event: MembershipPaused, ...\n(publish, #251)
@@ -93,4 +95,4 @@ The design: a context that must not wait for another publishes an event to Rabbi
 
 ## In Azure
 
-Production is one container group on Azure Container Instances, not a compose stack. Caddy is in front with HTTPS on 443, the only public port, and passes on to the same Nginx. The containers share `localhost`, so each listens on its own port and Nginx reaches them at `http://127.0.0.1:<port>` instead of by name. Loki and Grafana aren't in the group today. See `deploy/azure/README.md`.
+Production is one container group on Azure Container Instances, not a compose stack. The same Nginx is in front and terminates HTTPS on 443, the only public port, with a Let's Encrypt certificate from its own ACME module (ADR 013); its :80 stays the gateway inside the group. The containers share `localhost`, so each listens on its own port and Nginx reaches them at `http://127.0.0.1:<port>` instead of by name. Loki and Grafana aren't in the group today. See `deploy/azure/README.md`.

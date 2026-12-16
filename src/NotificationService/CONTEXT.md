@@ -12,6 +12,7 @@ Member communication, a supporting subdomain: tells a member about what happened
 |---|---|---|
 | Notifikation | One message to one member about one event. Stored, so the same event never gives two | `Notification` |
 | Notifikationslog | The delivery log: a member's Notifikationer, newest first, read in the portal's Notifikationslog: all of them by an Admin, only the Booking ones by a Træner (#1278) | `NotificationEndpoints` |
+| Notifikation fra træner | A Notifikation a personlig træner writes to one of their members, or to each active one (#1118); it says who sent it. Only to the trainer's own members, as Training lists them | `Notification.FromTrainer`, kind `TrainerNotification` |
 | Booking oprettet | Booking's event: a member got a seat. Read only, Booking owns it | `ReservationMade` |
 | Booking afmeldt | Booking's event: a member's reservation is cancelled. A Sen afmelding gets the same text | `ReservationCancelled` |
 | Hold aflyst | Booking's event: a class session will not take place; everyone reserved or waitlisted is told | `ClassSessionCancelled` |
@@ -52,6 +53,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Event (consumed) | `PaymentFailed` | Queue `notification.payment-failed`. One notification to the member, id `payment-failed:<memberId>:<failedAt as UTC>` |
 | Event (consumed) | `PaymentDeadlinePassed` | Queue `notification.payment-deadline-passed`. One notification to the member, id `payment-deadline-passed:<memberId>:<paymentMissingSince>` |
 | Query | `GET /notifications?memberId={id}` (`GetDeliveryLogQueryHandler`) | The delivery log: a member's notifications, newest first. Træner and Admin only (docs/domain/ACCESS.md); a Træner gets only the Booking ones (`Notification.IsFromBooking`, #1278). Through the gateway at `/api/notification/notifications` |
+| Command | `POST /notifications/from-trainer` (`CreateTrainerNotificationHandler`) | A personlig træner's own Notifikation (#1118), `{ memberId?, text }`: a text of 1 to 500 characters; one member, who must have a PT-forløb with the trainer (active or former), or no member for each active one. Training's `GET /training-programs` with the trainer's token says who the members are. One notification per member, id `trainer-notification:<send id>:<memberId>`, with `sentBy` the trainer's account id. 400 `TextMissing`, `TextTooLong`, `NotYourMember`, `NoActiveMembers`; 503 `TrainingUnavailable`. Træner and Admin |
 | Query | `GET /notifications/mine` | The member's own notifications, newest first: the account in the token through Membership's `GET /members/by-account/{accountId}` (#1028). An account that isn't a member gets an empty list; Membership unavailable is 503 `MembershipUnavailable`. Medlem only. Through the gateway at `/api/notification/notifications/mine` |
 
 ## Talks to
@@ -61,6 +63,7 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 | Booking | RabbitMQ events (`libs/FitLife.Messaging`) | Customer–Supplier | A reservation must not wait for a message to be sent |
 | Membership | RabbitMQ events (`libs/FitLife.Messaging`) | Customer–Supplier | Same reason: a pause, a notice or a failed charge must not wait for a message to be sent |
 | Membership | `GET /members/by-account/{accountId}` over REST (`Clients/MembershipClient`) | Open Host Service | The member behind a token's account, for `GET /notifications/mine` (#1028) |
+| Training | `GET /training-programs` over REST with the trainer's token (`Clients/TrainingClient`) | Open Host Service | Who a personlig træner's members are, active or former, for their own Notifikation (#1118) |
 | Identity | The token, checked with `libs/FitLife.Authentication` | Conformist | Every service checks the same token (CONTEXT-MAP section 4) |
 | Messaging channels (SMS, e-mail, push) | Log only, in the PoC | ACL | External formats stay outside our model |
 
@@ -71,5 +74,5 @@ Plain types, no `*.Domain` layer yet (METHODOLOGY 11.2 rule 8): the only rule so
 - MongoDB only in `NotificationService.Repositories` (TEAM001).
 - `notifications` has the index `memberId_occurredAt` (`MemberId` ascending, `OccurredAt` descending), which serves the delivery log's filter and sort (#1192). It is created on the repository's first use, once per process, and tried again on the next use after a failed creation.
 - `/health` stays mapped and open (`AllowAnonymous()`): every check, what `docker compose up --wait` and the readiness probe use. `/health/live` runs no dependency checks and serves the liveness probe, so a RabbitMQ outage doesn't restart the container (#303).
-- Every other endpoint needs a token (`AddFitLifeAuthorization()`); the delivery log needs Træner or Admin, and `GET /notifications/mine` needs Medlem.
+- Every other endpoint needs a token (`AddFitLifeAuthorization()`); the delivery log and `POST /notifications/from-trainer` need Træner or Admin, and `GET /notifications/mine` needs Medlem.
 - The OpenAPI document and Scalar are mapped in Development only (course rule #7). `ApiDocumentationTests` checks it.

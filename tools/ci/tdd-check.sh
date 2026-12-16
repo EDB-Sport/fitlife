@@ -21,7 +21,9 @@
 #                               list. A per-project sum short of the side's own list is also an incomplete
 #                               list, and when the sums differ both sides' per-project counts are printed.
 #                               A PR that changes no file under TEST_DIR (added, modified, deleted or moved)
-#                               cannot remove a test, so it lists nothing (#1223).
+#                               cannot remove a test, so it lists nothing (#1223). The base's list run does not
+#                               audit packages (BASE_LIST_ARGS, #1393), so an advisory published after the base
+#                               was merged doesn't stop the PR that fixes it; the PR's own run still audits.
 #   4. Red on base              the PR's tests fail without the change (production code reset to the base
 #                               branch, tests kept). That they pass with it is the required `test` job's
 #                               proof on the same head, so the head is not run here (#1225).
@@ -67,6 +69,10 @@ TEST_CMD="${TEST_CMD:-dotnet test -c Release}"
 # The command that lists the test cases of a checkout for check 3 (#46): the same run with --list-tests,
 # and quiet so the projects' build output doesn't interleave with the names.
 LIST_CMD="${LIST_CMD:-$TEST_CMD --list-tests -v q}"
+# Added to the base's solution list run only (#1393): it only counts tests, so it skips NuGet's audit, and an
+# advisory published after the base was merged doesn't fail its restore. A global property, because
+# Directory.Build.props sets NuGetAudit itself. The PR's own list run and the required restore job still audit.
+BASE_LIST_ARGS="${BASE_LIST_ARGS--p:NuGetAudit=false}"
 # SRC_DIR is one directory or several, separated by spaces (src/ libs/): all of them are production code.
 SRC_DIR="${SRC_DIR:-src/}"
 read -r -a src_dirs <<< "$SRC_DIR"
@@ -141,9 +147,10 @@ code_changed_files() {
 # test projects' output (other indentations); only the four-space lines are counted, and a run without the
 # "The following Tests are available:" line fails rather than counting 0. The output is kept in <output file>,
 # and on failure in $list_error_file for the message. With <dll>, only that test project is listed (#923).
-list_tests() { # list_tests <dir> <output file> [dll]
+list_tests() { # list_tests <dir> <output file> [dll]; LIST_ARGS (split on spaces) is added to the command
   local count
-  if ! (cd "$1" && $LIST_CMD ${3:+"$3"}) > "$2" 2>&1; then cp "$2" "$list_error_file"; return 1; fi
+  # shellcheck disable=SC2086 # LIST_CMD and LIST_ARGS are commands with arguments, split on purpose
+  if ! (cd "$1" && $LIST_CMD ${3:+"$3"} ${LIST_ARGS:-}) > "$2" 2>&1; then cp "$2" "$list_error_file"; return 1; fi
   count=$(awk '/^The following Tests are available:/ { header = 1 }
                /^    [^ ]/ { n++ }
                END { print (header ? n + 0 : -1) }' "$2")
@@ -262,7 +269,7 @@ else
   base_tests=""
   worktree=$(mktemp -d)
   if git worktree add --quiet --detach "$worktree" "$BASE_SHA"; then
-    if ! base_tests=$(list_tests "$worktree" "$base_list"); then
+    if ! base_tests=$(LIST_ARGS=$BASE_LIST_ARGS list_tests "$worktree" "$base_list"); then
       list_error=$(grep -Eo "$SETUP_ERRORS" "$list_error_file" | head -1 || true)
       fail "the tests could not be listed on the base commit (${list_error:-$LIST_CMD failed or printed no test list}), so the test count is not proven."
       base_tests=""

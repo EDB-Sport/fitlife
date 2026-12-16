@@ -16,6 +16,10 @@ public partial class LogIn(IIdentityClient identityClient, NavigationManager nav
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
+    // ?nulstillet=true: /nulstil-adgangskode set a new password and sent the person here (#1098)
+    [SupplyParameterFromQuery(Name = "nulstillet")]
+    private bool AfterReset { get; set; }
+
     // Set from the posted form, whose inputs are named after Fields (#892); null on the first GET, and then Fields makes an empty one
     [SupplyParameterFromForm(Name = nameof(Fields))]
     private LogInForm? Form { get; set; }

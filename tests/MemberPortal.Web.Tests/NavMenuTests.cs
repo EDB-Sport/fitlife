@@ -11,7 +11,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class NavMenuTests : BunitContext
 {
-    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mit medlemskab", "Mine beskeder"];
+    private static readonly string[] MemberPages = ["Overblik", "Holdplan", "Personlig træning", "Mine hold", "Mine PT-forløb", "Mit samtykke", "Mit medlemskab", "Mine beskeder"];
 
     public NavMenuTests()
     {
@@ -247,6 +247,32 @@ public sealed class NavMenuTests : BunitContext
     }
 
     [Test]
+    public void NavMenu_WhenLoggedIn_ShowsMitSamtykke()
+    {
+        // Arrange: the member's own Samtykke and log of helbredsdata reads (#1327)
+        AddAuthorization().SetAuthorized("medlem@fitlife.test").SetRoles(FitLifeRoles.Medlem);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=mit-samtykke]").TextContent.Trim(), Is.EqualTo("Mit samtykke"));
+    }
+
+    [Test]
+    public void NavMenu_WhenNotLoggedIn_HasNoMitSamtykke()
+    {
+        // Arrange
+        AddAuthorization();
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.FindAll("a[href=mit-samtykke]"), Is.Empty);
+    }
+
+    [Test]
     public void NavMenu_AsStaff_ShowsTheNotificationLog()
     {
         // Arrange: the staff policy (#740)
@@ -390,6 +416,19 @@ public sealed class NavMenuTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("a[href=\"personale/hold\"]"), Is.Empty);
+    }
+
+    [Test]
+    public void NavMenu_ForStaff_ShowsPtForloeb()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("personale@fitlife.test").SetRoles(FitLifeRoles.Traener).SetPolicies(FitLifePolicies.TraenerOrAdmin);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = Render<NavMenu>();
+
+        // Assert
+        Assert.That(cut.Find("a[href=\"personale/pt-forloeb\"]").TextContent.Trim(), Is.EqualTo("PT-forløb"));
     }
 
     [Test]

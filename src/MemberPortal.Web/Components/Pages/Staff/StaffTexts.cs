@@ -278,4 +278,136 @@ public static class StaffTexts
 
     /// <summary>Membership's 404 for the chosen account: it hasn't joined.</summary>
     public const string NotAMember = "Kontoen er ikke medlem, så den har ingen notifikationer.";
+
+    /// <summary>The heading of <c>/personale/pt-forloeb</c> (#1331).</summary>
+    public const string TrainingProgramsHeading = "PT-forløb";
+
+    /// <summary>Shown when the Træner has started no PT-forløb.</summary>
+    public const string NoTrainingPrograms = "Du har ikke startet noget PT-forløb endnu.";
+
+    /// <summary>Shown when Training can't list the PT-forløb.</summary>
+    public const string TrainingProgramsUnavailable = "Vi kan ikke hente dine PT-forløb lige nu. Prøv igen om lidt.";
+
+    /// <summary>The heading of the form that starts a PT-forløb.</summary>
+    public const string StartTrainingProgramHeading = "Start et PT-forløb";
+
+    /// <summary>The button that starts a PT-forløb.</summary>
+    public const string StartTrainingProgram = "Start PT-forløb";
+
+    /// <summary>Shown when a PT-forløb was started.</summary>
+    public const string TrainingProgramStarted = "PT-forløbet er startet.";
+
+    /// <summary>Shown when the Træner already has a PT-forløb with the member (409 <c>ProgramAlreadyStarted</c>).</summary>
+    public const string TrainingProgramAlreadyStarted = "Du har allerede et PT-forløb med medlemmet.";
+
+    /// <summary>Shown when the chosen account has no membership, so there is no member to start a PT-forløb with.</summary>
+    public const string ProgramMemberNotAMember = "Kontoen er ikke medlem, så du kan ikke starte et PT-forløb med den.";
+
+    /// <summary>The heading of the form that adds a træningspas.</summary>
+    public const string AddTrainingSessionHeading = "Tilføj et træningspas";
+
+    /// <summary>The label of the PT-forløb to add a træningspas to.</summary>
+    public const string TrainingProgramLabel = "PT-forløb";
+
+    /// <summary>The first choice in the list of PT-forløb.</summary>
+    public const string ChooseTrainingProgram = "Vælg et PT-forløb";
+
+    /// <summary>Shown when no PT-forløb is chosen.</summary>
+    public const string TrainingProgramRequired = "Vælg et PT-forløb.";
+
+    /// <summary>The button that adds a træningspas.</summary>
+    public const string AddTrainingSession = "Tilføj træningspas";
+
+    /// <summary>Shown when a træningspas was added.</summary>
+    public const string TrainingSessionAdded = "Træningspasset er tilføjet.";
+
+    /// <summary>Shown under a PT-forløb without træningspas.</summary>
+    public const string NoTrainingSessions = "Ingen træningspas endnu.";
+
+    /// <summary>The heading of the Træner's members with an active PT-forløb (#1115).</summary>
+    public const string ActiveMembersHeading = "Aktive medlemmer";
+
+    /// <summary>The heading of the Træner's members whose PT-forløb is no longer active (#1115).</summary>
+    public const string FormerMembersHeading = "Tidligere medlemmer";
+
+    /// <summary>Shown when the Træner has no member with an active PT-forløb.</summary>
+    public const string NoActiveMembers = "Ingen aktive medlemmer.";
+
+    /// <summary>Shown when the Træner has no former member.</summary>
+    public const string NoFormerMembers = "Ingen tidligere medlemmer.";
+
+    /// <summary>The sentence for a code Training answers about a PT-forløb (#1331); an unknown code gives the generic sentence.</summary>
+    /// <param name="code">Training's <c>code</c>.</param>
+    /// <returns>The sentence.</returns>
+    public static string ForTrainingProgramCode(string code)
+    {
+        return code switch
+        {
+            "ProgramAlreadyStarted" => TrainingProgramAlreadyStarted,
+            "ProgramNotFound" => "Du har ikke længere det PT-forløb.",
+            "ConcurrentChange" => "PT-forløbet blev ændret samtidig. Prøv igen.",
+            _ => ErrorSentences.Generic,
+        };
+    }
+
+    /// <summary>The heading of the form for a Træner's own Notifikation (#1118).</summary>
+    public const string SendNotificationHeading = "Send en notifikation";
+
+    /// <summary>The label of the form's recipient.</summary>
+    public const string NotificationRecipientLabel = "Til";
+
+    /// <summary>The recipient that is every active member of the Træner.</summary>
+    public const string AllActiveMembers = "Alle aktive medlemmer";
+
+    /// <summary>The label of the form's text.</summary>
+    public const string NotificationTextLabel = "Tekst";
+
+    /// <summary>The form's button.</summary>
+    public const string SendNotification = "Send notifikation";
+
+    /// <summary>The form without a text.</summary>
+    public const string NotificationTextMissing = "Skriv en tekst.";
+
+    /// <summary>A text over Notification's limit.</summary>
+    public const string NotificationTextTooLong = "Teksten må højst være 500 tegn.";
+
+    /// <summary>A member who has no PT-forløb with the Træner.</summary>
+    public const string NotificationNotYourMember = "Du kan kun sende til dine egne medlemmer.";
+
+    /// <summary>Sent to all, with no active member.</summary>
+    public const string NotificationNoActiveMembers = "Du har ingen aktive medlemmer at sende til.";
+
+    /// <summary>The sender of a Notifikation about one of FitLife's own events, in the Notifikationslog (#1118).</summary>
+    public const string SentByFitLife = "FitLife";
+
+    /// <summary>The sender of a trainer's Notifikation whose account the page doesn't list.</summary>
+    public const string SentByATrainer = "En personlig træner";
+
+    /// <summary>The confirmation, with how many members got the Notifikation.</summary>
+    /// <param name="members">How many members it went to.</param>
+    /// <returns>The sentence.</returns>
+    public static string NotificationSent(int members)
+    {
+        if (members == 1)
+        {
+            return "Notifikationen er sendt til 1 medlem.";
+        }
+
+        return $"Notifikationen er sendt til {members} medlemmer.";
+    }
+
+    /// <summary>The sentence for Notification's refusal of a trainer's Notifikation (#1118).</summary>
+    /// <param name="code">The problem details' <c>code</c>.</param>
+    /// <returns>The sentence; the generic one for an unknown code or Training being unavailable.</returns>
+    public static string ForNotificationCode(string? code)
+    {
+        return code switch
+        {
+            "TextMissing" => NotificationTextMissing,
+            "TextTooLong" => NotificationTextTooLong,
+            "NotYourMember" => NotificationNotYourMember,
+            "NoActiveMembers" => NotificationNoActiveMembers,
+            _ => ErrorSentences.Generic,
+        };
+    }
 }

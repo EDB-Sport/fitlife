@@ -72,6 +72,20 @@ step_if() {
   '
 }
 
+# The test job writes each test project's results with VSTest's trx and html loggers, one file of each named after the
+# project (tests/Directory.Build.targets), and uploads them as test-results also when a test fails (#1376): the Pages
+# site (tools/ci/reports-pages.sh) lists them.
+test_job=$(job_block test)
+expect "test writes the trx and html results of each test project (-p:FitLifeTestResults=true)" \
+  grep -qE '^        run: tools/ci/summarize.sh test .* dotnet test .*-p:FitLifeTestResults=true' <<<"$test_job"
+expect "tests/Directory.Build.targets names the trx and html files after the test project" \
+  grep -qF '<VSTestLogger>trx%3BLogFileName=$(MSBuildProjectName).trx;html%3BLogFileName=$(MSBuildProjectName).html</VSTestLogger>' \
+  "$root/tests/Directory.Build.targets"
+expect "test uploads the test results also when a test fails" test "$(step_if test "Upload the test results")" = '${{ !cancelled() }}'
+expect "the test results are the artifact test-results, the trx and html files in TestResults/" \
+  bash -c 'grep -qxF "          name: test-results" <<<"$1" && grep -qxF "            TestResults/*.trx" <<<"$1" &&
+    grep -qxF "            TestResults/*.html" <<<"$1"' _ "$test_job"
+
 pr_gate=$(job_block pr-gate)
 expect "ci.yml has a pr-gate job (stack-check and diff-scan)" test -n "$pr_gate"
 expect "pr-gate runs on pull requests only" grep -qF "if: github.event_name == 'pull_request'" <<<"$pr_gate"
@@ -258,5 +272,11 @@ expect "ci-scripts with VERBOSE=1 prints the PASS lines" grep -qxF "PASS  one" <
 expect "ci-scripts with VERBOSE=1 prints the FAIL lines" grep -qxF "FAIL  two: expected 1, got 2" <<<"$verbose"
 expect "ci-scripts runs every tools/dev/*.test.sh" grep -qxF "FAIL  dev tool case" <<<"$quiet"
 expect "ci-scripts annotates a failing tools/dev test by name"   grep -qF "::error title=ci-scripts::tools/dev/any-name.test.sh failed" <<<"$quiet"
+
+# pages-a11y.test.sh needs Node 22 or newer (jsdom, #1363): both jobs that run the script tests set it up
+for job in ci-scripts scripts-and-rules; do
+  expect "$job sets up Node 22 for pages-a11y.test.sh" \
+    bash -c 'grep -q "uses: actions/setup-node@" <<<"$1" && grep -qE "node-version: \"?22\"?$" <<<"$1"' _ "$(job_block "$job")"
+done
 
 exit "$failures"

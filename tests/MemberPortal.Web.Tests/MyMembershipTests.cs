@@ -241,10 +241,10 @@ public sealed partial class MyMembershipTests : BunitContext
 
         // Assert
         Assert.That(Text(cut, "h2.pause-heading"), Is.EqualTo("Pause"));
-        Assert.That(Text(cut, "label[for=pause-from]"), Is.EqualTo("Pause fra"));
-        Assert.That(Text(cut, "label[for=pause-to]"), Is.EqualTo("Pause til"));
-        Assert.That(cut.Find("#pause-from").GetAttribute("type"), Is.EqualTo("date"));
-        Assert.That(cut.Find("#pause-to").GetAttribute("type"), Is.EqualTo("date"));
+        Assert.That(Text(cut, "label[for=pause-from-month]"), Is.EqualTo("Pause fra måned"));
+        Assert.That(Text(cut, "label[for=pause-months]"), Is.EqualTo("Antal måneder"));
+        Assert.That(cut.Find("#pause-from-month").TagName, Is.EqualTo("SELECT"));
+        Assert.That(cut.Find("#pause-months").GetAttribute("type"), Is.EqualTo("number"));
         Assert.That(Text(cut, "form.pause button[type=submit]"), Is.EqualTo("Sæt på pause"));
     }
 
@@ -262,7 +262,7 @@ public sealed partial class MyMembershipTests : BunitContext
 
         // Assert
         Assert.That(cut.FindAll("form.pause"), Is.Empty);
-        Assert.That(cut.FindAll("#pause-from"), Is.Empty);
+        Assert.That(cut.FindAll("#pause-from-month"), Is.Empty);
     }
 
     [Test]
@@ -274,7 +274,7 @@ public sealed partial class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
-        SetPause(cut, "2026-12-01", "2026-12-31");
+        SetPause(cut, "2026-12-01", "1");
 
         // Assert
         Assert.That(_membership.PauseRequest, Is.EqualTo(new PauseRequest(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31))));
@@ -291,7 +291,7 @@ public sealed partial class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
-        SetPause(cut, "2027-01-04", "2027-01-17");
+        SetPause(cut, "2027-01-01", "1");
 
         // Assert
         Assert.That(Text(cut, ".pause-period"), Is.EqualTo("Pause fra 04-01-2027 til 17-01-2027"));
@@ -359,6 +359,10 @@ public sealed partial class MyMembershipTests : BunitContext
 
     [TestCase("PauseStartsInThePast", "Pausen kan ikke starte før i dag.")]
     [TestCase("PauseEndsBeforeItStarts", "Pausen skal slutte efter den dag, den starter.")]
+    [TestCase("PauseStartsThisMonth", "Pausen kan tidligst starte den 1. i næste måned.")]
+    [TestCase("PauseStartsInsideAMonth", "Pausen skal starte den 1. i en måned.")]
+    [TestCase("PauseEndsInsideAMonth", "Pausen skal slutte den sidste dag i en måned.")]
+    [TestCase("PauseTooLong", "Pausen kan højst vare 3 måneder.")]
     [TestCase("MembershipNotActive", "Dit medlemskab er ikke aktivt.")]
     public void MyMembership_WhenThePauseIsRejected_ShowsTheSentenceForTheCode(string code, string sentence)
     {
@@ -368,7 +372,7 @@ public sealed partial class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
-        SetPause(cut, "2026-12-01", "2026-12-31");
+        SetPause(cut, "2026-12-01", "1");
 
         // Assert: the sentence, and the membership as it was
         Assert.That(Text(cut, "[role=alert]"), Is.EqualTo(sentence));
@@ -399,19 +403,19 @@ public sealed partial class MyMembershipTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
-        SetPause(cut, "2026-12-01", "2026-12-31");
+        SetPause(cut, "2026-12-01", "1");
 
         // Assert
         Assert.That(Text(cut, "[role=alert]"), Is.EqualTo("Det lykkedes ikke. Prøv igen om lidt."));
     }
 
     [Test]
-    public void MyMembership_WithoutBothDates_DoesNotAskMembership()
+    public void MyMembership_WithoutTheNumberOfMonths_DoesNotAskMembership()
     {
         // Arrange
         _membership.MyMembership = Membership("Active");
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
-        cut.Find("#pause-from").Change("2026-12-01");
+        cut.Find("#pause-from-month").Change("2026-12-01");
 
         // Act
         cut.Find("form.pause").Submit();
@@ -435,10 +439,10 @@ public sealed partial class MyMembershipTests : BunitContext
         Assert.That(Text(cut, ".first-name-choice form:not([hidden]) button"), Is.EqualTo(button));
     }
 
-    private static void SetPause(IRenderedComponent<MyMembership> cut, string from, string to)
+    private static void SetPause(IRenderedComponent<MyMembership> cut, string fromMonth, string months)
     {
-        cut.Find("#pause-from").Change(from);
-        cut.Find("#pause-to").Change(to);
+        cut.Find("#pause-from-month").Change(fromMonth);
+        cut.Find("#pause-months").Change(months);
         cut.Find("form.pause").Submit();
     }
 

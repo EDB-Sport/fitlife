@@ -1,0 +1,9 @@
+# Azure only (ADR 013): included into the gateway's server block (default.conf.template), next to listen 80.
+# 443 is the container group's only public port; :80 stays the internal gateway for the portal, the MCP server and
+# the probes. The certificate comes from the acme_issuer in acme.conf.template and is renewed in-process.
+listen 443 ssl;
+http2 on;
+acme_certificate letsencrypt ${SITE_ADDRESS};
+ssl_certificate       $acme_certificate;
+ssl_certificate_key   $acme_certificate_key;
+ssl_certificate_cache max=2;

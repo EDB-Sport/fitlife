@@ -49,7 +49,7 @@ jobs:
     needs: commit
     permissions:
       contents: read
-      id-token: write # lets azure/login in the called job get an OpenID Connect token
+      id-token: write # lets tools/ci/azure-login.sh in the called job get an OpenID Connect token
     uses: ./.github/workflows/deploy.yml
     with:
       ref: ${{ needs.commit.outputs.sha }}

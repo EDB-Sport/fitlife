@@ -8,7 +8,8 @@
 #
 # It runs on the GitHub environment `azure-sweep`, not `production`: production waits for an approval on every job,
 # and a schedule runs on the default branch (develop), which production doesn't allow. The environment and its Azure
-# identity are set up by a person (deploy/azure/README.md, "Cost"), with the sweep role in each subscription.
+# identities are set up by a person (deploy/azure/README.md, "Cost"): a sweep identity with the sweep role in each
+# subscription.
 #
 # It never runs on a PR: tools/ci/azure-sweep-workflow.test.sh and actionlint (tools/ci/static-check.sh) are its proof.
 name: azure-sweep
@@ -33,19 +34,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
+      id-token: write # lets tools/ci/azure-login.sh get an OpenID Connect token; no client secret is stored
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Log in to Azure (OpenID Connect)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true # the sweep sets each subscription in turn
-
       # Each subscription and its decision are in the run log, one notice per subscription
       - name: Stop the container group if it is left running
+        # Each subscription is logged in to with its own sweep identity, from this environment's AZURE_CLIENT_IDS (#1387)
         env:
           AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+          AZURE_CLIENT_IDS: ${{ vars.AZURE_CLIENT_IDS }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: tools/ci/azure-sweep.sh "$AZURE_SUBSCRIPTION_IDS" "$RESOURCE_GROUP" "$CONTAINER_GROUP"

@@ -49,8 +49,8 @@ public sealed class MyMembershipConcurrentChangeTests : BunitContext
         IRenderedComponent<MyMembership> cut = Render<MyMembership>();
 
         // Act
-        cut.Find("#pause-from").Change("2026-12-01");
-        cut.Find("#pause-to").Change("2026-12-31");
+        cut.Find("#pause-from-month").Change("2026-12-01");
+        cut.Find("#pause-months").Change("1");
         cut.Find("form.pause").Submit();
 
         // Assert

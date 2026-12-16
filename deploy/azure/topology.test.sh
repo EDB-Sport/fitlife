@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance check for #23, #277, #371, #386, #554, #555 and #650: the production topology on Azure Container Instances, checked offline.
+# Acceptance check for #23, #277, #371, #386, #554, #555, #650 and #1341: the production topology on Azure Container Instances, checked offline.
 # It compiles deploy/azure/main.bicep to ARM JSON, works out the container group the way Azure would (for the
 # values main.bicepparam gives), and checks it. It needs no Azure login and creates nothing.
 #
@@ -7,12 +7,13 @@
 # Needs bash, git, python3 and the Bicep CLI (`az bicep install`, or BICEP=<path to bicep>).
 #
 # Checks:
-#   1. the group holds Caddy, Nginx, MongoDB, RabbitMQ and Vault, and only Caddy has a public port (443)
+#   1. the group holds Nginx, MongoDB, RabbitMQ and Vault and no Caddy, and only Nginx has a public port (443). Nginx's
+#      command renders the templates and loads the ACME module (ADR 013), word for word as deploy/azure/acme-check runs it
 #   2. restartPolicy Always, and a liveness and a readiness probe on every container
 #   3. the CPU and memory requests fit the container-group limit (LIMIT_CPU, LIMIT_MEMORY_GB below),
 #      and memory is in 0.1 GB steps, the only amounts ACI accepts
 #   4. every secret is a secure parameter and reaches containers as secureValue, never as value
-#   5. Caddy, Loki and Grafana keep their data on Azure Files shares. MongoDB keeps /data/db on an emptyDir in the
+#   5. Nginx (its ACME state, at acme.conf.template's state_path), Loki and Grafana keep their data on Azure Files shares. MongoDB keeps /data/db on an emptyDir in the
 #      group (#650), so the storage account has no mongodb-data share, and MongoDB, RabbitMQ and Vault mount no share
 #   6. MongoDB's init script and Vault's start and seed scripts are the compose files, so there is one source
 #   7. every service reads its secret from Vault in the group (#17): its address on localhost, the token as
@@ -23,9 +24,9 @@
 #      is a secure parameter
 #  10. NotificationService is one more entry of the services in main.bicepparam (#554), on port 5004, at the version
 #      NOTIFICATION_IMAGE_TAG gives, with no switch of its own (includeNotificationService is gone)
-#  11. Booking, Membership, Identity, NotificationService and the MCP server are in the group (#371, #554, #555), each
-#      on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
-#  12. each of the five gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
+#  11. Booking, Membership, Identity, NotificationService, TrainingService and the MCP server are in the group (#371,
+#      #554, #555, #1341), each on its own port (the one Nginx routes to), with ASPNETCORE_HTTP_PORTS
+#  12. each of the six gets the settings its block in deploy/compose/services.yml has, with 127.0.0.1 addresses
 #      and its secrets as secureValue, and nothing else (only PaymentProvider__ForwardMockResponseName, #901,
 #      ASPNETCORE_ENVIRONMENT, #717, and DOTNET_GCHeapHardLimit, #1008, are left out). Loki__Url is Loki in the
 #      group (#277), and PaymentProvider__BaseUrl
@@ -54,6 +55,14 @@
 #      PaymentProvider__MockResponseName charge-approved, as that mock declines a charge that names no example. Without
 #      an address (unset, or empty as deploy.yml gives an unset repository variable) it gets none of the three, so
 #      nothing is charged
+#  21. TrainingService (#1341) is one more entry of the services in main.bicepparam, as training-svc on port 5006 (Nginx's
+#      TRAINING_URL), at the version TRAINING_IMAGE_TAG gives. Its database password is a secure parameter that MongoDB
+#      and Vault get, and their SERVICE_DATABASES is compose's, so the init script and the seed cover every service
+#  22. Glemt adgangskode (#1285, ADR 012): identity-svc sends through Gmail SMTP (smtp.gmail.com, 587, StartTls), logs
+#      in and sends as SMTP_USERNAME, and its Nulstillingslink opens the portal on the public address. The app password
+#      is the @secure() parameter smtpPassword, which only Vault gets (as SMTP_PASSWORD, for its seed script)
+#  23. the ACME directory (ADR 013): Let's Encrypt production when ACME_DIRECTORY_URL is unset or empty (GitHub
+#      passes an unset repository variable as ''), and the directory it names when set, e.g. Let's Encrypt staging
 set -euo pipefail
 
 # The limit per container group for Linux containers without GPU in most regions, switzerlandnorth included
@@ -73,10 +82,11 @@ else
   az bicep build --file deploy/azure/main.bicep --stdout >"$WORK/main.json"
 fi
 
-# main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG) and
-# $3 (MCP_IMAGE_TAG), each left unset when empty, and $4 as PAYMENT_PROVIDER_MOCK_URL, left unset when not given. Made-up secrets, as the file reads them from the environment and doesn't compile
-# without them. NotificationService's database password, the three demo passwords and Grafana's admin password differ
-# from the rest, so checks 9, 14 and 19 can tell which secret reaches which setting.
+# main.bicepparam as deploy.yml compiles it, with the versions $1 (UI_IMAGE_TAG), $2 (NOTIFICATION_IMAGE_TAG),
+# $3 (MCP_IMAGE_TAG) and $4 (TRAINING_IMAGE_TAG), each left unset when empty, and $5 as PAYMENT_PROVIDER_MOCK_URL and $6
+# as ACME_DIRECTORY_URL, each left unset when not given. Made-up secrets, as the file reads them from the environment and doesn't compile without them.
+# NotificationService's and TrainingService's database passwords, the three demo passwords and Grafana's admin password
+# differ from the rest, so checks 9, 14, 19 and 21 can tell which secret reaches which setting.
 build_params() {
   (
     for name in DOCKERHUB_USERNAME DOCKERHUB_PULL_TOKEN MONGO_ROOT_PASSWORD BOOKING_DB_PASSWORD \
@@ -85,13 +95,17 @@ build_params() {
     done
     export JWT_SIGNING_KEY=made-up-signing-key-of-32-characters
     export NOTIFICATION_DB_PASSWORD=made-up-notification-db
+    export TRAINING_DB_PASSWORD=made-up-training-db
     export DEMO_MEDLEM_PASSWORD=made-up-demo-medlem DEMO_TRAENER_PASSWORD=made-up-demo-traener DEMO_ADMIN_PASSWORD=made-up-demo-admin
     export GRAFANA_ADMIN_PASSWORD=made-up-grafana-admin
-    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL
-    if [[ $# -ge 4 ]]; then export PAYMENT_PROVIDER_MOCK_URL=$4; fi
+    export SMTP_USERNAME=made-up-sender@example.com SMTP_PASSWORD=made-up-smtp-app-password
+    unset UI_IMAGE_TAG NOTIFICATION_IMAGE_TAG MCP_IMAGE_TAG TRAINING_IMAGE_TAG PAYMENT_PROVIDER_MOCK_URL ACME_DIRECTORY_URL
+    if [[ $# -ge 5 ]]; then export PAYMENT_PROVIDER_MOCK_URL=$5; fi
+    if [[ $# -ge 6 ]]; then export ACME_DIRECTORY_URL=$6; fi
     if [[ -n $1 ]]; then export UI_IMAGE_TAG=$1; fi
     if [[ -n $2 ]]; then export NOTIFICATION_IMAGE_TAG=$2; fi
     if [[ -n $3 ]]; then export MCP_IMAGE_TAG=$3; fi
+    if [[ -n $4 ]]; then export TRAINING_IMAGE_TAG=$4; fi
     if [[ -n ${BICEP:-} ]]; then
       "$BICEP" build-params deploy/azure/main.bicepparam --stdout
     else
@@ -99,9 +113,10 @@ build_params() {
     fi
   )
 }
-build_params "" "" "" >"$WORK/params-without-versions.json"
-build_params 1.2.3 4.5.6 7.8.9 https://made-up.mock.pstmn.io >"$WORK/params-with-versions.json"
-build_params "" "" "" "" >"$WORK/params-with-empty-mock-url.json"
+build_params "" "" "" "" >"$WORK/params-without-versions.json"
+build_params 1.2.3 4.5.6 7.8.9 6.7.8 https://made-up.mock.pstmn.io \
+  https://acme-staging-v02.api.letsencrypt.org/directory >"$WORK/params-with-versions.json"
+build_params "" "" "" "" "" "" >"$WORK/params-with-empty-mock-url.json"
 
 LIMIT_CPU=$LIMIT_CPU LIMIT_MEMORY_GB=$LIMIT_MEMORY_GB python3 -I - "$WORK/main.json" "$ROOT" \
   "$WORK/params-without-versions.json" "$WORK/params-with-versions.json" "$WORK/params-with-empty-mock-url.json" <<'PY'
@@ -326,19 +341,37 @@ def environment(container_name):
     return {v["name"]: v for v in containers.get(container_name, {}).get("environmentVariables", [])}
 
 # 1. Containers and the one public port.
-for name in ["caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"]:
+for name in ["nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"]:
     if name in containers:
         ok(f"container {name}")
     else:
         fail(f"no container {name} in the group")
+if "caddy" in containers:
+    fail("the group still has a caddy container: Nginx terminates TLS itself (ADR 013)")
+else:
+    ok("no caddy container")
 public_ports = [p["port"] for p in properties.get("ipAddress", {}).get("ports", [])]
 if public_ports == [443]:
     ok("only 443 is public")
 else:
     fail(f"public ports are {public_ports}, expected only 443")
-for name, container in containers.items():
-    if name != "caddy" and any(p.get("port") == 443 for p in container.get("ports", [])):
-        fail(f"{name} claims port 443, which belongs to Caddy")
+holds_443 = sorted(name for name, container in containers.items() if any(p.get("port") == 443 for p in container.get("ports", [])))
+if holds_443 == ["nginx"]:
+    ok("nginx holds 443")
+else:
+    fail(f"443 should be nginx's alone, but is held by {holds_443}")
+# ACI's command replaces the image's entrypoint: it has to call /docker-entrypoint.sh (the templates) and load the module.
+nginx_command = ["/docker-entrypoint.sh", "nginx", "-g", "daemon off; load_module modules/ngx_http_acme_module.so;"]
+if (containers.get("nginx") or {}).get("command") == nginx_command:
+    ok("nginx's command renders the templates and loads the ACME module")
+else:
+    fail(f"nginx's command is {(containers.get('nginx') or {}).get('command')}, expected {nginx_command}")
+with open(os.path.join(root, "deploy/azure/acme-check/compose.yaml"), encoding="utf-8") as check_file:
+    check_entrypoint = re.search(r"^    entrypoint: (\[.*\])", check_file.read(), re.M)
+if check_entrypoint and json.loads(check_entrypoint.group(1)) == nginx_command:
+    ok("deploy/azure/acme-check runs the gateway with the same command")
+else:
+    fail("deploy/azure/acme-check/compose.yaml's gateway entrypoint differs from nginx's command in containers.bicep")
 
 # 2. Restart policy and probes.
 if properties.get("restartPolicy") == "Always":
@@ -377,13 +410,15 @@ else:
 
 # 4. Secrets: secure parameters, passed as secureValue.
 secret_name = re.compile(r"(PASS|TOKEN|SECRET|SIGNING_?KEY|_KEY$)", re.IGNORECASE)
+# Names the pattern matches that hold no secret, each with what it holds.
+NOT_A_SECRET = {"PasswordReset__LinkPage": "the address of the portal page that sets a new password (#1285)"}
 failures_before = len(failures)
 for name, parameter in main.get("parameters", {}).items():
     if secret_name.search(name) and parameter.get("type") != "securestring":
         fail(f"main.bicep parameter {name} looks like a secret but isn't @secure()")
 for name, container in containers.items():
     for variable in container.get("environmentVariables", []):
-        if secret_name.search(variable["name"]) and "value" in variable:
+        if secret_name.search(variable["name"]) and variable["name"] not in NOT_A_SECRET and "value" in variable:
             fail(f"{name}: {variable['name']} is passed as value; a secret must be a secureValue")
 if len(failures) == failures_before:
     ok("every secret is a secure parameter and a secureValue")
@@ -392,7 +427,10 @@ if len(failures) == failures_before:
 volumes = {v["name"]: v for v in properties.get("volumes", [])}
 def mounts(container_name):
     return {m["name"]: m["mountPath"] for m in containers.get(container_name, {}).get("volumeMounts", [])}
-for container_name, path in [("caddy", "/data"), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
+with open(os.path.join(root, "deploy/azure/nginx/acme.conf.template"), encoding="utf-8") as acme_file:
+    state_path = re.search(r"^\s*state_path\s+(\S+);", acme_file.read(), re.M)
+state_path = state_path.group(1) if state_path else "(no state_path in acme.conf.template)"
+for container_name, path in [("nginx", state_path), ("loki", "/loki"), ("grafana", "/var/lib/grafana")]:
     share = next((v for v, p in mounts(container_name).items() if p == path), None)
     if share and "azureFile" in volumes.get(share, {}):
         ok(f"{container_name} keeps {path} on the Azure Files share {share}")
@@ -414,10 +452,10 @@ share_names = []
 for name in main_resources["storage"]["properties"]["parameters"]["shareNames"]["value"]:
     match = re.fullmatch(r"\[variables\('([^']+)'\)\]", name)
     share_names.append(main.get("variables", {})[match.group(1)] if match else name)
-if "mongodb-data" in share_names:
-    fail(f"modules/storage.bicep still creates the share mongodb-data: {share_names}")
+if sorted(share_names) == ["acme-data", "grafana-data", "loki-data"]:
+    ok(f"the storage account has only the shares {', '.join(share_names)} (no mongodb-data, no caddy-data)")
 else:
-    ok(f"the storage account has no MongoDB share, only {', '.join(share_names)}")
+    fail(f"modules/storage.bicep should create acme-data, loki-data and grafana-data, got {share_names}")
 
 # 6. One source for the scripts: the secret volumes hold the compose files byte for byte.
 def secret_files(container_name):
@@ -445,7 +483,7 @@ for container_name, wanted in expected.items():
 
 # 7. Every service reads its secret from Vault in the group (#17): the address on the group's localhost,
 #    the token as a secureValue. Compose gives it the same settings (deploy/compose/services.yml).
-infrastructure = {"caddy", "nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"}
+infrastructure = {"nginx", "mongodb", "rabbitmq", "vault", "loki", "grafana"}
 reads_no_secret = {"member-portal", "mcp-server"}  # channels: no database, no secret (deploy/compose/services.yml)
 for name, container in containers.items():
     if name in infrastructure or name in reads_no_secret:
@@ -558,13 +596,14 @@ else:
     fail(f"notification-svc runs {notification.get('image')} on {notification_ports}, "
          "expected albertarnason/notificationservice:4.5.6 on [5004]")
 
-# 11. The services (#371, #554, #555): one container each, on the port Nginx routes to.
+# 11. The services (#371, #554, #555, #1341): one container each, on the port Nginx routes to.
 #     context in main.bicepparam -> (container, Nginx's variable for it, folder in src/)
 SERVICES = {
     "booking": ("booking-svc", "BOOKING_URL", "BookingService"),
     "membership": ("membership-svc", "MEMBERSHIP_URL", "MembershipService"),
     "identity": ("identity-svc", "IDENTITY_URL", "IdentityService"),
     "notification": ("notification-svc", "NOTIFICATION_URL", "NotificationService"),
+    "training": ("training-svc", "TRAINING_URL", "TrainingService"),
     "mcp": ("mcp-server", "MCP_SERVER_URL", "McpServer"),
 }
 nginx = {name: variable.get("value") for name, variable in environment("nginx").items()}
@@ -608,7 +647,17 @@ LEFT_OUT = {
 OUTSIDE_THE_GROUP = {"PaymentProvider__BaseUrl": "https://made-up.mock.pstmn.io"}
 # Settings only the group has, with their values (#762): without the header, the Postman Mock Server answers with an
 # error, where compose's stand-in approves.
-ONLY_IN_THE_GROUP = {"membership-svc": {"PaymentProvider__MockResponseName": "charge-approved"}}
+ONLY_IN_THE_GROUP = {"membership-svc": {"PaymentProvider__MockResponseName": "charge-approved"},
+                     "identity-svc": {"Smtp__Username": "made-up-sender@example.com"}}
+# Settings both have, with another value in the group (#1285, ADR 012): compose mails Mailpit, the group Gmail SMTP,
+# and the Nulstillingslink opens the portal on the public address instead of the local gateway.
+OWN_VALUE_IN_THE_GROUP = {"identity-svc": {
+    "Smtp__Host": "smtp.gmail.com",
+    "Smtp__Port": "587",
+    "Smtp__Security": "StartTls",
+    "Smtp__From": "made-up-sender@example.com",
+    "PasswordReset__LinkPage": f"https://{scope.variable('fqdn')}/nulstil-adgangskode",
+}}
 for name, _, _ in SERVICES.values():
     if name not in containers:
         fail(f"{name}: no container to compare with its compose block")
@@ -618,8 +667,12 @@ for name, _, _ in SERVICES.values():
         if key in LEFT_OUT:
             continue
         got = azure.get(key)
+        own_value = OWN_VALUE_IN_THE_GROUP.get(name, {})
         if got is None:
             problems.append(f"compose sets {key}, the group doesn't")
+        elif key in own_value:
+            if got.get("value") != own_value[key]:
+                problems.append(f"{key} is {got.get('value')!r}, expected {own_value[key]!r}")
         elif "${" in value:
             if "secureValue" not in got:
                 problems.append(f"{key} must be a secureValue")
@@ -649,14 +702,32 @@ for name, _, _ in SERVICES.values():
     else:
         ok(f"{name} has the settings of its compose block")
 
-# 13. Nginx renders its template with envsubst from its own environment: every ${...} needs a value.
-with open(os.path.join(root, "deploy/compose/nginx/default.conf.template"), encoding="utf-8") as template_file:
-    template_variables = sorted(set(re.findall(r"\$\{(\w+)\}", template_file.read())))
+# 13. Nginx renders its templates with envsubst from its own environment: every ${...} needs a value. The templates
+#     are the compose gateway template and Azure's TLS (ADR 013), mounted byte for byte.
+nginx_templates = {"default.conf.template": "deploy/compose/nginx/default.conf.template",
+                   "acme.conf.template": "deploy/azure/nginx/acme.conf.template",
+                   "tls.listen.template": "deploy/azure/nginx/tls.listen.template"}
+template_variables = set()
+mounted = secret_files("nginx")
+for file_name, source in nginx_templates.items():
+    with open(os.path.join(root, source), "rb") as template_file:
+        source_bytes = template_file.read()
+    template_variables |= set(re.findall(r"\$\{(\w+)\}", source_bytes.decode("utf-8")))
+    content = mounted.get(f"/etc/nginx/templates/{file_name}")
+    if content and not content.startswith("[") and base64.b64decode(content) == source_bytes:
+        ok(f"nginx: /etc/nginx/templates/{file_name} is {source}")
+    else:
+        fail(f"nginx: /etc/nginx/templates/{file_name} isn't mounted from {source}")
+template_variables = sorted(template_variables)
 no_value = [name for name in template_variables if not nginx.get(name)]
 if no_value:
     fail(f"the Nginx container has no value for {', '.join(no_value)}")
 else:
-    ok(f"the Nginx container has a value for all {len(template_variables)} variables of the template")
+    ok(f"the Nginx container has a value for all {len(template_variables)} variables of its templates")
+if nginx.get("SITE_ADDRESS") == "edb-fitlife.switzerlandnorth.azurecontainer.io":
+    ok("nginx orders the certificate for the group's FQDN")
+else:
+    fail(f"nginx's SITE_ADDRESS is {nginx.get('SITE_ADDRESS')}, expected the group's FQDN")
 
 # 14. The demo accounts' passwords: each from its own secret, and none of the made-up ones of .env.example.
 identity = environment("identity-svc")
@@ -732,7 +803,7 @@ def code_contains(folder, text):
 
 # (container, its port in the template, its folder in src/ if it is a service)
 probed = [("nginx", scope.variable("gatewayPort"), None), ("member-portal", scope.variable("uiPort"), None)]
-probed += [(name, scope.variable("servicePorts")[context], folder) for context, (name, _, folder) in SERVICES.items()]
+probed += [(name, scope.variable("servicePorts").get(context), folder) for context, (name, _, folder) in SERVICES.items()]
 for name, port, folder in probed:
     container = containers.get(name) or {}
     consumes = folder is not None and code_contains(folder, "AddEventConsumer<")
@@ -877,6 +948,77 @@ for values_path, case in [(params_without_path, "unset"), (params_empty_mock_pat
         fail(f"with PAYMENT_PROVIDER_MOCK_URL {case}, membership-svc lost its other settings")
     else:
         ok(f"with PAYMENT_PROVIDER_MOCK_URL {case}: no payment provider address and no monthly charge")
+
+# 21. TrainingService (#1341): one more entry of the services list, at the version TRAINING_IMAGE_TAG gives, on port 5006
+#     where Nginx's TRAINING_URL points. Checks 7, 11, 12 and 17 check its Vault, port, settings and probes.
+for values, version in [(without_ui, "0.1.0"), (with_ui, "6.7.8")]:
+    entry = next((s for s in values.get("services", []) if s["context"] == "training"), None)
+    wanted = {"context": "training", "image": "albertarnason/trainingservice", "imageTag": version}
+    if entry == wanted:
+        ok(f"main.bicepparam lists TrainingService {version} among the services")
+    else:
+        fail(f"main.bicepparam should list {wanted} among the services, got {entry}")
+training = containers.get("training-svc") or {}
+training_ports = [p.get("port") for p in training.get("ports", [])]
+if training.get("image") == "albertarnason/trainingservice:6.7.8" and training_ports == [5006]:
+    ok("training-svc runs albertarnason/trainingservice:6.7.8 on port 5006")
+else:
+    fail(f"training-svc runs {training.get('image')} on {training_ports}, "
+         "expected albertarnason/trainingservice:6.7.8 on [5006]")
+if nginx.get("TRAINING_URL") == "http://127.0.0.1:5006":
+    ok("nginx: TRAINING_URL is http://127.0.0.1:5006, training-svc")
+else:
+    fail(f"nginx: TRAINING_URL is {nginx.get('TRAINING_URL')!r}, expected 'http://127.0.0.1:5006' (training-svc)")
+
+# Its database user: MongoDB's init script creates one per name in SERVICE_DATABASES, and Vault's seed writes
+# secret/<name>-svc for each (check 6), so the group's list is compose's, with each password from its secure parameter.
+if main.get("parameters", {}).get("trainingDbPassword", {}).get("type") == "securestring":
+    ok("trainingDbPassword is a secure parameter")
+else:
+    fail("main.bicep has no secure parameter trainingDbPassword")
+with open(os.path.join(root, "deploy/compose/infrastructure.yml"), encoding="utf-8") as infrastructure_file:
+    compose_databases = compose_anchors(infrastructure_file.read().splitlines()).get("service-secrets", {}).get("SERVICE_DATABASES")
+for name in ["mongodb", "vault"]:
+    settings = environment(name)
+    got = settings.get("SERVICE_DATABASES", {}).get("value")
+    if compose_databases and got == compose_databases:
+        ok(f"{name}: SERVICE_DATABASES is compose's, {got!r}")
+    else:
+        fail(f"{name}: SERVICE_DATABASES is {got!r}, expected compose's {compose_databases!r}")
+    if settings.get("TRAINING_DB_PASSWORD", {}).get("secureValue") == "made-up-training-db":
+        ok(f"{name} gets TRAINING_DB_PASSWORD from trainingDbPassword")
+    else:
+        fail(f"{name} doesn't get TRAINING_DB_PASSWORD from trainingDbPassword as a secureValue")
+
+# 22. Glemt adgangskode (#1285, ADR 012). The Gmail settings and the public link page are compared in check 12; here the
+#     app password: a @secure() parameter that only Vault gets, which its seed writes into secret/identity-svc.
+if main.get("parameters", {}).get("smtpPassword", {}).get("type") == "securestring":
+    ok("smtpPassword is a secure parameter")
+else:
+    fail("main.bicep has no secure parameter smtpPassword")
+smtp_password = environment("vault").get("SMTP_PASSWORD", {})
+if smtp_password.get("secureValue") == "made-up-smtp-app-password" and "value" not in smtp_password:
+    ok("vault gets SMTP_PASSWORD from smtpPassword as a secureValue")
+else:
+    fail("vault doesn't get SMTP_PASSWORD from smtpPassword as a secureValue")
+holders = sorted(name for name, container in containers.items() if name != "vault"
+                 and any(v.get("secureValue") == "made-up-smtp-app-password" for v in container.get("environmentVariables", [])))
+if holders:
+    fail(f"only vault should get the SMTP app password, but {', '.join(holders)} do too")
+else:
+    ok("no container but vault gets the SMTP app password")
+
+# 23. The ACME directory (ADR 013). deploy.yml passes the repository variable ACME_DIRECTORY_URL, which GitHub turns into
+#     '' when it isn't set, so unset and empty both mean Let's Encrypt production; a set one (staging) goes through.
+production_directory = "https://acme-v02.api.letsencrypt.org/directory"
+for values_path, case, expected in [(params_without_path, "unset", production_directory),
+                                    (params_empty_mock_path, "empty", production_directory),
+                                    (params_with_path, "set to staging", "https://acme-staging-v02.api.letsencrypt.org/directory")]:
+    got = {v["name"]: v.get("value") for v in containers_for(values_path)["nginx"].get("environmentVariables", [])}.get("ACME_DIRECTORY_URL")
+    if got == expected:
+        ok(f"with ACME_DIRECTORY_URL {case}: nginx orders from {expected}")
+    else:
+        fail(f"with ACME_DIRECTORY_URL {case}: nginx's ACME_DIRECTORY_URL is {got!r}, expected {expected}")
 
 if failures:
     print(f"\n{len(failures)} check(s) failed", file=sys.stderr)

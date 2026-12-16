@@ -25,7 +25,7 @@ public interface ICancelledMembershipRepository
     Task WithdrawAsync(Guid memberId, DateTimeOffset withdrawnAt, CancellationToken cancellationToken);
 
     /// <summary>The cancelled memberships whose last training day is before <paramref name="today"/>: those have ended.</summary>
-    /// <param name="today">Today, the UTC date.</param>
+    /// <param name="today">Today, the Danish date (#1296).</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>Every ended one, in no order.</returns>
     Task<IReadOnlyList<CancelledMembership>> ListEndedAsync(DateOnly today, CancellationToken cancellationToken);

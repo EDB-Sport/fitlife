@@ -1,9 +1,10 @@
-// The container group: every container shares one localhost, and only Caddy has a public port (section 9a).
+// The container group: every container shares one localhost, and only Nginx's 443 is public (section 9a).
+// Nginx terminates TLS with its ACME module (ADR 013); :80 is the gateway inside the group.
 //
-//   internet --443--> caddy --:80--> nginx --:5001..--> service --> mongodb :27017, rabbitmq :5672, vault :8200
-//                                          --:5005----> mcp server --> nginx (Booking's class schedule)
-//                                          --:5101----> member portal
-//                                          --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
+//   internet --443--> nginx --:5001..5004, :5006--> service --> mongodb :27017, rabbitmq :5672, vault :8200
+//                           --:5005----> mcp server --> nginx :80 (Booking's class schedule)
+//                           --:5101----> member portal
+//                           --/grafana/--> grafana :3000 --> loki :3100 <-- the services' log lines
 
 @description('Azure region.')
 param location string
@@ -14,8 +15,11 @@ param dnsNameLabel string
 @description('Storage account that holds the file shares.')
 param storageAccountName string
 
-@description('File share for Caddy\'s certificates.')
-param caddyShareName string
+@description('File share for Nginx\'s ACME state: the account key and the certificate (ADR 013).')
+param acmeShareName string
+
+@description('ACME directory Nginx orders the certificate from: Let\'s Encrypt production, or its staging directory for a first try.')
+param acmeDirectoryUrl string
 
 @description('File share for Loki\'s chunks and index.')
 param lokiShareName string
@@ -53,9 +57,6 @@ param uiHealthPath string
 
 @description('Nginx image with its tag.')
 param nginxImage string
-
-@description('Caddy image with its tag.')
-param caddyImage string
 
 @description('MongoDB image with its tag.')
 param mongoImage string
@@ -103,6 +104,10 @@ param notificationDbPassword string
 
 @description('See main.bicep.')
 @secure()
+param trainingDbPassword string
+
+@description('See main.bicep.')
+@secure()
 param rabbitmqPassword string
 
 @description('See main.bicep.')
@@ -130,18 +135,26 @@ param demoAdminPassword string
 param grafanaAdminPassword string
 
 @description('See main.bicep.')
+param smtpUsername string
+
+@description('See main.bicep.')
+@secure()
+param smtpPassword string
+
+@description('See main.bicep.')
 param paymentProviderBaseUrl string
 
 // Containers in a group share localhost, so each one listens on its own port.
 // Compose reaches the same apps as http://<name>:8080 instead; the Nginx template takes either (course rule #13).
 var gatewayPort = 80 // `listen 80` in deploy/compose/nginx/default.conf.template
-var caddyHttpPort = 8081 // Caddy's plain-HTTP listener, moved off 80 because Nginx has it. Not public.
+var acmeStatePath = '/var/cache/nginx/acme' // `state_path` in deploy/azure/nginx/acme.conf.template
 var servicePorts = {
   booking: 5001
   membership: 5002
   identity: 5003
   notification: 5004
   mcp: 5005
+  training: 5006
 }
 // The container of each entry of services: its name in deploy/compose/services.yml.
 var containerNames = {
@@ -150,6 +163,7 @@ var containerNames = {
   identity: 'identity-svc'
   notification: 'notification-svc'
   mcp: 'mcp-server'
+  training: 'training-svc'
 }
 var uiPort = 5101
 var mongoPort = 27017
@@ -240,6 +254,32 @@ var serviceSettings = {
       name: 'Seed__AdminPassword'
       secureValue: demoAdminPassword
     }
+    // Glemt adgangskode (#1285, ADR 012): the Nulstillingslink mail goes through the group's Gmail account, where compose
+    // uses Mailpit. Smtp:Password comes from Vault (the seed writes SMTP_PASSWORD into secret/identity-svc).
+    {
+      name: 'Smtp__Host'
+      value: 'smtp.gmail.com'
+    }
+    {
+      name: 'Smtp__Port'
+      value: '587'
+    }
+    {
+      name: 'Smtp__Security'
+      value: 'StartTls'
+    }
+    {
+      name: 'Smtp__Username'
+      value: smtpUsername
+    }
+    {
+      name: 'Smtp__From' // Gmail sends only from the account it logs in with
+      value: smtpUsername
+    }
+    {
+      name: 'PasswordReset__LinkPage' // the portal page that sets a new password, on the public address
+      value: 'https://${fqdn}/nulstil-adgangskode'
+    }
   ]
   notification: [
     {
@@ -253,6 +293,16 @@ var serviceSettings = {
     }
     {
       name: 'Membership__BaseUrl' // who the member behind an account is (#1028)
+      value: 'http://127.0.0.1:${servicePorts.membership}'
+    }
+    {
+      name: 'Training__BaseUrl' // who a personlig træner's members are, for their own Notifikation (#1118)
+      value: 'http://127.0.0.1:${servicePorts.training}'
+    }
+  ]
+  training: [
+    {
+      name: 'Membership__BaseUrl' // who the member behind an account is, for the member's Samtykke (#1112)
       value: 'http://127.0.0.1:${servicePorts.membership}'
     }
   ]
@@ -277,7 +327,7 @@ var liveEndpointServices = ['booking', 'membership', 'notification']
 
 // One database and one user per service, as SERVICE_DATABASES in deploy/compose/infrastructure.yml.
 // MongoDB's init script creates the users from it, and Vault's seed script writes the passwords.
-var serviceDatabases = 'booking membership identity notification'
+var serviceDatabases = 'booking membership identity notification training'
 
 var fqdn = '${dnsNameLabel}.${location}.azurecontainer.io'
 
@@ -342,59 +392,33 @@ func commandProbe(command string[], initialDelaySeconds int) object => {
 // until it has a release.
 var containerDefinitions = [
   {
-    name: 'caddy'
-    properties: {
-      image: caddyImage
-      resources: smallContainer
-      ports: [
-        {
-          port: 443
-          protocol: 'TCP'
-        }
-      ]
-      environmentVariables: [
-        // Read by deploy/azure/caddy/Caddyfile.
-        {
-          name: 'SITE_ADDRESS'
-          value: fqdn
-        }
-        {
-          name: 'GATEWAY_PORT'
-          value: string(gatewayPort)
-        }
-        {
-          name: 'CADDY_HTTP_PORT'
-          value: string(caddyHttpPort)
-        }
-      ]
-      volumeMounts: [
-        {
-          name: 'caddyfile'
-          mountPath: '/etc/caddy' // the image's default command reads /etc/caddy/Caddyfile
-          readOnly: true
-        }
-        {
-          name: 'caddy-data'
-          mountPath: '/data'
-        }
-      ]
-      // Caddy's admin API, which only listens on localhost inside the container.
-      livenessProbe: commandProbe(['wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/'], 10)
-      readinessProbe: commandProbe(['wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/'], 5)
-    }
-  }
-  {
     name: 'nginx'
     properties: {
       image: nginxImage
+      // ACI's command replaces the image's entrypoint, so it calls /docker-entrypoint.sh, which renders the templates.
+      // load_module is only allowed at the top of nginx.conf, so the ACME module is loaded through -g (ADR 013).
+      command: ['/docker-entrypoint.sh', 'nginx', '-g', 'daemon off; load_module modules/ngx_http_acme_module.so;']
       resources: smallContainer
       ports: [
         {
           port: gatewayPort
           protocol: 'TCP'
         }
+        {
+          port: 443 // `listen 443 ssl` in deploy/azure/nginx/tls.listen.template: the group's only public port
+          protocol: 'TCP'
+        }
       ]
       environmentVariables: [
+        // Read by deploy/azure/nginx/*.template: the name the certificate is for, and where it is ordered.
+        {
+          name: 'SITE_ADDRESS'
+          value: fqdn
+        }
+        {
+          name: 'ACME_DIRECTORY_URL'
+          value: acmeDirectoryUrl
+        }
         // Rendered into the shared template by the image's envsubst at start, like in compose.
         // A route whose app isn't in the group yet answers 502.
         {
@@ -418,10 +442,8 @@ var containerDefinitions = [
           value: 'http://127.0.0.1:${servicePorts.notification}'
         }
         {
-          // TrainingService (#1109) isn't deployed to Azure yet: the gateway template needs the name, and nothing listens on
-          // port 1, so /api/training/ answers 502 until it is
           name: 'TRAINING_URL'
-          value: 'http://127.0.0.1:1'
+          value: 'http://127.0.0.1:${servicePorts.training}'
         }
         {
           name: 'MCP_SERVER_URL'
@@ -451,6 +473,11 @@ var containerDefinitions = [
           name: 'nginx-templates'
           mountPath: '/etc/nginx/templates'
           readOnly: true
+        }
+        {
+          // The account key and the certificate survive a stop, so a start orders no new one (#650).
+          name: 'acme-data'
+          mountPath: acmeStatePath
         }
       ]
       livenessProbe: healthProbe('/health', gatewayPort, 10)
@@ -527,6 +554,10 @@ var containerDefinitions = [
         {
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
+        }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
         }
       ]
       volumeMounts: [
@@ -624,6 +655,10 @@ var containerDefinitions = [
           secureValue: jwtSigningKey
         }
         {
+          name: 'SMTP_PASSWORD' // the Gmail app password; the seed writes it into secret/identity-svc as Smtp:Password (#1285)
+          secureValue: smtpPassword
+        }
+        {
           name: 'BOOKING_DB_PASSWORD' // the password of the MongoDB user booking-svc
           secureValue: bookingDbPassword
         }
@@ -638,6 +673,10 @@ var containerDefinitions = [
         {
           name: 'NOTIFICATION_DB_PASSWORD' // the password of the MongoDB user notification-svc
           secureValue: notificationDbPassword
+        }
+        {
+          name: 'TRAINING_DB_PASSWORD' // the password of the MongoDB user training-svc
+          secureValue: trainingDbPassword
         }
       ]
       volumeMounts: [
@@ -736,6 +775,13 @@ var containerDefinitions = [
           // Read by grafana/provisioning/datasources/loki.yml: the loki container (compose: http://loki:3100)
           name: 'LOKI_URL'
           value: 'http://127.0.0.1:${lokiPort}'
+        }
+        {
+          // Read by grafana/provisioning/alerting/contact-points.yml (#1151). Azure has no address for the
+          // group yet (#1151: only if the group wants it there), so it gets the same reserved .invalid
+          // address as compose: the contact point provisions and alerts stay in Grafana.
+          name: 'ALERT_EMAIL_ADDRESSES'
+          value: 'alerts-not-configured@fitlife.invalid'
         }
       ]
       volumeMounts: [
@@ -855,16 +901,12 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
     containers: concat(filter(containerDefinitions, c => includeMemberPortal || c.name != 'member-portal'), serviceContainers)
     volumes: [
       {
-        // One source for the gateway config: the compose template, mounted as a file.
+        // One source for the gateway config: the compose template, mounted as a file, plus Azure's TLS (ADR 013).
         name: 'nginx-templates'
         secret: {
           'default.conf.template': loadFileAsBase64('../../compose/nginx/default.conf.template')
-        }
-      }
-      {
-        name: 'caddyfile'
-        secret: {
-          Caddyfile: loadFileAsBase64('../caddy/Caddyfile')
+          'acme.conf.template': loadFileAsBase64('../nginx/acme.conf.template')
+          'tls.listen.template': loadFileAsBase64('../nginx/tls.listen.template')
         }
       }
       {
@@ -895,8 +937,10 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         // that isn't here.
         name: 'grafana-alerting'
         secret: {
+          'contact-points.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/contact-points.yml')
           'error-rate.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/error-rate.yml')
           'latency.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/latency.yml')
+          'notification-policies.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/notification-policies.yml')
           'server-errors.yml': loadFileAsBase64('../../compose/grafana/provisioning/alerting/server-errors.yml')
         }
       }
@@ -920,9 +964,9 @@ resource containerGroup 'Microsoft.ContainerInstance/containerGroups@2025-09-01'
         }
       }
       {
-        name: 'caddy-data'
+        name: 'acme-data'
         azureFile: {
-          shareName: caddyShareName
+          shareName: acmeShareName
           storageAccountName: storageAccount.name
           storageAccountKey: storageAccount.listKeys().keys[0].value
         }

@@ -10,7 +10,7 @@ namespace MembershipService.Application;
 /// </summary>
 /// <param name="memberships">The memberships.</param>
 /// <param name="fee">The monthly fee and the payment provider that charges it.</param>
-/// <param name="clock">Today's date in UTC, and when a charge failed.</param>
+/// <param name="clock">Today's date in Denmark, and when a charge failed.</param>
 public sealed class ChargeMonthlyFeeHandler(
     IMembershipRepository memberships,
     MembershipFee fee,

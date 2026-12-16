@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The browser tests (#695) against the compose stack, for .github/workflows/browser-tests.yml (#764): start the stack,
-# build the test project, install Chromium, run the flows with FITLIFE_BROWSER_TESTS=1, and stop the stack with
+# build the test project, install Chromium and its system packages (their .debs come from the workflow's apt archive
+# cache, #1380), run the flows with FITLIFE_BROWSER_TESTS=1, and stop the stack with
 # `docker compose down -v` on every way out. A failed run is tried once more, here only: a local
 # `FITLIFE_BROWSER_TESTS=1 dotnet test tests/MemberPortal.Browser.Tests -c Release` never retries.
 # A failing flow leaves its trace.zip and a screenshot in TestResults/<test>/ (the workflow uploads them).
@@ -39,7 +40,15 @@ if ! dotnet build "$project" -c Release -v q; then
   echo "::error::browser-tests: $project didn't build."
   exit 1
 fi
-if ! pwsh "$project/bin/Release/net10.0/playwright.ps1" install --with-deps chromium; then
+# The two halves of `install --with-deps`, which the Playwright docs say installs the browser and its OS
+# dependencies (#1380). The .debs of the system packages come from the apt archive cache the workflow restores,
+# so a slow mirror can't eat the job's time; Chromium comes from its own cache. Split, a failure names its half.
+if ! pwsh "$project/bin/Release/net10.0/playwright.ps1" install-deps chromium; then
+  echo "::endgroup::"
+  echo "::error::browser-tests: Chromium's system packages couldn't be installed."
+  exit 1
+fi
+if ! pwsh "$project/bin/Release/net10.0/playwright.ps1" install chromium; then
   echo "::endgroup::"
   echo "::error::browser-tests: Chromium couldn't be installed."
   exit 1

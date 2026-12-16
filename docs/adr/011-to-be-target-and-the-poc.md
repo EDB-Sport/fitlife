@@ -1,8 +1,8 @@
 # ADR 011: The TO-BE-kontekst is the target architecture, the repo is the PoC
 
-- **Status:** proposed
+- **Status:** accepted (2026-12-02)
 - **Date:** 2026-12-02
-- **Deciders:** LucasTvilum; one more group member agrees on issue #201
+- **Deciders:** LucasTvilum (answer on #201) and albertarnason (approved PR #1042, whose merge closed #201)
 
 ## Context
 
@@ -35,4 +35,4 @@ The TO-BE-kontekst is not changed. The report points to this ADR for the three d
 
 - Easier: nothing in the repo changes, and the report has one place that names each difference and its reason.
 - Harder: the report must keep the words "target" and "PoC" apart when it describes hosting, the gateway and secrets.
-- Must do: once the group agrees on #201, set this ADR to `accepted`. [ADR 002](002-azure-container-instances.md) can then go to `accepted` as it is (it waits for #201).
+- Done: the group agreed on #201 (PR #1042), so this ADR is `accepted`. [ADR 002](002-azure-container-instances.md) is `accepted` too.

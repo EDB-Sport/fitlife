@@ -1,0 +1,21 @@
+# Every alert goes to the group's e-mail receiver (#1151), with one message per alert group per 4 hours
+# (course M9.01), so an alert that keeps firing does not mail the group all day.
+# The last route sends only an alert labelled severity=test to the mock receiver; the acceptance check's
+# rule carries that label, so deploy/compose/alert-receiver.test.sh can see one alert leave Grafana.
+
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: group-email
+    group_by: ['alertname', 'app']
+    group_wait: 30s
+    group_interval: 4h
+    repeat_interval: 4h
+    routes:
+      - receiver: alert-mock
+        object_matchers:
+          - ['severity', '=', 'test']
+        group_wait: 5s
+        group_interval: 5m
+        repeat_interval: 4h

@@ -1,8 +1,9 @@
+using FitLife.Health;
 using MembershipService.Domain;
 
 namespace MembershipService.Application;
 
-/// <summary>Finds an account's membership through its member, and gives today as the UTC date.</summary>
+/// <summary>Finds an account's membership through its member, and gives today as the Danish date (#1295).</summary>
 internal static class MembershipLookup
 {
     /// <summary>The membership of the account, or null when the account hasn't joined.</summary>
@@ -23,11 +24,11 @@ internal static class MembershipLookup
         return await memberships.FindByMemberIdAsync(member.Id, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Today as the UTC date.</summary>
+    /// <summary>Today as the Danish date (#1295): cancelling, pausing, charging and the payment deadline count Danish days.</summary>
     /// <param name="clock">The clock.</param>
     /// <returns>Today.</returns>
     public static DateOnly Today(TimeProvider clock)
     {
-        return DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        return DanishDate.Today(clock);
     }
 }

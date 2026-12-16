@@ -1,4 +1,5 @@
 using BookingService.Domain;
+using FitLife.Health;
 
 namespace BookingService.Application;
 
@@ -15,14 +16,14 @@ public sealed class CancelForMembershipSteps(IClassSessionRepository classSessio
 {
     /// <summary>Frees the member's reservations and waitlist entries on the upcoming class sessions whose day the event covers.</summary>
     /// <param name="memberId">The member.</param>
-    /// <param name="covers">Whether a class session's day, the UTC date of its start, is one the event frees.</param>
+    /// <param name="covers">Whether a class session's day, the Danish date of its start (#1296), is one the event frees.</param>
     /// <param name="cancellationToken">Stops the calls.</param>
     /// <returns>A task that completes when every class session is saved and its events published.</returns>
     public async Task RunAsync(Guid memberId, Func<DateOnly, bool> covers, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(covers);
         IReadOnlyList<ClassSession> upcoming = await classSessions.GetUpcomingForMemberAsync(memberId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        foreach (ClassSession classSession in upcoming.Where(classSession => covers(DateOnly.FromDateTime(classSession.StartTime.UtcDateTime))))
+        foreach (ClassSession classSession in upcoming.Where(classSession => covers(DanishDate.Of(classSession.StartTime))))
         {
             List<Reservation> reservationsBeforeTheCancel = [.. classSession.Reservations]; // ReservationCancelled needs the seat's id (#242)
             if (classSession.CancelForMembership(memberId, clock) == CancellationResult.Cancelled)

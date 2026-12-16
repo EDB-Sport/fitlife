@@ -34,10 +34,11 @@ public sealed class EndCancelledMembershipsHandlerTests
     [Test]
     public async Task HandleAsync_TheDayAfterTheLastTrainingDay_FreesOnlyClassSessionsAfterIt()
     {
-        // Arrange: on the last training day (late, UTC), the day after, and a waitlist entry a week later
+        // Arrange: on the last training day (23:30 Danish time), the day after (00:30 Danish time, still 7 Dec in UTC: a
+        // class session's day is the Danish date of its start, #1296), and a waitlist entry a week later
         var booked = new FakeTimeProvider(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
-        ClassSession lastDay = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 23, 30, 0, TimeSpan.Zero), booked);
-        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero), booked);
+        ClassSession lastDay = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 22, 30, 0, TimeSpan.Zero), booked);
+        ClassSession dayAfter = ReservedBy(_memberId, new DateTimeOffset(2026, 12, 7, 23, 30, 0, TimeSpan.Zero), booked);
         ClassSession weekAfter = ReservedBy(Guid.NewGuid(), new DateTimeOffset(2026, 12, 15, 18, 0, 0, TimeSpan.Zero), booked);
         weekAfter.JoinWaitlist(_memberId, booked);
         TheMembersClassSessionsAre(dayAfter, weekAfter);
@@ -58,10 +59,24 @@ public sealed class EndCancelledMembershipsHandlerTests
     }
 
     [Test]
+    public async Task HandleAsync_AfterDanishMidnight_TheLastTrainingDayHasPassed()
+    {
+        // Arrange: 23:30 UTC on 7 Dec is 00:30 on 8 Dec in Denmark, and today is the Danish date (#1296)
+        _clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 7, 23, 30, 0, TimeSpan.Zero));
+        TheMembersClassSessionsAre(ReservedBy(_memberId, new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero), _clock));
+
+        // Act
+        int ended = await Handler().HandleAsync(CancellationToken.None).ConfigureAwait(false);
+
+        // Assert
+        Assert.That(ended, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task HandleAsync_OnTheLastTrainingDay_FreesNothing()
     {
-        // Arrange: late in the evening of the last training day, the membership is still Opsagt
-        _clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 7, 23, 59, 0, TimeSpan.Zero));
+        // Arrange: late in the evening of the last training day, Danish time, the membership is still Opsagt
+        _clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 7, 22, 59, 0, TimeSpan.Zero));
         TheMembersClassSessionsAre(ReservedBy(_memberId, new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero), _clock));
 
         // Act

@@ -1,0 +1,24 @@
+# The receiver the group chose (#1151): e-mail to the group members' own addresses.
+# The addresses come from ALERT_EMAIL_ADDRESSES in the member's own .env, comma-separated, and are never
+# committed. Until one is set, Grafana still shows the alerts; it just sends no mail (README.md, "Alerts").
+# alert-mock is the receiver of the acceptance check's test alert only: its rule carries severity=test,
+# which the notification policy routes here, and deploy/compose/alert-receiver.test.sh checks that the
+# compose mock-server receives it.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: group-email
+    receivers:
+      - uid: group-email
+        type: email
+        settings:
+          addresses: $__env{ALERT_EMAIL_ADDRESSES}
+        disableResolveMessage: false
+  - orgId: 1
+    name: alert-mock
+    receivers:
+      - uid: alert-mock
+        type: webhook
+        settings:
+          url: http://mock-server:8080/alert-webhook

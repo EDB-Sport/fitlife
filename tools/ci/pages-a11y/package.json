@@ -1,0 +1,10 @@
+{
+  "name": "fitlife-pages-a11y",
+  "private": true,
+  "description": "axe-core in jsdom on the GitHub Pages site's HTML (tools/ci/pages-a11y.sh, #1363)",
+  "type": "module",
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "jsdom": "31.0.1"
+  }
+}

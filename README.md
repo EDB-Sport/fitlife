@@ -14,6 +14,7 @@ Proof of concept for FitLife Digital: .NET 10 microservices with lightweight Bla
 | [`docs/domain/CONTEXT-MAP.md`](docs/domain/CONTEXT-MAP.md) | Bounded contexts and how they relate (a group decision) |
 | [`docs/architecture/deployment.md`](docs/architecture/deployment.md) | Where everything runs: the compose stack, the gateway, one database per service, and what travels between them |
 | [`docs/TECHNICAL_REFERENCE.md`](docs/TECHNICAL_REFERENCE.md) | What is built, and why: the build rules, tests, CI, deployment |
+| [`docs/RUNBOOK.md`](docs/RUNBOOK.md) | What to check and do when an alert fires, a service or dependency is down, or a deploy fails |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/templates/`](docs/templates/) | The template for a service's `CONTEXT.md` |
 

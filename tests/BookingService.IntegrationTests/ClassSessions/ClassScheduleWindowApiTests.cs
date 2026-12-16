@@ -57,14 +57,15 @@ public sealed class ClassScheduleWindowApiTests
     [Test]
     public async Task GetClassSessions_WithFromAndTo_ListsTheClassSessionsOfThoseDaysAndNoOthers()
     {
-        // Arrange: the days from the 4th to the 6th of December, both included
+        // Arrange: the Danish days from the 4th to the 6th of December, both included (#1296): 23:30 UTC on 3 Dec is already
+        // the 4th in Denmark, 22:30 UTC on the 6th is still the 6th, and 23:30 UTC on the 6th is the 7th
         using BookingApiFactory factory = Factory();
-        ClassSession firstDay = ClassSessionAt(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
-        ClassSession lastDay = ClassSessionAt(new DateTimeOffset(2026, 12, 6, 23, 30, 0, TimeSpan.Zero));
+        ClassSession firstDay = ClassSessionAt(new DateTimeOffset(2026, 12, 3, 23, 30, 0, TimeSpan.Zero));
+        ClassSession lastDay = ClassSessionAt(new DateTimeOffset(2026, 12, 6, 22, 30, 0, TimeSpan.Zero));
         await factory.AddAsync(firstDay).ConfigureAwait(false);
         await factory.AddAsync(lastDay).ConfigureAwait(false);
         await factory.AddAsync(ClassSessionAt(new DateTimeOffset(2026, 12, 3, 17, 0, 0, TimeSpan.Zero))).ConfigureAwait(false);
-        await factory.AddAsync(ClassSessionAt(new DateTimeOffset(2026, 12, 7, 0, 30, 0, TimeSpan.Zero))).ConfigureAwait(false);
+        await factory.AddAsync(ClassSessionAt(new DateTimeOffset(2026, 12, 6, 23, 30, 0, TimeSpan.Zero))).ConfigureAwait(false);
         using HttpClient client = factory.CreateClient();
 
         // Act

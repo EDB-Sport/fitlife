@@ -1,0 +1,50 @@
+@page "/mine-pt-forloeb"
+@using MemberPortal.Web.Clients.Training
+
+<PageTitle>Mine PT-forløb - FitLife Digital</PageTitle>
+
+<div class="container py-4">
+    <PageHeading Text="@TrainingTexts.Heading" />
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    @if (Export == MyTrainingDataExport.Failed)
+    {
+        <Alert Kind="AlertKind.Error">@TrainingTexts.ExportUnavailable</Alert>
+    }
+
+    @if (Programs is { Count: 0 })
+    {
+        <EmptyState Text="@TrainingTexts.NoTrainingPrograms" />
+    }
+
+    @if (Programs is { Count: > 0 })
+    {
+        <p><a class="training-data-export btn btn-outline-primary" href="@PortalRoutes.MyTrainingDataExport" download>@TrainingTexts.ExportLink</a></p>
+    }
+
+    @foreach (TrainingProgramResponse program in Programs ?? [])
+    {
+        <section class="training-program card mb-3">
+            <div class="card-body">
+                <h2>@TrainingTexts.ProgramFrom @DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(program.StartedAt.DateTime))</h2>
+                @if (program.Sessions.Count == 0)
+                {
+                    <p>@TrainingTexts.NoTrainingSessions</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled">
+                        @foreach (TrainingSessionResponse session in program.Sessions)
+                        {
+                            <MyTrainingSession Session="session" />
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>

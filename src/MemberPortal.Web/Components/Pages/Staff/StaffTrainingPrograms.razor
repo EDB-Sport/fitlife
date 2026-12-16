@@ -1,0 +1,188 @@
+@page "/personale/pt-forloeb"
+@using MemberPortal.Web.Clients.Identity
+@using MemberPortal.Web.Clients.Training
+
+<PageTitle>PT-forløb - FitLife Digital</PageTitle>
+
+<div class="container py-4" style="max-width: 48rem;">
+    <PageHeading Text="@StaffTexts.TrainingProgramsHeading" />
+
+    @if (ConfirmationSentence is not null)
+    {
+        <Alert Kind="AlertKind.Success">@ConfirmationSentence</Alert>
+    }
+
+    @if (ErrorSentence is not null)
+    {
+        <Alert Kind="AlertKind.Error">@ErrorSentence</Alert>
+    }
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2>@StaffTexts.StartTrainingProgramHeading</h2>
+            <EditForm Model="StartFields" FormName="@StartFormName" OnValidSubmit="StartAsync" method="post" class="start-program">
+                <DataAnnotationsValidator />
+                <FormField Id="program-member" Label="@StaffTexts.MemberLabel" For="() => StartFields.AccountId">
+                    <InputSelect id="program-member" class="form-select" @bind-Value="StartFields.AccountId">
+                        <option value="">@StaffTexts.ChooseMember</option>
+                        @foreach (AccountResponse member in Members)
+                        {
+                            <option value="@member.Id">@member.Email</option>
+                        }
+                    </InputSelect>
+                </FormField>
+                <button type="submit" class="btn btn-primary">@StaffTexts.StartTrainingProgram</button>
+            </EditForm>
+        </div>
+    </section>
+
+    @if (Programs is { Count: 0 })
+    {
+        <EmptyState Text="@StaffTexts.NoTrainingPrograms" />
+    }
+
+    @if (Programs is { Count: > 0 })
+    {
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2>@StaffTexts.AddTrainingSessionHeading</h2>
+                <EditForm Model="SessionFields" FormName="@SessionFormName" OnValidSubmit="AddSessionAsync" method="post" class="add-session">
+                    <DataAnnotationsValidator />
+                    <FormField Id="session-program" Label="@StaffTexts.TrainingProgramLabel" For="() => SessionFields.MemberId">
+                        <InputSelect id="session-program" class="form-select" @bind-Value="SessionFields.MemberId">
+                            <option value="">@StaffTexts.ChooseTrainingProgram</option>
+                            @foreach (Guid memberId in Programs.Select(program => program.MemberId))
+                            {
+                                <option value="@memberId">@MemberName(memberId)</option>
+                            }
+                        </InputSelect>
+                    </FormField>
+                    <FormField Id="session-day" Label="Dag" For="() => SessionFields.Day">
+                        <InputDate id="session-day" class="form-control" @bind-Value="SessionFields.Day" />
+                    </FormField>
+                    <FormField Id="session-from" Label="Fra" For="() => SessionFields.From">
+                        <InputDate id="session-from" Type="InputDateType.Time" class="form-control" @bind-Value="SessionFields.From" />
+                    </FormField>
+                    <button type="submit" class="btn btn-primary">@StaffTexts.AddTrainingSession</button>
+                </EditForm>
+            </div>
+        </section>
+
+        <TrainerNotificationForm Members="@TrainersMembers" />
+    }
+
+    @if (Programs is { Count: > 0 })
+    {
+        @foreach ((string id, string heading, string empty, bool active) in MemberLists)
+        {
+            IReadOnlyList<Guid> members = MembersWhoAre(active);
+            <section id="@id" class="card mb-4">
+                <div class="card-body">
+                    <h2>@heading</h2>
+                    @if (members.Count == 0)
+                    {
+                        <p>@empty</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (Guid memberId in members)
+                            {
+                                <li><a href="#@ProgramAnchor(memberId)">@MemberName(memberId)</a></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        }
+    }
+
+    @foreach (TrainingProgramResponse program in Programs ?? [])
+    {
+        <section id="@ProgramAnchor(program.MemberId)" class="training-program card mb-3">
+            <div class="card-body">
+                <h2>@MemberName(program.MemberId)</h2>
+                @if (program.Sessions.Count == 0)
+                {
+                    <p>@StaffTexts.NoTrainingSessions</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (TrainingSessionResponse session in program.Sessions)
+                        {
+                            <li><time>@StaffTime.InDanish(session.Start)</time></li>
+                        }
+                    </ul>
+                }
+                @foreach (TrainingSessionResponse session in program.Sessions)
+                {
+                    <section class="training-session border-top pt-3 mt-3">
+                        <h3 class="h5">@TrainingSessionDataTexts.SessionHeading(session.Start)</h3>
+                        <div class="written-training-data">
+                            @foreach (string line in TrainingSessionDataTexts.WrittenLines(session.TrainingData))
+                            {
+                                <p class="mb-1">@line</p>
+                            }
+                        </div>
+                        <EditForm Model="TrainingDataFields" FormName="@FieldId(TrainingDataPrefix, session)" OnValidSubmit="() => RecordTrainingDataAsync(program.MemberId, session.Id)" method="post" class="training-data mb-3">
+                            <fieldset>
+                                <legend class="h6">@TrainingSessionDataTexts.TrainingDataLegend</legend>
+                                <p class="form-text">@TrainingSessionDataTexts.TrainingDataHint</p>
+                                @for (int row = 0; row < TrainingDataForm.Rows; row++)
+                                {
+                                    int index = row;
+                                    <div class="row g-2">
+                                        <div class="col-12 col-md-5">
+                                            <FormField Id="@FieldId(TrainingDataPrefix, session, "ovelse", index)" Label="@($"{TrainingSessionDataTexts.ExerciseLabel} {index + 1}")" For="() => TrainingDataFields.Exercises[index].Name">
+                                                <InputText id="@FieldId(TrainingDataPrefix, session, "ovelse", index)" class="form-control" @bind-Value="TrainingDataFields.Exercises[index].Name" />
+                                            </FormField>
+                                        </div>
+                                        <div class="col-4 col-md-2">
+                                            <FormField Id="@FieldId(TrainingDataPrefix, session, "saet", index)" Label="@TrainingSessionDataTexts.SetsLabel" For="() => TrainingDataFields.Exercises[index].Sets">
+                                                <InputNumber id="@FieldId(TrainingDataPrefix, session, "saet", index)" class="form-control" @bind-Value="TrainingDataFields.Exercises[index].Sets" />
+                                            </FormField>
+                                        </div>
+                                        <div class="col-4 col-md-2">
+                                            <FormField Id="@FieldId(TrainingDataPrefix, session, "gentagelser", index)" Label="@TrainingSessionDataTexts.RepetitionsLabel" For="() => TrainingDataFields.Exercises[index].Repetitions">
+                                                <InputNumber id="@FieldId(TrainingDataPrefix, session, "gentagelser", index)" class="form-control" @bind-Value="TrainingDataFields.Exercises[index].Repetitions" />
+                                            </FormField>
+                                        </div>
+                                        <div class="col-4 col-md-3">
+                                            <FormField Id="@FieldId(TrainingDataPrefix, session, "belastning", index)" Label="@TrainingSessionDataTexts.LoadLabel" For="() => TrainingDataFields.Exercises[index].Load">
+                                                <InputNumber id="@FieldId(TrainingDataPrefix, session, "belastning", index)" class="form-control" step="0.5" @bind-Value="TrainingDataFields.Exercises[index].Load" />
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                }
+                                <FormField Id="@FieldId(TrainingDataPrefix, session, "noter")" Label="@TrainingSessionDataTexts.NotesLabel" For="() => TrainingDataFields.Notes">
+                                    <InputTextArea id="@FieldId(TrainingDataPrefix, session, "noter")" class="form-control" rows="3" @bind-Value="TrainingDataFields.Notes" />
+                                </FormField>
+                                <button type="submit" class="btn btn-primary">@TrainingSessionDataTexts.SaveTrainingData</button>
+                            </fieldset>
+                        </EditForm>
+                        <EditForm Model="HealthDataFields" FormName="@FieldId(HealthDataPrefix, session)" OnValidSubmit="() => RecordHealthDataAsync(program.MemberId, session.Id)" method="post" class="health-data">
+                            <fieldset>
+                                <legend class="h6">@TrainingSessionDataTexts.HealthDataLegend</legend>
+                                <p class="form-text">@TrainingSessionDataTexts.HealthDataHint</p>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <FormField Id="@FieldId(HealthDataPrefix, session, "puls")" Label="@TrainingSessionDataTexts.PulseLabel" For="() => HealthDataFields.Pulse">
+                                            <InputNumber id="@FieldId(HealthDataPrefix, session, "puls")" class="form-control" @bind-Value="HealthDataFields.Pulse" />
+                                        </FormField>
+                                    </div>
+                                    <div class="col-6">
+                                        <FormField Id="@FieldId(HealthDataPrefix, session, "vaegt")" Label="@TrainingSessionDataTexts.WeightLabel" For="() => HealthDataFields.Weight">
+                                            <InputNumber id="@FieldId(HealthDataPrefix, session, "vaegt")" class="form-control" step="0.1" @bind-Value="HealthDataFields.Weight" />
+                                        </FormField>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">@TrainingSessionDataTexts.SaveHealthData</button>
+                            </fieldset>
+                        </EditForm>
+                    </section>
+                }
+            </div>
+        </section>
+    }
+</div>

@@ -33,7 +33,8 @@ public sealed class MembershipEventsFlowTests
         Guid memberId = await MemberSteps.JoinAsync(member).ConfigureAwait(false);
         using var bookings = new BookingHost();
         await bookings.StartConsumingMembershipEventsAsync(Timeout).ConfigureAwait(false);
-        DateOnly day = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(2);
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        DateOnly day = new DateOnly(today.Year, today.Month, 1).AddMonths(1); // a pause covers whole months from next month (#1108)
         Guid classSessionId = await MemberSteps.StoreReservedAsync(bookings, memberId, day).ConfigureAwait(false);
         EventSpy published = await EventSpy.ListenAsync(MembershipPaused.RoutingKey).ConfigureAwait(false);
         await using ConfiguredAsyncDisposable disposesPublished = published.ConfigureAwait(false);
@@ -41,7 +42,7 @@ public sealed class MembershipEventsFlowTests
         await using ConfiguredAsyncDisposable disposesFreed = freed.ConfigureAwait(false);
 
         // Act
-        using HttpResponseMessage response = await member.PutAsJsonAsync(new Uri("/members/me/pause", UriKind.Relative), new { from = day, to = day.AddDays(7) }).ConfigureAwait(false);
+        using HttpResponseMessage response = await member.PutAsJsonAsync(new Uri("/members/me/pause", UriKind.Relative), new { from = day, to = day.AddMonths(1).AddDays(-1) }).ConfigureAwait(false);
 
         // Assert: Booking publishes ReservationCancelled once the freed seat is saved
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));

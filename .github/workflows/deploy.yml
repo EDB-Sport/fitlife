@@ -43,6 +43,10 @@ on:
         description: Version of the MCP server image (X.Y.Z). Empty means the newest mcpserver/v* release
         required: false
         type: string
+      training_tag:
+        description: Version of the TrainingService image (X.Y.Z). Empty means the newest trainingservice/v* release
+        required: false
+        type: string
       subscription_id:
         description: Azure subscription id. Empty means the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS
         required: false
@@ -85,7 +89,7 @@ jobs:
       url: ${{ steps.deploy.outputs.public_url }}
     permissions:
       contents: read
-      id-token: write # lets azure/login get an OpenID Connect token; no client secret is stored
+      id-token: write # lets tools/ci/azure-login.sh get an OpenID Connect token; no client secret is stored
     steps:
       # The 30 minutes count from here, once the approval has come (#651).
       - name: Note when the deploy starts
@@ -108,26 +112,23 @@ jobs:
           INPUT_UI_TAG: ${{ inputs.ui_tag }}
           INPUT_NOTIFICATION_TAG: ${{ inputs.notification_tag }}
           INPUT_MCP_TAG: ${{ inputs.mcp_tag }}
+          INPUT_TRAINING_TAG: ${{ inputs.training_tag }}
         # The newest <prefix>/vX.Y.Z tag of each image on the released commit's history, or the version typed in
         # by hand. Only X.Y.Z. It sets BOOKING_IMAGE_TAG, MEMBERSHIP_IMAGE_TAG, IDENTITY_IMAGE_TAG,
-        # NOTIFICATION_IMAGE_TAG, MCP_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
+        # NOTIFICATION_IMAGE_TAG, MCP_IMAGE_TAG, TRAINING_IMAGE_TAG and, once the member portal (#198) has a release, UI_IMAGE_TAG:
         # main.bicepparam reads them. Tested by deploy-versions.test.sh.
         run: tools/ci/deploy-versions.sh
 
-      - name: Log in to Azure (OpenID Connect)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true # the next step picks the subscription
-
-      # One identity has a role on every FitLife subscription (#654). The subscription input wins; otherwise the first
-      # Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS (a subscription whose credit is used up is
-      # Disabled). Tested by tools/ci/azure-subscription.test.sh.
+      # Each FitLife subscription has its own deploy identity (#1387): the environment variable AZURE_CLIENT_IDS maps
+      # each subscription to it, so a Warned or Disabled subscription can't block the log-in to the others. The
+      # subscription input wins; otherwise the first Enabled one in the repository variable AZURE_SUBSCRIPTION_IDS whose
+      # identity logs in (#654). The script leaves az logged in to it. Tested by tools/ci/azure-subscription.test.sh.
       - name: Choose the Azure subscription
         env:
           INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription_id }}
           AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
+          AZURE_CLIENT_IDS: ${{ vars.AZURE_CLIENT_IDS }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: |
           set -euo pipefail
           subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
@@ -154,6 +155,7 @@ jobs:
           MEMBERSHIP_DB_PASSWORD: ${{ secrets.MEMBERSHIP_DB_PASSWORD }}
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           NOTIFICATION_DB_PASSWORD: ${{ secrets.NOTIFICATION_DB_PASSWORD }}
+          TRAINING_DB_PASSWORD: ${{ secrets.TRAINING_DB_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
@@ -161,7 +163,10 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
+          ACME_DIRECTORY_URL: ${{ vars.ACME_DIRECTORY_URL }}
         run: |
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -177,6 +182,7 @@ jobs:
           MEMBERSHIP_DB_PASSWORD: ${{ secrets.MEMBERSHIP_DB_PASSWORD }}
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           NOTIFICATION_DB_PASSWORD: ${{ secrets.NOTIFICATION_DB_PASSWORD }}
+          TRAINING_DB_PASSWORD: ${{ secrets.TRAINING_DB_PASSWORD }}
           RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           VAULT_DEV_ROOT_TOKEN: ${{ secrets.VAULT_DEV_ROOT_TOKEN }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
@@ -184,7 +190,10 @@ jobs:
           DEMO_TRAENER_PASSWORD: ${{ secrets.DEMO_TRAENER_PASSWORD }}
           DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           PAYMENT_PROVIDER_MOCK_URL: ${{ vars.PAYMENT_PROVIDER_MOCK_URL }}
+          ACME_DIRECTORY_URL: ${{ vars.ACME_DIRECTORY_URL }}
         run: |
           set -euo pipefail
           outputs="$(az deployment group create \
@@ -195,7 +204,7 @@ jobs:
             --output json)"
           echo "public_url=$(jq -r .publicUrl.value <<< "$outputs")" >> "$GITHUB_OUTPUT"
 
-      # Caddy asks Let's Encrypt for a certificate on the first start, which takes a moment.
+      # Nginx asks Let's Encrypt for a certificate on the first start, which takes a moment.
       # The wait is shared with azure-power.yml: tools/ci/wait-for-health.sh (#278).
       - name: Wait for HTTPS
         env:

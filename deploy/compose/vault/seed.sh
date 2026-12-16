@@ -8,6 +8,8 @@
 #   RabbitMq:Username   from RABBITMQ_USERNAME
 #   RabbitMq:Password   from RABBITMQ_PASSWORD
 #   Jwt:SigningKey      from JWT_SIGNING_KEY
+# and identity-svc also gets, when SMTP_PASSWORD is set (Azure, #1285; compose mails Mailpit with no log-in):
+#   Smtp:Password       from SMTP_PASSWORD, the app password of the group's Gmail account (ADR 012)
 # VAULT_ADDR and VAULT_TOKEN tell the vault CLI where to write. `kv put` replaces the secret, so running
 # the script again is safe.
 set -eu
@@ -29,10 +31,14 @@ for service in $SERVICE_DATABASES; do
   require "$password_variable"
   db_password="$(printenv "$password_variable")"
 
-  vault kv put -mount=secret "$service-svc" \
-    "MongoDb:Password=$db_password" \
+  set -- "MongoDb:Password=$db_password" \
     "RabbitMq:Username=$RABBITMQ_USERNAME" \
     "RabbitMq:Password=$RABBITMQ_PASSWORD" \
-    "Jwt:SigningKey=$JWT_SIGNING_KEY" >/dev/null
+    "Jwt:SigningKey=$JWT_SIGNING_KEY"
+  if [ "$service" = identity ] && [ -n "${SMTP_PASSWORD:-}" ]; then
+    set -- "$@" "Smtp:Password=$SMTP_PASSWORD"
+  fi
+
+  vault kv put -mount=secret "$service-svc" "$@" >/dev/null
   echo "seed: wrote secret/$service-svc"
 done

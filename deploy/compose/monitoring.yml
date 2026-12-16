@@ -38,6 +38,10 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       # Read by grafana/provisioning/datasources/loki.yml. In Azure: http://127.0.0.1:3100 (section 9a).
       LOKI_URL: http://loki:3100
+      # Read by grafana/provisioning/alerting/contact-points.yml (#1151): the group's own addresses,
+      # comma-separated, from your .env. Unset, Grafana gets a reserved .invalid address that never
+      # resolves (RFC 2606), so the stack starts and the alerts stay in Grafana; setting it replaces it.
+      ALERT_EMAIL_ADDRESSES: ${ALERT_EMAIL_ADDRESSES:-alerts-not-configured@fitlife.invalid}
     volumes:
       # Datasource, dashboards and alert rules as code. Azure mounts the same files, one secret volume per folder (#277).
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

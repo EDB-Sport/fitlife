@@ -9,7 +9,7 @@ namespace MembershipService.Application;
 /// </summary>
 /// <param name="members">The members.</param>
 /// <param name="memberships">The memberships.</param>
-/// <param name="clock">Today's date, in UTC.</param>
+/// <param name="clock">Today's date, in Denmark.</param>
 public sealed class CancelMembershipHandler(
     IMemberRepository members,
     IMembershipRepository memberships,

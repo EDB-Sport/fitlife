@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace BookingService.Tests.Seed;
 
 /// <summary>The demo data: six centres, class types, and class sessions that can be reserved for the next 4 weeks (#255).</summary>
-public sealed class ClassSessionSeederTests
+public sealed partial class ClassSessionSeederTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan FourWeeks = TimeSpan.FromDays(28);

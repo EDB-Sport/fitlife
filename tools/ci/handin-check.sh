@@ -27,10 +27,10 @@ fail() {
   status=1
 }
 
-# 1. The first https URL on the Running line, up to a space, a bracket, a parenthesis or a quote (a Markdown link works too)
-url=$(grep -m 1 '^\*\*Running:\*\*' "$readme" | grep -o 'https://[A-Za-z0-9._~:/?#@&+=%-]*' | head -n 1)
+# 1. The first https URL on the Running line (the Danish reviewer README calls it **Live site:**), up to a space, a bracket, a parenthesis or a quote (a Markdown link works too)
+url=$(grep -m 1 -E '^\*\*(Running|Live site):\*\*' "$readme" | grep -o 'https://[A-Za-z0-9._~:/?#@&+=%-]*' | head -n 1)
 if [ -z "$url" ]; then
-  fail "no https URL on the **Running:** line of $readme"
+  fail "no https URL on the **Running:** or **Live site:** line of $readme"
 elif curl --fail --silent --show-error --max-time 10 --output /dev/null "$url/health"; then
   ok "$url/health answers"
 else

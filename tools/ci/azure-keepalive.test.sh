@@ -35,8 +35,9 @@ case "$1 $2" in
     if [[ "$*" == *ipAddress.fqdn* ]]; then echo "fitlife.example"; else cat "$FAKE/$current.state"; fi ;;
   "container start") echo "start $current" >> "$FAKE/calls" ;;
   "container delete") echo "delete $current" >> "$FAKE/calls" ;;
-  "rest --method") id=$(sed -n 's#.*/subscriptions/\([^/]*\)/.*#\1#p' <<<"$*")
+  "rest --method") id=$(sed -n 's#.*/subscriptions/\([^/]*\)/.*#\1#p' <<<"$*"); echo "rest $id" >> "$FAKE/rest"
                    [ ! -f "$FAKE/$id.costfail" ] || { echo "ERROR: (429) Too many requests" >&2; exit 1; }
+                   [ "$(grep -c . "$FAKE/rest")" -gt "$(cat "$FAKE/$id.throttled" 2>/dev/null || echo 0)" ] || { echo "ERROR: (429)" >&2; exit 1; }
                    cat "$FAKE/$id.spent" ;;
   *) echo "unexpected az $*" >&2; exit 9 ;;
 esac
@@ -60,7 +61,7 @@ cc=33333333-0000-0000-0000-00000000000c
 setup() { FAKE="$work/$1"; mkdir -p "$FAKE"; }
 run() {
   out=$(env FAKE="$FAKE" FAKE_ACCOUNTS="$2" PATH="$work/bin:$PATH" AZURE_CLIENT_IDS="$a=$ca,$b=$cb,$c=$cc" \
-    AZURE_TENANT_ID=tenant ACTIONS_ID_TOKEN_REQUEST_URL="https://token.example/?x=1" ACTIONS_ID_TOKEN_REQUEST_TOKEN=t \
+    AZURE_COST_RETRY_SECONDS=0 AZURE_TENANT_ID=tenant ACTIONS_ID_TOKEN_REQUEST_URL="https://token.example/?x=1" ACTIONS_ID_TOKEN_REQUEST_TOKEN=t \
     GITHUB_OUTPUT="$FAKE/output" "${@:3}" "$script" "$1" rg-fitlife 2>&1)
   status=$?
 }
@@ -121,6 +122,10 @@ setup credit-unread; echo Running > "$FAKE/$a.state"; touch "$FAKE/$a.costfail"
 run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
 expect "a cost query that fails never switches" bash -c '[ "$1" -eq 0 ] && [ ! -s "$2/calls" ]' _ "$status" "$FAKE"
 expect "and says so" says "azure-keepalive $a::the spend can't be read"
+expect "after 4 tries" bash -c '[ "$(grep -c . "$1/rest")" -eq 4 ]' _ "$FAKE"
+setup credit-throttled; echo Running > "$FAKE/$a.state"; echo 650 > "$FAKE/$a.spent"; echo 2 > "$FAKE/$a.throttled"
+run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
+expect "a throttled cost query is tried again, and the switch still happens" called "delete $a"
 setup credit-unlisted; echo Running > "$FAKE/$a.state"
 run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$b=681@2026-12-10"
 expect "a subscription not in AZURE_CREDITS runs until it is Disabled" bash -c '[ "$1" -eq 0 ] && [ ! -s "$2/calls" ]' _ "$status" "$FAKE"

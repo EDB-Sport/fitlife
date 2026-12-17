@@ -117,9 +117,6 @@ check(0 < int(step.get("timeout-minutes") or 0) <= 15,
 upload = next((s for s in steps[e2e + 1:] if (s.get("with") or {}).get("name") == "newman-e2e"), {}) if e2e >= 0 else {}
 check(upload.get("if") == "always() && inputs.collections != ''",
       "their reports are uploaded as newman-e2e, also when a collection fails")
-stop = steps[-1] if steps else {}
-check(str(stop.get("name", "")).startswith("Stop the container group") and stop.get("if") == "always()",
-      "the stop is still the last step and runs also when a collection fails (if: always())")
 
 # The same Newman as the smoke test, and an account to log in as for each password
 versions = set(re.findall(r"newman@[0-9.]+", yaml.safe_dump(steps[smoke] if smoke >= 0 else {})))

@@ -106,13 +106,25 @@ used_up() {
   [ -n "$entry" ] || return 1
   amount=${entry%@*}
   start=${entry#*@}
-  if ! spent=$(az rest --method post \
+  # Cost Management throttles often (429): up to 4 tries, AZURE_COST_RETRY_SECONDS (default 30) apart
+  local try ok=0 cost_error
+  cost_error=$(mktemp)
+  for try in 1 2 3 4; do
+    if spent=$(az rest --method post \
     --url "https://management.azure.com/subscriptions/$id/providers/Microsoft.CostManagement/query?api-version=2023-11-01" \
     --body "{\"type\":\"ActualCost\",\"timeframe\":\"Custom\",\"timePeriod\":{\"from\":\"${start}T00:00:00Z\",\"to\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"},\"dataset\":{\"granularity\":\"None\",\"aggregation\":{\"cost\":{\"name\":\"Cost\",\"function\":\"Sum\"}}}}" \
-    --query "properties.rows[0][0]" --output tsv 2>&1); then
-    echo "::warning title=azure-keepalive $id::the spend can't be read, so no switch: ${spent//$'\n'/ }"
+    --query "properties.rows[0][0]" --output tsv 2>"$cost_error"); then
+      ok=1
+      break
+    fi
+    [ "$try" -eq 4 ] || sleep "${AZURE_COST_RETRY_SECONDS:-30}"
+  done
+  if [ "$ok" -eq 0 ]; then
+    echo "::warning title=azure-keepalive $id::the spend can't be read, so no switch: $(tr '\n' ' ' < "$cost_error")"
+    rm -f "$cost_error"
     return 1
   fi
+  rm -f "$cost_error"
   spent=${spent:-0}
   if awk -v s="$spent" -v a="$amount" -v m="${AZURE_CREDIT_MARGIN:-80}" 'BEGIN { exit !(s >= a - m) }'; then
     echo "::notice title=azure-keepalive $id::switch: spent $spent of the $amount credit since $start"

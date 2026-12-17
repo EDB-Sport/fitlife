@@ -4,8 +4,8 @@
 #   azure-keepalive.sh <AZURE_SUBSCRIPTION_IDS> <resource group> [container group, default fitlife]
 # The credit: AZURE_CREDITS lists `<subscription>=<amount>@<YYYY-MM-DD>` (comma-separated; the amount in the billing
 # currency, the date the credit started). A listed subscription whose spend since that date (Cost Management, the
-# identity needs Cost Management Reader on the subscription) is within AZURE_CREDIT_MARGIN (default 80, about two days
-# of running) of the amount is used up: its group is deleted and the next subscription becomes active. The switch comes
+# identity needs Cost Management Reader on the subscription) is within AZURE_CREDIT_MARGIN (default 150, about four days
+# of running; GitHub runs schedules here hours late and the cost data lags up to a day) of the amount is used up: its group is deleted and the next subscription becomes active. The switch comes
 # while the old subscription is still Enabled, so the delete frees the DNS label edb-fitlife and the URL stays the same.
 # A failed cost query is a warning and never a switch.
 # In that active subscription: a Running group whose /health answers is left alone, a Running one whose /health doesn't
@@ -126,7 +126,7 @@ used_up() {
   fi
   rm -f "$cost_error"
   spent=${spent:-0}
-  if awk -v s="$spent" -v a="$amount" -v m="${AZURE_CREDIT_MARGIN:-80}" 'BEGIN { exit !(s >= a - m) }'; then
+  if awk -v s="$spent" -v a="$amount" -v m="${AZURE_CREDIT_MARGIN:-150}" 'BEGIN { exit !(s >= a - m) }'; then
     echo "::notice title=azure-keepalive $id::switch: spent $spent of the $amount credit since $start"
     return 0
   fi

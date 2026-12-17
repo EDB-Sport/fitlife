@@ -111,7 +111,7 @@ expect "the active subscription's group is not deleted" bash -c '! grep -qx "del
 # The credit: within the margin of the amount the subscription is used up, so FitLife moves while it is still Enabled
 setup credit; echo Running > "$FAKE/$a.state"; echo 650.5 > "$FAKE/$a.spent"
 run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
-expect "a subscription within 80 of its credit has its group deleted" called "delete $a"
+expect "a subscription within 150 of its credit has its group deleted" called "delete $a"
 expect "the next subscription gets the deploy" deploys
 expect "the deploy is told which subscription" grep -qx "subscription=$b" "$FAKE/output"
 setup credit-left; echo Running > "$FAKE/$a.state"; echo 120 > "$FAKE/$a.spent"

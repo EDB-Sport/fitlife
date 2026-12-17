@@ -80,7 +80,7 @@
                         <div class="times">
                             @foreach (ClassSessionResponse time in times)
                             {
-                                <a href="@Link(ShownDay, time.Id)" aria-current="@Current(time.Id == Chosen?.Id, "true")"><time>@DanishDateTimeFormat.FormatTime(time.StartTime.DateTime)</time></a>
+                                <a href="@Link(ShownDay, time.Id)" aria-current="@Current(time.Id == Chosen?.Id, "true")"><time>@DanishDateTimeFormat.FormatTime(DanishTime.Of(time.StartTime))</time></a>
                             }
                         </div>
                     </section>
@@ -95,7 +95,7 @@
                 }
                 else
                 {
-                    <p class="chosen-time"><time>@DanishDateTimeFormat.FormatTime(Chosen.StartTime.DateTime)</time></p>
+                    <p class="chosen-time"><time>@DanishDateTimeFormat.FormatTime(DanishTime.Of(Chosen.StartTime))</time></p>
                     <p class="chosen-what">@DanishDateTimeFormat.FormatDate(ShownDay), @Chosen.DurationMinutes minutter<br />@Chosen.InstructorName, @Chosen.CenterName</p>
                     @if (IsLoggedIn)
                     {

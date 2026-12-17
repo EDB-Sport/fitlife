@@ -1,4 +1,5 @@
 using System.Globalization;
+using FitLife.Health;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using Microsoft.AspNetCore.Components;
@@ -157,7 +158,7 @@ public partial class PersonalTrainingTimes(IBookingClient bookingClient)
 
     private static DateOnly DayOf(ClassSessionResponse time)
     {
-        return DateOnly.FromDateTime(time.StartTime.DateTime);
+        return DanishDate.Of(time.StartTime);
     }
 
     private IEnumerable<IGrouping<string, ClassSessionResponse>> TimesOfTheDay()

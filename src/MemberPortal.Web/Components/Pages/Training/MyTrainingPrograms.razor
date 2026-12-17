@@ -30,7 +30,7 @@
     {
         <section class="training-program card mb-3">
             <div class="card-body">
-                <h2>@TrainingTexts.ProgramFrom @DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(program.StartedAt.DateTime))</h2>
+                <h2>@TrainingTexts.ProgramFrom @DanishDateTimeFormat.FormatDate(DanishDate.Of(program.StartedAt))</h2>
                 @if (program.Sessions.Count == 0)
                 {
                     <p>@TrainingTexts.NoTrainingSessions</p>

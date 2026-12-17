@@ -85,7 +85,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
     public async Task StaffPage_TilfoejTraeningspas_WithTheFieldsTheBrowserSends_AddsItAtTheEnteredTime()
     {
         // Arrange: a PT-forløb with Anna, so the form is on the page
-        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
+        _factory.Training.Programs = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(1)), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Traener).ConfigureAwait(false);
 
         // Act
@@ -99,7 +99,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(_factory.Training.AddedSessions, Is.EqualTo(new[] { (AnnaMember, new DateTimeOffset(2026, 12, 12, 18, 0, 0, TimeSpan.Zero)) }));
+            Assert.That(_factory.Training.AddedSessions, Is.EqualTo(new[] { (AnnaMember, new DateTimeOffset(2026, 12, 12, 18, 0, 0, TimeSpan.FromHours(1))) }));
             Assert.That(answer, Does.Contain("Træningspasset er tilføjet."));
         });
     }
@@ -108,7 +108,7 @@ public sealed partial class TrainingProgramPagesTests : IDisposable
     public async Task MemberPage_AsAMember_ShowsTheirPtForloeb()
     {
         // Arrange
-        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [], Active: true)];
+        _factory.Training.MyPrograms = [new TrainingProgramResponse(AnnaMember, Guid.NewGuid(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(1)), [], Active: true)];
         using HttpResponseMessage logIn = await LogInAsync(FitLifeRoles.Medlem).ConfigureAwait(false);
 
         // Act

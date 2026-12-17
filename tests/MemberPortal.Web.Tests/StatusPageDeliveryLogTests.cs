@@ -57,8 +57,8 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
         // Arrange: Notification sends the newest first
         _notifications.Entries =
         [
-            Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero)),
-            Entry("notification-2", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 11, 29, 14, 30, 0, TimeSpan.Zero)),
+            Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1))),
+            Entry("notification-2", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 11, 29, 14, 30, 0, TimeSpan.FromHours(1))),
         ];
         IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
@@ -77,7 +77,7 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
     public void StatusPage_ARowOfAReservationCancelled_ShowsNoEnglishEventType()
     {
         // Arrange (#1019): as on the staff page since #894, the person sees the time and the Danish text, not a code name
-        _notifications.Entries = [Entry("notification-1", "ReservationCancelled", "Din booking er afmeldt.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
+        _notifications.Entries = [Entry("notification-1", "ReservationCancelled", "Din booking er afmeldt.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1)))];
         IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
 
         // Act
@@ -134,7 +134,7 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
         // Arrange: nothing yet at the first press, then Notification has sent one
         IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
         PressUpdate(cut);
-        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
+        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1)))];
 
         // Act
         PressUpdate(cut);
@@ -266,7 +266,7 @@ public sealed class StatusPageDeliveryLogTests : BunitContext
     public void StatusPage_Opdater_WhenNotificationStopsAnswering_ShowsTheSentenceAndNoEarlierLog()
     {
         // Arrange: a log from the first press, which must not stay beside the error
-        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.Zero))];
+        _notifications.Entries = [Entry("notification-1", "ReservationMade", "Du har fået en plads på Hold.", new DateTimeOffset(2026, 11, 30, 9, 5, 0, TimeSpan.FromHours(1)))];
         IRenderedComponent<DeliveryLog> cut = RenderLoggedIn(FitLifeRoles.Medlem);
         PressUpdate(cut);
         _notifications.Failure = new NotificationUnavailableException("Notification can't be reached.");

@@ -12,10 +12,10 @@ namespace MemberPortal.Web.Tests;
 /// links to <c>/hold</c>, <c>/mine-hold</c> and <c>/mit-medlemskab</c>.
 /// </summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class MemberDashboardTests : BunitContext
+public sealed partial class MemberDashboardTests : BunitContext
 {
     private static readonly string[] PageLinks = ["/hold", "/mine-hold", "/mit-medlemskab"];
-    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 12, 1, 17, 30, 0, TimeSpan.FromHours(1)); // 17:30 Danish time (#1336)
 
     private readonly FakeBookingClient _booking = new();
     private readonly FakeMembershipClient _membership = new();

@@ -146,7 +146,7 @@ public sealed class MyNotificationsTests : IDisposable
             IReadOnlyList<NotificationResponse> entries =
             [
                 new NotificationResponse(
-                    "notification-1", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero)),
+                    "notification-1", "member-1", "MembershipPaused", "Dit medlemskab er sat på pause.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.FromHours(1))),
             ];
             return Task.FromResult(entries);
         }

@@ -1,6 +1,8 @@
 using System.Globalization;
+using FitLife.Health;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -11,7 +13,7 @@ namespace MemberPortal.Web.Components.Pages.Booking;
 /// window of 28 days, today and the next 27 or the days its <c>from</c> names (#1205), one week at a time. The filter is a
 /// GET form, so the page renders statically. The centres and the class types in the filter (#1030) come from Booking's answer: no
 /// endpoint lists them, so the page asks for the period's class sessions and filters them itself.
-/// <c>startTime</c> is shown as Booking sends it, with no time zone conversion (the runtime image has no culture data).
+/// <c>startTime</c> is shown in Danish time (<see cref="DanishTime"/>, #1336), and "today" is the Danish date.
 /// A logged-in member reserves a seat or joins the waitlist from it (#207): each button is a form that posts, because the
 /// <see cref="MemberPortal.Web.Clients.BearerTokenHandler"/> needs the request's <c>HttpContext</c>. Booking decides; the page shows its answer as a sentence.
 /// </summary>
@@ -92,7 +94,7 @@ public partial class ClassSchedule(IBookingClient bookingClient, TimeProvider cl
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        Today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        Today = DanishDate.Today(clock);
         PeriodFrom = Today;
         if (DateOnly.TryParse(FromQuery, CultureInfo.InvariantCulture, out DateOnly askedFrom) && askedFrom > Today)
         {
@@ -134,7 +136,7 @@ public partial class ClassSchedule(IBookingClient bookingClient, TimeProvider cl
         Days = [.. sessions
             .Where(session => CenterId is null || session.CenterId == CenterId)
             .Where(session => ClassTypeId is null || session.ClassTypeId == ClassTypeId)
-            .GroupBy(session => session.StartTime.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal)
+            .GroupBy(session => DanishTime.Of(session.StartTime).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), StringComparer.Ordinal)
             .Select(day => new ScheduleDay(day.Key, [.. day]))];
 
         if (IsLoggedIn)

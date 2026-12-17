@@ -3,6 +3,7 @@ using FitLife.Authentication;
 using MemberPortal.Web.Clients;
 using MemberPortal.Web.Clients.Booking;
 using MemberPortal.Web.Clients.Membership;
+using MemberPortal.Web.Components.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -34,7 +35,7 @@ public partial class MyClassSessions(IMyClassSessionsClient myClassSessionsClien
 
     private IReadOnlyList<MyClassSessionResponse>? Mine { get; set; }
 
-    private IEnumerable<IGrouping<DateTime, MyClassSessionResponse>> Days => (Mine ?? []).GroupBy(led => led.ClassSession.StartTime.Date);
+    private IEnumerable<IGrouping<DateTime, MyClassSessionResponse>> Days => (Mine ?? []).GroupBy(led => DanishTime.Of(led.ClassSession.StartTime).Date);
 
     private IReadOnlyDictionary<Guid, string> Names { get; set; } = new Dictionary<Guid, string>();
 

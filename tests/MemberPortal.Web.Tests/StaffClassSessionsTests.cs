@@ -16,8 +16,8 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StaffClassSessionsTests : BunitContext
 {
-    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset ClockNow = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset ClockNow = new(2026, 12, 3, 12, 0, 0, TimeSpan.FromHours(1));
     private static readonly Guid AarhusId = new("aaaaaaaa-1111-4111-8111-111111111111");
     private static readonly Guid SpinningId = new("bbbbbbbb-2222-4222-8222-222222222222");
     private static readonly ClassSessionResponse Spinning = new(
@@ -160,7 +160,7 @@ public sealed class StaffClassSessionsTests : BunitContext
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(_booking.Scheduled, Is.EqualTo(new[] { new ScheduleClassSessionRequest(AarhusId, SpinningId, "Mikkel", new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.Zero), 45, 16) }));
+            Assert.That(_booking.Scheduled, Is.EqualTo(new[] { new ScheduleClassSessionRequest(AarhusId, SpinningId, "Mikkel", new DateTimeOffset(2026, 12, 10, 18, 0, 0, TimeSpan.FromHours(1)), 45, 16) }));
             Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo(StaffTexts.Scheduled));
         });
     }

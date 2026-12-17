@@ -12,7 +12,7 @@ namespace MemberPortal.Web.Tests;
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class StaffClassSessionsParticipantsTests : BunitContext
 {
-    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 12, 3, 17, 30, 0, TimeSpan.FromHours(1));
     private static readonly Guid AarhusId = new("aaaaaaaa-1111-4111-8111-111111111111");
     private static readonly Guid SpinningId = new("bbbbbbbb-2222-4222-8222-222222222222");
     private static readonly ClassSessionResponse Spinning = new(

@@ -12,7 +12,7 @@ namespace MemberPortal.Web.Tests;
 public sealed class MyClassSessionsTests : BunitContext
 {
     private static readonly Guid Anna = new("aaaaaaaa-1111-4111-8111-111111111111");
-    private static readonly DateTimeOffset Morning = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Morning = new(2026, 12, 3, 9, 0, 0, TimeSpan.FromHours(1));
     private static readonly ClassSessionResponse Spinning = new(
         new Guid("11111111-1111-4111-8111-111111111111"), Guid.NewGuid(), "FitLife Aarhus", Guid.NewGuid(), "Spinning", "Louise", Morning, 60, 20, 19,
         IsCancelled: false);

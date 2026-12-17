@@ -9,7 +9,7 @@ namespace MemberPortal.Web.Tests;
 
 /// <summary>The class schedule at <c>/hold</c>, without logging in (#205).</summary>
 [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
-public sealed class ClassScheduleTests : BunitContext
+public sealed partial class ClassScheduleTests : BunitContext
 {
     private static readonly Guid Aarhus = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e01");
     private static readonly Guid Odense = new("6a0c3f4e-1b2d-4c5e-8f90-1a2b3c4d5e02");
@@ -102,17 +102,17 @@ public sealed class ClassScheduleTests : BunitContext
     }
 
     [Test]
-    public void ClassSchedule_ShowsTheTimeAsBookingSendsIt()
+    public void ClassSchedule_ShowsTheTimeInDanishTime()
     {
-        // Arrange: no time zone conversion (Alpine has no culture data, and the time zone is not decided)
+        // Arrange: Booking sends UTC; 23:45 UTC on 1 Dec is 00:45 on 2 Dec in Denmark (#1336, decided on #1068)
         _booking.ClassSessions = [Session(new DateTimeOffset(2026, 12, 1, 23, 45, 0, TimeSpan.Zero))];
 
         // Act
         IRenderedComponent<ClassSchedule> cut = Render<ClassSchedule>();
 
         // Assert
-        Assert.That(Text(cut.Find("h2")), Is.EqualTo("01-12-2026"));
-        Assert.That(Text(cut.Find("td")), Is.EqualTo("23:45"));
+        Assert.That(Text(cut.Find("h2")), Is.EqualTo("02-12-2026"));
+        Assert.That(Text(cut.Find("td")), Is.EqualTo("00:45"));
     }
 
     [Test]

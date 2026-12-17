@@ -1,7 +1,7 @@
 @using MemberPortal.Web.Clients.Training
 
 <li class="training-session mb-3">
-    <h3 class="h5"><time>@DanishDateTimeFormat.Format(Session.Start.DateTime)</time></h3>
+    <h3 class="h5"><time>@DanishDateTimeFormat.Format(DanishTime.Of(Session.Start))</time></h3>
     @if (Session.TrainingData is null && Session.HealthData is null)
     {
         <p>@TrainingTexts.NoDataYet</p>

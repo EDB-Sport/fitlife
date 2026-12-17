@@ -33,7 +33,7 @@
             <EmptyState Text="@NoReservationsSentence" />
         }
         @* One section per day, the date as its heading and the time on each row (#972); Booking sends them in order, and an empty list has no day *@
-        @foreach (IGrouping<DateTime, MyReservationResponse> day in Bookings.Reservations.GroupBy(reservation => reservation.StartsAt.Date))
+        @foreach (IGrouping<DateTime, MyReservationResponse> day in Bookings.Reservations.GroupBy(reservation => DanishTime.Of(reservation.StartsAt).Date))
         {
             <section class="reservation-day">
                 <h3 class="label">@DanishDateTimeFormat.FormatDate(DateOnly.FromDateTime(day.Key))</h3>
@@ -41,7 +41,7 @@
                     @foreach (MyReservationResponse reservation in day)
                     {
                         <li class="list-group-item" id="@($"hold-{reservation.ClassSessionId}")">
-                            <time>@DanishDateTimeFormat.FormatTime(reservation.StartsAt.DateTime)</time>
+                            <time>@DanishDateTimeFormat.FormatTime(DanishTime.Of(reservation.StartsAt))</time>
                             <span class="what">
                                 <strong>@reservation.ClassTypeName</strong>, @reservation.CenterName
                                 <a class="show-others d-block small" href="@OthersLink(reservation.ClassSessionId)"><RowLabel Text="@OthersLinkText(reservation.ClassSessionId)" Row="@RowText(reservation)" /></a>

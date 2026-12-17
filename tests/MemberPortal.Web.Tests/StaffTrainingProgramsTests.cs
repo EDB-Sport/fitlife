@@ -24,10 +24,10 @@ public sealed class StaffTrainingProgramsTests : BunitContext
     private static readonly Guid AnnaAccount = new("aaaaaaaa-1111-4111-8111-111111111111");
     private static readonly Guid AnnaMember = new("aaaaaaaa-2222-4222-8222-222222222222");
     private static readonly TrainingProgramResponse AnnasProgram = new(
-        AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.Zero))], Active: true);
+        AnnaMember, Louise, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(1)), [new TrainingSessionResponse(Guid.NewGuid(), new DateTimeOffset(2026, 12, 10, 17, 0, 0, TimeSpan.FromHours(1)))], Active: true);
 
     private static readonly Guid BoMember = new("bbbbbbbb-2222-4222-8222-222222222222");
-    private static readonly TrainingProgramResponse BosProgram = new(BoMember, Louise, new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero), [], Active: false);
+    private static readonly TrainingProgramResponse BosProgram = new(BoMember, Louise, new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.FromHours(2)), [], Active: false);
 
     private static readonly string[] AnnasSession = ["10-12-2026 17:00"];
     private static readonly string[] OnlyAnna = ["Anna Hansen"];
@@ -202,7 +202,7 @@ public sealed class StaffTrainingProgramsTests : BunitContext
         // Assert: as on every staff page, the clock time entered is sent at offset zero (StaffTime)
         Assert.Multiple(() =>
         {
-            Assert.That(_training.AddedSessions, Is.EqualTo(new[] { (AnnaMember, new DateTimeOffset(2026, 12, 12, 18, 0, 0, TimeSpan.Zero)) }));
+            Assert.That(_training.AddedSessions, Is.EqualTo(new[] { (AnnaMember, new DateTimeOffset(2026, 12, 12, 18, 0, 0, TimeSpan.FromHours(1))) }));
             Assert.That(cut.Find(".alert").TextContent, Does.Contain(StaffTexts.TrainingSessionAdded));
         });
     }

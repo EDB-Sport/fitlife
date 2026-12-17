@@ -38,7 +38,7 @@ public partial class MyAvailableTimes(ITrainingClient trainingClient, IBookingCl
     // Null until Training has answered, and when it can't be read
     private IReadOnlyList<AvailableTimeResponse>? Mine { get; set; }
 
-    private IEnumerable<IGrouping<DateTime, AvailableTimeResponse>> Days => (Mine ?? []).GroupBy(time => time.StartTime.Date);
+    private IEnumerable<IGrouping<DateTime, AvailableTimeResponse>> Days => (Mine ?? []).GroupBy(time => DanishTime.Of(time.StartTime).Date);
 
     private IReadOnlyList<Choice> Centers { get; set; } = [];
 
@@ -81,7 +81,7 @@ public partial class MyAvailableTimes(ITrainingClient trainingClient, IBookingCl
 
     private static string RowText(AvailableTimeResponse time)
     {
-        return $"{StaffTexts.AvailableTimeRow} {DanishDateTimeFormat.Format(time.StartTime.DateTime)}";
+        return $"{StaffTexts.AvailableTimeRow} {DanishDateTimeFormat.Format(DanishTime.Of(time.StartTime))}";
     }
 
     private async Task AddAsync()

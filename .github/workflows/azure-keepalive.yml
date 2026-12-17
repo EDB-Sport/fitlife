@@ -1,8 +1,9 @@
 # Keeps FitLife up 24/7 (the project is done; the 30-minute stop of #651 is gone). Every 30 minutes, and by hand
 # (Actions -> azure-keepalive -> Run workflow), tools/ci/azure-keepalive.sh looks at the first Enabled subscription of
-# AZURE_SUBSCRIPTION_IDS: a stopped group is started, a missing one is deployed by deploy.yml, and a group running in
-# any later subscription is stopped. When one subscription's credit runs out it turns Disabled, and the next run moves
-# FitLife to the next one. A red run (GitHub mails it) means the site is down and it couldn't fix it.
+# AZURE_SUBSCRIPTION_IDS whose credit isn't used up (AZURE_CREDITS): a stopped group is started, a missing one is
+# deployed there by deploy.yml, and the group in any other subscription is deleted. A subscription about two days from
+# the end of its credit counts as used up while it is still Enabled, so its group is deleted, the DNS label edb-fitlife
+# is free again, and the next subscription comes up on the same URL. One not in AZURE_CREDITS runs until it is Disabled. A red run (GitHub mails it) means the site is down and it couldn't fix it.
 # Tests: tools/ci/azure-keepalive.test.sh.
 name: azure-keepalive
 
@@ -33,6 +34,7 @@ jobs:
       id-token: write # lets tools/ci/azure-login.sh get an OpenID Connect token; no client secret is stored
     outputs:
       deploy: ${{ steps.keepalive.outputs.deploy }}
+      subscription: ${{ steps.keepalive.outputs.subscription }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -41,6 +43,7 @@ jobs:
         env:
           AZURE_SUBSCRIPTION_IDS: ${{ vars.AZURE_SUBSCRIPTION_IDS }}
           AZURE_CLIENT_IDS: ${{ vars.AZURE_CLIENT_IDS }}
+          AZURE_CREDITS: ${{ vars.AZURE_CREDITS }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: tools/ci/azure-keepalive.sh "$AZURE_SUBSCRIPTION_IDS" "$RESOURCE_GROUP" "$CONTAINER_GROUP"
 
@@ -54,5 +57,6 @@ jobs:
     with:
       ref: ${{ github.sha }}
       collections: ""
+      subscription_id: ${{ needs.check.outputs.subscription }}
     # Without inherit the called job gets its environment's secrets empty (actions/runner#4453), as in milestone-acceptance.yml
     secrets: inherit

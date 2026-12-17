@@ -84,9 +84,9 @@ check(not unpinned, "every action is pinned to a full commit SHA (#149)")
 
 # The deploy it calls
 call_inputs = (deploy_on.get("workflow_call") or {}).get("inputs") or {}
-check(set(call_inputs) == {"ref", "collections"}
-      and all(i.get("type") == "string" and i.get("required") is True for i in call_inputs.values()),
-      "deploy.yml can be called with a ref and the collections, both required")
+check(set(call_inputs) == {"ref", "collections", "subscription_id"}
+      and all(call_inputs[n].get("type") == "string" and call_inputs[n].get("required") is True for n in ["ref", "collections"]),
+      "deploy.yml can be called with a ref and the collections, both required (and an optional subscription)")
 job = (deploy.get("jobs") or {}).get("deploy") or {}
 steps = job.get("steps") or []
 names = [str(s.get("name", s.get("uses", ""))) for s in steps]

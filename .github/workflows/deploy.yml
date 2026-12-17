@@ -63,6 +63,10 @@ on:
         description: The collections in tests/postman/e2e to run after the smoke test, "all" or names
         required: true
         type: string
+      subscription_id:
+        description: Azure subscription id. Empty means the first Enabled one in AZURE_SUBSCRIPTION_IDS (azure-keepalive.yml gives its active one)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -124,13 +128,7 @@ jobs:
           set -euo pipefail
           subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
           az account set --subscription "$subscription"
-          # The first subscription in the list keeps edb-fitlife; any other gets its own DNS label, since a group left
-          # in a Disabled subscription may still hold the name (main.bicepparam reads DNS_NAME_LABEL).
-          label=edb-fitlife
-          first="$(tr -d '[:space:]' <<<"${AZURE_SUBSCRIPTION_IDS%%,*}")"
-          [ "$subscription" = "$first" ] || label="edb-fitlife-${subscription:0:8}"
-          echo "DNS_NAME_LABEL=$label" >> "$GITHUB_ENV"
-          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP, DNS label $label"
+          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP"
 
       - name: Pin the Bicep CLI
         run: az bicep install --version v0.49.2

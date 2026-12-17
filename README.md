@@ -8,13 +8,13 @@ A fitness-centre booking system built as an exam project: .NET 10 microservices,
 
 ## Demo logins
 
-| Role | E-mail | Password (local) |
+| Role | E-mail | Password |
 |---|---|---|
 | Medlem (member) | `medlem@fitlife.example` | `change-me-demo-medlem` |
 | Træner (trainer) | `traener@fitlife.example` | `change-me-demo-traener` |
 | Admin | `admin@fitlife.example` | `change-me-demo-admin` |
 
-On the live site you can also create your own member at **/bliv-medlem** (any e-mail, password of at least 8 characters).
+They work both on the live site and locally. You can also create your own member at **/bliv-medlem** (any e-mail, password of at least 8 characters).
 
 ## Run it locally
 
@@ -28,6 +28,8 @@ docker compose up -d --wait --build
 ```
 
 The first build takes a few minutes. When it finishes, open **http://localhost:8080**.
+
+If the first run ends with `container ... is unhealthy`, just run `docker compose up -d --wait` again: on a cold first build Vault can start too slowly for the services.
 
 - The local front page is a status page that shows each service and has one-click demo log-ins.
 - Grafana (logs): http://localhost:8080/grafana/ with user `fitlife-admin`, password `change-me-grafana`
@@ -51,8 +53,8 @@ All API calls go through the gateway: `http://localhost:8080` locally, or the li
 
 1. In Postman, click **Import** and pick the files in `tests/postman/`:
    - a collection, e.g. `e2e/booking-flow.postman_collection.json`
-   - the environment `environments/local.postman_environment.json`
-2. Pick the **FitLife local** environment in the top-right dropdown.
+   - the environments `environments/local.postman_environment.json` (your local stack) and `environments/azure.postman_environment.json` (the live site)
+2. Pick **FitLife local** or **FitLife azure** in the environment dropdown at the top right.
 3. Right-click the collection and choose **Run collection**. Every request has tests that show green or red.
 
 Good collections to start with:
@@ -69,6 +71,8 @@ From the command line instead (needs Node.js):
 ```bash
 npx newman run tests/postman/e2e/booking-flow.postman_collection.json -e tests/postman/environments/local.postman_environment.json
 ```
+
+The gateway allows only 10 log-ins per minute, and the `services/*` collections log in many times. If you get `429 Too Many Requests`, wait a minute and run again. Locally you can lift the limit: set `LOGIN_RATE_BURST=100` in `deploy/compose/.env` and run `docker compose up -d --wait`.
 
 ### Option B: call the endpoints by hand
 

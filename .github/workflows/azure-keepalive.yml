@@ -1,7 +1,7 @@
 # Keeps FitLife up 24/7 (the project is done; the 30-minute stop of #651 is gone). Every 30 minutes, and by hand
 # (Actions -> azure-keepalive -> Run workflow), tools/ci/azure-keepalive.sh looks at the first Enabled subscription of
 # AZURE_SUBSCRIPTION_IDS whose credit isn't used up (AZURE_CREDITS): a stopped group is started, a missing one is
-# deployed there by deploy.yml, and the group in any other subscription is deleted. A subscription about two days from
+# deployed there by deploy.yml, and the group in any other subscription is deleted. A subscription about four days from
 # the end of its credit counts as used up while it is still Enabled, so its group is deleted, the DNS label edb-fitlife
 # is free again, and the next subscription comes up on the same URL. One not in AZURE_CREDITS runs until it is Disabled. A red run (GitHub mails it) means the site is down and it couldn't fix it.
 # Tests: tools/ci/azure-keepalive.test.sh.

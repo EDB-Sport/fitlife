@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Keeps FitLife up around the clock (azure-keepalive.yml) in exactly one subscription: the first Enabled one in
-# AZURE_SUBSCRIPTION_IDS whose deploy identity logs in, the same one deploy.yml picks (tools/ci/azure-subscription.sh).
+# AZURE_SUBSCRIPTION_IDS whose deploy identity logs in and whose credit isn't (nearly) used up.
 #   azure-keepalive.sh <AZURE_SUBSCRIPTION_IDS> <resource group> [container group, default fitlife]
+# The credit: AZURE_CREDITS lists `<subscription>=<amount>@<YYYY-MM-DD>` (comma-separated; the amount in the billing
+# currency, the date the credit started). A listed subscription whose spend since that date (Cost Management, the
+# identity needs Cost Management Reader on the subscription) is within AZURE_CREDIT_MARGIN (default 80, about two days
+# of running) of the amount is used up: its group is deleted and the next subscription becomes active. The switch comes
+# while the old subscription is still Enabled, so the delete frees the DNS label edb-fitlife and the URL stays the same.
+# A failed cost query is a warning and never a switch.
 # In that active subscription: a Running group whose /health answers is left alone, a Running one whose /health doesn't
 # fails the run (GitHub mails the failure), a Stopped or Failed one is started, a missing one is left to a deploy:
-# "deploy=true" goes to $GITHUB_OUTPUT (and stdout), so the workflow's next job runs deploy.yml. Any other state
+# "deploy=true" and "subscription=<id>" go to $GITHUB_OUTPUT (and stdout), so the workflow's next job runs deploy.yml
+# in that subscription. Any other state
 # (Pending, Creating: a deploy is under way) is left alone.
-# In every later subscription that can still run resources (Enabled, Warned, PastDue), a Running group is stopped, so
-# only one group ever costs. A subscription with no identity in AZURE_CLIENT_IDS, whose identity can't log in, or that is
+# In every other subscription that can still be changed (Enabled, Warned, PastDue), the group is deleted, so only one
+# group ever costs and holds the DNS label. A subscription with no identity in AZURE_CLIENT_IDS, whose identity can't log in, or that is
 # Disabled or Deleted is named and skipped. When an Azure for Students credit runs out its subscription turns Disabled,
 # and the next run makes the next one active: that is the switch.
 # Exit code 0 when the active subscription is fine or being fixed, 1 otherwise or with no active subscription.
@@ -68,23 +75,51 @@ keep_up() {
       ;;
     Missing)
       echo "::notice title=azure-keepalive $id::deploy: the group is missing here"
-      echo "deploy=true" | tee -a "$output"
+      printf 'deploy=true\nsubscription=%s\n' "$id" | tee -a "$output"
       ;;
     *) echo "::notice title=azure-keepalive $id::wait: the group is $state" ;;
   esac
 }
 
-# stop_other <subscription>: a group left Running outside the active subscription is stopped
-stop_other() {
+# remove_group <subscription>: the group outside the active subscription is deleted, which also frees its DNS label
+remove_group() {
   local id=$1 state
   az account set --subscription "$id" || return 1
   state=$(group_state) || return 1
-  if [ "$state" = Running ]; then
-    az container stop --resource-group "$resource_group" --name "$container_group" || return 1
-    echo "::notice title=azure-keepalive $id::stopped: only the active subscription runs the group"
+  if [ "$state" = Missing ]; then
+    echo "::notice title=azure-keepalive $id::skip: no group here"
   else
-    echo "::notice title=azure-keepalive $id::skip: the group is $state, not Running"
+    az container delete --resource-group "$resource_group" --name "$container_group" --yes --output none || return 1
+    echo "::notice title=azure-keepalive $id::deleted: the group ($state) runs only in the active subscription"
   fi
+}
+
+# used_up <subscription>: exit 0 when AZURE_CREDITS lists it and its spend is within the margin of the credit
+used_up() {
+  local id=$1 entry amount start spent pair
+  entry=""
+  IFS=, read -ra pairs <<<"${AZURE_CREDITS-}"
+  for pair in "${pairs[@]}"; do
+    pair=$(tr -d '[:space:]' <<<"$pair")
+    [ "${pair%%=*}" = "$id" ] && entry=${pair#*=}
+  done
+  [ -n "$entry" ] || return 1
+  amount=${entry%@*}
+  start=${entry#*@}
+  if ! spent=$(az rest --method post \
+    --url "https://management.azure.com/subscriptions/$id/providers/Microsoft.CostManagement/query?api-version=2023-11-01" \
+    --body "{\"type\":\"ActualCost\",\"timeframe\":\"Custom\",\"timePeriod\":{\"from\":\"${start}T00:00:00Z\",\"to\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"},\"dataset\":{\"granularity\":\"None\",\"aggregation\":{\"cost\":{\"name\":\"Cost\",\"function\":\"Sum\"}}}}" \
+    --query "properties.rows[0][0]" --output tsv 2>&1); then
+    echo "::warning title=azure-keepalive $id::the spend can't be read, so no switch: ${spent//$'\n'/ }"
+    return 1
+  fi
+  spent=${spent:-0}
+  if awk -v s="$spent" -v a="$amount" -v m="${AZURE_CREDIT_MARGIN:-80}" 'BEGIN { exit !(s >= a - m) }'; then
+    echo "::notice title=azure-keepalive $id::switch: spent $spent of the $amount credit since $start"
+    return 0
+  fi
+  echo "::notice title=azure-keepalive $id::credit: spent $spent of $amount since $start"
+  return 1
 }
 
 active=""
@@ -101,7 +136,7 @@ for id in "${ids[@]}"; do
   esac
   accounts=$(az account list --all --query "[].[id,state]" --output tsv) || { failed=1; continue; }
   state=$(awk -F'\t' -v id="$id" '$1 == id { print $2; exit }' <<<"$accounts")
-  if [ -z "$active" ] && [ "$state" = Enabled ]; then
+  if [ -z "$active" ] && [ "$state" = Enabled ] && ! used_up "$id"; then
     active=$id
     keep_up "$id" || { echo "::error title=azure-keepalive $id::keeping the group up failed"; failed=1; }
     continue
@@ -111,7 +146,7 @@ for id in "${ids[@]}"; do
       echo "::notice title=azure-keepalive $id::skip: the subscription is ${state:-not visible to its identity}"
       ;;
     *)
-      stop_other "$id" || { echo "::warning title=azure-keepalive $id::could not stop the group here"; }
+      remove_group "$id" || { echo "::warning title=azure-keepalive $id::could not delete the group here"; }
       ;;
   esac
 done

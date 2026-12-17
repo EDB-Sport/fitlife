@@ -6,8 +6,7 @@
 using 'main.bicep'
 
 param location = 'switzerlandnorth'
-// deploy.yml sets DNS_NAME_LABEL: edb-fitlife in the first subscription of AZURE_SUBSCRIPTION_IDS, its own elsewhere
-param dnsNameLabel = readEnvironmentVariable('DNS_NAME_LABEL', 'edb-fitlife')
+param dnsNameLabel = 'edb-fitlife'
 
 param dockerHubUsername = readEnvironmentVariable('DOCKERHUB_USERNAME')
 param dockerHubToken = readEnvironmentVariable('DOCKERHUB_PULL_TOKEN')

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests tools/ci/azure-keepalive.sh: the group is kept up in the first Enabled subscription of AZURE_SUBSCRIPTION_IDS,
-# and stopped in every later one. Each case runs the script with stub `az` and `curl`, so no Azure is needed. The
+# Tests tools/ci/azure-keepalive.sh: the group is kept up in the first Enabled subscription of AZURE_SUBSCRIPTION_IDS
+# whose credit isn't used up, and deleted in every other one. Each case runs the script with stub `az` and `curl`, so no Azure is needed. The
 # workflow never runs on a PR, so this test is the proof of the loop.
 # Usage: tools/ci/azure-keepalive.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
@@ -17,7 +17,8 @@ failures=0
 # Stub az: `az login … --username <client>` is logged to $FAKE/logins and fails for a client id in $FAKE_LOGIN_FAILS.
 # `az account list` prints $FAKE_ACCOUNTS (id<TAB>state lines). `az account set` makes a subscription the current one;
 # $FAKE/<id>.state is that subscription's group state (no file: the group is missing). Starts and stops are logged to
-# $FAKE/calls as "start <id>" and "stop <id>". Stub curl: GitHub's token answer, and /health fails when
+# $FAKE/calls as "start <id>" and "delete <id>". `az rest` (the cost query) prints $FAKE/<id>.spent, or fails when
+# $FAKE/<id>.costfail exists. Stub curl: GitHub's token answer, and /health fails when
 # $FAKE/<current id>.unhealthy exists.
 mkdir -p "$work/bin"
 cat > "$work/bin/az" <<'STUB'
@@ -33,7 +34,10 @@ case "$1 $2" in
     [ -f "$FAKE/$current.state" ] || { echo "ERROR: (ResourceNotFound)" >&2; exit 3; }
     if [[ "$*" == *ipAddress.fqdn* ]]; then echo "fitlife.example"; else cat "$FAKE/$current.state"; fi ;;
   "container start") echo "start $current" >> "$FAKE/calls" ;;
-  "container stop") echo "stop $current" >> "$FAKE/calls" ;;
+  "container delete") echo "delete $current" >> "$FAKE/calls" ;;
+  "rest --method") id=$(sed -n 's#.*/subscriptions/\([^/]*\)/.*#\1#p' <<<"$*")
+                   [ ! -f "$FAKE/$id.costfail" ] || { echo "ERROR: (429) Too many requests" >&2; exit 1; }
+                   cat "$FAKE/$id.spent" ;;
   *) echo "unexpected az $*" >&2; exit 9 ;;
 esac
 STUB
@@ -96,12 +100,30 @@ run "$a,$b" "$a\tDisabled\n$b\tEnabled\n"
 expect "with the first subscription Disabled the next Enabled one gets the deploy" deploys
 expect "the Disabled subscription is named and skipped" says "azure-keepalive $a::skip: the subscription is Disabled"
 
-# Only one group costs: a Running group in a later subscription is stopped, also in a Warned one
-setup others; echo Running > "$FAKE/$a.state"; echo Running > "$FAKE/$b.state"; echo Running > "$FAKE/$c.state"
+# Only one group costs and holds the DNS label: the group in any other subscription is deleted, also a stopped one
+setup others; echo Running > "$FAKE/$a.state"; echo Stopped > "$FAKE/$b.state"; echo Running > "$FAKE/$c.state"
 run "$a,$b,$c" "$a\tEnabled\n$b\tEnabled\n$c\tWarned\n"
-expect "a Running group in a later Enabled subscription is stopped" called "stop $b"
-expect "a Running group in a later Warned subscription is stopped" called "stop $c"
-expect "the active subscription's group is not stopped" bash -c '! grep -qx "stop $1" "$2/calls"' _ "$a" "$FAKE"
+expect "a stopped group in a later Enabled subscription is deleted" called "delete $b"
+expect "a Running group in a later Warned subscription is deleted" called "delete $c"
+expect "the active subscription's group is not deleted" bash -c '! grep -qx "delete $1" "$2/calls"' _ "$a" "$FAKE"
+
+# The credit: within the margin of the amount the subscription is used up, so FitLife moves while it is still Enabled
+setup credit; echo Running > "$FAKE/$a.state"; echo 650.5 > "$FAKE/$a.spent"
+run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
+expect "a subscription within 80 of its credit has its group deleted" called "delete $a"
+expect "the next subscription gets the deploy" deploys
+expect "the deploy is told which subscription" grep -qx "subscription=$b" "$FAKE/output"
+setup credit-left; echo Running > "$FAKE/$a.state"; echo 120 > "$FAKE/$a.spent"
+run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
+expect "a subscription with credit left stays active" bash -c '[ "$1" -eq 0 ] && [ ! -s "$2/calls" ]' _ "$status" "$FAKE"
+expect "and the log says how much is spent" says "azure-keepalive $a::credit: spent 120 of 681 since 2026-12-10"
+setup credit-unread; echo Running > "$FAKE/$a.state"; touch "$FAKE/$a.costfail"
+run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$a=681@2026-12-10"
+expect "a cost query that fails never switches" bash -c '[ "$1" -eq 0 ] && [ ! -s "$2/calls" ]' _ "$status" "$FAKE"
+expect "and says so" says "azure-keepalive $a::the spend can't be read"
+setup credit-unlisted; echo Running > "$FAKE/$a.state"
+run "$a,$b" "$a\tEnabled\n$b\tEnabled\n" AZURE_CREDITS="$b=681@2026-12-10"
+expect "a subscription not in AZURE_CREDITS runs until it is Disabled" bash -c '[ "$1" -eq 0 ] && [ ! -s "$2/calls" ]' _ "$status" "$FAKE"
 
 # Each subscription logs in with its own identity, so one that is gone can't block the others (#1387)
 setup own; echo Running > "$FAKE/$a.state"

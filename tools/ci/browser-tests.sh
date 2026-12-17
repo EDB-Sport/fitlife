@@ -4,7 +4,9 @@
 # cache, #1380), run the flows with FITLIFE_BROWSER_TESTS=1, and stop the stack with
 # `docker compose down -v` on every way out. A failed run is tried once more, here only: a local
 # `FITLIFE_BROWSER_TESTS=1 dotnet test tests/MemberPortal.Browser.Tests -c Release` never retries.
-# A failing flow leaves its trace.zip and a screenshot in TestResults/<test>/ (the workflow uploads them).
+# A failing flow leaves its trace.zip and a screenshot in TestResults/<test>/ (the workflow uploads them). Every run
+# writes TestResults/browser-tests.trx and browser-tests.html, VSTest's own report, for the Pages site (#1383); a retry
+# overwrites them, so they show the last try.
 # Usage: tools/ci/browser-tests.sh   (run from the repo root; exit code 0 = the flows pass)
 # Needs docker, dotnet and pwsh on PATH. Tests: tools/ci/browser-tests-workflow.test.sh
 set -uo pipefail
@@ -57,6 +59,7 @@ echo "::endgroup::"
 
 run_flows() {
   FITLIFE_BROWSER_TESTS=1 dotnet test "$project" -c Release --no-build -v q --logger "console;verbosity=normal" \
+    --logger "trx;LogFileName=browser-tests.trx" --logger "html;LogFileName=browser-tests.html" --results-directory "$results" \
     -- NUnit.WorkDirectory="$results"
 }
 

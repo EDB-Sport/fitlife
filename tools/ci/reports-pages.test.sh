@@ -7,7 +7,7 @@
 # page (tools/ci/tdd-pages.sh, #1378; needs the whole history); a page that fails only warns. The index also has one
 # table with every test suite's newest result: each test project from its trx file (test-results, #1376) and each Newman
 # collection from its junit file (newman-reports), with kind, passed, failed, skipped and its report; a missing artifact
-# leaves its rows out and is named on the index (#1377). The flow screenshots page: #1379.
+# leaves its rows out and is named on the index (#1377). The flow screenshots page: #1379. The browser test report: #1383.
 # Usage: tools/ci/reports-pages.test.sh   (from anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -179,9 +179,12 @@ EOF
   junit 22 mocks-account-registration.mock-tests 2 0 1
   junit 22 integration-booking-membership 7 0 0
   # The browser-tests runs (#1379): the newest is from a pull request, which never goes on the public site
-  printf '14 1414141 2026-12-10T03:10:00Z pull_request\n13 1313131 2026-12-10T02:50:00Z schedule\n' > "$stub/browser-tests.yml.runs"
+  # The newest, 15, is a nightly run whose flow failed: it has no screenshots, but its test report (#1383)
+  printf '15 1515151 2026-12-11T02:55:00Z schedule\n14 1414141 2026-12-10T03:10:00Z pull_request\n13 1313131 2026-12-10T02:50:00Z schedule\n' > "$stub/browser-tests.yml.runs"
   for shot in 3-booked 1-logged-in 5-cancelled 2-holdplan 4-mine-hold; do artifact 13 browser-flow-screenshots "$shot.png"; done
   artifact 14 browser-flow-screenshots 1-from-a-pull-request.png
+  artifact 15 browser-test-report browser-tests.html && artifact 15 browser-test-report browser-tests.trx
+  artifact 14 browser-test-report browser-tests.html && artifact 14 browser-test-report from-a-pull-request.trx
   run_script
   [ "$status" -eq 0 ] && pass "both reports found: exit 0" || { fail "both reports found: exit 0 (exit $status)"; test_report_tail out "$(cat "$stub/out")"; }
   index="$stub/site/index.html"
@@ -285,6 +288,28 @@ EOF
   grep -q 'gh run list -R o/r -w browser-tests.yml -b develop -s success' "$stub/gh.log" &&
     pass "the screenshots come from successful browser-tests runs on develop" ||
     { fail "the screenshots come from successful browser-tests runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
+  # The browser tests' own report (#1383): from the newest completed run on develop from its schedule or by hand, a
+  # failed one included, so a failed night shows its failures
+  [ -f "$stub/site/browser-tests/browser-tests.html" ] && [ -f "$stub/site/browser-tests/browser-tests.trx" ] &&
+    ! [ -e "$stub/site/browser-tests/from-a-pull-request.trx" ] &&
+    pass "the browser test report (html and trx) is in site/browser-tests/, from the nightly run, not the pull request's" ||
+    fail "the browser test report (html and trx) is in site/browser-tests/, from the nightly run, not the pull request's"
+  li browser-tests/browser-tests.html | grep -q 'href="browser-tests/browser-tests.trx"' &&
+    li browser-tests/browser-tests.html | grep -q 'href="https://github.com/o/r/actions/runs/15"' &&
+    li browser-tests/browser-tests.html | grep -q '2026-12-11 02:55' &&
+    pass "index.html links the browser test report and its trx file, with the browser-tests run and date" ||
+    { fail "index.html links the browser test report and its trx file, with the browser-tests run and date"; test_report_tail index "$(cat "$index")"; }
+  grep -q 'gh run list -R o/r -w browser-tests.yml -b develop -s completed' "$stub/gh.log" &&
+    pass "the browser test report comes from completed browser-tests runs, a failed one included" ||
+    { fail "the browser test report comes from completed browser-tests runs, a failed one included"; test_report_tail log "$(cat "$stub/gh.log")"; }
+  grep -q 'href="../browser-tests/browser-tests.html"' "$flow" 2>/dev/null &&
+    grep '../browser-tests/browser-tests.html' "$flow" | grep -q 'href="https://github.com/o/r/actions/runs/15"' &&
+    grep '../browser-tests/browser-tests.html' "$flow" | grep -q '2026-12-11 02:55' &&
+    pass "the flow page links the browser test report, with its own run and date" ||
+    { fail "the flow page links the browser test report, with its own run and date"; test_report_tail page "$(cat "$flow" 2>/dev/null)"; }
+  a11y_out=$(tools/ci/pages-a11y.sh "$index" "$flow" 2>&1) &&
+    pass "the index and the flow page, with the browser test report's lines, pass tools/ci/pages-a11y.sh (#1363)" ||
+    { fail "the index and the flow page, with the browser test report's lines, pass tools/ci/pages-a11y.sh (#1363)"; test_report_tail a11y "$a11y_out"; }
   grep -q 'gh run list -R o/r -w ci.yml -b develop -e push -s completed' "$stub/gh.log" &&
     pass "the runs are completed push runs on develop" || { fail "the runs are completed push runs on develop"; test_report_tail log "$(cat "$stub/gh.log")"; }
 
@@ -339,6 +364,10 @@ EOF
     grep -q '::warning::.*browser-flow-screenshots' "$stub/out" &&
     pass "no flow screenshots: a warning, and index.html says they are not available" ||
     fail "no flow screenshots: a warning, and index.html says they are not available"
+  grep -qi 'browser test report.*not available' "$stub/site/index.html" 2>/dev/null && ! grep -q 'href="browser-tests/' "$stub/site/index.html" &&
+    grep -q '::warning::.*browser-test-report' "$stub/out" &&
+    pass "no browser test report: a warning, and index.html says it is not available" ||
+    fail "no browser test report: a warning, and index.html says it is not available"
   ! grep -q '<table>' "$stub/site/index.html" && pass "no test results and no Newman reports: no empty table" ||
     fail "no test results and no Newman reports: no empty table"
 

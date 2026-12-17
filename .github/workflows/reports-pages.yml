@@ -2,7 +2,8 @@
 # https://edb-sport.github.io/fitlife/ , with the team stats page https://edb-sport.github.io/fitlife/stats/ (#1185,
 # tools/ci/stats-pages.sh), which the nightly schedule keeps current on days without a push to develop, and the TDD page
 # https://edb-sport.github.io/fitlife/tdd/ (#1378, tools/ci/tdd-pages.sh), and the reserve-and-cancel flow's
-# screenshots https://edb-sport.github.io/fitlife/flow/ (#1379).
+# screenshots https://edb-sport.github.io/fitlife/flow/ (#1379), and the browser tests' own report
+# https://edb-sport.github.io/fitlife/browser-tests/browser-tests.html (#1383).
 # It runs after a push run of CI or api-tests on develop has completed, and after a browser-tests run on develop from its
 # nightly schedule (02:43, after this file's 02:30) or by hand, so the screenshots show the same night. It adds no time
 # to the PR checks and is not a required check. It takes the reports those runs uploaded as artifacts

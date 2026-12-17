@@ -88,11 +88,12 @@ out=""
 env_value() { jq -r --arg key "$2" '.values[] | select(.key == $key) | .value' "$root/tests/postman/environments/$1.postman_environment.json"; }
 for key in $(jq -r '.values[].key | select(endswith("MockUrl"))' "$root/tests/postman/environments/ci.postman_environment.json"); do
   check "environments/ci's $key is the local mock server" test "$(env_value ci "$key")" = "http://localhost:8090"
-  for public in local azure; do
-    # No collection calls the payment provider's public mock (tests/postman/README.md), so its key may be missing there
-    check "environments/$public's $key stays the public Postman Mock Server (or isn't set yet)" \
-      bash -c '[[ -z $1 || $1 == https://*.mock.pstmn.io ]]' _ "$(env_value "$public" "$key")"
-  done
+  # No collection calls the payment provider's public mock (tests/postman/README.md), so its key may be missing there.
+  # environments/local may also point at the compose stack's own mock, for a reviewer running it as-is.
+  check "environments/local's $key is the public Postman Mock Server, the local mock, or isn't set yet" \
+    bash -c '[[ -z $1 || $1 == https://*.mock.pstmn.io || $1 == http://localhost:8090 ]]' _ "$(env_value local "$key")"
+  check "environments/azure's $key stays the public Postman Mock Server (or isn't set yet)" \
+    bash -c '[[ -z $1 || $1 == https://*.mock.pstmn.io ]]' _ "$(env_value azure "$key")"
 done
 check "environments/ci has a paymentProviderMockUrl" test -n "$(env_value ci paymentProviderMockUrl)"
 check "membership-svc in compose charges through the local mock server" \

@@ -47,9 +47,10 @@ check(not missing, "the azure environment file has every variable the collection
 check("baseUrl" in values, "the azure environment file has baseUrl, which deploy.yml replaces with the Bicep output")
 disabled = sorted(name for name in used if name in values and values[name].get("enabled") is not True)
 check(not disabled, "every variable the collection reads is enabled in the azure environment file")
-check("medlemPassword" in used and "medlemPassword" not in values,
-      "the collection reads {{medlemPassword}}, and the environment file doesn't carry it: it comes from the secret at run time")
-check(not any("password" in key.lower() for key in values), "the azure environment file has no password")
+# The file works as-is for a reviewer against the live site: it carries the demo accounts' passwords (made-up demo
+# data, the same as the live site's). The deploy's smoke test still passes the secret too.
+check("medlemPassword" in used and "medlemPassword" in values,
+      "the collection reads {{medlemPassword}}, and the environment file carries the demo password for a reviewer")
 check("serviceBasePath" not in used and "serviceBasePath" not in values,
       "serviceBasePath is gone: each service has its own path, and the Bicep output is removed")
 

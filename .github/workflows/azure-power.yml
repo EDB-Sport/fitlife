@@ -37,7 +37,7 @@ jobs:
   power:
     runs-on: ubuntu-latest
     environment:
-      name: production # required reviewers: the job waits here for one group member's approval
+      name: production
     timeout-minutes: 10
     permissions:
       contents: read
@@ -59,7 +59,13 @@ jobs:
           set -euo pipefail
           subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
           az account set --subscription "$subscription"
-          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP"
+          # The first subscription in the list keeps edb-fitlife; any other gets its own DNS label, since a group left
+          # in a Disabled subscription may still hold the name (main.bicepparam reads DNS_NAME_LABEL).
+          label=edb-fitlife
+          first="$(tr -d '[:space:]' <<<"${AZURE_SUBSCRIPTION_IDS%%,*}")"
+          [ "$subscription" = "$first" ] || label="edb-fitlife-${subscription:0:8}"
+          echo "DNS_NAME_LABEL=$label" >> "$GITHUB_ENV"
+          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP, DNS label $label"
 
       # The input is a choice, and the case makes "nothing else accepted" true even if that ever changes.
       - name: Start or stop the container group

@@ -1,17 +1,13 @@
 # Deploys production to Azure Container Instances with Bicep (docs/TECHNICAL_REFERENCE.md section 9a, issue #10).
 #
-# Only on request (#651): Actions -> deploy -> Run workflow from main, or `gh workflow run deploy.yml --ref main`
-# (an agent can start it too). Nothing starts it on its own: no push, no schedule, and release.yml no longer calls it
-# (owner's answer to #653). An empty version means the newest release of that image; a typed-in version is the
-# rollback (run it again with the previous release's versions).
-# The one caller is milestone-acceptance.yml (#694), itself started only on request: it gives the commit to deploy
-# and the end-to-end collections to run after the smoke test.
+# By hand: Actions -> deploy -> Run workflow, or `gh workflow run deploy.yml`. An empty version means the newest
+# release of that image; a typed-in version is the rollback (run it again with the previous release's versions).
+# Callers: milestone-acceptance.yml (#694) gives the commit and the end-to-end collections to run after the smoke
+# test, and azure-keepalive.yml deploys when the group is missing.
 #
-# A deploy never stays up: the job's last step stops the container group 30 minutes after the deploy started, also
-# when an earlier step failed. The stop is a step, not a job of its own, because every job on the `production`
-# environment waits for an approval. azure-sweep.yml stops anything left running every 12 hours.
+# FitLife stays up 24/7: azure-keepalive.yml checks every 30 minutes, starts a stopped group and calls this workflow
+# when the group is missing in the active subscription (the first Enabled one).
 #
-# Every run waits for one approval on the GitHub environment `production`.
 # tools/ci/deploy-workflow.test.sh checks how it starts and how it ends.
 name: deploy
 
@@ -82,20 +78,15 @@ jobs:
     concurrency:
       group: deploy-production
       cancel-in-progress: false
-    # The deploy itself (about 15 minutes at most) plus the 30 minutes the group is up before the last step stops it.
-    timeout-minutes: 50
+    # The deploy itself, about 15 minutes at most
+    timeout-minutes: 25
     environment:
-      name: production # required reviewers: the job waits here for one group member's approval
+      name: production
       url: ${{ steps.deploy.outputs.public_url }}
     permissions:
       contents: read
       id-token: write # lets tools/ci/azure-login.sh get an OpenID Connect token; no client secret is stored
     steps:
-      # The 30 minutes count from here, once the approval has come (#651).
-      - name: Note when the deploy starts
-        id: started
-        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The commit a caller gives, else the one the run was started on, not whatever main points at by the time
@@ -133,7 +124,13 @@ jobs:
           set -euo pipefail
           subscription="$(tools/ci/azure-subscription.sh "$INPUT_SUBSCRIPTION_ID" "$AZURE_SUBSCRIPTION_IDS")"
           az account set --subscription "$subscription"
-          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP"
+          # The first subscription in the list keeps edb-fitlife; any other gets its own DNS label, since a group left
+          # in a Disabled subscription may still hold the name (main.bicepparam reads DNS_NAME_LABEL).
+          label=edb-fitlife
+          first="$(tr -d '[:space:]' <<<"${AZURE_SUBSCRIPTION_IDS%%,*}")"
+          [ "$subscription" = "$first" ] || label="edb-fitlife-${subscription:0:8}"
+          echo "DNS_NAME_LABEL=$label" >> "$GITHUB_ENV"
+          echo "::notice title=Azure subscription::$subscription, resource group $RESOURCE_GROUP, DNS label $label"
 
       - name: Pin the Bicep CLI
         run: az bicep install --version v0.49.2
@@ -267,21 +264,3 @@ jobs:
           name: newman-e2e
           path: newman/e2e-*.xml
           if-no-files-found: ignore
-
-      # The last step (#651): the group stops 30 minutes after the deploy started, without a person, also when the
-      # deploy, the wait or the smoke test failed. The wait is tools/ci/azure-stop-plan.sh, tested on its own.
-      - name: Stop the container group 30 minutes after the deploy started
-        if: always()
-        env:
-          STARTED: ${{ steps.started.outputs.at }}
-        run: |
-          set -euo pipefail
-          wait="$(tools/ci/azure-stop-plan.sh wait "$STARTED" "$(date +%s)")"
-          echo "The container group $CONTAINER_GROUP stops in $wait seconds, 30 minutes after the deploy started."
-          sleep "$wait"
-          if az container show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP" --output none 2>/dev/null; then
-            az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"
-            echo "::notice title=Container group stopped::$RESOURCE_GROUP/$CONTAINER_GROUP stopped at $(date -u +%Y-%m-%dT%H:%M:%SZ), 30 minutes after the deploy started."
-          else
-            echo "::notice title=Nothing to stop::$RESOURCE_GROUP/$CONTAINER_GROUP doesn't exist or can't be read at $(date -u +%Y-%m-%dT%H:%M:%SZ), so nothing was stopped."
-          fi

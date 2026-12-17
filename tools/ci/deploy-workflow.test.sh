@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Checks how deploy.yml is started and how it ends (issues #319 and #651). A deploy happens only on request:
-# workflow_dispatch, nothing else, and release.yml no longer calls it (owner's answer to #653). Every deploy stops
-# the container group 30 minutes after it started, also when an earlier step failed, so nothing stays up.
+# Checks how deploy.yml is started (issues #319 and #651): workflow_dispatch, or a caller (milestone-acceptance.yml,
+# azure-keepalive.yml); release.yml doesn't call it (#653). FitLife stays up: no step stops the group any more.
 # Usage: tools/ci/deploy-workflow.test.sh   (from the repo root, or anywhere in the repo; exit 0 = all pass)
 . "$(dirname "${BASH_SOURCE[0]}")/test-report.sh"
 test_report_needs_python3
@@ -140,43 +139,19 @@ check("e2e/booking-flow join this step as they are written" not in deploy_text,
       "the comment above the smoke test no longer says e2e/booking-flow is still to come")
 environment = deploy_job.get("environment")
 environment_name = environment.get("name") if isinstance(environment, dict) else environment
-check(environment_name == "production", "the deploy job still waits for the production approval")
+check(environment_name == "production", "the deploy job runs on the production environment")
 check("workflow_run" not in yaml.safe_dump(deploy_job),
       "the deploy job reads nothing from a workflow_run event")
 
 check("concurrency" in deploy_job, "one deploy at a time")
 
-# A deploy never stays up (#651): the group stops 30 minutes after the deploy started, without a person. The stop
-# is the job's last step, not a job of its own: every job on the production environment waits for an approval.
+# FitLife stays up 24/7: the 30-minute stop of #651 is gone (azure-keepalive.yml keeps the group up)
 step_list = deploy_job.get("steps") or []
-started = steps.get("Note when the deploy starts") or {}
-check(step_list and step_list[0].get("name") == "Note when the deploy starts" and "date +%s" in (started.get("run") or ""),
-      "the first step notes when the deploy started, in seconds")
-stop = step_list[-1] if step_list else {}
-stop_run = stop.get("run") or ""
-check(str(stop.get("name", "")).startswith("Stop the container group"), "the job's last step stops the container group")
-check(str(stop.get("if", "")).strip() == "always()",
-      "the stop runs even when the deploy, the wait or the smoke test failed (if: always())")
-check("tools/ci/azure-stop-plan.sh wait" in stop_run and "sleep" in stop_run,
-      "it waits as long as tools/ci/azure-stop-plan.sh says, so the group stops 30 minutes after the start")
-check('az container stop --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_GROUP"' in stop_run,
-      "it stops the group with az container stop")
-check("::notice" in stop_run and "date -u" in stop_run, "its run log says when it stopped what")
-check(int(deploy_job.get("timeout-minutes") or 0) >= 45,
-      "the job's timeout leaves room for the 30 minutes up plus the deploy itself")
+check(not any("az container stop" in (step.get("run") or "") for step in step_list), "no step stops the container group")
 check((deploy.get("env") or {}).get("CONTAINER_GROUP") == "fitlife", "it acts on the container group fitlife")
 
 callers = [name for name, job in (release.get("jobs") or {}).items()
            if job.get("uses") == "./.github/workflows/deploy.yml"]
 check(not callers, "release.yml has no job that calls deploy.yml: a release no longer starts a deploy (#653)")
-# A caller must be as much on request as deploy.yml itself, or #651 is lost through the back door (#694).
-automatic = []
-for path in sorted(glob.glob(".github/workflows/*.yml")):
-    workflow, workflow_on = load(path)
-    calls = any(job.get("uses") == "./.github/workflows/deploy.yml" for job in (workflow.get("jobs") or {}).values())
-    if calls and set(workflow_on) != {"workflow_dispatch"}:
-        automatic.append(path)
-check(not automatic, "every workflow that calls deploy.yml is started only by workflow_dispatch: " + ", ".join(automatic))
-
 sys.exit(1 if failures else 0)
 PY

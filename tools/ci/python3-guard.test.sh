@@ -39,7 +39,6 @@ expect() {
 # The suites that run python3 for their cases, as in tools/ci/*.test.sh. The PyYAML-guarded ones are in pyyaml-guard.test.sh
 suites=(
   tools/ci/azure-power-workflow.test.sh
-  tools/ci/azure-sweep-workflow.test.sh
   tools/ci/browser-tests-workflow.test.sh
   tools/ci/compose-azure-env.test.sh
   tools/ci/dependency-review-workflow.test.sh

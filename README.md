@@ -71,7 +71,7 @@ Who may call which endpoint or open which page is in [`docs/domain/ACCESS.md`](d
 
 **6. As Admin**, log in as `admin@fitlife.example` and open "Konti" (`/admin/konti`). "Giv træner" gives an account the role Træner, from its next log-in.
 
-**The public URL.** https://edb-fitlife.switzerlandnorth.azurecontainer.io answers only while a deploy is up: a deploy starts by hand and stops after 30 minutes (#651, [`deploy/azure/README.md`](deploy/azure/README.md)). It runs the last release from `main`, not `develop`, with the same demo accounts and class schedule, and their passwords are the deploy's own, not those in `.env`. The portal pages of steps 3 to 6 are there too. What is compose only is not: the status page with its demo log-in buttons, and "Lokal test: afvis den første betaling".
+**The public URL.** https://edb-fitlife.switzerlandnorth.azurecontainer.io is up around the clock: `azure-keepalive.yml` keeps it running and moves it to the next Azure subscription when a credit runs out ([`deploy/azure/README.md`](deploy/azure/README.md)). It runs the last release from `main`, not `develop`, with the same demo accounts and class schedule, and their passwords are the deploy's own, not those in `.env`. The portal pages of steps 3 to 6 are there too. What is compose only is not: the status page with its demo log-in buttons, and "Lokal test: afvis den første betaling".
 
 **7. Logs and tests.**
 

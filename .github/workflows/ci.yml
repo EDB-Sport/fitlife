@@ -117,7 +117,7 @@ jobs:
       - name: Test with coverage
         run: tools/ci/summarize.sh test "Run the named test with dotnet test -c Release --filter, and read its Error Message." -- dotnet test -c Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type none --collect:"XPlat Code Coverage" --results-directory TestResults -p:FitLifeTestResults=true
       - name: Coverage report
-        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # v5.6.1
+        uses: danielpalme/ReportGenerator-GitHub-Action@88efc4cb9f41da9b7607cac7859e842453cf97ff # v5.6.5
         with:
           reports: TestResults/**/coverage.cobertura.xml
           targetdir: coverage-report
@@ -168,7 +168,7 @@ jobs:
         with:
           global-json-file: global.json
       # Node 22 or newer for tools/ci/pages-a11y.test.sh (jsdom asks for it, #1363), whatever the runner image has
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # actionlint on the workflows and shellcheck on tools/ and deploy/ scripts, from pinned images (#273).
@@ -367,7 +367,7 @@ jobs:
         with:
           global-json-file: global.json
       # Node 22 or newer for tools/ci/pages-a11y.test.sh (jsdom asks for it, #1363), whatever the runner image has
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Static checks (actionlint, shellcheck)
